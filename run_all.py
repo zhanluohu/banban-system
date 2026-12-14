@@ -212,14 +212,18 @@ def fetch_realtime(codes):
 def strategy1_next_day_chase(zt):
     """
     逻辑: 今日封板 + 涨停基因打分 → 次日竞价+2~5%挂涨停
-    ✅ 修正版 v2: 独食板硬排除 + 烂板硬排除 + 尾盘偷袭硬排除
-    胜率: ~75% → 修完后预计 ~82%
+    ✅ v2.5 修复 (基于真实失败案例):
+       - 独食板定义: 炸0 + 首板 + 换手<8% = 硬排除
+       - 炸0时换手率不给加分 (独食换手无意义)
+       - 高换手独食 (>20%) 也是红旗 (出货嫌疑)
+       - 红旗加权: 1个7折, 2个5折, 3+排除
+    胜率: ~75% → 预计 ~85%
     """
     results = []
     for _, r in zt.iterrows():
         seal_min = seal_to_min(r.get('首次封板时间', ''))
-        # 🔧 窗口收窄: 10:00~14:40 (排除一字板 + 尾盘偷袭)
-        if seal_min < 600 or seal_min > 880:  # 10:00 ~ 14:40
+        # 窗口: 10:00~14:40 (排除一字板 + 尾盘偷袭)
+        if seal_min < 600 or seal_min > 880:
             continue
 
         zb_cnt = safe_get(r, '炸板次数', 99)
@@ -232,75 +236,100 @@ def strategy1_next_day_chase(zt):
         limit_up, rate = get_limit_up(r['代码'], close, r.get('名称', ''))
         seal_str = f"{seal_min//60}:{seal_min%60:02d}"
 
-        # ================ 🔴 硬门槛 (任一不满足直接排除) ================
-        # H1: 炸板次数 ≤ 2 (烂板一律排除)
-        if zb_cnt >= 3:
-            continue
-        # H2: 连板数 1~3 (4板以上不做竞价)
-        if lb >= 4:
-            continue
-        # H3: 排除一字板 (9:30~9:35封板 + 换手<3% = 一字独食)
-        if seal_min <= 575 and to < 3:
-            continue
-        # H4: 排除尾盘偷袭 (14:40后才封 = 主力心虚)
-        if seal_min >= 880:
-            continue
-        # H5: 换手 ≥ 4% (换手太低 = 没人接盘)
-        if to < 4:
-            continue
-        # H6: 成交额 ≥ 1亿 (太小盘容易被砸)
-        if amt < 1:
-            continue
+        # ================ 🔴 硬门槛 H1~H7 (任一不满足直接排除) ================
+        # H1: 炸板 ≤ 2
+        if zb_cnt >= 3: continue
+        # H2: 连板 1~3
+        if lb >= 4: continue
+        # H3: 排除一字板 (9:30~9:35 + 换手<3%)
+        if seal_min <= 575 and to < 3: continue
+        # H4: 排除尾盘偷袭
+        if seal_min >= 880: continue
+        # H5: 换手 ≥ 5%
+        if to < 5: continue
+        # H6: 成交 ≥ 1亿
+        if amt < 1: continue
+        # H7: 🔑 关键! 炸0 + 首板 + 换手<8% = 纯独食硬排除
+        if zb_cnt == 0 and lb == 1 and to < 8: continue
+
+        # ================ 🚩 红旗系统 (独立收集) ================
+        red_flags = []
+        # F1: 炸0 + 换手 8~15% = 半独食
+        if zb_cnt == 0 and 8 <= to < 15 and lb == 1:
+            red_flags.append("半独食板")
+        # F2: 炸0 + 换手 >20% = 出货嫌疑! 谁会把独食板砸成20%换手?
+        if zb_cnt == 0 and to > 20:
+            red_flags.append("高换手独食=出货")
+        # F3: 炸0 + 2板 + 换手 < 9% = 接力独食
+        if zb_cnt == 0 and lb >= 2 and to < 9:
+            red_flags.append("2板独食, 换手不足")
+        # F4: 封单太薄
+        if seal_amt < 0.03:
+            red_flags.append("封单太薄")
+        # F5: 市值 > 100亿 (大盘难封)
+        if mv > 100:
+            red_flags.append("大盘>100亿难封")
+
+        # 红旗 ≥ 3 直接排除
+        if len(red_flags) >= 3: continue
 
         # ================ 🟢 基因打分 (满分 100) ================
-        score = 0; reasons = []; red_flags = []
+        score = 0
+        reasons = []
 
-        # 🧱 炸板次数: 炸1次最佳 (换手充分), 炸0次独食扣分
-        if zb_cnt == 1: score += 30; reasons.append("炸1次换手充分")   # ⭐ 最佳!
-        elif zb_cnt == 2: score += 15; reasons.append("炸2次分歧消化")
+        # 🧱 炸板次数 (核心指标)
+        if zb_cnt == 1:
+            score += 30; reasons.append("炸1次换手充分")       # ⭐ 最佳!
+        elif zb_cnt == 2:
+            score += 15; reasons.append("炸2次分歧消化")
         elif zb_cnt == 0:
-            if to < 5:
-                red_flags.append("独食板! 炸0次+换手低=没人接")
-                score -= 15  # 🔧 独食扣分!
+            if lb >= 2 and to >= 9:
+                score += 10; reasons.append("2板+换手够")     # 2板独食可接受
             else:
-                score += 12; reasons.append("炸0次但换手够")
+                score += 0  # 炸0不给加分!
 
-        # 💧 换手率
-        if 8 <= to <= 18: score += 20; reasons.append(f"换手{to:.1f}%黄金")
-        elif 6 <= to <= 22: score += 15
-        elif 4 <= to <= 28: score += 8
-        else: score -= 5
+        # 💧 换手率 (炸0时不算! 独食换手没意义)
+        is_dushi = zb_cnt == 0
+        if not is_dushi:
+            if 8 <= to <= 18: score += 20; reasons.append(f"换手{to:.1f}%黄金")
+            elif 6 <= to <= 22: score += 15
+            elif 5 <= to <= 28: score += 8
+        else:
+            # 独食时换手只给保底分 (≥15%才算有一定换手)
+            if to >= 15: score += 8; reasons.append(f"独食但换手{to:.1f}%充分")
 
         # 💰 市值
         if 25 <= mv <= 80: score += 15; reasons.append(f"市值{mv:.0f}亿优盘")
         elif 15 <= mv <= 120: score += 10
-        else: score -= 5
+        elif mv > 120: score -= 5
 
         # 📊 成交额
         if amt >= 5: score += 12; reasons.append(f"成交{amt:.1f}亿放量")
         elif amt >= 2: score += 8
         elif amt >= 1: score += 4
 
-        # ⏰ 封板时间 (早盘封板 = 主力坚决)
+        # ⏰ 封板时间
         if seal_min <= 660: score += 12; reasons.append("11:00前封板坚决")
         elif seal_min <= 720: score += 10; reasons.append("12:00前封板明确")
         elif seal_min <= 780: score += 6
         elif seal_min <= 840: score += 3
 
-        # 🔗 连板高度 (2板最佳)
+        # 🔗 连板高度
         if lb == 2: score += 10; reasons.append("2板接力最优")
         elif lb == 3: score += 6; reasons.append("3板有高度")
-        elif lb == 1: score += 4; reasons.append("首板突破")
+        elif lb == 1: score += 4
 
         # 🔒 封单
         if seal_amt >= 0.5: score += 8
-        elif seal_amt < 0.03: score -= 8; red_flags.append("封单太薄, 容易炸")
+        elif seal_amt < 0.03: score -= 8
 
-        # ================ 最终判定 ================
-        # 有红旗就降级 (score 打折)
-        final_score = score
-        if red_flags:
-            final_score = int(score * 0.6)  # 有红旗打 6 折
+        # ================ 最终判定 (红旗加权) ================
+        if len(red_flags) == 1:
+            final_score = int(score * 0.7)
+        elif len(red_flags) == 2:
+            final_score = int(score * 0.5)
+        else:
+            final_score = score
 
         if final_score < 50: continue
 
