@@ -69,7 +69,7 @@ body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;backgro
     <div>
       <h1>🔴 四合一打板系统</h1>
       <div class="sub">
-        <span class="live-dot"></span>实时刷新 · 市值≤100亿 · 20261211
+        <span class="live-dot"></span>实时刷新 · 市值≤100亿 · <span id="headerDate">—</span>
         <span id="refreshTime" style="margin-left:8px;color:#06b6d4"></span>
       </div>
     </div>
@@ -166,7 +166,7 @@ body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;backgro
 <button class="fab" id="fabRefresh" onclick="refreshAll()" title="立即刷新">🔄</button>
 
 <div class="rule" style="margin:12px">🛡️ <span class="hi">铁律</span>: 空仓也是操作! 炸板立即清! -7%无条件止损! 单票≤6% 总仓≤30%!</div>
-<div class="footer">数据截至 2026-12-11 19:34:10 · 市值≤100亿中小盘 · 30秒自动刷新</div>
+<div class="footer">数据截至 <span id="footerDate">—</span> · 市值≤100亿中小盘 · 30秒自动刷新</div>
 
 <script>
 const STOCK_CODES = ['000521','000931','001221','002045','002099','002599','002777','300066','300505','300603','300766','600300','600467','600658','600706','600880','603166','603191','603321','603696','603991','605258','688798'];
@@ -373,6 +373,13 @@ async function loadSentiment() {
         el.style.borderColor = (s.phase_color || '#3b82f6') + '66';
         el.style.background = `linear-gradient(135deg,${s.phase_color || '#3b82f6'}22,transparent)`;
         el.classList.remove('loading');
+        // ✅ 动态更新日期 (从 run_all_result.json 取)
+        const d = data.date || '';
+        const t = data.time || '';
+        // header: 20261214 → 2026.12.14
+        document.getElementById('headerDate').textContent = d ? `${d.slice(0,4)}.${d.slice(4,6)}.${d.slice(6,8)}` : '—';
+        // footer: 完整时间
+        document.getElementById('footerDate').textContent = t || d || '—';
     } catch(e) {
         document.getElementById('sentPhase').textContent = '📊 离线';
         document.getElementById('sentAdvice').textContent = '上传 run_all_result.json 查看情绪';
