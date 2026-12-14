@@ -96,6 +96,19 @@ def get_limit_up(code, close, name=None):
     else: rate = 0.10                                        # 主板 10% (含 ST)
     return round(close * (1 + rate), 2), rate
 
+def is_mainboard(code):
+    """
+    主板判断 — 竞价打板只做主板 (10% 涨停, 波动可控):
+      ✅ 主板: 600/601/603/605 (沪) + 000/001/002/003 (深)
+      ❌ 创业板: 300/301 (20%, 波动大)
+      ❌ 科创板: 688 (20%, 波动大)
+      ❌ 北交所: 8/4 开头 (30%, 流动性差)
+    """
+    if code.startswith(('300','301')): return False   # 创业板
+    if code.startswith('688'): return False            # 科创板
+    if code.startswith(('8','4')): return False        # 北交所
+    return True                                        # 主板
+
 def is_st_or_delist(name):
     """
     过滤规则 — 只过滤退市整理 (流动性枯竭):
@@ -251,6 +264,8 @@ def strategy1_next_day_chase(zt):
         if amt < 1: continue
         # H7: 🔑 关键! 炸0 + 首板 + 换手<8% = 纯独食硬排除
         if zb_cnt == 0 and lb == 1 and to < 8: continue
+        # H8: 🔑 用户铁律! 只做主板 (创业板/科创板波动大不适合竞价追板)
+        if not is_mainboard(r['代码']): continue
 
         # ================ 🚩 红旗系统 (独立收集) ================
         red_flags = []
@@ -419,6 +434,8 @@ def strategy3_end_of_day_buy(zt):
     """
     results = []
     for _, r in zt.iterrows():
+        # 主板过滤 (用户铁律)
+        if not is_mainboard(r['代码']): continue
         seal_min = seal_to_min(r.get('首次封板时间', ''))
         if seal_min < 780 or seal_min > 840:  # 13:00~14:00 早封板
             continue
@@ -543,6 +560,8 @@ def strategy5_two_board_relay(zt):
     """
     results = []
     for _, r in zt.iterrows():
+        # 主板过滤 (用户铁律)
+        if not is_mainboard(r['代码']): continue
         lb = int(r.get('连板数', 0))
         zb_cnt = int(r.get('炸板次数', 0))
         seal_min = seal_to_min(str(r.get('首次封板时间', '')))
