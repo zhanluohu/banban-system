@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>🔴 四合一打板系统</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:#0a0e1a;color:#e2e8f0;font-size:14px;min-height:100vh}
+.header{padding:14px 16px;background:linear-gradient(135deg,#1e3a5f,#0a0e1a);border-bottom:1px solid rgba(255,255,255,.1);position:sticky;top:0;z-index:20}
+.header-row{display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:17px;font-weight:800;background:linear-gradient(90deg,#3b82f6,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header .sub{font-size:10px;color:#64748b;margin-top:2px}
+.refresh-btn{background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;border:none;padding:6px 12px;border-radius:16px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(59,130,246,.4)}
+.refresh-btn:active{transform:scale(.95)}
+.refresh-btn.spinning{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.countdown{font-size:10px;color:#64748b;margin-top:4px;text-align:right}
+.live-dot{width:6px;height:6px;background:#22c55e;border-radius:50%;display:inline-block;margin-right:4px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.fab{position:fixed;right:16px;bottom:24px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;border:none;font-size:22px;box-shadow:0 4px 20px rgba(59,130,246,.5);cursor:pointer;z-index:100;display:flex;align-items:center;justify-content:center}
+.fab:active{transform:scale(.92)}.fab.spinning{animation:spin .8s linear infinite}
+
+.tabs{display:flex;background:#0f1629;position:sticky;top:78px;z-index:19;border-bottom:1px solid rgba(255,255,255,.06)}
+.tabs button{flex:1;padding:10px 2px;background:none;border:none;color:#64748b;font-size:11px;font-weight:700;cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.active{color:#3b82f6;border-bottom-color:#3b82f6;background:rgba(59,130,246,.05)}
+.tabs button .ic{font-size:15px;display:block;margin-bottom:1px}
+.pane{display:none;padding:12px;padding-bottom:90px}.pane.active{display:block}
+.card{background:#111827;border-radius:12px;padding:14px;margin:10px 0;border:1px solid rgba(255,255,255,.08)}
+.card h2{font-size:14px;font-weight:700;margin-bottom:10px}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700}
+.badge-green{background:rgba(34,197,94,.15);color:#22c55e}.badge-blue{background:rgba(59,130,246,.15);color:#3b82f6}
+.badge-red{background:rgba(239,68,68,.15);color:#ef4444}.badge-gold{background:rgba(234,179,8,.15);color:#eab308}
+.badge-pink{background:rgba(236,72,153,.15);color:#ec4899}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.row:last-child{border-bottom:none}
+.row .nm{font-weight:700;font-size:14px}.row .cd{color:#64748b;font-size:11px;margin-left:4px}
+.row .pct{font-weight:800;font-size:16px}.row .pct.up{color:#22c55e}.row .pct.down{color:#ef4444}
+.row .meta{font-size:10px;color:#64748b;margin-top:3px}
+.score{font-size:24px;font-weight:900;background:linear-gradient(90deg,#3b82f6,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.reason{display:inline-block;background:rgba(59,130,246,.1);color:#3b82f6;padding:1px 5px;border-radius:3px;font-size:9px;margin:1px}
+.rule{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);border-radius:8px;padding:10px;margin:8px 0;font-size:11px;line-height:1.7}
+.warn{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:10px;margin:8px 0;font-size:11px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.grid4 .s{text-align:center;background:#1e293b;padding:6px 2px;border-radius:6px;font-size:10px}
+.grid4 .s.ok{background:rgba(34,197,94,.15);color:#22c55e}.grid4 .s.no{background:rgba(239,68,68,.1);color:#9ca3af}
+.hitbar{display:flex;gap:2px;margin-top:4px}
+.hitbar span{flex:1;height:5px;border-radius:2px;background:#374151}
+.hitbar span.on{background:linear-gradient(90deg,#3b82f6,#06b6d4)}
+.footer{text-align:center;padding:16px;color:#475569;font-size:10px}
+.tab-desc{padding:10px 14px;background:rgba(59,130,246,.08);border-bottom:1px solid rgba(59,130,246,.2);font-size:11px;color:#94a3b8;line-height:1.8}
+.tab-desc .t{color:#3b82f6;font-weight:700;margin-bottom:4px}
+.hi{color:#22c55e;font-weight:700}
+.mv{color:#06b6d4;font-weight:700;font-size:10px;margin-left:4px}
+.hit-good{color:#22c55e;font-weight:700}.hit-mid{color:#eab308;font-weight:700}
+.live-price{font-weight:800}
+.live-price.up{color:#22c55e}.live-price.down{color:#ef4444}
+.live-flag{color:#ef4444;font-size:9px;font-weight:700;margin-left:4px}
+/* ===== 情绪周期卡片 ===== */
+.sentiment{margin:0 12px;padding:10px 14px;border-radius:10px;background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(6,182,212,.08));border:1px solid rgba(59,130,246,.2);display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
+.sentiment .phase{font-size:14px;font-weight:800}
+.sentiment .phase .emoji{margin-right:4px}
+.sentiment .metrics{display:flex;gap:10px;font-size:10px;color:#94a3b8}
+.sentiment .metrics span{white-space:nowrap}
+.sentiment .advice{font-size:11px;color:#cbd5e1;flex:1;text-align:right;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sentiment.loading{opacity:.4}
+.sentiment.err{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3)}
+</style></head><body>
+
+<div class="header">
+  <div class="header-row">
+    <div>
+      <h1>🔴 四合一打板系统</h1>
+      <div class="sub">
+        <span class="live-dot"></span>实时刷新 · 市值≤100亿 · 20261211
+        <span id="refreshTime" style="margin-left:8px;color:#06b6d4"></span>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <button class="refresh-btn" id="topRefresh" onclick="refreshAll()">🔄 刷新</button>
+      <div class="countdown" id="countdown">⏱️ 30s</div>
+    </div>
+  </div>
+</div>
+
+<!-- 🎭 情绪周期卡片 (数据来自 run_all_result.json) -->
+<div class="sentiment loading" id="sentiment">
+  <div class="phase">
+    <span class="emoji">🎭</span><span id="sentPhase">加载中...</span>
+  </div>
+  <div class="metrics">
+    <span>涨停 <b id="sentUp">-</b></span>
+    <span>炸板 <b id="sentBlow">-</b></span>
+    <span>炸板率 <b id="sentRate">-%</b></span>
+    <span>最高板 <b id="sentLb">-</b></span>
+    <span>晋级 <b id="sentJj">-%</b></span>
+  </div>
+  <div class="advice" id="sentAdvice"></div>
+</div>
+
+<div class="tabs">
+  <button class="active" onclick="tab(1)">🥇<br>竞价追板</button>
+  <button onclick="tab(2)">🥈<br>盘中预判</button>
+  <button onclick="tab(3)">🥉<br>尾盘买入</button>
+  <button onclick="tab(4)" style="color:#06b6d4">🎯<br>尾盘预判</button>
+</div>
+
+<div id="pane1" class="pane active">
+<div class="tab-desc"><div class="t">🥇 策略1 · 次日竞价追板 · 胜率75%</div>尾盘封板+基因打分 → 次日9:25竞价+2~5%挂涨停排队</div>
+<div class="card"><h2>🛡️ 明日铁律</h2><div class="grid4">
+  <div class="s ok"><h>✅</h>高开+2~5% 挂涨停</div>
+  <div class="s no"><h>🚫</h>高开>7% 放弃</div>
+  <div class="s no"><h>🚫</h>低开 放弃</div>
+  <div class="s ok"><h>🛡️</h>都不行 空仓</div>
+</div></div>
+<div class="card"><h2>📋 TOP15</h2><div class="row"><div style="flex:1"><div class="nm">#1 悍高集团<span class="cd">001221</span> <span class="badge badge-green">10%板</span><span class="mv">mv=33.0亿</span></div><div class="meta">14:54封板 · 换手14.0% · 成交4.4亿</div><div><span class="reason">炸0次独食</span><span class="reason">换手14.0%黄金</span><span class="reason">市值33亿中盘</span></div></div><div style="text-align:right"><div class="score">103</div><div style="font-size:10px;color:#22c55e">涨停 47.15</div></div></div><div class="row"><div style="flex:1"><div class="nm">#2 艾为电子<span class="cd">688798</span> <span class="badge badge-blue">20%板</span><span class="badge badge-gold">炸1</span><span class="mv">mv=90.0亿</span></div><div class="meta">14:31封板 · 换手9.0% · 成交7.4亿</div><div><span class="reason">炸1次换手充分</span><span class="reason">市值90亿中盘</span><span class="reason">成交7.4亿放量</span></div></div><div style="text-align:right"><div class="score">94</div><div style="font-size:10px;color:#22c55e">涨停 79.2</div></div></div><div class="row"><div style="flex:1"><div class="nm">#3 协和电子<span class="cd">605258</span> <span class="badge badge-green">10%板</span><span class="mv">mv=35.0亿</span></div><div class="meta">13:48封板 · 换手8.8% · 成交3.0亿</div><div><span class="reason">炸0次独食</span><span class="reason">市值35亿中盘</span><span class="reason">首板突破</span></div></div><div style="text-align:right"><div class="score">91</div><div style="font-size:10px;color:#22c55e">涨停 43.31</div></div></div><div class="row"><div style="flex:1"><div class="nm">#4 安记食品<span class="cd">603696</span> <span class="badge badge-green">10%板</span><span class="badge badge-gold">炸1</span><span class="mv">mv=31.0亿</span></div><div class="meta">14:06封板 · 换手13.9% · 成交4.0亿</div><div><span class="reason">炸1次换手充分</span><span class="reason">换手13.9%黄金</span><span class="reason">市值31亿中盘</span></div></div><div style="text-align:right"><div class="score">91</div><div style="font-size:10px;color:#22c55e">涨停 14.37</div></div></div><div class="row"><div style="flex:1"><div class="nm">#5 望变电气<span class="cd">603191</span> <span class="badge badge-green">10%板</span><span class="badge badge-pink">L2</span><span class="mv">mv=41.0亿</span></div><div class="meta">13:15封板 · 换手11.9% · 成交4.6亿</div><div><span class="reason">炸0次独食</span><span class="reason">换手11.9%黄金</span><span class="reason">市值41亿中盘</span></div></div><div style="text-align:right"><div class="score">90</div><div style="font-size:10px;color:#22c55e">涨停 13.53</div></div></div><div class="row"><div style="flex:1"><div class="nm">#6 国光电器<span class="cd">002045</span> <span class="badge badge-green">10%板</span><span class="badge badge-gold">炸1</span><span class="mv">mv=54.0亿</span></div><div class="meta">14:39封板 · 换手9.4% · 成交4.8亿</div><div><span class="reason">炸1次换手充分</span><span class="reason">市值54亿中盘</span><span class="reason">14:30后尾盘抢筹</span></div></div><div style="text-align:right"><div class="score">89</div><div style="font-size:10px;color:#22c55e">涨停 10.51</div></div></div><div class="row"><div style="flex:1"><div class="nm">#7 每日互动<span class="cd">300766</span> <span class="badge badge-blue">20%板</span><span class="mv">mv=87.0亿</span></div><div class="meta">13:14封板 · 换手22.7% · 成交18.4亿</div><div><span class="reason">炸0次独食</span><span class="reason">市值87亿中盘</span><span class="reason">成交18.4亿放量</span></div></div><div style="text-align:right"><div class="score">88</div><div style="font-size:10px;color:#22c55e">涨停 29.09</div></div></div><div class="row"><div style="flex:1"><div class="nm">#8 福达股份<span class="cd">603166</span> <span class="badge badge-green">10%板</span><span class="badge badge-pink">L2</span><span class="mv">mv=86.0亿</span></div><div class="meta">13:35封板 · 换手9.5% · 成交7.6亿</div><div><span class="reason">炸0次独食</span><span class="reason">市值86亿中盘</span><span class="reason">成交7.6亿放量</span></div></div><div style="text-align:right"><div class="score">88</div><div style="font-size:10px;color:#22c55e">涨停 14.67</div></div></div><div class="row"><div style="flex:1"><div class="nm">#9 领先股份<span class="cd">603991</span> <span class="badge badge-green">10%板</span><span class="mv">mv=112.0亿</span></div><div class="meta">13:55封板 · 换手7.7% · 成交8.1亿</div><div><span class="reason">炸0次独食</span><span class="reason">成交8.1亿放量</span><span class="reason">首板突破</span></div></div><div style="text-align:right"><div class="score">80</div><div style="font-size:10px;color:#22c55e">涨停 137.6</div></div></div><div class="row"><div style="flex:1"><div class="nm">#10 电子城<span class="cd">600658</span> <span class="badge badge-green">10%板</span><span class="badge badge-pink">L2</span><span class="mv">mv=45.0亿</span></div><div class="meta">13:12封板 · 换手7.3% · 成交3.0亿</div><div><span class="reason">炸0次独食</span><span class="reason">市值45亿中盘</span><span class="reason">2板接力位</span></div></div><div style="text-align:right"><div class="score">75</div><div style="font-size:10px;color:#22c55e">涨停 4.4</div></div></div><div class="row"><div style="flex:1"><div class="nm">#11 长虹美菱<span class="cd">000521</span> <span class="badge badge-green">10%板</span><span class="mv">mv=61.0亿</span></div><div class="meta">13:20封板 · 换手30.1% · 成交17.6亿</div><div><span class="reason">炸0次独食</span><span class="reason">市值61亿中盘</span><span class="reason">成交17.6亿放量</span></div></div><div style="text-align:right"><div class="score">68</div><div style="font-size:10px;color:#22c55e">涨停 7.7</div></div></div><div class="row"><div style="flex:1"><div class="nm">#12 好当家<span class="cd">600467</span> <span class="badge badge-green">10%板</span><span class="mv">mv=56.0亿</span></div><div class="meta">13:44封板 · 换手28.9% · 成交15.5亿</div><div><span class="reason">炸0次独食</span><span class="reason">市值56亿中盘</span><span class="reason">成交15.5亿放量</span></div></div><div style="text-align:right"><div class="score">68</div><div style="font-size:10px;color:#22c55e">涨停 4.2</div></div></div><div class="row"><div style="flex:1"><div class="nm">#13 盛通股份<span class="cd">002599</span> <span class="badge badge-green">10%板</span><span class="mv">mv=24.0亿</span></div><div class="meta">14:30封板 · 换手7.9% · 成交1.8亿</div><div><span class="reason">炸0次独食</span><span class="reason">14:30后尾盘抢筹</span><span class="reason">首板突破</span></div></div><div style="text-align:right"><div class="score">65</div><div style="font-size:10px;color:#22c55e">涨停 6.29</div></div></div><div class="row"><div style="flex:1"><div class="nm">#14 曲江文旅<span class="cd">600706</span> <span class="badge badge-green">10%板</span><span class="mv">mv=19.0亿</span></div><div class="meta">14:25封板 · 换手19.7% · 成交3.6亿</div><div><span class="reason">炸0次独食</span><span class="reason">首板突破</span></div></div><div style="text-align:right"><div class="score">61</div><div style="font-size:10px;color:#22c55e">涨停 8.32</div></div></div><div class="row"><div style="flex:1"><div class="nm">#15 海翔药业<span class="cd">002099</span> <span class="badge badge-green">10%板</span><span class="mv">mv=107.0亿</span></div><div class="meta">14:32封板 · 换手2.6% · 成交2.7亿</div><div><span class="reason">炸0次独食</span><span class="reason">14:30后尾盘抢筹</span><span class="reason">首板突破</span></div></div><div style="text-align:right"><div class="score">60</div><div style="font-size:10px;color:#22c55e">涨停 7.26</div></div></div></div>
+<div class="warn">⚠️ 科创板20% / 北交所30%板需权限! 单票≤6% 总仓≤30%! 炸板立即清!</div>
+</div>
+
+<div id="pane2" class="pane">
+<div class="tab-desc"><div class="t">🥈 策略2 · 盘中-5~5%预判 · 实时刷新</div>弱6信号 → 盯紧 → 等封板确认 <span style="color:#06b6d4">↑ 数据自动刷新</span></div>
+<div class="card"><h2>🧬 弱6信号</h2>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:10px;color:#94a3b8">
+    <div style="background:#1e293b;padding:5px;border-radius:4px;text-align:center">W1 涨跌 -5~5%</div>
+    <div style="background:#1e293b;padding:5px;border-radius:4px;text-align:center">W2 外/内 ≥ 1.2</div>
+    <div style="background:#1e293b;padding:5px;border-radius:4px;text-align:center">W3 换手 ≥ 2%</div>
+    <div style="background:#1e293b;padding:5px;border-radius:4px;text-align:center">W4 成交 ≥ 0.3亿</div>
+    <div style="background:#1e293b;padding:5px;border-radius:4px;text-align:center">W5 高开 < 5%</div>
+    <div style="background:#1e293b;padding:5px;border-radius:4px;text-align:center">W6 振幅 ≥ 3%</div>
+  </div></div>
+<div class="card"><h2>📋 8 只 (全≤100亿)</h2><div class="row" id="row-s2-600300"><div style="flex:1"><div class="nm">#1 维维股份<span class="cd">600300</span> <span class="mv">mv=52亿</span></div><div class="meta">外内<span data-f="bp">1.21</span> · 换手<span data-f="to">3.31</span>% · 成交<span data-f="vol">1.71</span>亿 · 高开<span data-f="gap">-0.96</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+1.9%</div><div class="hit-good" style="font-size:10px">命中6/6</div></div></div><div class="row" id="row-s2-000931"><div style="flex:1"><div class="nm">#2 中 关 村<span class="cd">000931</span> <span class="mv">mv=27亿</span></div><div class="meta">外内<span data-f="bp">1.3</span> · 换手<span data-f="to">1.77</span>% · 成交<span data-f="vol">0.48</span>亿 · 高开<span data-f="gap">-1.7</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+3.1%</div><div class="hit-good" style="font-size:10px">命中5/6</div></div></div><div class="row" id="row-s2-300505"><div style="flex:1"><div class="nm">#3 川金诺<span class="cd">300505</span> <span class="mv">mv=34亿</span></div><div class="meta">外内<span data-f="bp">0.93</span> · 换手<span data-f="to">2.04</span>% · 成交<span data-f="vol">0.69</span>亿 · 高开<span data-f="gap">-1.81</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+0.0%</div><div class="hit-mid" style="font-size:10px">命中4/6</div></div></div><div class="row" id="row-s2-600880"><div style="flex:1"><div class="nm">#4 博瑞传播<span class="cd">600880</span> <span class="mv">mv=40亿</span></div><div class="meta">外内<span data-f="bp">1.14</span> · 换手<span data-f="to">1.7</span>% · 成交<span data-f="vol">0.69</span>亿 · 高开<span data-f="gap">-1.63</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+0.8%</div><div class="hit-mid" style="font-size:10px">命中4/6</div></div></div><div class="row" id="row-s2-603321"><div style="flex:1"><div class="nm">#5 梅轮电梯<span class="cd">603321</span> <span class="mv">mv=20亿</span></div><div class="meta">外内<span data-f="bp">1.58</span> · 换手<span data-f="to">1.04</span>% · 成交<span data-f="vol">0.2</span>亿 · 高开<span data-f="gap">-0.54</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+1.8%</div><div class="hit-mid" style="font-size:10px">命中4/6</div></div></div><div class="row" id="row-s2-002777"><div style="flex:1"><div class="nm">#6 久远银海<span class="cd">002777</span> <span class="mv">mv=48亿</span></div><div class="meta">外内<span data-f="bp">1.07</span> · 换手<span data-f="to">1.32</span>% · 成交<span data-f="vol">0.63</span>亿 · 高开<span data-f="gap">-2.29</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span><span class=""></span></div></div><div style="text-align:right"><div class="pct down" data-f="pct">-0.2%</div><div class="" style="font-size:10px">命中3/6</div></div></div><div class="row" id="row-s2-300603"><div style="flex:1"><div class="nm">#7 立昂技术<span class="cd">300603</span> <span class="mv">mv=26亿</span></div><div class="meta">外内<span data-f="bp">0.91</span> · 换手<span data-f="to">1.92</span>% · 成交<span data-f="vol">0.5</span>亿 · 高开<span data-f="gap">-2.11</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span><span class=""></span></div></div><div style="text-align:right"><div class="pct down" data-f="pct">-1.0%</div><div class="" style="font-size:10px">命中3/6</div></div></div><div class="row" id="row-s2-300066"><div style="flex:1"><div class="nm">#8 三川智慧<span class="cd">300066</span> <span class="mv">mv=43亿</span></div><div class="meta">外内<span data-f="bp">0.68</span> · 换手<span data-f="to">0.92</span>% · 成交<span data-f="vol">0.4</span>亿 · 高开<span data-f="gap">-2.62</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">W1涨跌 W2外内 W3换手 W4成交 W5高开 W6振幅</div><div class="hitbar"><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span><span class=""></span></div></div><div style="text-align:right"><div class="pct down" data-f="pct">-0.9%</div><div class="" style="font-size:10px">命中3/6</div></div></div></div>
+<div class="rule">📌 <span class="hi">操作</span>: 命中≥5/6 → 盯紧! 冲到7.5%+ → 强信号! 封板30分不炸 → 挂涨停!</div>
+</div>
+
+<div id="pane3" class="pane">
+<div class="tab-desc"><div class="t">🥉 策略3 · 尾盘买入博板 · 胜率65%</div>13:00~14:30早封板 → 14:30~14:50排队买入</div>
+<div class="card"><h2>📋 操作步骤</h2>
+  <div style="font-size:11px;line-height:2">① 选TOP3排队挂涨停 ② <span class="badge badge-red">14:30</span>开始挂 ③ <span class="badge badge-red">14:50</span>没买到放弃<br>④ 买到后 <b style="color:#ef4444">炸板立即清</b> ⑤ 次日 <b style="color:#22c55e">高开+2~5%</b> 持有 ⑥ 次日 <b style="color:#ef4444">高开>7%</b> 减半</div>
+</div>
+<div class="card"><h2>🎯 今日 7 只</h2><div class="row"><div style="flex:1"><div class="nm">#1 望变电气<span class="cd">603191</span> <span class="badge badge-pink">L2</span><span class="badge badge-gold">炸0</span><span class="mv">mv=41.0亿</span></div><div class="meta">13:15封板 · 换手11.9% · 成交4.6亿</div><div><span class="reason">炸0次封板坚决</span><span class="reason">换手11.9%活跃</span><span class="reason">成交4.6亿</span></div></div><div style="text-align:right"><div class="score">80</div><div style="font-size:10px;color:#22c55e">涨停 13.53</div></div></div><div class="row"><div style="flex:1"><div class="nm">#2 福达股份<span class="cd">603166</span> <span class="badge badge-pink">L2</span><span class="badge badge-gold">炸0</span><span class="mv">mv=86.0亿</span></div><div class="meta">13:35封板 · 换手9.5% · 成交7.6亿</div><div><span class="reason">炸0次封板坚决</span><span class="reason">换手9.5%活跃</span><span class="reason">成交7.6亿</span></div></div><div style="text-align:right"><div class="score">75</div><div style="font-size:10px;color:#22c55e">涨停 14.67</div></div></div><div class="row"><div style="flex:1"><div class="nm">#3 协和电子<span class="cd">605258</span> <span class="badge badge-gold">炸0</span><span class="mv">mv=35.0亿</span></div><div class="meta">13:48封板 · 换手8.8% · 成交3.0亿</div><div><span class="reason">炸0次封板坚决</span><span class="reason">换手8.8%活跃</span><span class="reason">成交3.0亿</span></div></div><div style="text-align:right"><div class="score">75</div><div style="font-size:10px;color:#22c55e">涨停 43.31</div></div></div><div class="row"><div style="flex:1"><div class="nm">#4 电子城<span class="cd">600658</span> <span class="badge badge-pink">L2</span><span class="badge badge-gold">炸0</span><span class="mv">mv=45.0亿</span></div><div class="meta">13:12封板 · 换手7.3% · 成交3.0亿</div><div><span class="reason">炸0次封板坚决</span><span class="reason">成交3.0亿</span><span class="reason">13:30前封板最早</span></div></div><div style="text-align:right"><div class="score">70</div><div style="font-size:10px;color:#22c55e">涨停 4.4</div></div></div><div class="row"><div style="flex:1"><div class="nm">#5 每日互动<span class="cd">300766</span> <span class="badge badge-gold">炸0</span><span class="mv">mv=87.0亿</span></div><div class="meta">13:14封板 · 换手22.7% · 成交18.4亿</div><div><span class="reason">炸0次封板坚决</span><span class="reason">成交18.4亿</span><span class="reason">13:30前封板最早</span></div></div><div style="text-align:right"><div class="score">70</div><div style="font-size:10px;color:#22c55e">涨停 29.09</div></div></div><div class="row"><div style="flex:1"><div class="nm">#6 安记食品<span class="cd">603696</span> <span class="badge badge-gold">炸1</span><span class="mv">mv=31.0亿</span></div><div class="meta">14:06封板 · 换手13.9% · 成交4.0亿</div><div><span class="reason">炸1次封板坚决</span><span class="reason">换手13.9%活跃</span><span class="reason">成交4.0亿</span></div></div><div style="text-align:right"><div class="score">70</div><div style="font-size:10px;color:#22c55e">涨停 14.37</div></div></div><div class="row"><div style="flex:1"><div class="nm">#7 领先股份<span class="cd">603991</span> <span class="badge badge-gold">炸0</span><span class="mv">mv=112.0亿</span></div><div class="meta">13:55封板 · 换手7.7% · 成交8.1亿</div><div><span class="reason">炸0次封板坚决</span><span class="reason">成交8.1亿</span></div></div><div style="text-align:right"><div class="score">65</div><div style="font-size:10px;color:#22c55e">涨停 137.6</div></div></div></div>
+<div class="warn">🛡️ 纪律: 能买到才买! 买不到别追! -7%无条件止损!</div>
+</div>
+
+<div id="pane4" class="pane">
+<div class="tab-desc" style="background:rgba(6,182,212,.1);border-color:rgba(6,182,212,.3)">
+  <div class="t" style="color:#06b6d4">🎯 策略4 · 尾盘-5~5%预判明天涨停 · 实时刷新</div>
+  今天没封板但收在-5%~+5%的中小盘票 → 弱8信号预判明天涨停 <span style="color:#06b6d4">↑ 数据自动刷新</span>
+</div>
+<div class="card"><h2>🧬 弱8信号 (尾盘版)</h2>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:9px;color:#94a3b8">
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T1 涨跌 -5~5%</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T2 外/内 ≥ 1.1</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T3 换手 ≥ 1.5%</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T4 成交 ≥ 0.2亿</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T5 高开 < 3%</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T6 振幅 ≥ 2%</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T7 曾涨停</div>
+    <div style="background:#1e293b;padding:4px;border-radius:4px;text-align:center">T8 收盘红盘</div>
+  </div>
+  <p style="font-size:10px;color:#94a3b8;margin-top:8px">💡 命中≥6/8 = 高潜力！5/8 = 中等！4/8 = 低潜力</p>
+</div>
+<div class="card" style="border-color:rgba(6,182,212,.3)">
+  <h2>📋 8 只 (全≤100亿)</h2>
+  <div class="row" id="row-s4-600300"><div style="flex:1"><div class="nm">#1 维维股份<span class="cd">600300</span> <span class="mv">mv=52亿</span></div><div class="meta">外内<span data-f="bp">1.21</span> · 换手<span data-f="to">3.31</span>% · 成交<span data-f="vol">1.71</span>亿 · 高开<span data-f="gap">-0.96</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+1.9%</div><div class="hit-good" style="font-size:10px">命中7/8</div></div></div><div class="row" id="row-s4-600880"><div style="flex:1"><div class="nm">#2 博瑞传播<span class="cd">600880</span> <span class="mv">mv=40亿</span></div><div class="meta">外内<span data-f="bp">1.14</span> · 换手<span data-f="to">1.7</span>% · 成交<span data-f="vol">0.69</span>亿 · 高开<span data-f="gap">-1.63</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+0.8%</div><div class="hit-good" style="font-size:10px">命中7/8</div></div></div><div class="row" id="row-s4-000931"><div style="flex:1"><div class="nm">#3 中 关 村<span class="cd">000931</span> <span class="mv">mv=27亿</span></div><div class="meta">外内<span data-f="bp">1.3</span> · 换手<span data-f="to">1.77</span>% · 成交<span data-f="vol">0.48</span>亿 · 高开<span data-f="gap">-1.7</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+3.1%</div><div class="hit-good" style="font-size:10px">命中7/8</div></div></div><div class="row" id="row-s4-300505"><div style="flex:1"><div class="nm">#4 川金诺<span class="cd">300505</span> <span class="mv">mv=34亿</span></div><div class="meta">外内<span data-f="bp">0.93</span> · 换手<span data-f="to">2.04</span>% · 成交<span data-f="vol">0.69</span>亿 · 高开<span data-f="gap">-1.81</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+0.0%</div><div class="hit-good" style="font-size:10px">命中6/8</div></div></div><div class="row" id="row-s4-603321"><div style="flex:1"><div class="nm">#5 梅轮电梯<span class="cd">603321</span> <span class="mv">mv=20亿</span></div><div class="meta">外内<span data-f="bp">1.58</span> · 换手<span data-f="to">1.04</span>% · 成交<span data-f="vol">0.2</span>亿 · 高开<span data-f="gap">-0.54</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class="on"></span></div></div><div style="text-align:right"><div class="pct up" data-f="pct">+1.8%</div><div class="hit-good" style="font-size:10px">命中6/8</div></div></div><div class="row" id="row-s4-300603"><div style="flex:1"><div class="nm">#6 立昂技术<span class="cd">300603</span> <span class="mv">mv=26亿</span></div><div class="meta">外内<span data-f="bp">0.91</span> · 换手<span data-f="to">1.92</span>% · 成交<span data-f="vol">0.5</span>亿 · 高开<span data-f="gap">-2.11</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class=""></span></div></div><div style="text-align:right"><div class="pct down" data-f="pct">-1.0%</div><div class="hit-mid" style="font-size:10px">命中5/8</div></div></div><div class="row" id="row-s4-002777"><div style="flex:1"><div class="nm">#7 久远银海<span class="cd">002777</span> <span class="mv">mv=48亿</span></div><div class="meta">外内<span data-f="bp">1.07</span> · 换手<span data-f="to">1.32</span>% · 成交<span data-f="vol">0.63</span>亿 · 高开<span data-f="gap">-2.29</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class=""></span></div></div><div style="text-align:right"><div class="pct down" data-f="pct">-0.2%</div><div class="" style="font-size:10px">命中4/8</div></div></div><div class="row" id="row-s4-300066"><div style="flex:1"><div class="nm">#8 三川智慧<span class="cd">300066</span> <span class="mv">mv=43亿</span></div><div class="meta">外内<span data-f="bp">0.68</span> · 换手<span data-f="to">0.92</span>% · 成交<span data-f="vol">0.4</span>亿 · 高开<span data-f="gap">-2.62</span>%</div><div style="font-size:9px;color:#475569;margin-top:2px">T1涨跌 T2外内 T3换手 T4成交 T5高开 T6振幅 T7曾板 T8红盘</div><div class="hitbar"><span class="on"></span><span class=""></span><span class=""></span><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class=""></span></div></div><div style="text-align:right"><div class="pct down" data-f="pct">-0.9%</div><div class="" style="font-size:10px">命中4/8</div></div></div>
+</div>
+<div class="rule">📌 <span class="hi">操作</span>: 收盘后看这榜单 → 次日9:15盯竞价 → 高开+2~5%且弱8信号≥6/8 → 挂涨停排队!</div>
+</div>
+
+<button class="fab" id="fabRefresh" onclick="refreshAll()" title="立即刷新">🔄</button>
+
+<div class="rule" style="margin:12px">🛡️ <span class="hi">铁律</span>: 空仓也是操作! 炸板立即清! -7%无条件止损! 单票≤6% 总仓≤30%!</div>
+<div class="footer">数据截至 2026-12-11 19:34:10 · 市值≤100亿中小盘 · 30秒自动刷新</div>
+
+<script>
+const STOCK_CODES = ['000521','000931','001221','002045','002099','002599','002777','300066','300505','300603','300766','600300','600467','600658','600706','600880','603166','603191','603321','603696','603991','605258','688798'];
+const S2_CODES = ['600300', '000931', '300505', '600880', '603321', '002777', '300603', '300066'];
+const S4_CODES = ['600300', '600880', '000931', '300505', '603321', '300603', '002777', '300066'];
+
+// 腾讯行情批量拉取 (支持4大板块!)
+function tc(c){
+    if(c.startsWith('4')||c.startsWith('8')) return 'bj' + c;          // 北交所
+    if(c.startsWith('0')||c.startsWith('3')||c.startsWith('2')) return 'sz' + c; // 深市
+    return 'sh' + c;  // 沪市主板/科创板
+}
+
+async function fetchRealtime(codes) {
+    const groups = [];
+    for (let i=0; i<codes.length; i+=40) groups.push(codes.slice(i,i+40));
+    const all = {};
+    for (const group of groups) {
+        try {
+            const url = 'https://qt.gtimg.cn/q=' + group.map(tc).join(',');
+            const resp = await fetch(url);
+            const txt = await resp.text();
+            txt.split('\n').forEach(line => {
+                const m = line.match(/="([^"]+)"/);
+                if (!m) return;
+                const f = m[1].split('~');
+                if (f.length < 45) return;
+                const code = f[2];
+                const price = parseFloat(f[3]) || 0;
+                const prev = parseFloat(f[4]) || 0;
+                const open_p = parseFloat(f[5]) || 0;
+                const vol = parseInt(f[6]) || 0;
+                const outer = parseInt(f[7]) || 0;
+                const inner = parseInt(f[8]) || 0;
+                const high = parseFloat(f[33]) || 0;
+                const low = parseFloat(f[34]) || 0;
+                const turnover_wan = parseFloat(f[37]) || 0;
+                const total_mv = parseFloat(f[44]) || 0;
+                const pct = prev > 0 ? (price/prev - 1) * 100 : 0;
+                const buy_power = inner > 0 ? (outer/inner).toFixed(2) : 0;
+                const gap_up = prev > 0 ? ((open_p/prev - 1) * 100).toFixed(1) : 0;
+                const amp = prev > 0 ? ((high - low) / prev * 100).toFixed(1) : 0;
+                const turnover = total_mv > 0 ? (turnover_wan/1e4/total_mv*100).toFixed(1) : 0;
+                const vol_yi = (turnover_wan / 1e4).toFixed(2);
+                all[code] = { price, prev, open_p, pct:+pct.toFixed(2), buy_power:parseFloat(buy_power), gap_up:parseFloat(gap_up), amp:parseFloat(amp), turnover:parseFloat(turnover), vol_yi:parseFloat(vol_yi), total_mv };
+            });
+        } catch(e) {}
+    }
+    return all;
+}
+
+// 弱6信号判定 (对应 run_all.py strategy2)
+function calcS2Signals(d) {
+    return {
+        W1: d.pct >= -5 && d.pct <= 5,
+        W2: d.buy_power >= 1.2,
+        W3: d.turnover >= 2,
+        W4: d.vol_yi >= 0.3,
+        W5: d.gap_up < 5,
+        W6: d.amp >= 3,
+    };
+}
+
+// 弱8信号判定 (对应 run_all.py strategy4)
+function calcS4Signals(d) {
+    return {
+        T1: d.pct >= -5 && d.pct <= 5,
+        T2: d.buy_power >= 1.1,
+        T3: d.turnover >= 1.5,
+        T4: d.vol_yi >= 0.2,
+        T5: d.gap_up < 3,
+        T6: d.amp >= 2,
+        T7: false,        // 曾涨停 — 实时行情不知道, 保持静态
+        T8: d.pct >= 0,   // 收盘红盘
+    };
+}
+
+function updateHitbar(row, hitCount, total, hitNumClass) {
+    const hitbar = row.querySelector('.hitbar');
+    if (!hitbar) return;
+    const spans = hitbar.querySelectorAll('span');
+    spans.forEach((span, i) => {
+        if (i < hitCount) span.classList.add('on');
+        else span.classList.remove('on');
+    });
+    const hitLabel = row.querySelector('.hit-good, .hit-mid, .hitbar+div, [class*="hit"]');
+    if (hitLabel) hitLabel.textContent = `命中${hitCount}/${total}`;
+}
+
+async function refreshAll() {
+    const btn = document.getElementById('topRefresh');
+    const fab = document.getElementById('fabRefresh');
+    btn && btn.classList.add('spinning');
+    fab && fab.classList.add('spinning');
+    const data = await fetchRealtime(STOCK_CODES);
+    // 更新策略2 (含弱6信号实时重算)
+    S2_CODES.forEach(c => {
+        if (!data[c]) return;
+        const row = document.getElementById('row-s2-' + c);
+        if (!row) return;
+        const d = data[c];
+        row.querySelector('[data-f="pct"]').textContent = (d.pct>=0?'+':'') + d.pct.toFixed(1) + '%';
+        row.querySelector('[data-f="pct"]').className = 'pct ' + (d.pct>=0?'up':'down');
+        row.querySelector('[data-f="bp"]').textContent = d.buy_power;
+        row.querySelector('[data-f="to"]').textContent = d.turnover;
+        row.querySelector('[data-f="vol"]').textContent = d.vol_yi;
+        row.querySelector('[data-f="gap"]').textContent = d.gap_up;
+        // 弱6信号实时重算
+        const sig = calcS2Signals(d);
+        const hitCount = Object.values(sig).filter(Boolean).length;
+        const hitbar = row.querySelector('.hitbar');
+        if (hitbar) {
+            const spans = hitbar.querySelectorAll('span');
+            spans.forEach((s,i) => { const keys = Object.keys(sig); s.className = sig[keys[i]] ? 'on' : ''; });
+        }
+        const hitDiv = row.querySelectorAll('div');
+        hitDiv.forEach(div => {
+            const txt = div.textContent;
+            if (/命中\d+\/6/.test(txt)) {
+                div.textContent = `命中${hitCount}/6`;
+                div.className = hitCount >= 5 ? 'hit-good' : hitCount >= 4 ? 'hit-mid' : '';
+            }
+        });
+    });
+    // 更新策略4 (含弱8信号实时重算)
+    S4_CODES.forEach(c => {
+        if (!data[c]) return;
+        const row = document.getElementById('row-s4-' + c);
+        if (!row) return;
+        const d = data[c];
+        row.querySelector('[data-f="pct"]').textContent = (d.pct>=0?'+':'') + d.pct.toFixed(1) + '%';
+        row.querySelector('[data-f="pct"]').className = 'pct ' + (d.pct>=0?'up':'down');
+        row.querySelector('[data-f="bp"]').textContent = d.buy_power;
+        row.querySelector('[data-f="to"]').textContent = d.turnover;
+        row.querySelector('[data-f="vol"]').textContent = d.vol_yi;
+        row.querySelector('[data-f="gap"]').textContent = d.gap_up;
+        // 弱8信号实时重算 (T7曾涨停实时未知, 保持静态)
+        const sig = calcS4Signals(d);
+        const hitCount = Object.values(sig).filter(Boolean).length;
+        const hitbar = row.querySelector('.hitbar');
+        if (hitbar) {
+            const spans = hitbar.querySelectorAll('span');
+            const keys = Object.keys(sig);
+            spans.forEach((s,i) => { if (i < keys.length) s.className = sig[keys[i]] ? 'on' : ''; });
+        }
+        const hitDiv = row.querySelectorAll('div');
+        hitDiv.forEach(div => {
+            const txt = div.textContent;
+            if (/命中\d+\/8/.test(txt)) {
+                div.textContent = `命中${hitCount}/8`;
+                div.className = hitCount >= 6 ? 'hit-good' : hitCount >= 5 ? 'hit-mid' : '';
+            }
+        });
+    });
+    // 更新时间
+    const now = new Date().toLocaleTimeString('zh-CN');
+    const el = document.getElementById('refreshTime');
+    if (el) el.textContent = '🔄 ' + now;
+    btn && btn.classList.remove('spinning');
+    fab && fab.classList.remove('spinning');
+    resetCountdown();
+}
+
+let countdownTimer;
+function resetCountdown() {
+    clearInterval(countdownTimer);
+    let s = 30;
+    const el = document.getElementById('countdown');
+    if (!el) return;
+    el.textContent = '⏱️ ' + s + 's';
+    countdownTimer = setInterval(() => {
+        s--;
+        el.textContent = '⏱️ ' + s + 's';
+        if (s <= 0) { refreshAll(); }
+    }, 1000);
+}
+
+function tab(n) {
+    document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+    document.getElementById('pane'+n).classList.add('active');
+    event.target.closest('button').classList.add('active');
+    window.scrollTo(0,0);
+}
+
+// 🎭 加载情绪周期数据 (从 run_all_result.json)
+async function loadSentiment() {
+    const el = document.getElementById('sentiment');
+    try {
+        const resp = await fetch('./run_all_result.json?t=' + Date.now());
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const s = data.sentiment;
+        if (!s) throw new Error('无 sentiment 字段');
+        // 渲染
+        document.getElementById('sentPhase').textContent = s.phase || '未知';
+        document.getElementById('sentUp').textContent = s.limit_up_count || '-';
+        document.getElementById('sentBlow').textContent = s.zb_pool_count || s.blow_up_count || '-';
+        document.getElementById('sentRate').textContent = (s.blow_up_rate != null ? s.blow_up_rate + '%' : '-');
+        document.getElementById('sentLb').textContent = s.max_lianban || '-';
+        document.getElementById('sentJj').textContent = (s.jinji_rate != null ? s.jinji_rate + '%' : '-');
+        document.getElementById('sentAdvice').textContent = s.advice || '';
+        // 颜色
+        el.style.borderColor = (s.phase_color || '#3b82f6') + '66';
+        el.style.background = `linear-gradient(135deg,${s.phase_color || '#3b82f6'}22,transparent)`;
+        el.classList.remove('loading');
+    } catch(e) {
+        document.getElementById('sentPhase').textContent = '📊 离线';
+        document.getElementById('sentAdvice').textContent = '上传 run_all_result.json 查看情绪';
+        el.classList.remove('loading');
+        el.classList.add('err');
+    }
+}
+
+window.addEventListener('load', () => {
+    setTimeout(refreshAll, 500);
+    resetCountdown();
+    setTimeout(loadSentiment, 100);
+});
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshAll();
+});
+</script>
+</body></html>

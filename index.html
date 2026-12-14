@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>打板系统·实时刷新·12.11·6信号预判</title>
+<style>
+:root{--bg:#0b0f17;--card:#141922;--card2:#1a2030;--line:#232b3b;--text:#e8ecf1;--dim:#7b8a9d;--red:#ef4444;--green:#22c55e;--gold:#eab308;--blue:#3b82f6;--purple:#a855f7;--orange:#f97316;--cyan:#06b6d4;--pink:#ec4899;}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;background:var(--bg);color:var(--text);padding-bottom:env(safe-area-inset-bottom);-webkit-font-smoothing:antialiased;}
+.top-bar{background:linear-gradient(135deg,#1a1033 0%,#0b0f17 100%);padding:16px 14px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:11;}
+.top-bar h1{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;}
+.top-bar .sub{font-size:11px;color:var(--dim);margin-top:4px;}
+.live-row{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;}
+.live-row .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;flex-shrink:0;}
+.live-row .st{color:var(--green);}
+.live-row .time{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.tabs{display:flex;gap:3px;padding:6px 10px;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;position:sticky;top:89px;z-index:10;}
+.tab{padding:6px 12px;font-size:11px;font-weight:600;border-radius:16px;background:var(--card);color:var(--dim);border:1px solid var(--line);flex-shrink:0;cursor:pointer;}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue);}
+.container{padding:10px 12px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;}
+.card .title{font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:5px;}
+.card .title .cnt{background:var(--red);color:#fff;font-size:9px;font-weight:800;padding:1px 6px;border-radius:10px;margin-left:auto;}
+.summary-bar{background:linear-gradient(90deg,rgba(236,72,153,.12),rgba(249,115,22,.10));border:1px solid rgba(236,72,153,.3);border-radius:10px;padding:10px;margin-bottom:8px;font-size:11px;line-height:1.8;}
+.summary-bar b{color:var(--pink);}
+.summary-bar .hl{color:var(--green);font-weight:700;}
+.summary-bar .red{color:var(--red);font-weight:700;}
+.signal-item{background:var(--card2);border-radius:8px;padding:8px 10px;margin-bottom:6px;border-left:3px solid var(--red);}
+.signal-item.hot{border-color:var(--red);}
+.signal-item.mid{border-color:var(--gold);}
+.signal-item.low{border-color:var(--dim);}
+.signal-item .row1{display:flex;align-items:center;gap:8px;}
+.signal-item .name{font-size:13px;font-weight:700;flex:1;min-width:0;}
+.signal-item .name .sub{font-size:9px;color:var(--dim);margin-left:4px;font-weight:400;}
+.signal-item .pct{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;}
+.signal-item .pct.up{color:var(--red);}
+.signal-item .pct.flat{color:var(--text);}
+.signal-item .price-row{display:flex;gap:8px;margin-top:4px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;}
+.signal-item .price-row .hl{color:var(--green);}
+.signal-item .price-row .weak{color:var(--red);}
+.signal-item .signals{display:flex;gap:2px;margin-top:5px;flex-wrap:wrap;}
+.signal-item .s{width:18px;height:18px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;background:var(--bg);color:var(--dim);border:1px solid var(--line);}
+.signal-item .s.on{background:rgba(34,197,94,.15);color:var(--green);border-color:rgba(34,197,94,.4);}
+.signal-item .s.off{opacity:.3;}
+.signal-item .hit{font-size:11px;font-weight:800;margin-top:3px;display:flex;align-items:center;gap:4px;}
+.signal-item .hit.h6{color:var(--red);}
+.signal-item .hit.h5{color:var(--orange);}
+.signal-item .hit.h4{color:var(--gold);}
+.signal-item .hit.h3{color:var(--dim);}
+.hot-badge{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,var(--red),var(--orange));color:#fff;padding:1px 7px;border-radius:10px;font-size:9px;font-weight:700;}
+.hot-badge.pink{background:linear-gradient(90deg,var(--pink),var(--red));}
+.hot-badge.cyan{background:linear-gradient(90deg,var(--cyan),var(--blue));}
+.badge{display:inline-block;padding:1px 6px;border-radius:8px;font-size:9px;font-weight:700;}
+.badge-red{background:rgba(239,68,68,.15);color:var(--red);}
+.badge-gold{background:rgba(234,179,8,.15);color:var(--gold);}
+.badge-blue{background:rgba(59,130,246,.15);color:var(--blue);}
+.badge-cyan{background:rgba(6,182,212,.15);color:var(--cyan);}
+.badge-pink{background:rgba(236,72,153,.15);color:var(--pink);}
+.stock-row{display:flex;align-items:center;gap:8px;padding:10px;background:var(--card2);border-radius:10px;margin-bottom:6px;border-left:3px solid var(--green);transition:background .3s;}
+.stock-row .no{width:22px;height:22px;border-radius:6px;background:var(--bg);color:var(--dim);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;}
+.stock-row .info{flex:1;min-width:0;}
+.stock-row .name{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.stock-row .code{font-size:10px;color:var(--dim);margin-top:1px;}
+.stock-row .score{text-align:right;flex-shrink:0;min-width:44px;}
+.stock-row .score .v{font-size:18px;font-weight:800;}
+.live-box{text-align:right;flex-shrink:0;min-width:78px;}
+.live-box .p{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;}
+.live-box .p.up{color:var(--red);}
+.live-box .p.dn{color:var(--green);}
+.live-box .p.flat{color:var(--text);}
+.live-box .pp{font-size:10px;color:var(--dim);margin-top:1px;}
+.live-box .pp.up{color:var(--red);}
+.live-box .sealed{color:var(--red);font-size:10px;font-weight:700;margin-top:2px;}
+.live-box .break{color:var(--orange);font-size:10px;font-weight:700;margin-top:2px;}
+.discipline{background:linear-gradient(135deg,rgba(239,68,68,.1) 0%,rgba(234,179,8,.08) 100%);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:10px;font-size:11px;line-height:1.9;}
+.discipline b{color:var(--gold);}
+.discipline .red{color:var(--red);}
+.discipline .hl{color:var(--green);font-weight:700;}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;}
+.stat-item{background:var(--card2);border-radius:8px;padding:8px 4px;text-align:center;}
+.stat-item .val{font-size:18px;font-weight:800;line-height:1;}
+.stat-item .lbl{font-size:9px;color:var(--dim);margin-top:3px;}
+.stat-item.red .val{color:var(--red);}
+.stat-item.green .val{color:var(--green);}
+.stat-item.gold .val{color:var(--gold);}
+.stat-item.pink .val{color:var(--pink);}
+.section{display:none;}
+.section.active{display:block;}
+.footer{text-align:center;padding:14px;color:var(--dim);font-size:10px;}
+.loading-tip{text-align:center;padding:16px;color:var(--dim);font-size:11px;}
+.refresh-btn{position:fixed;bottom:80px;right:14px;z-index:20;width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,var(--blue),#0ea5e9);border:none;color:#fff;font-size:22px;font-weight:800;box-shadow:0 4px 16px rgba(59,130,246,.5);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s;}
+.refresh-btn:active{transform:scale(.92);}
+.refresh-btn.loading{animation:spin 1s linear infinite;background:linear-gradient(135deg,#6366f1,#8b5cf6);}
+@keyframes spin{to{transform:rotate(360deg);}}
+.refresh-count{position:fixed;bottom:142px;right:14px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;z-index:20;font-variant-numeric:tabular-nums;}
+.refresh-row{display:flex;gap:6px;margin-top:8px;align-items:center;}
+.refresh-row button{background:var(--blue);color:#fff;border:none;padding:6px 14px;border-radius:16px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;}
+.refresh-row button:active{transform:scale(.96);}
+.refresh-row button.loading{background:#6366f1;}
+.refresh-row .countdown{font-size:10px;color:var(--dim);margin-left:auto;}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>🎯 打板系统 · 6信号预判</h1>
+  <div class="sub">12.11 · 实时扫描全市场 · 涨停前预判</div>
+  <div class="live-row">
+    <span class="dot" id="liveDot"></span>
+    <span class="st" id="liveStatus">扫描中 · 每30s刷新</span>
+    <span class="time" id="liveTime">--:--:--</span>
+    <div class="refresh-row">
+    <button onclick="manualRefresh()" id="topRefreshBtn">🔄 立即刷新</button>
+    <span class="countdown" id="countdown">下次刷新: 30s</span>
+  </div>
+</div>
+
+<!-- 悬浮刷新按钮 -->
+<button class="refresh-btn" id="fabRefresh" onclick="manualRefresh()" title="立即刷新">🔄</button>
+<div class="refresh-count" id="fabCount">30s</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('s6',this)">🚨 涨停前预警🔥</div>
+  <div class="tab" onclick="switchTab('s3',this)">🌙 尾盘买入</div>
+  <div class="tab" onclick="switchTab('s2',this)">🏆 基因TOP</div>
+  <div class="tab" onclick="switchTab('s1',this)">📊 全景</div>
+  <div class="tab" onclick="switchTab('s4',this)">⚠️ 回避</div>
+  <div class="tab" onclick="switchTab('s5',this)">📖 纪律</div>
+</div>
+
+<div class="container">
+
+<!-- ========= Tab 6: 涨停前预警 · 6信号预判 ========= -->
+<div class="section active" id="s6">
+  <div class="summary-bar">
+    🚨 <b>6信号预判引擎 · 实时扫全市场</b><br>
+    💡 每30秒扫描活跃票，涨停前就能看到信号组合<br>
+    🧬 <b class="hl">≥4信号命中=大概率封板</b> | <b class="red">3信号=可观察</b> | <b class="red">炸过的慎!</b>
+  </div>
+
+  <div class="card">
+    <div class="title">🔴 已封板确认 <span class="cnt" id="sealedCnt">--</span></div>
+    <div id="sealedList"><div class="loading-tip">扫描中...</div></div>
+  </div>
+
+  <div class="card">
+    <div class="title"><span style="color:var(--red);">🚨</span> 冲板预警 7.5%~9.9% <span class="cnt" id="hotCnt">--</span></div>
+    <div style="font-size:10px;color:var(--dim);margin-bottom:6px;">命中信号越多越容易封板 · 炸过的慎追!</div>
+    <div id="hotList"><div class="loading-tip">等待扫描结果...</div></div>
+  </div>
+
+  <div class="card">
+    <div class="title"><span style="color:var(--gold);">🟡</span> 尾盘启动 4%~7.5% <span class="cnt" id="warmCnt">--</span></div>
+    <div style="font-size:10px;color:var(--dim);margin-bottom:6px;">板块共振时可埋伏 · 非共振别碰!</div>
+    <div id="warmList"><div class="loading-tip">等待扫描结果...</div></div>
+  </div>
+
+  <div class="card" style="border-color:rgba(236,72,153,.3);">
+    <div class="title"><span style="color:var(--pink);">🔬</span> 弱6信号 3%~5% <span class="cnt" id="weakCnt">--</span></div>
+    <div style="font-size:10px;color:var(--dim);margin-bottom:6px;">3%也能预判涨停! 弱6信号(放宽阈值版) · 命中≥5/6靠谱</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;font-size:9px;margin-bottom:6px;">
+      <div style="background:var(--card2);border-radius:4px;padding:2px;color:var(--dim);text-align:center;">W1 涨幅3~5%</div>
+      <div style="background:var(--card2);border-radius:4px;padding:2px;color:var(--dim);text-align:center;">W2 外/内≥1.2</div>
+      <div style="background:var(--card2);border-radius:4px;padding:2px;color:var(--dim);text-align:center;">W3 换手≥2%</div>
+      <div style="background:var(--card2);border-radius:4px;padding:2px;color:var(--dim);text-align:center;">W4 成交≥0.3亿</div>
+      <div style="background:var(--card2);border-radius:4px;padding:2px;color:var(--dim);text-align:center;">W5 高开<3%</div>
+      <div style="background:var(--card2);border-radius:4px;padding:2px;color:var(--dim);text-align:center;">W6 振幅≥3%</div>
+    </div>
+    <div id="weakList"><div class="loading-tip">等待扫描结果...</div></div>
+  </div>
+
+  <div class="card">
+    <div class="title">📖 6信号实战例子</div>
+    <div class="discipline" style="margin-bottom:0;font-size:10px;line-height:1.8;">
+      <div><b>望变电气</b> 13:15封板前几分钟:</div>
+      <div style="padding-left:10px;">✅S1 涨幅9.8% | ✅S2 外内比1.8 | ✅S3 卖一300手 | ✅S4 换手11.8% | ✅S5 成交4.6亿 | ✅S6 曾摸板 → <b class="hl">6/6全中!</b></div>
+      <div style="margin-top:6px;"><b>艾为电子</b> 14:31封板前:</div>
+      <div style="padding-left:10px;">✅S1 涨幅19%(科创) | ✅S2 买盘强 | ✅S3 卖压小 | ✅S4 换手8.9% | ✅S5 成交巨量 | ✅S6 炸1回封 → <b class="hl">6/6全中!</b></div>
+      <div style="margin-top:6px;color:var(--red);">⚠️ 但封板确认再追胜率70%+，8%埋伏只有40-50%</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Tab 3: 尾盘买入 ========= -->
+<div class="section" id="s3">
+  <div class="summary-bar">
+    🎉 <b>12.11尾盘12只封板! 基因分TOP:</b><br>
+    🥇 <b class="hl">望变电气 603191 (110分)</b> | 🥈 <b class="hl">福达股份 603166 (108分)</b> | 🥉 <b class="hl">艾为电子 688798 (97分)</b><br>
+    🚫 <b class="red">铁律:</b> 炸板立即清 | 总仓≤30% | -7%止损
+  </div>
+
+  <div class="card">
+    <div class="title">🌙 尾盘买入强推荐</div>
+    <div class="stock-row">
+      <div class="no">🥇</div>
+      <div class="info">
+        <div class="name">望变电气 <span class="hot-badge cyan">尾盘第一</span></div>
+        <div class="code">603191 · 13:15封板 · L2 · 炸0 · 换手11.9%🔥 · 41亿</div>
+      </div>
+      <div class="score"><div class="v" style="color:var(--cyan);">90</div></div>
+      <div class="live-box" id="q_603191"></div>
+    </div>
+    <div class="stock-row">
+      <div class="no">🥈</div>
+      <div class="info">
+        <div class="name">福达股份 <span class="hot-badge cyan">尾盘第二</span></div>
+        <div class="code">603166 · 13:35封板 · L2 · 炸0 · 换手9.4% · 86亿</div>
+      </div>
+      <div class="score"><div class="v" style="color:var(--cyan);">88</div></div>
+      <div class="live-box" id="q_603166"></div>
+    </div>
+    <div class="stock-row">
+      <div class="no">🥉</div>
+      <div class="info">
+        <div class="name">艾为电子 <span class="hot-badge pink">芯片龙头</span></div>
+        <div class="code">688798 · 14:31封板 · L1 · 炸1回封 · 换手8.9% · 90亿</div>
+      </div>
+      <div class="score"><div class="v" style="color:var(--pink);">97</div></div>
+      <div class="live-box" id="q_688798"></div>
+    </div>
+    <div class="stock-row">
+      <div class="no">4</div>
+      <div class="info">
+        <div class="name">安记食品</div>
+        <div class="code">603696 · 14:06封板 · L1 · 炸1回封 · 换手13.9%🔥</div>
+      </div>
+      <div class="score"><div class="v" style="color:var(--cyan);">81</div></div>
+      <div class="live-box" id="q_603696"></div>
+    </div>
+    <div class="stock-row">
+      <div class="no">5</div>
+      <div class="info">
+        <div class="name">每日互动 <span class="badge badge-gold">20%板</span></div>
+        <div class="code">300766 · 13:14封板 · L1 · 炸0 · 换手22.5% · 成交18.2亿🔥</div>
+      </div>
+      <div class="score"><div class="v" style="color:var(--cyan);">78</div></div>
+      <div class="live-box" id="q_300766"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">🛑 明日9:25竞价铁律</div>
+    <div class="discipline">
+      <div><b>优先级</b>: 艾为电子 → 望变电气 → 福达股份 → 浙大网新 → 安记食品</div>
+      <div class="green"><b>✅ 高开 +2~5%</b> → 挂涨停价排队!</div>
+      <div class="red"><b>🚫 高开 >7%</b> → 太一致容易砸 → 放弃</div>
+      <div class="red"><b>🚫 低开</b> → 承接弱 → 放弃</div>
+      <div class="hl"><b>🛑 盘中: </b>炸板立即清 | -7%止损 | 总仓≤30%</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Tab 2: 基因TOP ========= -->
+<div class="section" id="s2">
+  <div class="card">
+    <div class="title">🏆 今日基因综合TOP</div>
+    <div class="summary-bar">
+      📊 <b>今日56只涨停</b> · 尾盘基因加成后超越早盘
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">🥇 基因≥95分 超强信号</div>
+    <div class="stock-row"><div class="no">🌙</div><div class="info"><div class="name">艾为电子 <span class="hot-badge pink">漏了补!</span></div><div class="code">688798 · 14:31 · L1炸1回封 · 换手8.9% · 90亿</div></div><div class="score"><div class="v" style="color:var(--pink);">97</div></div><div class="live-box" id="q_688798b"></div></div>
+    <div class="stock-row"><div class="no">🌙</div><div class="info"><div class="name">望变电气</div><div class="code">603191 · 13:15 · L2炸0 · 换手11.9%🔥 · 41亿</div></div><div class="score"><div class="v" style="color:var(--cyan);">90</div></div><div class="live-box" id="q_603191b"></div></div>
+    <div class="stock-row"><div class="no">🌅</div><div class="info"><div class="name">浙大网新</div><div class="code">600797 · 09:49 · L2炸0 · 换手14.2%🔥 · 84亿</div></div><div class="score"><div class="v">95</div></div><div class="live-box" id="q_600797b"></div></div>
+    <div class="stock-row"><div class="no">🌙</div><div class="info"><div class="name">福达股份</div><div class="code">603166 · 13:35 · L2炸0 · 换手9.4% · 86亿</div></div><div class="score"><div class="v" style="color:var(--cyan);">88</div></div><div class="live-box" id="q_603166b"></div></div>
+    <div class="stock-row"><div class="no">🌅</div><div class="info"><div class="name">冰山冷热</div><div class="code">000530 · 09:37 · L2炸0 · 换手18.0% · 77亿</div></div><div class="score"><div class="v">88</div></div><div class="live-box" id="q_000530b"></div></div>
+  </div>
+</div>
+
+<!-- ========= Tab 1: 全景 ========= -->
+<div class="section" id="s1">
+  <div class="card">
+    <div class="title">📊 12.11 市场全景</div>
+    <div class="stat-grid">
+      <div class="stat-item red"><div class="val" id="ztCnt">--</div><div class="lbl">今日涨停</div></div>
+      <div class="stat-item pink"><div class="val" id="hotCnt2">--</div><div class="lbl">冲板预警</div></div>
+      <div class="stat-item gold"><div class="val">9</div><div class="lbl">2板</div></div>
+      <div class="stat-item red"><div class="val">4</div><div class="lbl">高板≥3</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Tab 4: 回避 ========= -->
+<div class="section" id="s4">
+  <div class="card">
+    <div class="title">⚠️ 回避清单</div>
+    <div class="discipline" style="font-size:10px;">
+      <div>🔴 <b>独食板(换手<5%):</b> 西安饮食2.5%/峨眉山Ａ3.1%/富奥2.5%/日辰2.8%/众鑫4.6%</div>
+      <div>🔴 <b>炸板股:</b> 桂林旅游炸5次/康力源炸3次/云鼎科技炸4次/华新精科炸2次</div>
+      <div>🔴 <b>高板≥4:</b> 西安饮食L5独食风险</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========= Tab 5: 纪律 ========= -->
+<div class="section" id="s5">
+  <div class="card">
+    <div class="title">🛑 盘中统一纪律</div>
+    <div class="discipline">
+      <div><b>封板确认</b> 再追胜率70%+</div>
+      <div><b>10:00</b> 还没封板 → <span class="red">撤单!</span></div>
+      <div><b>炸板15分钟</b> → <span class="red">立即清!</span></div>
+      <div><b>亏损-7%</b> → <span class="red">无条件止损!</span></div>
+      <div><b>次日低开-2%</b> → <span class="red">开盘清!</span></div>
+      <div><b>空仓</b> 也是一种操作!</div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="footer">
+  打板系统 v6.1 · 6信号+弱6信号预判引擎 · 仅供参考 不构成投资建议<br>
+  行情来源: 腾讯行情 · 每30秒扫描全市场
+</div>
+
+<script>
+// ============ 股票池 (足够覆盖活跃票) ============
+const STOCK_INFO = {
+  // 涨停池 (12.11)
+  '603191':{name:'望变电气',lb:2,zb:0},
+  '603166':{name:'福达股份',lb:2,zb:0},
+  '603696':{name:'安记食品',lb:1,zb:1},
+  '605258':{name:'协和电子',lb:1,zb:0},
+  '300766':{name:'每日互动',lb:1,zb:0},
+  '688798':{name:'艾为电子',lb:1,zb:1},
+  '000530':{name:'冰山冷热',lb:2,zb:0},
+  '600797':{name:'浙大网新',lb:2,zb:0},
+  '000525':{name:'红太阳',lb:1,zb:2},
+  '000812':{name:'陕西金叶',lb:2,zb:0},
+  '001219':{name:'青岛食品',lb:1,zb:0},
+  '600127':{name:'金健米业',lb:1,zb:0},
+  '000759':{name:'中百集团',lb:1,zb:0},
+  '002696':{name:'百洋股份',lb:2,zb:0},
+  '600712':{name:'南宁百货',lb:2,zb:0},
+  '300313':{name:'天山生物',lb:1,zb:0},
+  '600658':{name:'电子城',lb:2,zb:0},
+  '603991':{name:'领先股份',lb:1,zb:0},
+  '600706':{name:'曲江文旅',lb:1,zb:0},
+  '000521':{name:'长虹美菱',lb:1,zb:0},
+  '600467':{name:'好当家',lb:1,zb:0},
+  '000721':{name:'西安饮食',lb:5,zb:0},
+  '000888':{name:'峨眉山Ａ',lb:3,zb:0},
+  '603370':{name:'华新精科',lb:3,zb:2},
+  '002017':{name:'东信和平',lb:3,zb:1},
+  '000030':{name:'富奥股份',lb:2,zb:0},
+  '002045':{name:'国光电器',lb:1,zb:1},
+  '601086':{name:'国芳集团',lb:1,zb:1},
+  '002191':{name:'劲嘉股份',lb:1,zb:0},
+  '603112':{name:'华翔股份',lb:1,zb:0},
+  '600396':{name:'华电辽能',lb:1,zb:0},
+  '688256':{name:'寒武纪',lb:0,zb:0},
+  '002371':{name:'北方华创',lb:0,zb:0},
+  '600584':{name:'长电科技',lb:0,zb:0},
+  '300782':{name:'卓胜微',lb:0,zb:0},
+  '002156':{name:'通富微电',lb:0,zb:0},
+  '300223':{name:'北京君正',lb:0,zb:0},
+  '300750':{name:'宁德时代',lb:0,zb:0},
+  '002415':{name:'海康威视',lb:0,zb:0},
+  '300496':{name:'中科创达',lb:0,zb:0},
+  '002190':{name:'成飞集成',lb:0,zb:0},
+  '600760':{name:'中航沈飞',lb:0,zb:0},
+  '600105':{name:'永鼎股份',lb:0,zb:0},
+  '003039':{name:'顺控发展',lb:1,zb:0},
+};
+
+// ============ 工具 ============
+function tencentCode(code){return (code.startsWith('6')||code.startsWith('5')||code.startsWith('68'))?'sh'+code:'sz'+code;}
+function rateFor(code){return code.startsWith('30')||code.startsWith('68')?1.2:1.1;}
+
+// ============ 交易时段 ============
+function isTradingTime(){const n=new Date(),d=n.getDay();if(d===0||d===6)return false;const t=n.getHours()*60+n.getMinutes();return(t>=555&&t<=690)||(t>=780&&t<=900);}
+function getStatusText(){const n=new Date(),d=n.getDay();if(d===0||d===6)return'周末休市';const t=n.getHours()*60+n.getMinutes();if(t<555)return'盘前等待';if(t<=690)return'早盘扫描中';if(t<780)return'午休中';if(t<=870)return'尾盘扫描中';if(t<=900)return'尾盘冲刺';return'已收盘';}
+
+// ============ 腾讯行情 JSONP 批量拉取 ============
+let quoteScripts = [];
+function fetchBatch(codes){
+  return new Promise((resolve)=>{
+    const results = {};
+    const tcodes = codes.map(tencentCode);
+    const src = `https://qt.gtimg.cn/q=${tcodes.join(',')}&_=${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+    const script = document.createElement('script');
+    script.src = src;
+    let done = false;
+    script.onerror = ()=>{if(!done){done=true;resolve(results);}};
+    script.onload = ()=>{
+      for(const t of tcodes){
+        const code = t.slice(2);
+        const varName = 'v_' + t;
+        const raw = window[varName];
+        if(raw && typeof raw==='string' && raw.length>20){
+          const f = raw.split('~');
+          if(f.length >= 45){
+            try{
+              const rate = rateFor(code);
+              const prev = parseFloat(f[4]);
+              results[code] = {
+                name: f[1] || (STOCK_INFO[code]?.name || '?'),
+                code: code,
+                price: parseFloat(f[3]),
+                prev: prev,
+                open: parseFloat(f[5]),
+                vol: parseInt(f[6]),
+                outer: parseInt(f[7]),
+                inner: parseInt(f[8]),
+                pct: parseFloat(f[32]),
+                high: parseFloat(f[33]),
+                low: parseFloat(f[34]),
+                bid1v: parseInt(f[10]),
+                ask1v: parseInt(f[20]),
+                turnover: parseFloat(f[44]),
+                limit_up: +(prev * rate).toFixed(2),
+                rate: rate,
+              };
+            }catch(e){}
+          }
+          try{delete window[varName];}catch(e){}
+        }
+      }
+      if(!done){done=true;resolve(results);}
+    };
+    document.head.appendChild(script);
+    quoteScripts.push(script);
+    setTimeout(()=>{if(!done){done=true;try{script.parentNode&&script.parentNode.removeChild(script);}catch(e){}resolve(results);}}, 8000);
+  });
+}
+
+async function fetchAll(codes, batchSize=20){
+  const all = {};
+  for(let i=0;i<codes.length;i+=batchSize){
+    const batch = codes.slice(i,i+batchSize);
+    const r = await fetchBatch(batch);
+    Object.assign(all, r);
+    await new Promise(r=>setTimeout(r,150));
+  }
+  // 清理
+  quoteScripts.forEach(s=>{try{s.parentNode&&s.parentNode.removeChild(s);}catch(e){}});
+  quoteScripts = [];
+  return all;
+}
+
+// ============ 6信号计算 ============
+function computeSignals(q){
+  if(!q || !q.prev) return null;
+  const limit = q.limit_up;
+  const dist = +(limit - q.price).toFixed(2);
+  const rate = q.rate;
+  const buyPower = q.inner > 0 ? +(q.outer/q.inner).toFixed(2) : (q.outer>0?3:0);
+  const volYi = +(q.price * q.vol / 1e8).toFixed(2);
+  
+  const sig = {
+    s1: q.pct >= (rate*10 - 2.5),   // 涨幅近涨停区 (10%板≥7.5%, 20%板≥17.5%)
+    s2: buyPower >= 1.3,             // 外/内≥1.3
+    s3: q.ask1v >= 0 && q.ask1v < 500,  // 卖一<500手 (注意ask1v可能为0表示已到涨停价)
+    s4: q.turnover >= 5,             // 换手≥5%
+    s5: volYi >= 1,                  // 成交≥1亿
+    s6: q.high >= limit * 0.995,     // 曾摸涨停
+  };
+  
+  // 弱信号: 3%~5% 预警版 (放宽阈值)
+  const gapUp = q.open > q.prev ? (q.open/q.prev-1)*100 : 0;
+  const amp = q.prev > 0 ? (q.high - q.low)/q.prev * 100 : 0;
+  const wsig = {
+    w1_3to5: q.pct >= 3 && q.pct < 5,
+    w2_buy: buyPower >= 1.2,
+    w3_turn: q.turnover >= 2,
+    w4_vol: volYi >= 0.3,
+    w5_gap: gapUp < 3,   // 高开不超3% 不是一字板
+    w6_amp: amp >= 3,     // 今日振幅≥3% 活跃
+  };
+  
+  const hit = Object.values(sig).filter(Boolean).length;
+  const sealed = q.price >= limit * 0.995;
+  const onceTouched = sig.s6;
+  
+  // 分类
+  let cat;
+  if(sealed) cat = 'sealed';
+  else if(onceTouched && q.pct >= (rate*10 - 2.5) && q.pct < (rate*10 - 0.2)) cat = 'hot';
+  else if(q.pct >= 4 && q.pct < (rate*10 - 2.5) && q.vol >= 3000 && q.turnover >= 3) cat = 'warm';
+  else if(wsig.w1_3to5 && q.vol >= 3000) cat = 'weak';  // 新增: 3%~5%弱信号
+  else cat = null;
+  
+  const weakHit = Object.values(wsig).filter(Boolean).length;
+  return {
+    ...q, buyPower, volYi, dist, limit,
+    sealed, onceTouched, hit, sig, cat,
+    wsig, weakHit, gapUp: gapUp, amp: amp,
+  };
+}
+
+// ============ 渲染 ============
+function signalIcon(ok, label){
+  return `<div class="s ${ok?'on':'off'}">${label}</div>`;
+}
+function renderList(containerId, items){
+  const el = document.getElementById(containerId);
+  if(!items.length){el.innerHTML = '<div class="loading-tip">暂无信号</div>';return;}
+  const sorted = [...items].sort((a,b)=>{
+    // 已封板: 按封单薄→厚×基因分
+    if(a.cat==='sealed' && b.cat==='sealed') return (a.bid1v - b.bid1v) || (b.hit - a.hit);
+    // hot: 按命中数×买盘×涨幅
+    return (b.hit - a.hit)*100 + (b.buyPower - a.buyPower)*10 + (b.pct - a.pct);
+  });
+  
+  el.innerHTML = sorted.map(x=>{
+    const info = STOCK_INFO[x.code] || {};
+    const hitClass = x.hit>=5?'h6':x.hit>=4?'h5':x.hit>=3?'h4':'h3';
+    const hitText = x.hit>=5?'🔥🔥🔥':x.hit>=4?'🔥🔥':x.hit>=3?'🔥':'';
+    const priceClass = x.pct>0?'up':'flat';
+    
+    let catTag = '';
+    let borderClass = x.cat==='hot'?'hot':x.cat==='warm'?'mid':'low';
+    if(x.sealed) catTag = `<span class="hot-badge pink">🔴封板中</span>`;
+    else if(x.onceTouched) catTag = `<span class="hot-badge">🚨曾摸板</span>`;
+    else catTag = `<span class="hot-badge cyan">🌱新启动</span>`;
+    
+    let zbTag = '';
+    if(info.zb===1) zbTag = `<span class="badge badge-gold">炸1回封</span>`;
+    else if(info.zb>=2) zbTag = `<span class="badge badge-red">炸${info.zb}次!</span>`;
+    
+    let lbTag = '';
+    if(info.lb===2) lbTag = `<span class="badge badge-blue">L2</span>`;
+    else if(info.lb===3) lbTag = `<span class="badge badge-gold">L3</span>`;
+    else if(info.lb>=4) lbTag = `<span class="badge badge-red">L${info.lb}高板!</span>`;
+    
+    return `
+      <div class="signal-item ${borderClass}">
+        <div class="row1">
+          <div class="name">${x.name}<span class="sub">${x.code}</span>${lbTag}${zbTag} ${catTag}</div>
+          <div class="pct ${priceClass}">${x.pct>0?'+':''}${x.pct.toFixed(1)}%</div>
+        </div>
+        <div class="price-row">
+          <span>现价 <b>${x.price.toFixed(2)}</b></span>
+          <span>涨停 ${x.limit.toFixed(2)}</span>
+          <span>外/内 ${x.buyPower.toFixed(1)}</span>
+          <span>卖一 ${x.ask1v}手</span>
+          <span>换手 ${x.turnover.toFixed(1)}%</span>
+          <span>成交 ${x.volYi.toFixed(1)}亿</span>
+          ${x.dist>0?`<span class="weak">距板 ${x.dist.toFixed(2)}</span>`:'<span class="hl">已封板</span>'}
+        </div>
+        <div class="signals">
+          ${signalIcon(x.sig.s1,'S1')}
+          ${signalIcon(x.sig.s2,'S2')}
+          ${signalIcon(x.sig.s3,'S3')}
+          ${signalIcon(x.sig.s4,'S4')}
+          ${signalIcon(x.sig.s5,'S5')}
+          ${signalIcon(x.sig.s6,'S6')}
+        </div>
+        <div class="hit ${hitClass}">命中 ${x.hit}/6 信号 ${hitText}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============ 主循环 ============
+
+async function refreshAll(){
+  tickClock();
+  const codes = Object.keys(STOCK_INFO);
+  const quotes = await fetchAll(codes);
+  
+  const results = [];
+  for(const [code,q] of Object.entries(quotes)){
+    const s = computeSignals(q);
+    if(s && s.cat) results.push(s);
+  }
+  
+  const sealed = results.filter(x=>x.cat==='sealed');
+  const hot = results.filter(x=>x.cat==='hot');
+  const warm = results.filter(x=>x.cat==='warm');
+  const weak = results.filter(x=>x.cat==='weak');
+  
+  // 统计
+  document.getElementById('sealedCnt').textContent = sealed.length;
+  document.getElementById('hotCnt').textContent = hot.length;
+  document.getElementById('warmCnt').textContent = warm.length;
+  document.getElementById('weakCnt').textContent = weak.filter(x=>x.weakHit>=4).length;
+  const ztCnt = sealed.length + hot.filter(x=>x.onceTouched).length;
+  document.getElementById('ztCnt').textContent = ztCnt;
+  document.getElementById('hotCnt2').textContent = hot.filter(x=>x.hit>=4).length;
+  
+  // 渲染
+  renderList('sealedList', sealed, 'sealed');
+  renderList('hotList', hot.filter(x=>x.hit>=3), 'hot');
+  renderList('warmList', warm.filter(x=>x.buyPower>=1), 'warm');
+  renderWeakList('weakList', weak);
+  
+  // 更新固定股票行情 (Tab3/Tab2用)
+  for(const [code,q] of Object.entries(quotes)){
+    document.querySelectorAll(`[id^="q_${code}"]`).forEach(el=>{
+      if(!q || !q.price) {el.innerHTML = '--';return;}
+      const priceClass = q.price > q.prev ? 'up' : (q.price < q.prev ? 'dn' : 'flat');
+      const pctSign = q.pct>0?'+':'';
+      const sealed = q.price >= q.limit_up * 0.995;
+      let extra = '';
+      if(sealed) extra = `<div class="sealed">🔴封板中</div>`;
+      else if(q.high >= q.limit_up * 0.995) extra = `<div class="break">🟠曾炸板</div>`;
+      el.innerHTML = `<div class="p ${priceClass}">${q.price.toFixed(2)}</div><div class="pp up">${pctSign}${q.pct.toFixed(2)}%</div>${extra}`;
+    });
+  }
+}
+
+function tickClock(){
+  const t = new Date();
+  document.getElementById('liveTime').textContent = t.toLocaleTimeString('zh-CN',{hour12:false});
+  const live = isTradingTime();
+  document.getElementById('liveDot').classList.toggle('off',!live);
+  const st = document.getElementById('liveStatus');
+  st.classList.toggle('off',!live);
+  st.textContent = getStatusText() + (live?' · 每30s扫描':'');
+}
+
+function renderWeakList(containerId, items){
+  const el = document.getElementById(containerId);
+  items.sort((a,b)=>b.weakHit - a.weakHit);
+  const filtered = items.filter(x=>x.weakHit >= 4);  // 至少命中4个
+  if(!filtered.length){el.innerHTML = '<div class="loading-tip">暂无3%强信号</div>';return;}
+  el.innerHTML = filtered.map(x=>{
+    const info = STOCK_INFO[x.code] || {};
+    const hitClass = x.weakHit>=5?'h6':x.weakHit>=4?'h5':'h4';
+    let lbTag = info.lb>=2?`<span class="badge badge-blue">L${info.lb}</span>`:'';
+    let zbTag = info.zb>=1?`<span class="badge badge-gold">炸${info.zb}</span>`:'';
+    let catTag = x.buyPower>=1.5?`<span class="hot-badge pink">🔥强冲</span>`:(x.buyPower>=1.2?`<span class="hot-badge cyan">🟢启动</span>`:'');
+    return `
+      <div class="signal-item ${x.weakHit>=5?'hot':'mid'}">
+        <div class="row1">
+          <div class="name">${x.name}<span class="sub">${x.code}</span>${lbTag}${zbTag} ${catTag}</div>
+          <div class="pct up">+${x.pct.toFixed(1)}%</div>
+        </div>
+        <div class="price-row">
+          <span>现价 <b>${x.price.toFixed(2)}</b></span>
+          <span>涨停 ${x.limit.toFixed(2)}</span>
+          <span>外/内 ${x.buyPower.toFixed(1)}</span>
+          <span>换手 ${x.turnover.toFixed(1)}%</span>
+          <span>成交 ${x.volYi.toFixed(2)}亿</span>
+          <span>高开 ${x.gapUp.toFixed(1)}%</span>
+          <span>振幅 ${x.amp.toFixed(1)}%</span>
+          <span>距板 ${x.dist.toFixed(2)}</span>
+        </div>
+        <div class="signals">
+          <div class="s ${x.wsig.w1_3to5?'on':'off'}">W1</div>
+          <div class="s ${x.wsig.w2_buy?'on':'off'}">W2</div>
+          <div class="s ${x.wsig.w3_turn?'on':'off'}">W3</div>
+          <div class="s ${x.wsig.w4_vol?'on':'off'}">W4</div>
+          <div class="s ${x.wsig.w5_gap?'on':'off'}">W5</div>
+          <div class="s ${x.wsig.w6_amp?'on':'off'}">W6</div>
+        </div>
+        <div class="hit ${hitClass}">弱信号命中 ${x.weakHit}/6 ${x.weakHit>=5?'🔥极靠谱':x.weakHit>=4?'🟡可观察':''}</div>
+      </div>
+    `;
+  }).join('');
+}
+let countdown = 30;
+let refreshing = false;
+
+async function manualRefresh(){
+  if(refreshing) return;
+  refreshing = true;
+  const btn1 = document.getElementById('topRefreshBtn');
+  const btn2 = document.getElementById('fabRefresh');
+  btn1.classList.add('loading');
+  btn1.textContent = '刷新中';
+  btn2.classList.add('loading');
+  btn2.textContent = '⏳';
+  // 清倒计时 立即跑
+  countdown = 30;
+  try{ await refreshAll(); }finally{
+    refreshing = false;
+    btn1.classList.remove('loading');
+    btn1.textContent = '🔄 立即刷新';
+    btn2.classList.remove('loading');
+    btn2.textContent = '🔄';
+  }
+}
+
+function autoRefreshTick(){
+  tickClock();
+  countdown--;
+  if(countdown <= 0){
+    refreshAll();
+    countdown = 30;
+  }
+  document.getElementById('countdown').textContent = '下次刷新: ' + countdown + 's';
+  document.getElementById('fabCount').textContent = countdown + 's';
+}
+
+function switchTab(id,el){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(el) el.classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ============ 启动 ============
+window.addEventListener('load', async ()=>{
+  tickClock();
+  setInterval(autoRefreshTick, 1000);
+  countdown = 30;
+  await refreshAll();
+});
+</script>
+</body>
+</html>

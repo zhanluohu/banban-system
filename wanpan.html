@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>尾盘买入策略 · 涨停基因</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; background: #0a0e1a; color: #fff; padding-bottom: 30px; }
+  .header { background: linear-gradient(135deg, #1a1f3a 0%, #0d1229 100%); padding: 20px 16px; text-align: center; border-bottom: 1px solid #2a3050; position: sticky; top: 0; z-index: 10; }
+  .header h1 { font-size: 20px; font-weight: 700; background: linear-gradient(90deg, #ffd700, #ff6b35); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header .subtitle { font-size: 12px; color: #888; margin-top: 4px; }
+  .tabs { display: flex; background: #0d1229; padding: 0 8px; border-bottom: 1px solid #1a2040; position: sticky; top: 58px; z-index: 10; }
+  .tab { flex: 1; padding: 12px 8px; font-size: 13px; text-align: center; color: #666; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab.active { color: #ffd700; border-bottom-color: #ffd700; font-weight: 600; }
+  .content { padding: 12px; }
+  .card { background: linear-gradient(145deg, #1a1f3a, #12172e); border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid #2a3050; }
+  .card.hot { border-color: #ff6b35; box-shadow: 0 0 20px rgba(255,107,53,0.2); }
+  .rank { display: inline-block; width: 24px; height: 24px; border-radius: 6px; text-align: center; line-height: 24px; font-size: 13px; font-weight: 700; margin-right: 8px; }
+  .rank.g1 { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #000; }
+  .rank.g2 { background: linear-gradient(135deg, #c0c0c0, #808080); color: #000; }
+  .rank.g3 { background: linear-gradient(135deg, #cd7f32, #8b4513); color: #fff; }
+  .rank.normal { background: #2a3050; color: #aaa; }
+  .stock-name { font-size: 16px; font-weight: 600; display: flex; align-items: center; }
+  .stock-code { font-size: 12px; color: #666; margin-left: 6px; }
+  .score-bar { background: #2a3050; height: 6px; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4ade80, #ffd700); }
+  .gene-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .gene-tag { font-size: 11px; padding: 3px 8px; border-radius: 10px; background: rgba(74,222,128,0.15); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+  .gene-tag.warn { background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.3); }
+  .detail-row { display: flex; justify-content: space-between; font-size: 13px; color: #aaa; margin-top: 8px; }
+  .detail-row .label { color: #666; }
+  .limit-price { font-size: 20px; font-weight: 700; color: #ff6b35; }
+  .rules { font-size: 12px; color: #888; line-height: 1.8; }
+  .rules h3 { color: #ffd700; font-size: 14px; margin-bottom: 8px; }
+  .rules .ok { color: #4ade80; }
+  .rules .bad { color: #ef4444; }
+  .action { background: linear-gradient(135deg, #ff6b35, #ff8c00); color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; width: 100%; margin-top: 10px; }
+  .section-title { font-size: 14px; color: #ffd700; font-weight: 600; margin: 16px 0 8px; padding-left: 8px; border-left: 3px solid #ffd700; }
+  .hidden { display: none; }
+  .timer { text-align: center; font-size: 12px; color: #666; margin-top: 6px; }
+  .chip { display: inline-block; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+  .chip.high { background: rgba(239,68,68,0.2); color: #ef4444; }
+  .chip.mid { background: rgba(250,204,21,0.2); color: #facc15; }
+  .chip.low { background: rgba(74,222,128,0.2); color: #4ade80; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>尾盘买入 · 涨停基因</h1>
+  <div class="subtitle">13:00~14:55封板 · 今日数据 更新于 12.10</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('top')">🏆 推荐TOP</div>
+  <div class="tab" onclick="switchTab('all')">📋 全部候选</div>
+  <div class="tab" onclick="switchTab('rules')">📖 策略规则</div>
+</div>
+
+<div class="content" id="content">
+
+<!-- TAB 1: 推荐TOP -->
+<div id="tab-top">
+  <div class="section-title">🥇 涨停基因强 · 明日竞价追</div>
+
+  <div class="card hot">
+    <div class="stock-name">
+      <span class="rank g1">1</span>
+      恒宝股份 <span class="stock-code">002104</span>
+      <span class="chip high">强101分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:84.16666666666667%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸0次独食</span><span class="gene-tag">✅市值68亿中盘</span><span class="gene-tag">✅成交14.0亿放量</span><span class="gene-tag">✅13:00午后封</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:20 | 1板 | 炸0次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>21.5% | 68.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">12.31</span> | 成交14.0亿</div>
+    <div class="detail-row"><span class="label">行业</span>通信设备</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card hot">
+    <div class="stock-name">
+      <span class="rank g2">2</span>
+      贝因美 <span class="stock-code">002570</span>
+      <span class="chip high">强89分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:74.16666666666667%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸1次换手充分</span><span class="gene-tag">✅市值52亿中盘</span><span class="gene-tag">✅13:00午后封</span><span class="gene-tag">✅首板突破</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:02 | 1板 | 炸1次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>8.8% | 52.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">5.31</span> | 成交4.4亿</div>
+    <div class="detail-row"><span class="label">行业</span>饮料乳品</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card ">
+    <div class="stock-name">
+      <span class="rank g3">3</span>
+      会稽山 <span class="stock-code">601579</span>
+      <span class="chip mid">中82分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:68.33333333333333%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸0次独食</span><span class="gene-tag">✅换手17.2%黄金</span><span class="gene-tag">✅成交23.0亿放量</span><span class="gene-tag">✅14:30后尾盘抢筹</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>14:47 | 4板 | 炸0次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>17.2% | 140.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">32.23</span> | 成交23.0亿</div>
+    <div class="detail-row"><span class="label">行业</span>非白酒</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card ">
+    <div class="stock-name">
+      <span class="rank normal">4</span>
+      千禾味业 <span class="stock-code">603027</span>
+      <span class="chip mid">中78分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:65.0%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸1次换手充分</span><span class="gene-tag">✅成交5.7亿放量</span><span class="gene-tag">✅13:00午后封</span><span class="gene-tag">✅首板突破</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:03 | 1板 | 炸1次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>5.7% | 102.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">8.43</span> | 成交5.7亿</div>
+    <div class="detail-row"><span class="label">行业</span>调味发酵</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card ">
+    <div class="stock-name">
+      <span class="rank normal">5</span>
+      朗姿股份 <span class="stock-code">002612</span>
+      <span class="chip mid">中76分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:63.333333333333336%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸1次换手充分</span><span class="gene-tag">✅市值46亿中盘</span><span class="gene-tag">✅13:00午后封</span><span class="gene-tag">✅首板突破</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:10 | 1板 | 炸1次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>6.0% | 46.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">19.35</span> | 成交2.7亿</div>
+    <div class="detail-row"><span class="label">行业</span>医疗美容</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card ">
+    <div class="stock-name">
+      <span class="rank normal">6</span>
+      惠而浦 <span class="stock-code">600983</span>
+      <span class="chip low">弱58分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:48.333333333333336%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸0次独食</span><span class="gene-tag">✅市值77亿中盘</span><span class="gene-tag">✅13:00午后封</span><span class="gene-tag">✅首板突破</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:05 | 1板 | 炸0次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>2.0% | 77.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">11.12</span> | 成交1.5亿</div>
+    <div class="detail-row"><span class="label">行业</span>白色家电</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card ">
+    <div class="stock-name">
+      <span class="rank normal">7</span>
+      电子城 <span class="stock-code">600658</span>
+      <span class="chip low">弱58分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:48.333333333333336%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸0次独食</span><span class="gene-tag">✅市值41亿中盘</span><span class="gene-tag">✅13:00午后封</span><span class="gene-tag">✅首板突破</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:26 | 1板 | 炸0次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>3.0% | 41.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">4.0</span> | 成交1.1亿</div>
+    <div class="detail-row"><span class="label">行业</span>房地产开</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+  <div class="card ">
+    <div class="stock-name">
+      <span class="rank normal">8</span>
+      珠免集团 <span class="stock-code">600185</span>
+      <span class="chip low">弱56分</span>
+    </div>
+    <div class="score-bar"><div class="score-fill" style="width:46.666666666666664%"></div></div>
+    <div class="gene-tags"><span class="gene-tag">✅炸1次换手充分</span><span class="gene-tag">✅市值93亿中盘</span><span class="gene-tag">✅13:00午后封</span><span class="gene-tag">✅首板突破</span></div>
+    <div class="detail-row"><span class="label">今日封板</span>13:15 | 1板 | 炸1次</div>
+    <div class="detail-row"><span class="label">换手/市值</span>4.2% | 93.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span><span class="limit-price">5.43</span> | 成交3.8亿</div>
+    <div class="detail-row"><span class="label">行业</span>旅游零售</div>
+    <button class="action" onclick="alert('明日操作:\n\n9:25竞价高开+2~5% → 挂涨停价\n高开>7%或低开 → 放弃\n炸板15分钟不封 → 清仓\n止损-7%\n仓位≤6%')">📋 明日操作</button>
+  </div>
+</div>
+
+<!-- TAB 2: 全部 -->
+<div id="tab-all" class="hidden">
+  <div class="section-title">📋 12.10 全部午后封板 9 只</div>
+
+  <div class="card">
+    <div class="stock-name">恒宝股份 <span class="stock-code">002104</span> <span class="chip high">101分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:84.16666666666667%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:20 | 1板 | 炸0次 | 🟢强</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>21.5% | 68.0亿 | 14.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>12.31 | 通信设备</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">贝因美 <span class="stock-code">002570</span> <span class="chip high">89分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:74.16666666666667%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:02 | 1板 | 炸1次 | 🟢强</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>8.8% | 52.0亿 | 4.4亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>5.31 | 饮料乳品</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">会稽山 <span class="stock-code">601579</span> <span class="chip high">82分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:68.33333333333333%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>14:47 | 4板 | 炸0次 | 🟢强</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>17.2% | 140.0亿 | 23.0亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>32.23 | 非白酒</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">千禾味业 <span class="stock-code">603027</span> <span class="chip high">78分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:65.0%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:03 | 1板 | 炸1次 | 🟢强</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>5.7% | 102.0亿 | 5.7亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>8.43 | 调味发酵</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">朗姿股份 <span class="stock-code">002612</span> <span class="chip high">76分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:63.333333333333336%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:10 | 1板 | 炸1次 | 🟢强</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>6.0% | 46.0亿 | 2.7亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>19.35 | 医疗美容</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">惠而浦 <span class="stock-code">600983</span> <span class="chip mid">58分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:48.333333333333336%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:05 | 1板 | 炸0次 | 🟡中</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>2.0% | 77.0亿 | 1.5亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>11.12 | 白色家电</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">电子城 <span class="stock-code">600658</span> <span class="chip mid">58分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:48.333333333333336%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:26 | 1板 | 炸0次 | 🟡中</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>3.0% | 41.0亿 | 1.1亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>4.0 | 房地产开</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">珠免集团 <span class="stock-code">600185</span> <span class="chip mid">56分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:46.666666666666664%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:15 | 1板 | 炸1次 | 🟡中</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>4.2% | 93.0亿 | 3.8亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>5.43 | 旅游零售</div>
+  </div>
+  <div class="card">
+    <div class="stock-name">富奥股份 <span class="stock-code">000030</span> <span class="chip low">48分</span></div>
+    <div class="score-bar"><div class="score-fill" style="width:40.0%"></div></div>
+    <div class="detail-row"><span class="label">封板</span>13:00 | 1板 | 炸0次 | 🔴弱</div>
+    <div class="detail-row"><span class="label">换手/市值/成交</span>1.2% | 62.0亿 | 0.7亿</div>
+    <div class="detail-row"><span class="label">涨停价</span>4.08 | 汽车零部</div>
+  </div>
+</div>
+
+<!-- TAB 3: 规则 -->
+<div id="tab-rules" class="hidden">
+  <div class="section-title">📖 尾盘买入策略 · 完整规则</div>
+  <div class="card rules">
+    <h3>🎯 策略核心</h3>
+    尾盘封板 = 全天走势明朗 + 快收盘不易炸 + 次日竞价承接看得见
+    胜率 ≈ 65~70%
+  </div>
+  <div class="card rules">
+    <h3>✅ 选股条件 (全部满足)</h3>
+    <div class="ok">· 封板时间: 13:00 ~ 14:55</div>
+    <div class="ok">· 炸板次数: ≤2次 (越少越好)</div>
+    <div class="ok">· 换手率: 8 ~ 22% (10~18%黄金)</div>
+    <div class="ok">· 市值: 20 ~ 150亿 (30~100亿最佳)</div>
+    <div class="ok">· 成交额: ≥1亿 (≥2亿最佳)</div>
+    <div class="ok">· 连板数: 1~2板 (接力位)</div>
+    <div class="ok">· 封单: ≥0.1亿</div>
+  </div>
+  <div class="card rules">
+    <h3>⚠️ 涨停基因加分项</h3>
+    <div class="ok">· 14:30后封板 (+15分)</div>
+    <div class="ok">· 炸0次独食 (+25分)</div>
+    <div class="ok">· 换手10~18% (+25分)</div>
+    <div class="ok">· 2板接力位 (+10分)</div>
+    <div class="ok">· 板块有热度 (旅游/算力/白酒)</div>
+  </div>
+  <div class="card rules">
+    <h3>🚫 绝对回避</h3>
+    <div class="bad">· 今日炸板的票 (明日大概率继续跌)</div>
+    <div class="bad">· 高板 (3板以上, 高位危险)</div>
+    <div class="bad">· 换手异常 (<5% 独食 / >30% 爆量)</div>
+    <div class="bad">· 封板时间 <13:00 (早盘板不算尾盘)</div>
+  </div>
+  <div class="card rules">
+    <h3>⏰ 明日9:25操作纪律</h3>
+    <div class="ok">✅ 高开 +2~5% → 挂涨停价排队买入</div>
+    <div class="ok">✅ 高开 0~2% → 等开盘看承接再决定</div>
+    <div class="bad">🚫 高开 >7% → 放弃! 太一致容易砸</div>
+    <div class="bad">🚫 低开 <0% → 放弃! 承接弱</div>
+    <div class="bad">🚫 三只都不符合 → 空仓不买!</div>
+  </div>
+  <div class="card rules">
+    <h3>🛑 盘中/卖出纪律</h3>
+    <div class="bad">· 10:00还没封板 → 撤单!</div>
+    <div class="bad">· 炸板15分钟不封 → 立即清!</div>
+    <div class="bad">· 当日亏损 -5% → 止损!</div>
+    <div class="bad">· 次日低开 -2% → 开盘清!</div>
+    <div class="ok">· 次日高开 >3% → 减半锁利</div>
+    <div class="ok">· 单票仓位 ≤ 总资金6%</div>
+    <div class="ok">· 总仓位 ≤ 30%</div>
+  </div>
+  <div class="card rules">
+    <h3>💡 一句话记忆</h3>
+    尾盘封板 → 炸少换手好 → 竞价+2~5% → 挂涨停排队 → 炸板清 → 低开清
+  </div>
+</div>
+
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('#tab-top, #tab-all, #tab-rules').forEach(t => t.classList.add('hidden'));
+  event.target.classList.add('active');
+  document.getElementById('tab-' + name).classList.remove('hidden');
+}
+</script>
+
+</body>
+</html>
