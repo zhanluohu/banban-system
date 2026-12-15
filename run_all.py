@@ -52,6 +52,7 @@ RULES = {
     ('⑦','s7_charge_alert','⚡ 冲板预警 (实时)','前端JSONP直连东财, 7~9.5% + 放量, 盘中60s刷新'),
     ('⑧','s8_prev_day_setup','💡 T-1埋伏 (收盘跑)','3形态: A龙回头深跌 / B堆量2连阳 / C炸板回封'),
     ('⑨','s_weak_turn','💪 弱转强精选 (收盘跑)','今日-5~+5% ∩ D-1强(涨停/涨≥3%), 振幅<8%+绿盘+板块共振加分'),
+    ('⑩','s10_dragon_tiger','🐉 龙虎榜异动 (Rumor Scanner)','东财龙虎榜上榜+机构/游资净买+北向净流入 → 次日竞价候选'),
   ],
 }
 
@@ -446,6 +447,114 @@ def fetch_realtime(codes):
         except Exception:
             continue
     return res
+
+
+# ============================================================
+# s10 龙虎榜异动 Rumor Scanner (lessons #52)
+# 东财龙虎榜 (datacenter-web.eastmoney.com) + QSPool/ZT池 交集
+# ============================================================
+def scan_dragon_tiger(date_str=None, top_n=5):
+    if date_str is None:
+        date_str = datetime.now().strftime('%Y%m%d')
+    results = []
+    # 东财龙虎榜: 今日数据收盘后 ~15:30 才出, 盘中回退 D-1
+    query_date = date_str
+    import datetime as _dt
+    now_hour = _dt.datetime.now().hour
+    if now_hour < 16:  # 盘中, 回退 D-1
+        query_date = (_dt.datetime.strptime(date_str, '%Y%m%d') - _dt.timedelta(days=1)).strftime('%Y%m%d')
+
+    url = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
+           '?sortColumns=TRADE_DATE&sortTypes=-1&pageSize=50&pageNumber=1'
+           '&reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL'
+           '&filter=(TRADE_DATE%3D%27{}%27)'.format(
+               query_date[:4]+'-'+query_date[4:6]+'-'+query_date[6:8]))
+    headers = {'Referer': 'https://data.eastmoney.com/'}
+    raw = http_get(url, headers=headers)
+    lhb_codes = set()
+    lhb_net_buy = {}
+    if raw:
+        try:
+            j = json.loads(raw) if isinstance(raw, str) else raw
+            items = (j.get('result') or {}).get('data') or []
+            for it in items:
+                code = it.get('SECURITY_CODE', '')
+                if not code: continue
+                secid = ('1.'+code) if code.startswith(('60','68')) else ('0.'+code)
+                lhb_codes.add(secid)
+                nb = float(it.get('BUY_AMT', 0) or 0) - float(it.get('SELL_AMT', 0) or 0)
+                lhb_net_buy[secid] = nb
+        except Exception as e:
+            print(f'  ⚠️ s10 龙虎榜解析失败: {e}')
+
+    zt = scan_today_limit_up(date_str) or []
+    qs_url = ('https://push2ex.eastmoney.com/getTopicQSPool'
+              '?cb=&date={}&ut=7eea3edcaed734bea9cbfc24409ed989'
+              '&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=pct%3Adesc').format(date_str)
+    qs_raw = http_get(qs_url)
+    qs = []
+    if qs_raw:
+        try:
+            m = re.match(r'^[^(]*\((.*)\)[^)]*$', qs_raw.strip())
+            qs = (json.loads(m.group(1)) if m else {}).get('data', {}).get('diff', []) or []
+        except: pass
+
+    zt_secids = {tc(x.get('c','')) for x in zt}
+    qs_secids = {tc(x.get('c','')) for x in qs}
+    all_secids = lhb_codes | zt_secids | qs_secids
+
+    rt_map = fetch_realtime(list(all_secids)[:120]) if all_secids else {}
+
+    for secid, rt in rt_map.items():
+        code = tc(secid)
+        if not is_mainboard(code): continue
+        mv = rt.get('total_mv', 0)
+        if mv > MAX_MV: continue
+
+        score = 0
+        reasons = []
+        in_lhb = secid in lhb_codes or code in {tc(s) for s in lhb_codes}
+        if in_lhb:
+            score += 50; reasons.append('龙虎榜上榜')
+            nb = lhb_net_buy.get(secid, lhb_net_buy.get('1.'+code, lhb_net_buy.get('0.'+code, 0)))
+            if nb > 0:
+                score += 20; reasons.append(f'净买+{nb/1e8:.1f}亿')
+        if secid in zt_secids or code in {tc(s) for s in zt_secids}:
+            score += 15; reasons.append('今日涨停')
+        if secid in qs_secids or code in {tc(s) for s in qs_secids}:
+            score += 10; reasons.append('强势股池')
+        if rt.get('touched_high') and rt.get('turnover_wan', 0) > 5000:
+            score += 15; reasons.append('触板放量')
+
+        if score >= 40:
+            results.append({
+                'code': code,
+                'name': rt.get('name',''),
+                'score': score,
+                'pct': rt.get('pct', 0),
+                'mv': mv,
+                'reasons': ', '.join(reasons),
+                'lhb': in_lhb,
+            })
+
+    results.sort(key=lambda x: -x['score'])
+    print(f'  🐉 s10 龙虎榜: 上榜 {len(lhb_codes)} 只 → 候选 {len(results)} 只')
+    return results[:top_n]
+
+
+# ============================================================
+# 三层记忆: 加载 strategy_weights.json (backtest --weight 输出)
+# ============================================================
+def load_strategy_weights():
+    # backtest.py --weight 输出到根目录, 统一位置
+    wp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                      'strategy_weights.json')
+    if not os.path.exists(wp): return {}
+    try:
+        with open(wp) as f:
+            return json.load(f)
+    except: return {}
+
 
 # ============================================================
 # 🧠 情绪分析 (炸板率 + 阶段判断)
@@ -1250,10 +1359,33 @@ def run():
     except Exception as e:
         s_weak = []
         print(f'  ⚠️ weak_turn 失败: {e}')
-    
+
+    # --- s10 龙虎榜异动 Rumor Scanner (lessons #52) ---
+    s10 = scan_dragon_tiger(date_str)
+
+    # --- 三层记忆加权: 读 history/strategy_weights.json ---
+    weights = load_strategy_weights()
+    if weights:
+        phase = sent.get('phase', '')
+        for short_name, strategy_list in [
+            ('s1', s1), ('s2', s2), ('s3', s3), ('s4', s4),
+            ('s5', s5), ('s6', s6), ('s7', s7), ('s8', s8),
+            ('s_weak', s_weak), ('s10', s10),
+        ]:
+            w = weights.get(short_name, {}).get(phase, {}).get('weight', 0.5)
+            # weight 0 → 该 phase 历史胜率为 0, 截断到 1 只
+            if w == 0 and strategy_list:
+                del strategy_list[1:]
+                for r in strategy_list:
+                    r['memory_weighted'] = True
+                print(f'  🧠 三层记忆: {short_name} 在 [{phase}] 历史胜率 0% → 截断 top1')
+            elif w < 0.3 and len(strategy_list) > 2:
+                del strategy_list[2:]
+                print(f'  🧠 三层记忆: {short_name} 在 [{phase}] 权重 {w} → 截断 top2')
+
     # Part B-1: 冰点期自动降级 — 截断每个策略到 top 2, 加 downgraded 标记
     if sent.get('strategies_on') is False:
-        for lst in (s1, s2, s3, s4, s5, s6, s7, s8, s_weak):
+        for lst in (s1, s2, s3, s4, s5, s6, s7, s8, s_weak, s10):
             if len(lst) > 2:
                 del lst[2:]
             for r in lst:
@@ -1313,7 +1445,8 @@ def run():
         's3_eod_buy': s3, 's4_eod_predict_next': s4,
         's5_two_board_relay': s5, 's6_dragon_pullback': s6,
         's7_charge_alert': s7, 's8_prev_day_setup': s8,
-        's_weak_turn': s_weak,
+        's_weak_turn': s_weak, 's10_dragon_tiger': s10,
+        'strategy_weights_used': weights if weights else None,
     }
     out_dir = os.path.dirname(os.path.abspath(__file__))
     out_file = os.path.join(out_dir, 'run_all_result.json')

@@ -1,0 +1,58 @@
+{
+  "s2": {
+    "冰点/退潮": {
+      "win_rate": 1.0,
+      "avg_gain": 3.925,
+      "samples": 2,
+      "weight": 0.5
+    }
+  },
+  "s3": {
+    "冰点/退潮": {
+      "win_rate": 1.0,
+      "avg_gain": 9.97,
+      "samples": 2,
+      "weight": 0.5
+    }
+  },
+  "s4": {
+    "冰点/退潮": {
+      "win_rate": 1.0,
+      "avg_gain": 3.07,
+      "samples": 2,
+      "weight": 0.5
+    }
+  },
+  "s5": {
+    "冰点/退潮": {
+      "win_rate": 1.0,
+      "avg_gain": 10.0,
+      "samples": 1,
+      "weight": 0.5
+    }
+  },
+  "s6": {
+    "冰点/退潮": {
+      "win_rate": 0.0,
+      "avg_gain": -9.98,
+      "samples": 2,
+      "weight": 0.5
+    }
+  },
+  "s7": {
+    "冰点/退潮": {
+      "win_rate": 1.0,
+      "avg_gain": 8.58,
+      "samples": 1,
+      "weight": 0.5
+    }
+  },
+  "s8": {
+    "冰点/退潮": {
+      "win_rate": 0.0,
+      "avg_gain": -9.98,
+      "samples": 2,
+      "weight": 0.5
+    }
+  }
+}

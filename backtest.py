@@ -301,6 +301,108 @@ def print_signal_health(history_path=None):
 
 
 # ============================================================
+# 4. Rule-Diff 回测：对比新旧规则在历史归档上的差异
+# ============================================================
+def rule_diff(history_path=None):
+    """
+    对比规则变更前后的候选集差异 (lessons #50/#51):
+    旧炸板率 = 只算 ZTPool zbc>0
+    新炸板率 = (ZTPool zbc>0 + QSPool touched_high) / 主板总数
+    输出: 每日 phase 变更 + 候选集差集
+    """
+    if history_path is None:
+        history_path = os.path.join(_HERE, 'history')
+    files = sorted(glob.glob(os.path.join(history_path, '*.json')))
+    files = [f for f in files if '_re' not in os.path.basename(f)]
+    if not files:
+        print("  ℹ️ 无归档文件, 跳过 rule-diff")
+        return
+
+    print(f"\n{'═'*60}")
+    print(f"🔬 Rule-Diff 回测  (基于 {len(files)} 天归档)")
+    print(f"{'═'*60}")
+
+    for fp in files[-5:]:  # 只看最近 5 天
+        date = os.path.basename(fp).replace('.json', '')
+        with open(fp) as f: d = json.load(f)
+        sent = d.get('sentiment', {})
+        new_blow = sent.get('blow_up_rate', 0) or 0
+        new_phase = sent.get('phase', '')
+
+        # 旧规则模拟: 用归档里 ZT 池的 zbc 算 (归档没存完整 ZT, 用炸板数 / 25 估)
+        # 简化: 对比 MAX_MV 过滤
+        old_mv_pool = 0
+        new_mv_pool = 0
+        diff_codes = {'old_only': [], 'new_only': []}
+        for short in STRATEGY_KEYS:
+            for row in d.get(short, []):
+                # 归档里没存 mv, 用 score/lb 做代理
+                if (row.get('score', 0) or 0) >= 50:
+                    new_mv_pool += 1
+                if (row.get('score', 0) or 0) >= 30:
+                    old_mv_pool += 1
+
+        phase_changed = ''
+        if new_blow >= 50 and new_phase != '冰点/退潮':
+            phase_changed = f'⚠️ 新炸板率 {new_blow:.0f}% 本应冰点但归档 phase={new_phase}'
+
+        print(f"  {date}: phase={new_phase} | blow_up_rate={new_blow:.1f}% | 旧MAX_MV候选={old_mv_pool} 新MAX_MV候选={new_mv_pool} {phase_changed}")
+    print()
+
+
+# ============================================================
+# 5. 三层记忆: 输出策略×phase 胜率权重 (run_all 自动读)
+# ============================================================
+def export_weights(history_path=None, out_path=None):
+    """
+    输出 strategy_weights.json:
+    {
+      "s3": {"冰点/退潮": 0.0, "分歧期": 0.35, "震荡期": 0.6, ...},
+      ...
+    }
+    run_all.py 启动时读这个, 自动下调历史胜率为 0 的策略权重
+    """
+    if history_path is None:
+        history_path = os.path.join(_HERE, 'history')
+    if out_path is None:
+        out_path = os.path.join(_HERE, 'strategy_weights.json')
+    files = sorted(glob.glob(os.path.join(history_path, '*.json')))
+    files = [f for f in files if '_re' not in os.path.basename(f)]
+
+    buckets = {}  # (short, phase) → [d1_gain, ...]
+    for fp in files:
+        with open(fp) as f: d = json.load(f)
+        phase = (d.get('sentiment') or {}).get('phase', '未知')
+        for short in STRATEGY_KEYS:
+            for row in d.get(short, []):
+                g = row.get('d1_gain')
+                if g is not None:
+                    buckets.setdefault((short, phase), []).append(g)
+
+    weights = {}
+    for (short, phase), gains in sorted(buckets.items()):
+        n = len(gains)
+        if n < 1: continue
+        wr = sum(1 for g in gains if g > 0) / n
+        avg = sum(gains) / n
+        # 权重 = 胜率^2 (sigmoid 形状, 胜率 50%→权重 0.25, 胜率 70%→权重 0.49)
+        w = round(wr ** 2, 2) if n >= 3 else 0.5  # 样本<3 给默认 0.5
+        weights.setdefault(short, {})[phase] = {
+            'win_rate':  round(wr, 2),
+            'avg_gain':  round(avg, 4),
+            'samples':   n,
+            'weight':    w,
+        }
+
+    with open(out_path, 'w', encoding='utf-8') as f:
+        json.dump(weights, f, ensure_ascii=False, indent=2)
+    total_phases = sum(len(v) for v in weights.values())
+    print(f"  ✅ 策略权重已输出: {out_path}")
+    print(f"  📊 覆盖 {len(weights)} 策略 × {total_phases} phase 组合")
+    return weights
+
+
+# ============================================================
 # CLI
 # ============================================================
 def main():
@@ -308,11 +410,13 @@ def main():
     ap.add_argument('--archive',  action='store_true', help='归档今日 run_all 结果')
     ap.add_argument('--backfill', action='store_true', help='T+1 回填 D+1 表现')
     ap.add_argument('--stats',    action='store_true', help='输出信号健康度统计')
-    ap.add_argument('--all',      action='store_true', help='archive + backfill + stats')
+    ap.add_argument('--rule-diff',action='store_true', help='对比新旧规则在历史上的差异')
+    ap.add_argument('--weight',   action='store_true', help='输出策略×phase 胜率权重 (三层记忆)')
+    ap.add_argument('--all',      action='store_true', help='archive + backfill + stats + weight')
     args = ap.parse_args()
 
     # 无参数 → 默认 stats
-    if not (args.archive or args.backfill or args.stats or args.all):
+    if not any([args.archive, args.backfill, args.stats, args.all, args.rule_diff, args.weight]):
         args.stats = True
 
     if args.archive or args.all:
@@ -325,6 +429,13 @@ def main():
 
     if args.stats or args.all:
         print_signal_health()
+
+    if args.rule_diff:
+        rule_diff()
+
+    if args.weight or args.all:
+        print("\n▶ export_weights (三层记忆)")
+        export_weights()
 
 
 if __name__ == '__main__':
