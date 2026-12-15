@@ -739,3 +739,27 @@ push2.eastmoney ─────→ scan_sector_board()           → 板块概�
 - weights 多持有期维度后，run_all 的 `weights.get(short, {}).get(phase, {}).get('weight')` 旧结构失效 → 改成 `weights[short][phase][hold]` 三层读取
 - **豆包给的建议要听**：3-5 天持有期回测比单纯 D+1 更能反映打板真实盈亏
 
+
+---
+
+## #53 s10 龙虎榜真实出票 + fetch_realtime 返回 key 是原始 code + 新浪 K 线缓存 (2026-12-16)
+
+**问题**: s10 龙虎榜 `上榜 73 只 → 主板≤100亿 0 只`（零候选），原因是 secid 格式传错 + BUY_AMT 字段 None。
+
+**落地 + 教训**:
+
+1. **s10 龙虎榜格式坑**: 东财 datacenter 返回的 `SECURITY_CODE='002197'` 是**纯 6 位代码**，不是 secid（`0.002197`）。之前把它拼成 secid 传给 `fetch_realtime()` → 腾讯接口查不到 → 73 只上榜全被过滤掉。
+   - **修**: `lhb_codes` 存纯 code，`fetch_realtime(['002197','600410',...])` 直接拉。
+   - **铁证**: `fetch_realtime(['002197','600410'])` 返回 dict keys `['002197', '600410']` → **key 就是原始传入 code**，不是 tc() 转换后的 `['sz002197', 'sh600410']`。
+
+2. **BUY_AMT/SELL_AMT 是 None（key 存在值是 None）**: 龙虎榜 datacenter 接口 `BUY_AMT=None`（今日数据未出或字段缺失）。`it.get('BUY_AMT', 0)` 返回 `None`（不是 0），因为 **dict.get() 的 default 只在 key 不存在时返回**，key 存在值是 None 时返回 None。
+   - **修**: `b = it.get('BUY_AMT') or 0`（`None or 0` → `0`）。lessons #47/#49 同类（东财字段不能想当然）。
+
+3. **R1 规则补 GitHub 历史查解决方案**: INDEX.md Step4 加 Step4b: `git -C banban-system log --oneline --grep="关键词" -20`。每一次 commit 修的 bug 都是"同类问题怎么解"的证据链，比去外部搜更可靠。lessons #30/#38 同类（历史归档是最好的回测样本）。
+
+4. **R3 s10 放宽条件**: 之前 `score≥40` 硬门槛 + 强制 ∩ ZT/QSPool 交集。改后：①龙虎榜上榜=强信号（基础 50 分）②不强制 ZT/QSPool 交集③pageSize 50→80 覆盖更多上榜股。**D-1 龙虎榜 73 只 → 5 只主板≤100亿**（真正的强信号，之前 19→0 是格式错）。
+
+5. **R4 Flask nohup 启动脚本**: `start_flask.sh` 做 `nohup python3 server.py > flask.log 2>&1 &` + 健康检查 `curl /api/dashboard` + PID 文件 `flask.pid`。lessons #51 同类（Flask 定时刷新引擎）。
+
+6. **R5 backtest 新浪 K 线缓存**: `_kline_{code}.json` 本地缓存 1 小时有效，避免重复拉。回填 ThreadPoolExecutor 并发 3 条（之前串行 0.15s 间隔）。lessons #52 同类（新浪是唯一可用历史源）。
+

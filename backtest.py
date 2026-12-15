@@ -49,8 +49,23 @@ def _to_sina_symbol(secid_or_code):
     return 'sz' + s
 
 
-def fetch_sina_kline(code, days=90):
-    """返回 [{day, open, high, low, close, volume}, ...] 按日期升序."""
+def _kline_cache_path(code):
+    return os.path.join(_HERE, 'history', f'_kline_{code}.json')
+
+def fetch_sina_kline(code, days=90, use_cache=True):
+    """新浪日K. 本地缓存 _kline_{code}.json 避免重复拉 (lessons #53)."""
+    cp = _kline_cache_path(code)
+    cache_hit = False
+    if use_cache and os.path.exists(cp):
+        try:
+            import datetime as _dt
+            with open(cp) as f: cached = json.load(f)
+            if (cached.get('ts', 0) + 3600) > _dt.datetime.now().timestamp():  # 1 小时有效
+                cache_hit = True
+        except: pass
+    if cache_hit:
+        return cached.get('data', [])
+    # --- 拉新浪 ---
     import urllib.request, urllib.error
     url = ('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
            'CN_MarketData.getKLineData?symbol={}&scale=240&ma=no&datalen={}').format(
@@ -66,9 +81,16 @@ def fetch_sina_kline(code, days=90):
         s = raw.strip()
         if s.startswith('var '):
             s = re.sub(r'^var \w+\s*=\s*', '', s)
-        return json.loads(s)
+        data = json.loads(s)
     except Exception:
         return []
+    # 写缓存
+    try:
+        import datetime as _dt
+        with open(cp, 'w') as f:
+            json.dump({'ts': int(_dt.datetime.now().timestamp()), 'data': data}, f)
+    except: pass
+    return data
 
 
 # 持有期常量 (豆包建议 3-5 天持有期, lessons #52)
@@ -218,11 +240,16 @@ def backfill_results(history_path=None):
         print(f"  ℹ️ 没有待回填的 code")
         return
 
-    print(f"  📡 拉 {len(all_codes)} 只票的新浪日K (每只 60 天)...")
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    print(f"  📡 拉 {len(all_codes)} 只票的新浪日K (并发 3 + 缓存)...")
     kc = {}
-    for code in all_codes:
-        kc[code] = fetch_sina_kline(code, days=90)
-        time.sleep(0.15)
+    codes_list = list(all_codes)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futs = {pool.submit(fetch_sina_kline, c, 90): c for c in codes_list}
+        for fut in as_completed(futs):
+            c = futs[fut]
+            try: kc[c] = fut.result()
+            except: kc[c] = []
 
     backfills = 0
     skipped = 0

@@ -10,7 +10,8 @@
 bash /workspace/banban-system/start.sh   # Step1 跑策略+归档+回填+部署（exit 0=四步全过）
 python3 /workspace/banban-system/server.py  # Step2 起 Flask 后端 (port 5055, 自动定时刷新)
 curl http://localhost:5055/api/dashboard   # Step3 验证全链路: result+实时+数据源+大盘
-grep -n "关键词" memory/lessons.md   # Step4 改代码前先查教训
+grep -n "关键词" memory/lessons.md   # Step4a 改代码前先查教训
+git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b GitHub 历史 commit 找同类修复
 ```
 
 **start.sh 四步闸门（任何一步失败即 exit 1）：**

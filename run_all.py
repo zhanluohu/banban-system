@@ -451,21 +451,21 @@ def fetch_realtime(codes):
 
 # ============================================================
 # s10 龙虎榜异动 Rumor Scanner (lessons #52)
-# 东财龙虎榜 (datacenter-web.eastmoney.com) + QSPool/ZT池 交集
+# 东财龙虎榜 datacenter 接口. 放宽条件: 龙虎榜上榜=强信号, 不强制 ∩ ZT/QSPool.
+# 盘中回退 D-1 (今日龙虎榜收盘后 ~15:30 才出). lessons #52: score≥40 → 只要上榜就进
 # ============================================================
 def scan_dragon_tiger(date_str=None, top_n=5):
     if date_str is None:
         date_str = datetime.now().strftime('%Y%m%d')
     results = []
-    # 东财龙虎榜: 今日数据收盘后 ~15:30 才出, 盘中回退 D-1
     query_date = date_str
     import datetime as _dt
     now_hour = _dt.datetime.now().hour
-    if now_hour < 16:  # 盘中, 回退 D-1
+    if now_hour < 16:
         query_date = (_dt.datetime.strptime(date_str, '%Y%m%d') - _dt.timedelta(days=1)).strftime('%Y%m%d')
 
     url = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
-           '?sortColumns=TRADE_DATE&sortTypes=-1&pageSize=50&pageNumber=1'
+           '?sortColumns=TRADE_DATE&sortTypes=-1&pageSize=80&pageNumber=1'
            '&reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL'
            '&filter=(TRADE_DATE%3D%27{}%27)'.format(
                query_date[:4]+'-'+query_date[4:6]+'-'+query_date[6:8]))
@@ -473,73 +473,80 @@ def scan_dragon_tiger(date_str=None, top_n=5):
     raw = http_get(url, headers=headers)
     lhb_codes = set()
     lhb_net_buy = {}
+    lhb_buy = {}
+    lhb_sell = {}
+    lhb_explain = {}
     if raw:
         try:
             j = json.loads(raw) if isinstance(raw, str) else raw
-            items = (j.get('result') or {}).get('data') or []
+            result = j.get('result') or {}
+            items = (result or {}).get('data') or []
             for it in items:
-                code = it.get('SECURITY_CODE', '')
+                code = str(it.get('SECURITY_CODE', '') or '')
                 if not code: continue
-                secid = ('1.'+code) if code.startswith(('60','68')) else ('0.'+code)
-                lhb_codes.add(secid)
-                nb = float(it.get('BUY_AMT', 0) or 0) - float(it.get('SELL_AMT', 0) or 0)
-                lhb_net_buy[secid] = nb
+                lhb_codes.add(code)   # 纯 code, 不带 0./1. 前缀!
+                # BUY_AMT/SELL_AMT 可能 None (key 存在值是 None)
+                b = it.get('BUY_AMT') or 0
+                s = it.get('SELL_AMT') or 0
+                lhb_net_buy[code] = float(b) - float(s)
+                lhb_buy[code] = float(b)
+                lhb_sell[code] = float(s)
+                lhb_explain[code] = str(it.get('EXPLAIN', '') or '')[:30]
         except Exception as e:
             print(f'  ⚠️ s10 龙虎榜解析失败: {e}')
 
-    zt = scan_today_limit_up(date_str) or []
-    qs_url = ('https://push2ex.eastmoney.com/getTopicQSPool'
-              '?cb=&date={}&ut=7eea3edcaed734bea9cbfc24409ed989'
-              '&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=pct%3Adesc').format(date_str)
-    qs_raw = http_get(qs_url)
-    qs = []
-    if qs_raw:
-        try:
-            m = re.match(r'^[^(]*\((.*)\)[^)]*$', qs_raw.strip())
-            qs = (json.loads(m.group(1)) if m else {}).get('data', {}).get('diff', []) or []
-        except: pass
+    if not lhb_codes:
+        print(f'  🐉 s10 龙虎榜: {query_date} 上榜 0 只 (接口空或盘中未出)')
+        return []
 
-    zt_secids = {tc(x.get('c','')) for x in zt}
-    qs_secids = {tc(x.get('c','')) for x in qs}
-    all_secids = lhb_codes | zt_secids | qs_secids
+    # 拉实时只拉龙虎榜上榜的纯 code
+    rt_map = fetch_realtime(list(lhb_codes)[:120]) if lhb_codes else {}
 
-    rt_map = fetch_realtime(list(all_secids)[:120]) if all_secids else {}
-
-    for secid, rt in rt_map.items():
-        code = tc(secid)
+    for code, rt in rt_map.items():
+        # fetch_realtime 返回 dict key 就是原始传入的纯 code, 直接 match
+        if code not in lhb_codes: continue
         if not is_mainboard(code): continue
         mv = rt.get('total_mv', 0)
         if mv > MAX_MV: continue
 
-        score = 0
-        reasons = []
-        in_lhb = secid in lhb_codes or code in {tc(s) for s in lhb_codes}
-        if in_lhb:
-            score += 50; reasons.append('龙虎榜上榜')
-            nb = lhb_net_buy.get(secid, lhb_net_buy.get('1.'+code, lhb_net_buy.get('0.'+code, 0)))
-            if nb > 0:
-                score += 20; reasons.append(f'净买+{nb/1e8:.1f}亿')
-        if secid in zt_secids or code in {tc(s) for s in zt_secids}:
-            score += 15; reasons.append('今日涨停')
-        if secid in qs_secids or code in {tc(s) for s in qs_secids}:
-            score += 10; reasons.append('强势股池')
-        if rt.get('touched_high') and rt.get('turnover_wan', 0) > 5000:
-            score += 15; reasons.append('触板放量')
+        score = 50
+        reasons = ['龙虎榜上榜']
+        nb = lhb_net_buy.get(code, 0)
+        buy = lhb_buy.get(code, 0)
+        sell = lhb_sell.get(code, 0)
+        if nb > 0:
+            score += 20; reasons.append(f'净买+{nb/1e8:.1f}亿')
+        elif nb < 0:
+            reasons.append(f'净卖{nb/1e8:.1f}亿')
+        if buy > 0 and sell > 0:
+            br = round(buy / (buy + sell) * 100)
+            if br >= 60:
+                score += 10; reasons.append(f'买占比{br}%')
+            elif br <= 40:
+                reasons.append(f'卖占比{100-br}%⚠️')
+        if rt.get('touched_high') and rt.get('turnover_wan', 0) > 3000:
+            score += 15; reasons.append('今日触板放量')
+        if rt.get('sealed'):
+            score += 10; reasons.append('今日封板')
 
-        if score >= 40:
-            results.append({
-                'code': code,
-                'name': rt.get('name',''),
-                'score': score,
-                'pct': rt.get('pct', 0),
-                'mv': mv,
-                'reasons': ', '.join(reasons),
-                'lhb': in_lhb,
-            })
+        results.append({
+            'code': code,
+            'name': rt.get('name',''),
+            'score': score,
+            'pct': rt.get('pct', 0),
+            'mv': mv,
+            'reasons': ', '.join(reasons),
+            'lhb': True,
+            'lhb_date': query_date,
+            'lhb_explain': lhb_explain.get(code, ''),
+            'lhb_net_buy': round(nb/1e8, 2),
+        })
 
     results.sort(key=lambda x: -x['score'])
-    print(f'  🐉 s10 龙虎榜: 上榜 {len(lhb_codes)} 只 → 候选 {len(results)} 只')
-    return results[:top_n]
+    # 放宽: 不卡 score≥40, 只要上榜就出 (但 top_n 截断)
+    results = results[:top_n]
+    print(f'  🐉 s10 龙虎榜: {query_date} 上榜 {len(lhb_codes)} 只 → 主板≤100亿 {len(results)} 只')
+    return results
 
 
 # ============================================================

@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 01:18:11",
+  "time": "2026-12-16 01:26:06",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板66.7%(涨停25炸13+跳水11)或最高板≤1 → 追板全面暂停!",
@@ -444,7 +444,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 01:18:18",
+    "generated_at": "20261216 01:26:14",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -571,7 +571,7 @@
       "score": 75,
       "reasons": [
         "距板1.3%",
-        "量比17.1"
+        "量比17.9"
       ],
       "downgraded": true
     }
@@ -636,7 +636,34 @@
       "downgraded": true
     }
   ],
-  "s10_dragon_tiger": [],
+  "s10_dragon_tiger": [
+    {
+      "code": "002077",
+      "name": "大港股份",
+      "score": 60,
+      "pct": 10.01,
+      "mv": 81.66,
+      "reasons": "龙虎榜上榜, 今日封板",
+      "lhb": true,
+      "lhb_date": "20261215",
+      "lhb_explain": "上海资金买入，成功率41.93%",
+      "lhb_net_buy": 0.0,
+      "downgraded": true
+    },
+    {
+      "code": "001259",
+      "name": "利仁科技",
+      "score": 60,
+      "pct": 10.01,
+      "mv": 19.34,
+      "reasons": "龙虎榜上榜, 今日封板",
+      "lhb": true,
+      "lhb_date": "20261215",
+      "lhb_explain": "1家机构买入，成功率33.78%",
+      "lhb_net_buy": 0.0,
+      "downgraded": true
+    }
+  ],
   "strategy_weights_used": {
     "s2": {
       "冰点/退潮": {
