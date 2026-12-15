@@ -763,3 +763,20 @@ push2.eastmoney ─────→ scan_sector_board()           → 板块概�
 
 6. **R5 backtest 新浪 K 线缓存**: `_kline_{code}.json` 本地缓存 1 小时有效，避免重复拉。回填 ThreadPoolExecutor 并发 3 条（之前串行 0.15s 间隔）。lessons #52 同类（新浪是唯一可用历史源）。
 
+
+## #54 s10 龙虎榜扫描逻辑正确但输出层全部遗漏 — 跑了等于没跑 (2026-12-16)
+
+**现象**: run() 函数 L1371 已经调用 `scan_dragon_tiger()`，s10_dragon_tiger JSON 输出也有 2 只票（电子城、德昌股份），但控制台 print_strategy 没打 s10、start.sh summary 没列 s10、INDEX.md 还是"9策略"、PROMPT.md 也是"9策略"。
+
+**根因**: s10 是后期加的，核心逻辑和 JSON 输出都对，但所有**面向用户的输出层**都没同步更新 — 典型的"跑了等于没跑"。
+
+**修**:
+1. run_all.py 加 s10 print_strategy 打印行 + 冰点期 s10 观察警告
+2. run_all.py counts 列表补 len(s10) → print_summary 统计包含 s10
+3. start.sh summary keys/labels 数组加 `s10_dragon_tiger` + `⑩龙虎榜`
+4. INDEX.md 9策略→10策略、策略表加 s10 行、文件说明更新
+5. PROMPT.md 策略速查表加 s10 行、标题改 10 策略
+
+**教训**:
+- **新策略上线 = 全链路 checklist**: 扫描逻辑 → JSON 输出 → print_strategy → counts → start.sh summary → INDEX.md → PROMPT.md → backtest STRATEGY_KEYS → weights.json — 每一环都要检查。缺一环就是"跑了等于没跑"。
+- **lessons #53 同类**: s10 刚修了核心逻辑（None 处理、纯 code、D-1 回退），但输出层同步这个最容易忘 — 改代码只改了一半。

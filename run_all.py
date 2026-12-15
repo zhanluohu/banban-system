@@ -1435,10 +1435,14 @@ def run():
         [('code','','8'),('name','','8'),('flag','形态','4'),('score','分','4'),('reasons','信号','20')])
     print_strategy(9,'💪','弱转强精选(D-1强∩今日-5~+5%)',s_weak,
         [('code','','8'),('name','','8'),('pct','涨%','5'),('d1_pct','D-1','5'),('score','分','4'),('reasons','信号','20')])
+    print_strategy(10,'🐉','龙虎榜异动(东财上榜+机构游资净买)',s10,
+        [('code','','8'),('name','','8'),('score','分','6'),('pct','涨%','5'),('mv','市值','6'),('reasons','信号','20')])
+    if s10 and not sent['strategies_on']:
+        print("  ⚠️ 冰点期 → ⑩龙虎榜只做观察, 等情绪回暖后跟进!")
     
     # 6. 仓位分配 (铁律3: 单票≤6%, 总仓随情绪闸门)
     pos_info = _calc_position(sent, s1, s3, s5)
-    counts = [len(s1),len(s2),len(s3),len(s4),len(s5),len(s6),len(s7),len(s8),len(s_weak)]
+    counts = [len(s1),len(s2),len(s3),len(s4),len(s5),len(s6),len(s7),len(s8),len(s_weak),len(s10)]
     print_summary(sent, counts, pos_info)
     
     # 7. 保存

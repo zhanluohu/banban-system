@@ -33,7 +33,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | **纪律** | 单票 ≤6%、总仓 ≤30%、炸板清、**-7% 止损** |
 | **冰点** | 炸板率 ≥ **50%** → 追板全停、0 仓 |
 | **分歧** | 炸板率 ≥ **35%** → 追板减半 |
-| **9策略** | ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 |
+| **10策略** | ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 ⑩龙虎榜 |
 | **后端** | Flask `server.py` port **5055**（启动完整刷新+盘中5min轻量+15:05收盘完整；内存态`_MEM`互斥锁） |
 | **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章+刷新时间 |
 | **线上** | https://37nnich32djjngil31j.traesite.cn/ |
@@ -44,7 +44,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 | 文件 | 大小 | 作用 | 改之前先读什么 |
 |------|------|------|---------------|
-| `run_all.py` | 63K / 1183 行 | 策略引擎（9策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness） | 先 grep `RULES` + lessons #51 (http_get retry) |
+| `run_all.py` | 63K / 1183 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 13K | 回测闭环（归档/回填/统计） | CLI: `python3 backtest.py --archive/--backfill/--stats/--all` |
 | `start.sh` | 4.4K / 83 行 | 一键启动（跑引擎→新鲜度闸门→自检闸门→部署） | 先看闸门条件 |
@@ -70,6 +70,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | ⑦ | `s7_charge_alert` | **冲板预警⚡** | 7~9.5%未封板、换手≥4%、成交≥1亿、打分≥55 | **前端 JSONP 60s 实时** | 冰点只观察 |
 | ⑧ | `s8_prev_day_setup` | **T-1埋伏💡** | 3形态：A龙回头深跌/B堆量2连阳/C炸板回封 | 收盘跑一次 | 冰点暂停 |
 | ⑨ | `s_weak_turn` | **弱转强精选💪** | 今日-5~+5% ∩ D-1强、主板、≤100亿、换手≥3%、今日未封板；真实量比+绿盘+板块共振打分，top5（`weak_turn.py`） | 收盘跑一次 | 冰点截断 top2 |
+| ⑩ | `s10_dragon_tiger` | **🐉 龙虎榜异动** | 东财龙虎榜上榜+机构/游资净买+买占比≥60%；不强制 ∩ ZT/QSPool；盘中自动回退 D-1（今日龙虎榜 ~15:30 才出）；主板+≤100亿 | 收盘跑一次 | 冰点只观察 |
 
 ---
 

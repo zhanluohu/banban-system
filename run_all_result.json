@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 01:26:06",
+  "time": "2026-12-16 01:34:18",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板66.7%(涨停25炸13+跳水11)或最高板≤1 → 追板全面暂停!",
@@ -444,7 +444,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 01:26:14",
+    "generated_at": "20261216 01:34:24",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -638,28 +638,28 @@
   ],
   "s10_dragon_tiger": [
     {
-      "code": "002077",
-      "name": "大港股份",
+      "code": "600658",
+      "name": "电子城",
       "score": 60,
-      "pct": 10.01,
-      "mv": 81.66,
+      "pct": 10.03,
+      "mv": 46.64,
       "reasons": "龙虎榜上榜, 今日封板",
       "lhb": true,
       "lhb_date": "20261215",
-      "lhb_explain": "上海资金买入，成功率41.93%",
+      "lhb_explain": "普通席位买入，成功率42.34%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     },
     {
-      "code": "001259",
-      "name": "利仁科技",
+      "code": "605555",
+      "name": "德昌股份",
       "score": 60,
-      "pct": 10.01,
-      "mv": 19.34,
+      "pct": 10.03,
+      "mv": 57.89,
       "reasons": "龙虎榜上榜, 今日封板",
       "lhb": true,
       "lhb_date": "20261215",
-      "lhb_explain": "1家机构买入，成功率33.78%",
+      "lhb_explain": "买一主买，成功率42.00%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     }

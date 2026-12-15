@@ -53,8 +53,8 @@ print(f'════════════════════════
 print(f' 📊 情绪: {s[\"phase\"]} | 炸板率: {s[\"blow_up_rate\"]}% | 最高板: {s[\"max_lianban\"]}')
 print(f' ⚙️ 追板: {\"✅启用\" if s[\"strategies_on\"] else \"❌暂停 → 空仓!\"}')
 print(f'════════════════════════════════════════════════════════════')
-keys = ['s1_chase_next_day','s3_eod_buy','s5_two_board_relay','s2_intraday_predict','s4_eod_predict_next','s6_dragon_pullback','s7_charge_alert','s8_prev_day_setup','s_weak_turn']
-labels = ['①竞价追板','③尾盘买入','⑤2板接力','②盘中预判','④尾盘预判','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强']
+keys = ['s1_chase_next_day','s3_eod_buy','s5_two_board_relay','s2_intraday_predict','s4_eod_predict_next','s6_dragon_pullback','s7_charge_alert','s8_prev_day_setup','s_weak_turn','s10_dragon_tiger']
+labels = ['①竞价追板','③尾盘买入','⑤2板接力','②盘中预判','④尾盘预判','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强','⑩龙虎榜']
 for k,l in zip(keys,labels):
     lst = d.get(k,[])
     if lst:
