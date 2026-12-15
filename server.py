@@ -3,7 +3,7 @@
 前端 → server.py → 东财 push2ex / 腾讯 qt / 新浪 hq / 通达信 / GitHub history
 端口: 5055  |  启动: python3 server.py
 """
-import os, sys, json, time, urllib.request, ssl, logging, re, traceback
+import os, sys, json, time, urllib.request, ssl, logging, re, traceback, threading, datetime
 from functools import wraps
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -219,7 +219,126 @@ def handle_err(f):
     return wrapper
 
 # ═══════════════════════════════════════════════
-# Flask 路由
+# 定时刷新模块（内存态 + 后台线程 + 互斥锁）
+# ═══════════════════════════════════════════════
+
+_MEM = {
+    'result': None, 'zt_pool': [], 'qs_pool': [],
+    'tencent_realtime': {}, 'sina_indexes': {}, 'datasources': {},
+    'light_refreshed_at': 0, 'full_refreshed_at': 0,
+    'phase': None, 'blow_up_rate': None, 'max_lb': None,
+    'light_errors': [], 'full_errors': [],
+}
+_LOCK = threading.Lock()
+_LIGHT_INTERVAL = 300   # 盘中轻量刷新间隔 5 分钟
+_FULL_TIME = (15, 5)     # 收盘完整刷新时间 15:05
+_LAST_FULL_DATE = None
+
+def _is_trading_now():
+    n = datetime.datetime.now()
+    if n.weekday() >= 5: return False  # 周末
+    t = n.time()
+    return ((t >= datetime.time(9, 15) and t <= datetime.time(11, 30)) or
+            (t >= datetime.time(13, 0) and t <= datetime.time(15, 0)))
+
+def _calc_phase(blow_up_rate, max_lb):
+    if blow_up_rate >= 50 or max_lb <= 1: return '冰点/退潮'
+    if blow_up_rate >= 35: return '分歧期'
+    if blow_up_rate >= 25: return '震荡期'
+    if blow_up_rate < 25 and max_lb >= 3: return '回暖期'
+    return '主升期' if blow_up_rate < 25 else '震荡期'
+
+def light_refresh():
+    """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康 → 更新情绪"""
+    global _MEM
+    try:
+        zt = fetch_eastmoney_pool('zt')
+        qs = fetch_eastmoney_pool('qs')
+        sina = fetch_sina(['sh000001', 'sz399001', 'sz399006'])
+        # 腾讯只拉今日涨停前 20 只（代表性行情）
+        tencent = fetch_tencent_realtime([str(p.get('c','')) for p in zt[:20] if p.get('c')])
+        ds = check_data_sources()
+
+        # 情绪闸门：真实炸板率
+        zt_mainboard = [p for p in zt if str(p.get('c','')).startswith(('6','0','3'))]
+        blow_up = sum(1 for p in zt_mainboard if p.get('zbc',0) and p['zbc'] > 0)
+        blow_up_rate = (blow_up / max(len(zt_mainboard), 1)) * 100 if zt_mainboard else 0
+        max_lb = max((p.get('lbc',1) for p in zt_mainboard), default=1)
+        phase = _calc_phase(blow_up_rate, max_lb)
+
+        with _LOCK:
+            _MEM['zt_pool'] = zt
+            _MEM['qs_pool'] = qs
+            _MEM['sina_indexes'] = sina
+            _MEM['tencent_realtime'] = tencent
+            _MEM['datasources'] = ds
+            _MEM['blow_up_rate'] = round(blow_up_rate, 1)
+            _MEM['max_lb'] = max_lb
+            _MEM['phase'] = phase
+            _MEM['light_refreshed_at'] = int(time.time())
+            _MEM['light_errors'] = []
+        log.info(f'🔄 轻量刷新 OK | 情绪:{phase} 炸板:{blow_up_rate:.0f}% 最高板:{max_lb} ZT:{len(zt)} QS:{len(qs)}')
+    except Exception as e:
+        log.error(f'🔄 轻量刷新失败: {e}')
+        _MEM['light_errors'] = _MEM.get('light_errors', [])[-4:] + [str(e)]
+
+def full_refresh():
+    """完整刷新: 调 run_all.run() 生成新 JSON → 读入内存"""
+    global _MEM, _LAST_FULL_DATE
+    try:
+        import subprocess
+        log.info('🧠 完整刷新 run_all.py 开始...')
+        result = subprocess.run(
+            ['python3', os.path.join(ROOT, 'run_all.py')],
+            capture_output=True, text=True, timeout=180, cwd=ROOT
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f'run_all.py exit {result.returncode}: {result.stderr[-500:]}')
+        fp = os.path.join(ROOT, 'run_all_result.json')
+        if not os.path.exists(fp):
+            raise RuntimeError('run_all_result.json 不存在')
+        with open(fp) as f:
+            d = json.load(f)
+        with _LOCK:
+            _MEM['result'] = d
+            _MEM['full_refreshed_at'] = int(time.time())
+            _MEM['full_errors'] = []
+        _LAST_FULL_DATE = datetime.date.today()
+        log.info(f'🧠 完整刷新 OK | 日期:{d.get("date")} 情绪:{d.get("sentiment",{}).get("phase")}')
+    except Exception as e:
+        log.error(f'🧠 完整刷新失败: {e}')
+        _MEM['full_errors'] = _MEM.get('full_errors', [])[-4:] + [str(e)]
+
+def refresh_loop():
+    """后台线程: 启动时完整刷新一次 + 盘中轻量刷新 + 15:05 收盘完整刷新"""
+    log.info('🚦 定时刷新线程启动')
+    # 1. 启动立即完整刷新（同步等一次）
+    full_refresh()
+    # 2. 立即轻量刷新一次
+    light_refresh()
+
+    last_light = _MEM['light_refreshed_at']
+    while True:
+        time.sleep(30)  # 每 30 秒检查一次
+        now = int(time.time())
+
+        # 轻量刷新（交易时段每 5 分钟）
+        if _is_trading_now() and (now - last_light >= _LIGHT_INTERVAL):
+            with _LOCK:
+                if now - _MEM['light_refreshed_at'] >= _LIGHT_INTERVAL:
+                    light_refresh()
+                    last_light = now
+
+        # 收盘完整刷新（每天 15:05）
+        if datetime.date.today() != _LAST_FULL_DATE:
+            now_min = datetime.datetime.now()
+            if (now_min.hour, now_min.minute) >= _FULL_TIME:
+                with _LOCK:
+                    full_refresh()
+                    last_light = int(time.time())
+
+# ═══════════════════════════════════════════════
+# Flask 路由（全部读内存态 _MEM，数据准 + 实时）
 # ═══════════════════════════════════════════════
 
 @app.route('/')
@@ -233,33 +352,31 @@ def static_files(path):
 @app.get('/api/result')
 @handle_err
 def api_result():
-    """返回最新 run_all_result.json（本地文件）"""
-    fp = os.path.join(ROOT, 'run_all_result.json')
-    if not os.path.exists(fp):
-        return jsonify({'error': 'run_all_result.json 不存在，请先跑 python3 run_all.py'}), 404
-    with open(fp) as f:
-        d = json.load(f)
-    # 附加数据源健康度
-    d['_datasources'] = check_data_sources()
-    d['_served_at'] = time.strftime('%Y-%m-%d %H:%M:%S')
+    """最新 result（内存态 + 数据源健康 + 时间戳）"""
+    with _LOCK:
+        d = dict(_MEM['result']) if _MEM['result'] else {}
+        d['_light_refreshed_at'] = _MEM['light_refreshed_at']
+        d['_full_refreshed_at'] = _MEM['full_refreshed_at']
+        d['_datasources'] = _MEM['datasources']
+        d['_served_at'] = time.strftime('%Y-%m-%d %H:%M:%S')
     return jsonify(d)
 
 @app.post('/api/run')
 @handle_err
 def api_run():
-    """手动触发跑 run_all.py（同步跑，返回 JSON）"""
-    import subprocess
-    log.info('收到 /api/run，同步执行 run_all.py')
-    result = subprocess.run(['python3', os.path.join(ROOT, 'run_all.py')],
-                           capture_output=True, text=True, timeout=180, cwd=ROOT)
-    fp = os.path.join(ROOT, 'run_all_result.json')
-    if result.returncode != 0 or not os.path.exists(fp):
-        return jsonify({'error': 'run_all.py 执行失败',
-                        'returncode': result.returncode,
-                        'stderr': result.stderr[-2000:]}), 500
-    with open(fp) as f: d = json.load(f)
-    d['_stdout'] = result.stdout[-2000:]
-    return jsonify(d)
+    """手动触发完整刷新"""
+    with _LOCK:
+        full_refresh()
+    return jsonify({'ok': True, 'result': _MEM.get('result'),
+                    'full_refreshed_at': _MEM['full_refreshed_at']})
+
+@app.post('/api/refresh-light')
+@handle_err
+def api_refresh_light():
+    """手动触发轻量刷新（盘中）"""
+    with _LOCK:
+        light_refresh()
+    return jsonify({'ok': True, 'light_refreshed_at': _MEM['light_refreshed_at']})
 
 @app.get('/api/realtime')
 @handle_err
@@ -316,20 +433,32 @@ def api_datasources():
 @handle_err
 def api_dashboard():
     """聚合接口：一次返回 result + 实时 + 数据源健康
-    前端初次加载 / 定时刷新 一次搞定"""
-    out = {'result': None, 'realtime': {'tencent': {}, 'sina': {}}, 'datasources': {}}
-    # 1. 本地 run_all_result
-    fp = os.path.join(ROOT, 'run_all_result.json')
-    if os.path.exists(fp):
-        with open(fp) as f: out['result'] = json.load(f)
-    # 2. 今日涨停池/强势股池（轻量）
-    out['ztpool_count'] = len(fetch_eastmoney_pool('zt'))
-    out['qspool_count'] = len(fetch_eastmoney_pool('qs'))
-    # 3. 大盘指数（新浪，关键）
-    out['realtime']['sina'] = fetch_sina(['sh000001','sz399001','sz399006'])
-    # 4. 数据源健康
-    out['datasources'] = check_data_sources()
-    out['served_at'] = time.strftime('%Y-%m-%d %H:%M:%S')
+    前端初次加载 / 定时刷新 一次搞定。
+    内存态自动刷新，确保数据准 + 实时。"""
+    now = int(time.time())
+    with _LOCK:
+        stale = (now - _MEM['light_refreshed_at'] > 60)  # 超过 60 秒自动触发轻量刷新
+    if stale and not _is_trading_now():
+        # 非交易时段超过 10 分钟也刷一次（盘前盘后准备）
+        if now - _MEM['light_refreshed_at'] > 600:
+            threading.Thread(target=light_refresh, daemon=True).start()
+    elif stale and _is_trading_now():
+        threading.Thread(target=light_refresh, daemon=True).start()
+
+    with _LOCK:
+        out = {
+            'result': _MEM['result'],
+            'realtime': {'tencent': _MEM['tencent_realtime'], 'sina': _MEM['sina_indexes']},
+            'datasources': _MEM['datasources'],
+            'ztpool_count': len(_MEM['zt_pool']),
+            'qspool_count': len(_MEM['qs_pool']),
+            'phase': _MEM['phase'],
+            'blow_up_rate': _MEM['blow_up_rate'],
+            'max_lb': _MEM['max_lb'],
+            'light_refreshed_at': _MEM['light_refreshed_at'],
+            'full_refreshed_at': _MEM['full_refreshed_at'],
+            'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
+        }
     return jsonify(out)
 
 # ───────────────────────────────────────────────
@@ -338,11 +467,15 @@ def api_dashboard():
 if __name__ == '__main__':
     port = int(os.environ.get('BANBAN_PORT', 5055))
     log.info(f'🎯 banban-system Flask 后端启动 → http://0.0.0.0:{port}')
-    log.info(f'   /api/result     ← 本地最新 JSON')
-    log.info(f'   /api/run        ← 手动触发跑策略')
+    log.info(f'   /api/dashboard  ← 一次聚合全量（内存态，实时自动刷新）')
+    log.info(f'   /api/result     ← result + 时间戳 + 数据源')
+    log.info(f'   /api/run        ← 手动触发完整刷新 run_all.py')
+    log.info(f'   /api/refresh-light ← 手动触发轻量刷新')
     log.info(f'   /api/realtime   ← ?codes=600519,002594&indexes=sh000001')
     log.info(f'   /api/ztpool     ← 涨停池/强势股池')
     log.info(f'   /api/history    ← ?date=2026-12-15')
     log.info(f'   /api/datasources← 数据源健康度')
-    log.info(f'   /api/dashboard  ← 一次聚合全量')
+    log.info(f'   定时刷新: 启动完整刷新 + 盘中每5min轻量 + 15:05收盘完整')
+    # 启动刷新线程（daemon=True 随 Flask 退出）
+    threading.Thread(target=refresh_loop, daemon=True).start()
     app.run(host='0.0.0.0', port=port, debug=False, threaded=True)

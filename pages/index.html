@@ -368,6 +368,17 @@ async function loadStatic(){
       `<span style="color:#3ddc84">📡 ${ok}/${tot} 数据源在线</span>` +
       `<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`;
   }
+
+  // 5. 数据新鲜度（后端定时刷新状态）
+  const now = Math.floor(Date.now()/1000);
+  const fresh = [];
+  if(d.light_refreshed_at) fresh.push(`轻量刷新 ${now-d.light_refreshed_at}秒前`);
+  if(d.full_refreshed_at) fresh.push(`完整刷新 ${now-d.full_refreshed_at}秒前`);
+  if(fresh.length){
+    const old = document.getElementById('ds_status').innerHTML;
+    document.getElementById('ds_status').innerHTML +=
+      ` <span style="color:#f0a500;font-size:10px">· ${fresh.join(' · ')}</span>`;
+  }
 }
 
 // === 启动 ===
