@@ -1,94 +1,27 @@
 # 🗺️ banban-system 索引地图
 
-> **版本** v3.2  **最后更新** 2026-12-16  **入口** `bash start.sh` → 9策略 + 情绪闸门 + 板块热榜 + data_freshness + 部署
+> **v3.2** | 入口: `bash start.sh` | lessons #51
 
----
-
-## 🚀 快速上手（新会话必看，30 秒读完）
-
-### 三条一键命令
+## ⚡ 极简规则（新会话直接读这几行）
 
 ```bash
-# 跑策略引擎（10-20秒）
-cd /workspace/banban-system && python3 run_all.py
-
-# 完整流程：跑+归档+回测回填+部署线上（1-2分钟）
-bash /workspace/banban-system/start.sh
-
-# 看今日 JSON
-cat /workspace/banban-system/run_all_result.json | python3 -m json.tool | head -80
+bash /workspace/banban-system/start.sh   # 跑策略+归档+回填+部署
+cat run_all_result.json | python3 -m json.tool | head -80   # 看结果
+grep -n "关键词" memory/lessons.md   # 改代码前先查教训
 ```
 
-### 核心规则（铁律 10 条 + 参数）
+| 规则 | 值 |
+|------|-----|
+| **只做** | 主板 600/601/603/605/000/001/002/003 |
+| **过滤** | 创业板 300/301、科创板 688、北交所 8xx/4xx |
+| **市值** | ≤ **100 亿** |
+| **纪律** | 单票 ≤6%、总仓 ≤30%、炸板清、**-7% 止损** |
+| **冰点** | 炸板率 ≥ **50%** → 追板全停、0 仓 |
+| **分歧** | 炸板率 ≥ **35%** → 追板减半 |
+| **9策略** | ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 |
+| **线上** | https://37nnich32djjngil31j.traesite.cn/ |
 
-| 项 | 值 |
-|----|-----|
-| 只做 | **主板**（600/601/603/605/000/001/002/003） |
-| 过滤 | 创业板 300/301、科创板 688、北交所 8xx/4xx |
-| MAX_MV | **市值 ≤ 100 亿** |
-| 炸板暂停 | 炸板率 ≥ **50%** → 冰点，追板全停 |
-| 炸板减半 | 炸板率 ≥ **35%** → 分歧期，追板减半 |
-| 纪律 | 单票 ≤ 6%、总仓 ≤ 30%、炸板立即清、**-7% 止损** |
-| 情绪闸门 | **5 级**：冰点 → 分歧 → 震荡 → 回暖 → 主升 |
-| 策略数 | **9 个**（见 §🎯 策略速查表） |
-| 教训库 | **#51 条**（改逻辑前 `grep -n "关键词" memory/lessons.md`） |
-
-### 数据源地图（字段覆盖率 100% 标注）
-
-```
-┌─ 东财 push2ex.eastmoney.com ──────────────────────────┐
-│ ZTPool  → ltsz/amount/hs/zbc/lbc/fbt/hybk/zdp (全100%)│
-│ QSPool  → 同 ZTPool + lb(量比) (全100%, 除zbc/lbc)     │
-└──────────────────────────────────────────────────────┘
-┌─ 腾讯 qt.gtimg.cn/q= (GBK, retry 3次, lessons #40) ───┐
-│ fetch_realtime() → gap_up/amp/buy_power/sealed/touched_high │
-│ ❌ 不提供换手率/量比 (lessons #49)                     │
-└──────────────────────────────────────────────────────┘
-┌─ push2.eastmoney.com/api/qt/clist ─────────────────────┐
-│ 板块概念/行业涨幅榜 (⚠️沙箱可能 RemoteDisconnected)     │
-│ 失败降级 hybk_stats 涨停板归因 (lessons #50)           │
-└──────────────────────────────────────────────────────┘
-```
-
-### run() DAG 依赖图（数据源层→策略层→收敛层）
-
-```
-数据源层（顺序，依赖关系）:
-  D1: scan_today_limit_up(today)         → zt
-  D2: scan_today_limit_up(d1)            → d1_zt  [独立]
-  D3: fetch_realtime(zt+d1)              → rt, rt_d1  [depends: D1,D2]
-  D4: fetch_realtime(QSPool 全量)          → zbd_count  [depends: D1]
-  D5: scan_sector_board(zt)               → sector  [depends: D1]
-  D6: scan_prev_day_setup()               → s8  [独立]
-  D7: weak_turn.scan_weak_turn()          → s9  [独立]
-
-策略层（D1-D7 全部完成后可并行）:
-  S1: strategy1 + 竞价纪律二次过滤  [depends: D1, D3]
-  S2: strategy2                      [depends: D2, D3]
-  S3: strategy3                      [depends: D1]
-  S4: strategy4                      [depends: D2, D3]
-  S5: strategy5                      [depends: D1]
-  S6: strategy6                      [depends: D2, D3]
-  S7: scan_charge_watch             [独立]
-
-收敛层:
-  E1: analyze_sentiment(zt, zbd_count) → sent  [depends: D1, D4]
-  E2: 冰点降级所有策略  [depends: S1-S9, E1]
-  E3: _calc_position   [depends_on: E1]
-  E4: data_freshness + save  [depends_on: 全部]
-  E5: push_notify  [depends_on: E4]
-```
-
-### 已知限制（不能解决的）
-
-| 限制 | 原因 | 当前处理 |
-|------|------|----------|
-| 大盘指数实时 | push2 在沙箱 RemoteDisconnected | 情绪闸门靠炸板率/最高板已够准 |
-| 腾讯无换手/量比 | lessons #49 已证 | 已全部改用东财 hs/amount |
-| push2 WAF 偶发 | RemoteDisconnected | scan_sector_board 降级 hybk_stats |
-| 收盘跑快照 | start.sh 只收盘跑 | 盘中跑需单独触发 |
-
----
+--- 下面是详细参考（需要深挖时再看） ---
 
 ## 📁 文件清单（8 个 + skills/OpenClaw 资产 + history/归档）
 
