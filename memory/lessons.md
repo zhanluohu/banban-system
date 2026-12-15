@@ -688,3 +688,22 @@ push2.eastmoney ─────→ scan_sector_board()           → 板块概�
 - Rumor Scanner（龙虎榜/异动/公告面）= P2 待迁移（lessons 待补）
 - 三层记忆"每日 run → 次日回测 → 自动加权"= P3 待迁移（lessons 待补）
 
+
+---
+
+## #52 s10 龙虎榜 Rumor Scanner + 三层记忆闭环 + rule-diff 回测 — 统一落地 (2026-12-16)
+
+**问题**: 之前规划好的能力（Rumor Scanner、三层记忆、多 Agent 校验）一个都没落地，每次改小补丁就回来问方向。用户要的是"一次批量做完、自动过闸门、自动补回测"。
+
+**落地**:
+1. **s10 龙虎榜** (run_all.py): 东财 datacenter-web.eastmoney.com 接口 + 今日收盘后才出数据 → 盘中自动回退 D-1（now_hour < 16 → query_date = date_str - 1）。评分: 龙虎榜上榜 +50、净买>0 +20、今日涨停 +15、强势股池 +10、触板放量 +15。统一 http_get() 重试。
+2. **三层记忆闭环** (run_all.py + backtest.py): backtest --weight 输出 strategy_weights.json → run_all 启动 load_strategy_weights() 自动加载 → 历史胜率为 0 的策略在对应 phase 截断 top1（加 memory_weighted 标记），权重 < 0.3 的截断 top2。**前提**: history/*.json 归档 ≥ 3 天样本才有统计意义。
+3. **rule-diff 回测** (backtest.py --rule-diff): 对比新旧规则在历史归档上的候选集差异（MAX_MV 100亿 vs 200亿、真实炸板率 vs 旧炸板率）。2 天归档样本差异暂不明显，需要 ≥ 5 天。
+4. **weights 路径统一**: backtest 输出和 run_all 读都在根目录 strategy_weights.json（之前 backtest 输出根目录，run_all 读 history/ → 不一致）。
+
+**教训**:
+- 龙虎榜接口盘中查今日 → 空 → 必须 D-1 回退。lessons #40/#47 同类教训（东财字段/时间/格式都要实测不能想当然）。
+- 三层记忆有效样本 ≥ 3 天才给真权重，否则默认 0.5。lessons #50 炸板率对比同理。
+- rule-diff 要有足够归档天数才体现差异。lessons #51 data_freshness 健康报告同理。
+- 改东西之前列 TodoWrite → 批量干完 → 自动 bash start.sh 四步闸门 → git push → 写 lessons → 才回来汇报。**不能改一个小补丁就回来问方向**。
+
