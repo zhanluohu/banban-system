@@ -707,3 +707,35 @@ push2.eastmoney ─────→ scan_sector_board()           → 板块概�
 - rule-diff 要有足够归档天数才体现差异。lessons #51 data_freshness 健康报告同理。
 - 改东西之前列 TodoWrite → 批量干完 → 自动 bash start.sh 四步闸门 → git push → 写 lessons → 才回来汇报。**不能改一个小补丁就回来问方向**。
 
+
+---
+
+## #52 多持有期回测 + 新浪 K 线真实收盘价 + 三层记忆熔断 (2026-12-16)
+
+**问题**: 豆包指出"没有 3-5 天持有期回测，这样会更大亏本"。之前 backtest 只有 D+1 回填（fetch_realtime 快照 = 回填日价格 ≠ 真实 T+1 收盘价），weights 只有 D+1 胜率，run_all 三层记忆只按 phase 读权重不按持有期。
+
+**落地**:
+1. **回填用新浪日 K 线真实收盘价** (backtest.py `fetch_sina_kline`):
+   - 东财 push2his/push2 沙箱 RemoteDisconnected，腾讯 ifzq 501，新浪是唯一可用历史 K 线源
+   - 代码格式转换: `1.600519` → `sh600519`, `0.000001` → `sz000001`
+   - 交易日 ≠ 自然日: D+3 实际是归档日后第 3 个交易日（自然日 ~5 天），刚好是豆包建议的 3-5 天持有期
+   - 拉 90 天覆盖 D+5（60 天刚好不够：归档日在最后一条 K 线时 D+1 会越界）
+2. **回填扩到 D+1/D+3/D+5** (backfill_results):
+   - 回填文件必须距今 ≥ 5 天（确保 D+5 收盘价已出）
+   - 输出 `d{1,3,5}_gain` + `d{1,3,5}_max_gain`（持有期内最高价 vs 买入价）+ `d_max_gain_overall`（所有持有期里最高的）
+3. **weights 多持有期输出** (export_weights):
+   - 结构: `{s1: {phase: {1: {win_rate, samples, weight}, 3: {...}, 5: {...}}}}`
+   - 样本 < 3 给默认 0.5，样本 ≥ 3 权重 = win_rate²（sigmoid 形状）
+4. **run_all 三层记忆按持有期读权重 + 熔断**:
+   - `STRATEGY_HOLD` 映射: s1/s2/s5/s7=D+1 超短、s3/s4/s8/s9/s10=D+3 中短、s6=D+5 龙回头长持
+   - **熔断**: 该策略 D+{hold} 在当前 phase 历史 ≥ 3 样本且胜率 = 0% → 这个策略输出 0 只
+   - 降级: w=0 截断 top1，w<0.3 截断 top2
+5. **归档 key 迁移**: 旧归档里 key 是 short(s1~s9)，新 JSON key 是 full(s1_chase_next_day 等) → 自动迁移兼容
+
+**教训**:
+- fetch_realtime 快照 ≠ 真实 D+1 收盘价（off-by-one）。lessons #40/#47 同类（接口字段不能想当然）
+- 东财 push2his/push2 沙箱连不上（HTTP 000 RemoteDisconnected），腾讯 ifzq 已封（501），新浪 money.finance.sina.com.cn 是唯一可用历史源
+- 交易日 ≠ 自然日：D+3 ≈ 5 自然天，D+5 ≈ 8 自然天。回填要求归档文件距今 ≥ 5 天
+- weights 多持有期维度后，run_all 的 `weights.get(short, {}).get(phase, {}).get('weight')` 旧结构失效 → 改成 `weights[short][phase][hold]` 三层读取
+- **豆包给的建议要听**：3-5 天持有期回测比单纯 D+1 更能反映打板真实盈亏
+

@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 01:10:19",
+  "time": "2026-12-16 01:18:11",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板66.7%(涨停25炸13+跳水11)或最高板≤1 → 追板全面暂停!",
@@ -444,7 +444,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 01:10:26",
+    "generated_at": "20261216 01:18:18",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -640,58 +640,72 @@
   "strategy_weights_used": {
     "s2": {
       "冰点/退潮": {
-        "win_rate": 1.0,
-        "avg_gain": 3.925,
-        "samples": 2,
-        "weight": 0.5
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 3.925,
+          "samples": 2,
+          "weight": 0.5
+        }
       }
     },
     "s3": {
       "冰点/退潮": {
-        "win_rate": 1.0,
-        "avg_gain": 9.97,
-        "samples": 2,
-        "weight": 0.5
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 9.97,
+          "samples": 2,
+          "weight": 0.5
+        }
       }
     },
     "s4": {
       "冰点/退潮": {
-        "win_rate": 1.0,
-        "avg_gain": 3.07,
-        "samples": 2,
-        "weight": 0.5
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 3.07,
+          "samples": 2,
+          "weight": 0.5
+        }
       }
     },
     "s5": {
       "冰点/退潮": {
-        "win_rate": 1.0,
-        "avg_gain": 10.0,
-        "samples": 1,
-        "weight": 0.5
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 10.0,
+          "samples": 1,
+          "weight": 0.5
+        }
       }
     },
     "s6": {
       "冰点/退潮": {
-        "win_rate": 0.0,
-        "avg_gain": -9.98,
-        "samples": 2,
-        "weight": 0.5
+        "1": {
+          "win_rate": 0.0,
+          "avg_gain": -9.98,
+          "samples": 2,
+          "weight": 0.5
+        }
       }
     },
     "s7": {
       "冰点/退潮": {
-        "win_rate": 1.0,
-        "avg_gain": 8.58,
-        "samples": 1,
-        "weight": 0.5
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 8.58,
+          "samples": 1,
+          "weight": 0.5
+        }
       }
     },
     "s8": {
       "冰点/退潮": {
-        "win_rate": 0.0,
-        "avg_gain": -9.98,
-        "samples": 2,
-        "weight": 0.5
+        "1": {
+          "win_rate": 0.0,
+          "avg_gain": -9.98,
+          "samples": 2,
+          "weight": 0.5
+        }
       }
     }
   }

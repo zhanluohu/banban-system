@@ -1363,25 +1363,40 @@ def run():
     # --- s10 龙虎榜异动 Rumor Scanner (lessons #52) ---
     s10 = scan_dragon_tiger(date_str)
 
-    # --- 三层记忆加权: 读 history/strategy_weights.json ---
+    # --- 三层记忆加权: 按策略推荐持有期读 weights (lessons #52) ---
+    # weights.json 结构: {s1: {phase: {1: {win_rate,weight,...}, 3: {...}, 5: {...}}}, ...}
+    # STRATEGY_HOLD: 每个策略的推荐持有期 (豆包建议 + 打板实战)
+    STRATEGY_HOLD = {
+        's1': 1, 's2': 1, 's5': 1, 's7': 1,   # 超短: 竞价/盘中/接力/冲板 → T+1 走
+        's3': 3, 's4': 3, 's8': 3, 's9': 3, 's10': 3,  # 中短: 尾盘/T-1/弱转强/龙虎榜 → 3天发酵
+        's6': 5,                                # 长持: 龙回头回调 → 等5天反弹
+    }
     weights = load_strategy_weights()
     if weights:
         phase = sent.get('phase', '')
-        for short_name, strategy_list in [
+        mapping = [
             ('s1', s1), ('s2', s2), ('s3', s3), ('s4', s4),
             ('s5', s5), ('s6', s6), ('s7', s7), ('s8', s8),
-            ('s_weak', s_weak), ('s10', s10),
-        ]:
-            w = weights.get(short_name, {}).get(phase, {}).get('weight', 0.5)
-            # weight 0 → 该 phase 历史胜率为 0, 截断到 1 只
-            if w == 0 and strategy_list:
-                del strategy_list[1:]
-                for r in strategy_list:
-                    r['memory_weighted'] = True
-                print(f'  🧠 三层记忆: {short_name} 在 [{phase}] 历史胜率 0% → 截断 top1')
-            elif w < 0.3 and len(strategy_list) > 2:
-                del strategy_list[2:]
-                print(f'  🧠 三层记忆: {short_name} 在 [{phase}] 权重 {w} → 截断 top2')
+            ('s9', s_weak), ('s10', s10),
+        ]
+        for short, lst in mapping:
+            hold = STRATEGY_HOLD.get(short, 1)
+            phase_data = weights.get(short, {}).get(phase, {})
+            hold_data = phase_data.get(hold, phase_data.get(1, {}))  # 没有推荐持有期则读 D+1
+            w = hold_data.get('weight', 0.5)
+            samples = hold_data.get('samples', 0)
+            wr = hold_data.get('win_rate')
+            # 熔断: 该持有期 ≥ 3 样本且胜率 0% → 这个策略在当前 phase 输出 0 只
+            if samples >= 3 and wr is not None and wr == 0 and lst:
+                print(f'  🧠🧠 三层记忆熔断: {short} D+{hold} [{phase}] 胜率 0% (n={samples}) → 清零')
+                lst.clear()
+            # 权重截断: w=0 → top1, w<0.3 → top2
+            elif w == 0 and lst:
+                del lst[1:]
+                print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w=0 → 截断 top1')
+            elif w < 0.3 and len(lst) > 2:
+                del lst[2:]
+                print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
     # Part B-1: 冰点期自动降级 — 截断每个策略到 top 2, 加 downgraded 标记
     if sent.get('strategies_on') is False:

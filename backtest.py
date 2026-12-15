@@ -3,14 +3,16 @@
 📊 打板系统 — P0 回测闭环
 
 三个功能:
-  archive_daily       把 run_all 结果归档到 history/YYYY-MM-DD.json
-  backfill_results     T+1 回填 D+1 实际表现 (d1_gain / d1_max_gain / d1_limit_up)
-  print_signal_health  按 策略×score区间×phase 统计胜率/盈亏/样本
+  archive_daily       归档 (--archive / --all)
+  backfill_results     新浪日K回填 D+1/D+3/D+5 (--backfill / --all)
+  print_signal_health  按 策略×score×phase×持有期 统计 (--stats / --all)
 
 用法:
   python3 backtest.py --archive
   python3 backtest.py --backfill
   python3 backtest.py --stats
+  python3 backtest.py --rule-diff
+  python3 backtest.py --weight
   python3 backtest.py --all
 """
 import sys, os, json, time, argparse, glob
@@ -23,14 +25,54 @@ if _HERE not in sys.path:
 
 from run_all import fetch_realtime, scan_today_limit_up, is_mainboard  # noqa: E402
 
-STRATEGY_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']
+STRATEGY_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10']
 STRATEGY_FULL = {
     's1': 's1_chase_next_day', 's2': 's2_intraday_predict',
     's3': 's3_eod_buy',       's4': 's4_eod_predict_next',
     's5': 's5_two_board_relay', 's6': 's6_dragon_pullback',
     's7': 's7_charge_alert',   's8': 's8_prev_day_setup',
-    's9': 's_weak_turn',
+    's9': 's_weak_turn',       's10': 's10_dragon_tiger',
 }
+
+# ============================================================
+# 0. 新浪日 K 线 (东财 push2his/push2 沙箱 RemoteDisconnected, 腾讯 ifzq 501)
+# 新浪是唯一可用历史 K 线源. lessons #52
+# ============================================================
+def _to_sina_symbol(secid_or_code):
+    """run_all 用 secid '1.600519' / '0.000001' → 新浪 'sh600519' / 'sz000001'.
+    也接受纯 code 如 '600519' → 'sh600519', '000001' → 'sz000001'."""
+    s = str(secid_or_code)
+    if '.' in s:
+        prefix, code = s.split('.', 1)
+        return ('sh' if prefix == '1' else 'sz') + code
+    if s.startswith(('60','68')): return 'sh' + s
+    return 'sz' + s
+
+
+def fetch_sina_kline(code, days=90):
+    """返回 [{day, open, high, low, close, volume}, ...] 按日期升序."""
+    import urllib.request, urllib.error
+    url = ('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
+           'CN_MarketData.getKLineData?symbol={}&scale=240&ma=no&datalen={}').format(
+               _to_sina_symbol(code), days)
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = resp.read().decode('utf-8', errors='ignore')
+    except Exception:
+        return []
+    try:
+        import re
+        s = raw.strip()
+        if s.startswith('var '):
+            s = re.sub(r'^var \w+\s*=\s*', '', s)
+        return json.loads(s)
+    except Exception:
+        return []
+
+
+# 持有期常量 (豆包建议 3-5 天持有期, lessons #52)
+HOLDS = [1, 3, 5]
 
 
 # ============================================================
@@ -118,108 +160,119 @@ def archive_daily(sent=None, strategies=None, output_path=None):
 
 
 # ============================================================
-# 2. T+1 回填 D+1 实际表现
+# 2. 回填 D+1 / D+3 / D+5 多持有期真实表现
+#    用新浪日 K 线 (交易日) 计算真实收盘价收益
+#    lessons #52: 回填不能只用 fetch_realtime 快照
 # ============================================================
 def backfill_results(history_path=None):
-    """
-    扫描 history/ 里需要回填的文件 (必须是 > 1 天前的).
-    对每只票 fetch_realtime 拉当前快照, 填入 d1_gain / d1_max_gain / d1_limit_up.
-    注意: 沙箱里没有历史行情, 所以 "D+1结果" = 回填运行日的实时快照.
-          正确用法是次日收盘后跑: 今天回填昨天的 = 真实 D+1 表现.
-    """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
     if not os.path.isdir(history_path):
         print(f"  ℹ️ history/ 目录不存在, 跳过回填")
         return
 
+    max_hold = max(HOLDS)  # 5
     today = datetime.now().strftime('%Y-%m-%d')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
+    files = [f for f in files if '_re' not in os.path.basename(f)]
     if not files:
         print(f"  ℹ️ history/ 里还没有归档文件, 跳过回填")
         return
 
-    candidates = []   # (file_path, date_str)
+    candidates = []
     for fp in files:
-        name = os.path.basename(fp)
-        # 识别 YYYY-MM-DD 或 YYYY-MM-DD_reN
-        base = name.split('_')[0] if '_re' in name else name.replace('.json', '')
+        name = os.path.basename(fp).replace('.json', '')
         try:
-            d = datetime.strptime(base, '%Y-%m-%d')
+            d = datetime.strptime(name, '%Y-%m-%d')
         except ValueError:
             continue
-        file_date = d.strftime('%Y-%m-%d')
-        # 必须是昨天或更早 (T+1)
-        if file_date >= today:
-            print(f"  ⏩ 跳过今日文件 {name} (T+1 才能回填)")
+        min_age = (datetime.now() - d).days
+        if min_age < max_hold:
+            print(f"  ⏩ 跳过 {name} (距今 {min_age} 天 < {max_hold} 天)")
             continue
-        candidates.append((fp, file_date))
+        candidates.append((fp, name))
 
     if not candidates:
-        print(f"  ℹ️ 所有文件都是今日的, 无需回填")
+        print(f"  ℹ️ 无文件满足 ≥ {max_hold} 天持有期回填条件")
         return
 
     print(f"  🔍 需要回填的归档文件: {len(candidates)} 个")
 
-    # 收集所有待回填的 code
     all_codes = set()
-    file_structure = []   # (fp, [ (short, idx, code) ... ])
+    file_structure = []
     for fp, fdate in candidates:
         with open(fp, 'r', encoding='utf-8') as f:
             data = json.load(f)
         refs = []
         for short in STRATEGY_KEYS:
-            for i, row in enumerate(data.get(short, [])):
+            full_key = STRATEGY_FULL.get(short, short)
+            rows = data.get(full_key, data.get(short, []))
+            for i, row in enumerate(rows):
                 c = str(row.get('code', ''))
                 if c:
                     all_codes.add(c)
-                    refs.append((short, i, c))
+                    refs.append((short, i, c, full_key))
         file_structure.append((fp, refs, data, fdate))
 
     if not all_codes:
         print(f"  ℹ️ 没有待回填的 code")
         return
 
-    print(f"  📡 拉 {len(all_codes)} 只票的实时行情...")
-    codes_list = list(all_codes)
-    # 分批拉 (腾讯接口一次 ~40 个 ok)
-    rt = {}
-    batch = 40
-    for i in range(0, len(codes_list), batch):
-        chunk = codes_list[i:i+batch]
-        got = fetch_realtime(chunk)
-        rt.update(got)
-        time.sleep(0.3)
+    print(f"  📡 拉 {len(all_codes)} 只票的新浪日K (每只 60 天)...")
+    kc = {}
+    for code in all_codes:
+        kc[code] = fetch_sina_kline(code, days=90)
+        time.sleep(0.15)
 
     backfills = 0
+    skipped = 0
     for fp, refs, data, fdate in file_structure:
         changed = False
-        for short, idx, code in refs:
-            row = data[short][idx]
-            # 已经回填过的字段不动
-            if 'd1_gain' in row:
+        for short, idx, code, full_key in refs:
+            rows = data[full_key] if full_key in data else data[short]
+            row = rows[idx]
+            if all(f'd{h}_gain' in row for h in HOLDS):
                 continue
-            q = rt.get(code, {})
-            if not q:
-                row['d1_gain'] = None
-                row['d1_max_gain'] = None
-                row['d1_limit_up'] = False
+            klines = kc.get(code, [])
+            if not klines:
+                skipped += 1
+                for h in HOLDS:
+                    row[f'd{h}_gain'] = None
                 continue
-            prev_p = q.get('prev', 0)
-            price  = q.get('price', 0)
-            high   = q.get('high', 0)
-            gain = round((price/prev_p - 1)*100, 2) if prev_p > 0 else None
-            max_gain = round((high/prev_p - 1)*100, 2) if prev_p > 0 else None
-            row['d1_gain']     = gain
-            row['d1_max_gain'] = max_gain
-            row['d1_limit_up'] = bool(q.get('sealed')) or (max_gain is not None and max_gain >= 9.5)
+            # 找买入日索引 (归档日或之后最近交易日)
+            buy_idx = None
+            for i, k in enumerate(klines):
+                if k['day'] >= fdate:
+                    buy_idx = i
+                    break
+            if buy_idx is None:
+                skipped += 1; continue
+            buy_close = float(klines[buy_idx]['close'])
+            max_gain_overall = -999
+            for hold in HOLDS:
+                sell_idx = buy_idx + hold
+                if sell_idx >= len(klines):
+                    row[f'd{hold}_gain'] = None
+                    row[f'd{hold}_max_gain'] = None
+                    continue
+                sc = float(klines[sell_idx]['close'])
+                gain = round((sc/buy_close - 1)*100, 2)
+                ph = max(float(klines[j]['high']) for j in range(buy_idx+1, sell_idx+1))
+                mg = round((ph/buy_close - 1)*100, 2)
+                row[f'd{hold}_gain'] = gain
+                row[f'd{hold}_max_gain'] = mg
+                row[f'd{hold}_day'] = klines[sell_idx]['day']
+                if mg > max_gain_overall:
+                    max_gain_overall = mg
+                backfills += 1
+            if max_gain_overall > -999:
+                row['d_max_gain_overall'] = round(max_gain_overall, 2)
             changed = True
-            backfills += 1
         if changed:
             with open(fp, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+                json.dump(data, f, ensure_ascii=False, indent=2, default=str)
 
-    print(f"  ✅ 回填完成: {backfills} 条 D+1 表现  (回填日={today})")
+    print(f"  ✅ 回填完成: {backfills} 条回填 | {skipped} 条跳过  (回填日={today})")
 
 
 # ============================================================
@@ -351,54 +404,54 @@ def rule_diff(history_path=None):
 
 
 # ============================================================
-# 5. 三层记忆: 输出策略×phase 胜率权重 (run_all 自动读)
+# 5. 三层记忆: 输出策略×phase×持有期 胜率权重 (run_all 自动读)
+#    lessons #52: 按持有期分别输出权重 (s3 尾盘买入适合 D+3, s1 竞价追板适合 D+1)
 # ============================================================
 def export_weights(history_path=None, out_path=None):
-    """
-    输出 strategy_weights.json:
-    {
-      "s3": {"冰点/退潮": 0.0, "分歧期": 0.35, "震荡期": 0.6, ...},
-      ...
-    }
-    run_all.py 启动时读这个, 自动下调历史胜率为 0 的策略权重
-    """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
     if out_path is None:
         out_path = os.path.join(_HERE, 'strategy_weights.json')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
     files = [f for f in files if '_re' not in os.path.basename(f)]
+    if not files:
+        print("  ℹ️ 无归档文件, 跳过 weights")
+        return {}
 
-    buckets = {}  # (short, phase) → [d1_gain, ...]
+    # (short, phase, hold) → [gain, ...]
+    buckets = {}
     for fp in files:
         with open(fp) as f: d = json.load(f)
         phase = (d.get('sentiment') or {}).get('phase', '未知')
         for short in STRATEGY_KEYS:
-            for row in d.get(short, []):
-                g = row.get('d1_gain')
-                if g is not None:
-                    buckets.setdefault((short, phase), []).append(g)
+            full_key = STRATEGY_FULL.get(short, short)
+            rows = d.get(full_key, d.get(short, []))
+            for row in rows:
+                for hold in HOLDS:
+                    g = row.get(f'd{hold}_gain')
+                    if g is not None:
+                        buckets.setdefault((short, phase, hold), []).append(g)
 
     weights = {}
-    for (short, phase), gains in sorted(buckets.items()):
+    for (short, phase, hold), gains in sorted(buckets.items()):
         n = len(gains)
         if n < 1: continue
         wr = sum(1 for g in gains if g > 0) / n
         avg = sum(gains) / n
-        # 权重 = 胜率^2 (sigmoid 形状, 胜率 50%→权重 0.25, 胜率 70%→权重 0.49)
-        w = round(wr ** 2, 2) if n >= 3 else 0.5  # 样本<3 给默认 0.5
-        weights.setdefault(short, {})[phase] = {
-            'win_rate':  round(wr, 2),
-            'avg_gain':  round(avg, 4),
-            'samples':   n,
-            'weight':    w,
+        # 样本 < 3 给默认 0.5, 样本 ≥ 3 权重 = 胜率^2
+        w = round(wr ** 2, 2) if n >= 3 else 0.5
+        weights.setdefault(short, {}).setdefault(phase, {})[hold] = {
+            'win_rate': round(wr, 2),
+            'avg_gain': round(avg, 4),
+            'samples': n,
+            'weight': w,
         }
 
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(weights, f, ensure_ascii=False, indent=2)
-    total_phases = sum(len(v) for v in weights.values())
+    total = sum(1 for s in weights.values() for p in s.values() for h in p.values())
     print(f"  ✅ 策略权重已输出: {out_path}")
-    print(f"  📊 覆盖 {len(weights)} 策略 × {total_phases} phase 组合")
+    print(f"  📊 覆盖 {len(weights)} 策略 × {len(set((s,p) for s,v in weights.items() for p in v))} phase × {len(HOLDS)}持有期 = {total} 组合")
     return weights
 
 
