@@ -313,24 +313,29 @@ function fetchLive7(){
 }
 
 async function loadStatic(){
-  // 优先后端 /api/dashboard（实时 + 数据源健康 + 大盘指数），失败回退静态 JSON
-  const apiBase = location.port === '5055' || location.hostname === 'localhost'
-    ? '' : 'http://localhost:5055';
+  // 后端 Flask 只在本地 localhost:5055 可用。
+  // traesite 静态站点上浏览器无法访问 localhost，直接读静态 JSON。
+  const IS_LOCAL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
   let d = null;
   let datasources = null, sinaIdx = null;
 
-  // 1. 试后端 dashboard
-  try{
-    const r = await fetch(apiBase + '/api/dashboard?t='+Date.now(), {cache:'no-store'});
-    if(r.ok){
-      const j = await r.json();
-      d = j.result || null;
-      datasources = j.datasources || null;
-      sinaIdx = j.realtime?.sina || null;
-    }
-  }catch(e){ log('后端不可达，回退静态 JSON: '+e.message); }
+  // 1. 只在本地才试后端 dashboard（带 3 秒超时快速回退）
+  if(IS_LOCAL){
+    try{
+      const ctrl = new AbortController();
+      const timer = setTimeout(()=>ctrl.abort(), 3000);
+      const r = await fetch('/api/dashboard?t='+Date.now(), {cache:'no-store', signal:ctrl.signal});
+      clearTimeout(timer);
+      if(r.ok){
+        const j = await r.json();
+        d = j.result || null;
+        datasources = j.datasources || null;
+        sinaIdx = j.realtime?.sina || null;
+      }
+    }catch(e){ log('后端不可达，回退静态 JSON: '+e.message); }
+  }
 
-  // 2. 回退本地静态
+  // 2. 回退本地静态（traesite 上走这条路）
   if(!d){
     try{
       const r = await fetch('./run_all_result.json?t='+Date.now(), {cache:'no-store'});
