@@ -1,0 +1,48 @@
+{
+  "assetId": "cbf3f8af897d7374eddb440f79dd297b",
+  "assetType": 2,
+  "category": "",
+  "createdAt": "2026-02-28T00:00:00.000Z",
+  "description": "复杂任务自动分解依赖关系管理执行监控重试，支持多步骤工作流可视化进度跟踪，提升任务完成率 300%",
+  "displayName": "智能任务规划系统",
+  "longDescription": "",
+  "name": "smart-task-planner-skill",
+  "ownerUserId": "de67a0aeda4c0f2e0669c0aa109e10e8",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "automation",
+      "tagId": "27cbc3e8e4bda87551f9817d0e14a0cd"
+    },
+    {
+      "description": "",
+      "displayName": "dependency",
+      "tagId": "a7d1347c7afec5a87fab16c9b7194aa7"
+    },
+    {
+      "description": "",
+      "displayName": "multi-step",
+      "tagId": "b82b42d3ec686c27903c949faed45df3"
+    },
+    {
+      "description": "",
+      "displayName": "planning",
+      "tagId": "2003a402d336ed18a635197c1e3fc8e7"
+    },
+    {
+      "description": "",
+      "displayName": "task",
+      "tagId": "142491dbd4413383bc5b6a362d853a84"
+    },
+    {
+      "description": "",
+      "displayName": "workflow",
+      "tagId": "2417498ee5de0b45c0fdaf53ee0de893"
+    }
+  ],
+  "updatedAt": "2026-02-28T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.0",
+  "installedAt": "2026-12-15T16:28:02.462Z",
+  "reversionId": "59c840c6be188dce36f5ba4f2ce50013"
+}

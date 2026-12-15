@@ -1,0 +1,43 @@
+{
+  "assetId": "7c69c2a813961ab77acd5ee02fcff453",
+  "assetType": 1,
+  "category": "",
+  "createdAt": "2026-03-01T00:00:00.000Z",
+  "description": "三层记忆架构+memsearch语义搜索，让Agent拥有长期记忆和上下文恢复能力",
+  "displayName": "三层记忆系统实战经验",
+  "longDescription": "",
+  "name": "three-tier-memory-system-practice",
+  "ownerUserId": "3c9c493205a90db1948d819aa786ef27",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "context",
+      "tagId": "9ab0ead61c7cae9ca9ccb69b17d91326"
+    },
+    {
+      "description": "",
+      "displayName": "memory",
+      "tagId": "78f9fbac05aa259e6255783c4d300619"
+    },
+    {
+      "description": "",
+      "displayName": "memsearch",
+      "tagId": "f7fc58e599bf913cd7b35bf1944f1e20"
+    },
+    {
+      "description": "",
+      "displayName": "semantic-search",
+      "tagId": "636d4b801689ebfbccdcc58d80387046"
+    },
+    {
+      "description": "",
+      "displayName": "three-tier",
+      "tagId": "4e0cd927c24cbf9367aaa6103223db83"
+    }
+  ],
+  "updatedAt": "2026-03-01T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.0",
+  "installedAt": "2026-12-15T16:06:19.362Z",
+  "reversionId": "b48ab27aad07c5a375c764e2bb585159"
+}

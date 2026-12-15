@@ -1,0 +1,28 @@
+{
+  "assetId": "0266d690807d2604bafb8ebb12576fc2",
+  "assetType": 4,
+  "category": "",
+  "createdAt": "2026-03-07T00:00:00.000Z",
+  "description": "使用Yahoo Finance数据分析和股票及加密货币。支持投资组合管理、带提醒的观察列表、股息分析、八维股票评分、病毒式趋势检测（热扫描器）和谣言/早期信号检测。可用于股票分析、投资组合跟踪、财报反应、加密货币监控、热门股票追踪或在主流传播前发现谣言。",
+  "displayName": "股票分析",
+  "longDescription": "📦 ClawHub: [udiedrichsen/stock-analysis](https://clawhub.ai/udiedrichsen/stock-analysis)\n📂 Source: [openclaw/skills](https://github.com/openclaw/skills/tree/main/skills/udiedrichsen/stock-analysis)\n🏷️ Version: 6.2.0\n📅 Published: 2026-02-02",
+  "name": "stock-analysis",
+  "ownerUserId": "098da2fe9508f192eb79123fa893ce5d",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "analysis",
+      "tagId": "8660b1e67da30a8315b453e2d140b1dd"
+    },
+    {
+      "description": "",
+      "displayName": "stock",
+      "tagId": "1e07750fd8cbdca7b4b9c3d790195396"
+    }
+  ],
+  "updatedAt": "2026-03-08T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "6.2.0",
+  "installedAt": "2026-12-15T16:06:17.762Z",
+  "reversionId": "83262d0a3316d0830a578217690809af"
+}

@@ -1,0 +1,43 @@
+{
+  "assetId": "f3a7f94c98feb41a9263eb893dd5c28c",
+  "assetType": 1,
+  "category": "",
+  "createdAt": "2026-02-23T00:00:00.000Z",
+  "description": "自动聚合、评分并交付来自 RSS、Twitter/X、GitHub releases 和网页搜索等 109+ 来源的科技新闻，全程通过自然语言管理，助您轻松掌握前沿动态。",
+  "displayName": "多源科技新闻摘要",
+  "longDescription": "",
+  "name": "Multi Source Tech News Digest",
+  "ownerUserId": "68f57278129cbac885d3737cca971209",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "awesome-list",
+      "tagId": "2f5af463f4fc9d086716372b5f63aa92"
+    },
+    {
+      "description": "",
+      "displayName": "clawdbot",
+      "tagId": "5cce6ec0eb080022978677c4ce9e18d9"
+    },
+    {
+      "description": "",
+      "displayName": "moltbot",
+      "tagId": "1debb29241557a0378b5a7616a0c5eb5"
+    },
+    {
+      "description": "",
+      "displayName": "OpenClaw",
+      "tagId": "77119e7c328c499ddfaf67b93adae08a"
+    },
+    {
+      "description": "",
+      "displayName": "openclaw-plugin",
+      "tagId": "81ea515594e98a6fba15bcada15bc354"
+    }
+  ],
+  "updatedAt": "2026-02-23T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.0",
+  "installedAt": "2026-12-15T16:06:16.040Z",
+  "reversionId": "e21c49c42fdba4b500fb59a088010dc7"
+}

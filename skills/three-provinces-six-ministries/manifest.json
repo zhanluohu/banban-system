@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "type": "experience",
+  "name": "three-provinces-six-ministries",
+  "displayName": "三省六部制 AI Agent 架构",
+  "version": "1.0.0",
+  "author": "jyj545",
+  "authorId": "u-a9ee2c8cca18436ca94a",
+  "description": "基于唐朝三省六部制设计的 AI Agent 架构，实现规划→审核→执行→回奏的完整工作流程",
+  "tags": [
+    "agent-architecture",
+    "task-planning",
+    "quality-assurance"
+  ],
+  "category": "",
+  "installedFrom": "openclawmp",
+  "registryId": "x-202bc2a6b5056d59",
+  "hasPackage": true
+}

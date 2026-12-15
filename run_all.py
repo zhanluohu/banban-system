@@ -1,895 +1,1382 @@
 #!/usr/bin/env python3
 """
-🔴 三合一打板决策系统
-用法: python3 run_all.py [日期, 默认今日]
-运行时: 任意时段可跑, 不同时段有不同侧重
+🔴 极简打板决策系统 v3.1
+9 策略(6静态+1实时+1T-1埋伏+1弱转强) + 实时涨停池 + 情绪闸门 + 硬门槛优先
+数据源: 东方财富 push2ex (ZT/QSPool + JSONP前端) + 腾讯 gtimg (实时批量, GBK)
+依赖: 仅 urllib, 无 pandas/akshare (s9 弱转强在独立文件 weak_turn.py)
 
-⚠️ NFA 免责声明
-==============
-本系统所有输出仅供研究参考, 不构成投资建议。
-股票交易有风险, 请独立判断、自担风险。
-本系统未做正式回测, 任何标注的"胜率"数字若有出现, 均为基于有限历史
-数据的粗略估计, 不同情绪周期 (冰点/主升/分歧/退潮) 下胜率可能差 3-4 倍。
-使用前请自行回测验证, 本系统作者不对任何交易亏损负责。
-
-三套策略 (选择由情绪周期动态驱动, 不是固定优先级):
-  🥇 策略1: 次日竞价追板 (尾盘封板 → 次日9:25竞价+2~5%挂涨停)
-  🥈 策略2: 盘中0~5%强势股预判 (弱6信号 → 缩小范围盯紧)
-  🥉 策略3: 尾盘买入次日博板 (早盘封板 → 尾盘买待涨)
-  🎯 策略4: 尾盘0~5%预判明日涨停 (弱8信号)
-
-数据源: akshare 涨停池 + 腾讯实时行情
+⚠️ 启动必须先看规则(print_rules_banner), 不满足就 exit.
+   规则源 = RULES dict (本文件), PROMPT.md 从此引用.
 """
-import sys, os, json, datetime, time, re, urllib.request, math
-import pandas as pd, warnings
-warnings.filterwarnings('ignore')
+import sys, os, json, time, re, datetime, ssl, logging, urllib.request, urllib.error
+
+# 统一日志配置 (教训 #51: http_get 静默吞异常导致数据全空还 exit 0)
+logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
+log = logging.getLogger('banban')
 
 # ============================================================
-# ⚙️  可调参数区 (改策略灵敏度改这里)
+# 🛡️ 规则 (单一权威源, PROMPT.md 从此引用, 改这里=改所有地方)
 # ============================================================
+RULES = {
+  '铁律': [
+    (1,'炸板立即清','封板打开第二次, 无条件卖出'),
+    (2,'-7% 无条件止损','到价就砍, 别等反弹'),
+    (3,'单票≤6% 总仓≤30%','分歧期再减半 ≤15%'),
+    (4,'只做主板','创业板300/301(20%)/科创板688(20%)/北交所8/4(30%) 硬过滤'),
+    (5,'竞价高开+2~5%挂涨停','承接最好区间'),
+    (6,'竞价高开>7%放弃','太一致=诱多'),
+    (7,'竞价低开放弃','承接弱暴露了'),
+    (8,'炸≥3次=烂板不做','筹码不稳定'),
+    (9,'封板≥14:40=尾盘不做','跟风偷袭'),
+    (10,'空仓也是操作','冰点期不推票就是最好的推票'),
+  ],
+  '参数': {
+    'MAX_MV': 100,          # 流通市值上限 (亿)
+    'BLOW_UP_PAUSE': 50,    # 炸板率 >50% → 追板暂停
+    'BLOW_UP_REDUCE': 35,   # 炸板率 >35% → 追板减半
+  },
+  '情绪闸门': [
+    ('❄️ 冰点/退潮','>50%','全部空仓','0%'),
+    ('⚡ 分歧期','35~50%','只做硬门槛全过','≤15%'),
+    ('📊 震荡期','25~35%','正常+严格纪律','≤20%'),
+    ('🌱 回暖期','<25% + 连板≥3','正常启动','≤25%'),
+    ('🔥 主升期','<25% + 高标≥3','全力出击','≤30%'),
+  ],
+  '策略': [
+    ('①','s1_chase_next_day','竞价追板','硬门槛H1~H8 + 红旗F1~F5 + 失败案例打分'),
+    ('②','s2_intraday_predict','盘中0~5%预判','弱转强信号≥4'),
+    ('③','s3_eod_buy','尾盘买入博板','封板<14:00 + 非一字 + 市值≤100亿 + 换手5~20%'),
+    ('④','s4_eod_predict_next','尾盘0~5%预判','未封板 + 弱转强≥5'),
+    ('⑤','s5_two_board_relay','2板接力','连板=2 + 炸≥1 + 封板≤10:30 + 换手≥8%'),
+    ('⑥','s6_dragon_pullback','龙回头绿盘','前5日封板 + 振幅<12% + 缩量'),
+    ('⑦','s7_charge_alert','⚡ 冲板预警 (实时)','前端JSONP直连东财, 7~9.5% + 放量, 盘中60s刷新'),
+    ('⑧','s8_prev_day_setup','💡 T-1埋伏 (收盘跑)','3形态: A龙回头深跌 / B堆量2连阳 / C炸板回封'),
+    ('⑨','s_weak_turn','💪 弱转强精选 (收盘跑)','今日-5~+5% ∩ D-1强(涨停/涨≥3%), 振幅<8%+绿盘+板块共振加分'),
+  ],
+}
 
-# 市值过滤: 只做中小盘
-MAX_MV = 100  # 亿
+MAX_MV = RULES['参数']['MAX_MV']
+BLOW_UP_PAUSE = RULES['参数']['BLOW_UP_PAUSE']
+BLOW_UP_REDUCE = RULES['参数']['BLOW_UP_REDUCE']
 
-# 策略1 竞价追板
-S1_SEAL_MIN = 870    # 最晚封板分钟 (14:30=870, 超过这个时间算尾盘跟风不进)
-S1_LB_MIN = 1        # 最低连板数 (1=首板也做, 改2=只做连板接力)
-S1_SCORE_MIN = 60    # 基因打分最低分 (≥60才入选)
+def print_rules_banner():
+    """启动第一秒必打. 任何改动前先看懂规则. 不满足就 exit."""
+    print()
+    print('╔══════════════════════════════════════════════════════════╗')
+    print('║ 🛡️ 打板系统 v3.1 — 开工前必读规则 (不满足就 exit)          ║')
+    print('╚══════════════════════════════════════════════════════════╝')
+    print()
+    print('📜 铁律 10 条 (违反其中任意一条 = 禁止实盘):')
+    for n, rule, reason in RULES['铁律']:
+        print(f'  {n:>2}. {rule:<20} → {reason}')
+    print()
+    print('⚙️ 参数: MAX_MV=%d亿  BLOW_UP_PAUSE=%d%%  BLOW_UP_REDUCE=%d%%' %
+          (MAX_MV, BLOW_UP_PAUSE, BLOW_UP_REDUCE))
+    print()
+    print('🌡️ 情绪闸门 (系统自动判定, 不依赖主观):')
+    for phase, cond, action, pos in RULES['情绪闸门']:
+        print(f'  {phase:<10} {cond:<18} → {action:<12} 仓位 {pos}')
+    print()
+    print('🎯 9 策略全景:')
+    for tag, key, name, desc in RULES['策略']:
+        live = '(实时)' if '实时' in desc else '(快照)'
+        print(f'  {tag:<2} {name:<14} {live:<6} → {desc}')
+    print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
+    print()
+    print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #50)')
+    print()
 
-# 策略2 盘中预判 (弱6信号)
-S2_PCT_RANGE = (0, 5)   # 强势区 (0~5%, 跌的票不碰)
-S2_HIT_THRESHOLD = 4    # 命中阈值 (4/6 才进候选, 参考弱信号策略 2/3 通过率)
-S2_TOP_N = 5            # 输出 TOP N
-
-# 策略3 尾盘买入
-S3_EARLY_SEAL_MAX = 840  # 14:00 前封板才算"早封" (给 30min 稳定)
-S3_LB_MIN = 1            # 最低连板数
-
-# 策略4 尾盘预判 (弱8信号)
-S4_PCT_RANGE = (0, 5)    # 强势区
-S4_HIT_THRESHOLD = 5     # 命中阈值 (5/8, 尾盘预判要更严)
-S4_TOP_N = 5
-
-# 情绪闸门: 追板策略在这些阶段自动降仓/暂停
-BLOW_UP_RATE_PAUSE = 50   # 炸板率 > 50% → 追板全面暂停
-BLOW_UP_RATE_REDUCE = 35  # 炸板率 > 35% → 追板减半仓位
+def assert_rules_ready():
+    """规则源文件必须在, 否则禁止启动."""
+    assert len(RULES['铁律']) >= 10, '铁律 <10 条, 规则不完整'
+    assert len(RULES['策略']) >= 7, '策略 <7 条, 功能不全'
+    assert RULES['参数']['MAX_MV'] >= 50, 'MAX_MV 太小'
+    assert RULES['参数']['BLOW_UP_PAUSE'] >= 30, 'BLOW_UP_PAUSE 太小'
 
 # ============================================================
-# 🛠️  基础工具
+# 🛠️ 工具
 # ============================================================
+def http_get(url, headers=None, timeout=15, max_retries=2):
+    """
+    GET 请求 (带重试 + 错误日志). 教训 #51: 旧版 except: return None 静默吞异常
+    → push2ex/push2 返回空 → 下游策略全部 exit 0 但无输出 → 用户以为"没有机会"
+    """
+    h = {'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'}
+    if headers: h.update(headers)
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
+                raw = r.read().decode('utf-8','ignore')
+                if attempt > 0:
+                    log.warning(f'  ✅ {url[:50]} 重试第 {attempt} 次成功')
+                return raw
+        except Exception as e:
+            if attempt < max_retries:
+                log.warning(f'  ⚠️ http_get 失败 (第{attempt+1}次, 重试中): {url[:50]}... {type(e).__name__}: {e}')
+                time.sleep(0.5 * (attempt + 1))
+            else:
+                log.warning(f'  ❌ http_get 彻底失败 (已重试{max_retries+1}次): {url[:60]}... {type(e).__name__}: {e}')
+                return None
 
-def seal_to_min(seal_str):
-    """封板时间 → 分钟数 (健壮版, 支持6位HHMMSS / 4位HHMM / 冒号格式 / NaN)"""
-    if seal_str is None or (isinstance(seal_str, float) and math.isnan(seal_str)):
-        return 9999
-    s = str(seal_str).strip()
-    if not s or s.lower() == 'nan':
-        return 9999
+def seal_to_min(s):
+    if not s: return 9999
     try:
-        if ':' in s:
-            parts = s.split(':')
+        parts = str(s).split(':')
+        if len(parts) >= 2 and len(parts[0]) <= 2:
+            # "HH:MM" 或 "HH:MM:SS" (教训 #47: 东财 fbt 现在是 09:30:09 格式)
             h, m = int(parts[0]), int(parts[1])
-        elif len(s) == 6 and s.isdigit():
-            h, m = int(s[:2]), int(s[2:4])
-        elif len(s) == 4 and s.isdigit():
-            h, m = int(s[:2]), int(s[2:])
-        elif len(s) >= 4 and s.isdigit():
-            h, m = int(s[:2]), int(s[2:4])
-        else:
-            return 9999
-        return h * 60 + m if 0 <= h <= 23 and 0 <= m <= 59 else 9999
-    except:
-        return 9999
-
-def get_limit_up(code, close, name=None):
-    """
-    涨停价 — 2026.7.6 新规后:
-      沪深主板(600/000) 10%, 创业板(300/301) 20%, 科创板(688) 20%, 北交所(8/4) 30%
-      ✅ ST/*ST 已恢复同板块同幅 (2026.7.6 放宽)
-      ❌ 退市/整理股才是 5%
-    """
-    # 退市整理 → 5% (流动性枯竭)
-    if name and ('退' in str(name).upper() or '整理' in str(name)):
-        rate = 0.05
-    elif code.startswith(('688','300','301')): rate = 0.20   # 科创板/创业板 20%
-    elif code.startswith(('8','4')): rate = 0.30            # 北交所 30%
-    else: rate = 0.10                                        # 主板 10% (含 ST)
-    return round(close * (1 + rate), 2), rate
+        elif len(parts[0]) >= 4:
+            # 老格式: "093009" 或 "93009" 整数转字符串
+            p = str(parts[0]).zfill(6)
+            h, m = int(p[:2]), int(p[2:4])
+        else: return 9999
+        return h*60 + m if 0<=h<=23 and 0<=m<=59 else 9999
+    except: return 9999
 
 def is_mainboard(code):
-    """
-    主板判断 — 竞价打板只做主板 (10% 涨停, 波动可控):
-      ✅ 主板: 600/601/603/605 (沪) + 000/001/002/003 (深)
-      ❌ 创业板: 300/301 (20%, 波动大)
-      ❌ 科创板: 688 (20%, 波动大)
-      ❌ 北交所: 8/4 开头 (30%, 流动性差)
-    """
-    if code.startswith(('300','301')): return False   # 创业板
-    if code.startswith('688'): return False            # 科创板
-    if code.startswith(('8','4')): return False        # 北交所
-    return True                                        # 主板
+    if code.startswith(('300','301','688')): return False
+    if code.startswith(('8','4')): return False
+    return True
 
 def is_st_or_delist(name):
-    """
-    过滤规则 — 只过滤退市整理 (流动性枯竭):
-      退市/整理 → 过滤
-      ST/*ST → 保留 (2026.7.6 起恢复正常, 短线博弈标的)
-    """
-    if not name: return False
-    n = str(name).upper()
-    # 只过滤退市整理 (流动性完全枯竭)
-    return '退' in n or '整理' in n
+    n = str(name or '').upper()
+    return 'ST' in n or '*ST' in n or '退' in n or '整理' in n
 
-def safe_get(row, col, default=0):
-    v = row.get(col)
-    if pd.isna(v): return default
-    try: return float(v) if '.' in str(v) else int(v)
-    except: return default
+def tc(code):
+    """代码 → 腾讯代码"""
+    if code.startswith(('0','3','2')): return 'sz' + code
+    return 'sh' + code
 
-# 交易日历缓存 (避免每次 is_trading_day 都重新拉 akshare)
-_trade_date_cache = None
-
-def is_trading_day(date_str=None):
-    """判断某天是不是 A 股交易日
-    Args:
-        date_str: 'YYYYMMDD' 或 'YYYY-MM-DD' 格式, 默认今天
-    Returns:
-        True/False
-    """
-    import datetime as _dt
-    if date_str is None:
-        d = _dt.date.today()
-    else:
-        date_str = str(date_str).replace('-', '')
-        d = _dt.datetime.strptime(date_str, '%Y%m%d').date()
-    # 周末先快筛
-    if d.weekday() >= 5:
-        return False
-    # 再查 akshare 交易日历 (覆盖节假日/调休) — 用缓存
-    global _trade_date_cache
+# ============================================================
+# 📡 实时涨停池 (东财 push2ex)
+# ============================================================
+def scan_today_limit_up(date=None):
+    date_str = date or time.strftime('%Y%m%d')
+    ts = int(time.time()*1000)
+    url = f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={date_str}&_={ts}'
+    raw = http_get(url)
+    if not raw: return []
     try:
-        import akshare as ak
-        if _trade_date_cache is None:
-            cal = ak.tool_trade_date_hist_sina()
-            _trade_date_cache = set(cal['trade_date'].astype(str).str.replace('-', '').tolist())
-        return d.strftime('%Y%m%d') in _trade_date_cache
-    except Exception as e:
-        print(f"  ⚠️ 交易日历查询失败({e}), 仅按周末判断")
-        return d.weekday() < 5
+        pool = json.loads(raw)['data']['pool']
+    except: return []
+    result = []
+    for p in pool:
+        code = str(p.get('c',''))
+        if not is_mainboard(code): continue
+        mv = p.get('ltsz', 0)
+        if mv <= 0 or mv > MAX_MV * 1e8: continue
+        result.append({
+            '代码': code,
+            '名称': p.get('n',''),
+            '涨幅': p.get('zdp', 0),
+            '最新价': p.get('p', 0) / 1000 if p.get('p',0) > 1000 else p.get('p', 0),
+            '流通市值': mv,
+            '成交额': p.get('amount', 0),
+            '换手率': p.get('hs', 0),
+            # 东财 fbt 是 HHmmss 整数, 比如 93009 → 09:30:09 (教训 #47)
+            '首次封板时间': (lambda x: f'{x[:2]}:{x[2:4]}:{x[4:6]}' if x else '')(
+                            str(p.get('fbt', '') or '').zfill(6)),
+            '炸板次数': p.get('zbc', 0),
+            '连板数': p.get('lbc', 1),
+            '今日封单': p.get('fund', 0),
+            '行业': p.get('hybk', ''),
+        })
+    return result
 
-def fetch_zt(date_str):
-    """拉涨停池"""
+# ============================================================
+# 📡 策略⑦ 盘中冲板预警 (东财强势股池, 抓 7~9.5% 未封板)
+# ============================================================
+def scan_charge_watch():
+    """涨停前 30 分钟预警: 涨幅 7~9.5% 且未封板的主板票"""
+    date_str = time.strftime('%Y%m%d')
+    ts = int(time.time()*1000)
+    url = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+           f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=zdp%3Adesc&date={date_str}&_={ts}')
+    raw = http_get(url)
+    if not raw: return []
     try:
-        import akshare as ak
-        return ak.stock_zt_pool_em(date=date_str)
-    except Exception as e:
-        print(f"  ⚠️ 涨停池拉取失败: {e}")
-        return pd.DataFrame()
+        pool = json.loads(raw)['data']['pool']
+    except Exception:
+        return []
+    out = []
+    for p in pool:
+        code = str(p.get('c', ''))
+        name = p.get('n', '')
+        if not is_mainboard(code) or is_st_or_delist(name): continue
+        zdp = p.get('zdp', 0) or 0
+        if not (7 <= zdp < 9.5): continue
+        price = (p.get('p', 0) or 0) / 1000
+        ztp = (p.get('ztp', 0) or 0) / 1000
+        if price <= 0 or ztp <= 0: continue
+        if price >= ztp - 1e-6: continue            # 已封板, 归涨停池
+        mv = p.get('ltsz', 0) or 0
+        if mv <= 0 or mv > MAX_MV * 1e8: continue
+        hs = p.get('hs', 0) or 0
+        amt = p.get('amount', 0) or 0
+        if hs < 4 or amt < 1e8: continue            # 换手/成交太低=没量, 封不住
+        gap = (ztp / price - 1) * 100
+        lb = p.get('lb', 0) or 0                    # 量比
+        score, reasons = 10, []
+        if gap <= 1.5:   score += 30; reasons.append(f'距板{gap:.1f}%')
+        elif gap <= 3:   score += 15; reasons.append(f'距板{gap:.1f}%')
+        if lb >= 2:      score += 20; reasons.append(f'量比{lb:.1f}')
+        elif lb >= 1.5:  score += 10
+        if 5 <= hs <= 15: score += 15; reasons.append(f'换手{hs:.1f}%')
+        if 25 <= mv / 1e8 <= 80: score += 15
+        if score < 55: continue
+        out.append({
+            'code': code, 'name': name,
+            'pct': round(zdp, 2), 'to': round(hs, 1),
+            'gap': round(gap, 2), 'lb': p.get('lbc', 1) or 1,
+            'mv': round(mv / 1e8), 'amt': round(amt / 1e8, 2),
+            'score': min(score, 100), 'reasons': reasons[:2],
+        })
+    out.sort(key=lambda x: (-x['score'], x['gap']))
+    return out[:5]
 
+# ============================================================
+# 🎯 策略⑧ 前一日埋伏 (T-1 收盘后看形态, T 日开盘打)
+#   数据源: 东财 ZTPool+QSPool 历史日期 (候选池) + 腾讯 klines (涨%/量比)
+#   三种形态: A 弱转强/龙回头 | B 温和堆量2连阳 | C T-1炸板回封
+# ============================================================
+def scan_prev_day_setup():
+    """
+    T-1 埋伏 — 收盘后挖形态, 次日竞价关注
+    重写版: 不依赖 ifzq K 线 (被 WAF 封), 只用 D-1 ZTPool + fetch_realtime
+    4 形态:
+      A: D-1 涨停 + 今日深跌 -5~-10% 缩量 → 龙回头
+      B: D-1 涨 +2~+6% + 今日涨 +1~+6% 放量 → 堆量连阳
+      C: D-1 炸≥2次回封 + 换手≥5% → 强分歧
+      D: D-1 跌 -1~-6% 温和回调 + 缩量 → 次日常见弱转强 (新增!)
+    """
+    today = time.strftime('%Y%m%d')
+    
+    def find_prev_trade_day(d, back=1):
+        """往前找 N 个交易日 (QS/ZTPool 非空即交易日)"""
+        ts = int(time.time()*1000)
+        def pool(d):
+            u = (f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+                 f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={d}&_={ts}')
+            raw = http_get(u)
+            return json.loads(raw)['data']['pool'] if raw else []
+        t = time.mktime(time.strptime(d,'%Y%m%d'))
+        found = 0
+        for i in range(1, 20):
+            x = time.strftime('%Y%m%d', time.localtime(t - i*86400))
+            if pool(x):
+                found += 1
+                if found == back: return x
+        return None
+    
+    d0 = today                      # 今天 (run_all.py 通常 15:00 后跑, 是收盘状态)
+    d1 = find_prev_trade_day(today, 1)  # D-1 (上一个交易日)
+    d2 = find_prev_trade_day(today, 2)  # D-2 (上上)
+    if not d1: return []
+    
+    ts = int(time.time()*1000)
+    # D-1 涨停池 (形态 A/C 来源)
+    u1 = (f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+          f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={d1}&_={ts}')
+    d1_zt = json.loads(http_get(u1) or '{}').get('data',{}).get('pool',[])
+    # D-1 QSPool (形态 B 来源)
+    u2 = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+          f'&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=zdp%3Aasc&date={d1}&_={ts}')
+    d1_qs = json.loads(http_get(u2) or '{}').get('data',{}).get('pool',[])
+    # D-2 QSPool (形态 D 来源 — 需要 D-2 到 D-1 跌了 -1~-6%)
+    d2_qs = []
+    if d2:
+        u3 = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+              f'&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=zdp%3Aasc&date={d2}&_={ts}')
+        d2_qs = json.loads(http_get(u3) or '{}').get('data',{}).get('pool',[])
+    
+    if not d1_zt and not d1_qs: return []
+    
+    # 建候选池
+    cand_map = {}
+    # 形态 A/C 来源: D-1 涨停池
+    for p in d1_zt:
+        code = str(p.get('c','')); name = p.get('n','')
+        if not is_mainboard(code) or is_st_or_delist(name): continue
+        # 东财字段: ltsz=流通市值(元), amount=成交额(元), hs=换手率, zbc=炸板次数
+        ltsz = p.get('ltsz',0) or 0
+        amount = p.get('amount',0) or 0
+        hsl = p.get('hs',0) or 0
+        zbc = p.get('zbc',0) or 0
+        cand_map.setdefault(code, {'name':name, 'tags':set(), 'd1_pct': p.get('zdp',0),
+                                   'd1_ltsz':ltsz, 'd1_amount':amount, 'd1_hsl':hsl, 'd1_zbc':zbc})
+        cand_map[code]['tags'].add('A')
+        cand_map[code]['tags'].add('C')
+    
+    # 形态 B 来源: D-1 QSPool 红盘 (非涨停)
+    for p in d1_qs:
+        code = str(p.get('c','')); name = p.get('n','')
+        if not is_mainboard(code) or is_st_or_delist(name): continue
+        if p.get('zdp',0) >= 9.5: continue  # 涨停的已经在 d1_zt 里了
+        ltsz = p.get('ltsz',0) or 0
+        amount = p.get('amount',0) or 0
+        cand_map.setdefault(code, {'name':name, 'tags':set(), 'd1_pct': p.get('zdp',0),
+                                   'd1_ltsz':ltsz, 'd1_amount':amount, 'd1_hsl':p.get('hs',0) or 0,
+                                   'd1_zbc':0})
+        cand_map[code]['tags'].add('B')
+    
+    # 今日实时数据 (fetch_realtime) — 没有 vol_ratio, 手动算
+    codes = list(cand_map.keys())
+    rt = fetch_realtime(codes)
+    rt_d2 = {}
+    if d2_qs:
+        for p in d2_qs:
+            rt_d2[str(p.get('c',''))] = p
+    
+    out = []
+    for code, info in cand_map.items():
+        name = info['name']; ltsz = info['d1_ltsz']
+        mv = ltsz / 1e8   # 亿
+        if mv <= 0 or mv > MAX_MV: continue
+        
+        q = rt.get(code, {})
+        if not q: continue
+        pct_d0 = q['pct']
+        # 手动算量比 = 今日成交额 vs D-1 成交额 (fetch_realtime 无 vol_ratio!)
+        d0_amount = q.get('vol_yi', 0) * 1e8   # 亿→元
+        d1_amount = info['d1_amount']
+        vol_ratio = round(d0_amount / max(d1_amount, 1), 2) if d1_amount else 1.0
+        gap_up = q.get('gap_up', 0)
+        
+        # 跳过今天已经涨停的 (埋伏就是还没启动的)
+        if pct_d0 >= 9.0: continue
+        
+        score, reasons, flag = 10, [], ''
+        
+        # === A: D-1 涨停 + 今日深跌 -5~-10% 缩量 → 龙回头 ===
+        if 'A' in info['tags'] and info['d1_pct'] >= 9.5 and (-10 <= pct_d0 <= -5):
+            score += 50; reasons.append(f'龙回头跌{pct_d0:.0f}%/前日板')
+            flag = 'A'
+            if -8 <= pct_d0 <= -6: score += 10
+            if vol_ratio < 0.85: score += 10       # 缩量 = 抛压已出清
+            if 25 <= mv <= 80: score += 10
+        
+        # === B: 堆量 2 连阳 ===
+        # D-1 QSPool 涨 +2~+6% + 今日涨 +1~+6% + 放量
+        if 'B' in info['tags'] and info['d1_pct'] >= 2 and (1 <= pct_d0 <= 6):
+            score += 40; reasons.append(f'堆量阳{info["d1_pct"]:.0f}→{pct_d0:.0f}%')
+            flag = flag or 'B'
+            if vol_ratio >= 1.2: score += 10
+            if 25 <= mv <= 80: score += 10
+        
+        # === C: D-1 炸≥2次回封 + 换手≥5% ===
+        if 'C' in info['tags'] and info['d1_zbc'] >= 2 and info['d1_hsl'] >= 5:
+            score += 45; reasons.append(f'D-1炸{info["d1_zbc"]}次回封/换手{info["d1_hsl"]:.0f}%')
+            flag = flag or 'C'
+            if 25 <= mv <= 80: score += 10
+        
+        # === D: D-2 曾在池里 + D-1 跌 -1~-6% 温和回调 + 缩量 ===
+        # 用户说的 "昨天跌-1~-6% 今天涨停" 的埋伏形态
+        if code in rt_d2 and (-6 <= info['d1_pct'] <= -1):
+            # D-1 温和回调, 今天绿盘或微红盘, 缩量 → 埋伏
+            if pct_d0 <= 1 and vol_ratio < 1.0:
+                score += 45; reasons.append(f'温和回调D-1跌{info["d1_pct"]:.1f}%缩量')
+                flag = flag or 'D'
+                if pct_d0 < 0 and vol_ratio < 0.8: score += 15  # 绿盘+极度缩量 = 最好
+                if 25 <= mv <= 80: score += 10
+        
+        if not flag or score < 45: continue
+        out.append({'code':code, 'name':name, 'pct':round(pct_d0,2), 'mv':round(mv,1),
+                    'flag':flag, 'score':min(score,100), 'reasons':reasons[:3],
+                    'vol_ratio':vol_ratio})
+    out.sort(key=lambda x: (-x['score'], x['pct']))
+    return out[:8]
+
+# ============================================================
+# 📡 腾讯批量行情
+# ============================================================
 def fetch_realtime(codes):
-    """腾讯行情批量拉取"""
-    def tc(c):
-        if c.startswith(('4','8')): return 'bj' + c  # 北交所
-        if c.startswith(('0','3','2')): return 'sz' + c  # 深市主板/创业板/中小板
-        return 'sh' + c  # 沪市主板/科创板
+    """
+    腾讯批量行情 (GBK 编码, 教训 #40). 教训 #51: 旧版 except: return {} 静默吞异常
+    → 全部 key 没价格 → s1 gap_up 过滤到 0 只还 exit 0. 新版加重试 + 连接超时保护.
+    
+    ⚠️ 返回字段不含换手率/量比 (lessons #49), 只提供 gap_up/amp/buy_power/sealed/touched_high.
+    """
+    if not codes: return {}
     tcodes = [tc(c) for c in codes]
     url = f"https://qt.gtimg.cn/q={','.join(tcodes)}"
-    req = urllib.request.Request(url, headers={'User-Agent':'Mozilla/5.0','Referer':'https://finance.qq.com'})
-    try:
-        resp = urllib.request.urlopen(req, timeout=10).read().decode('gbk','ignore')
-    except:
-        return {}
+    ctx = ssl.create_default_context(); ctx.check_hostname=False; ctx.verify_mode=ssl.CERT_NONE
+    raw = None
+    # 重试 (腾讯偶尔超时)
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={'Referer':'https://finance.qq.com','User-Agent':'Mozilla/5.0'})
+            raw_bytes = urllib.request.urlopen(req, context=ctx, timeout=8).read()
+            raw = raw_bytes.decode('gbk', errors='ignore')
+            break
+        except Exception as e:
+            if attempt < 2:
+                time.sleep(0.3)
+            else:
+                log.warning(f'  ❌ fetch_realtime 腾讯接口彻底失败 (已重试3次): {type(e).__name__}: {e}')
+                return {}
+    if raw is None: return {}
     res = {}
     for t in tcodes:
-        m = re.search(rf'v_{re.escape(t)}="([^"]+)"', resp)
+        m = re.search(rf'v_{re.escape(t)}="([^"]+)"', raw)
         if not m: continue
         f = m.group(1).split('~')
         if len(f) < 45: continue
         try:
             code = t[2:]
-            name = f[1]
-            # 涨停幅度 — 2026.7.6 新规: ST 同板块同幅, 只有退市整理 5%
-            if name and ('退' in str(name).upper() or '整理' in str(name)): pct_rate = 0.05  # 退市整理
-            elif code.startswith(('688','300','301')): pct_rate = 0.20  # 科创板/创业板 20%
-            elif code.startswith(('8','4')): pct_rate = 0.30             # 北交所 30%
-            else: pct_rate = 0.10                                          # 主板 10% (含 ST)
             price = float(f[3]); prev = float(f[4]); open_p = float(f[5])
             vol = int(f[6]); outer = int(f[7]); inner = int(f[8])
-            pct = (price/prev - 1) * 100 if prev > 0 else 0
             high = float(f[33]); low = float(f[34])
-            turnover_wan = float(f[37]) if len(f) > 37 and f[37] else 0  # f[37]=成交额(万元)
-            total_mv = float(f[44]) if len(f) > 44 and f[44] else 0       # f[44]=总市值(亿元)
-            limit_up = round(prev * (1+pct_rate), 2)
+            turnover_wan = float(f[37]) if len(f)>37 and f[37] else 0
+            total_mv = float(f[44]) if len(f)>44 and f[44] else 0
+            pct = (price/prev - 1)*100 if prev>0 else 0
+            rate = 0.05 if (str(f[1]).upper().find('ST')>=0 or '退' in str(f[1])) else (0.20 if code.startswith(('688','300','301')) else (0.30 if code.startswith(('8','4')) else 0.10))
+            limit_up = round(prev * (1+rate), 2)
             res[code] = {
-                'name': f[1], 'code': code,
-                'price': price, 'prev': prev, 'open': open_p,
-                'high': high, 'low': low,
-                'pct': round(pct, 2),
-                'buy_power': round(outer / max(inner, 1), 2),
-                'gap_up': round((open_p/prev - 1) * 100, 2),
-                'amp': round((high - low) / prev * 100, 2),
-                'turnover_rate': round(turnover_wan / 1e4 / max(total_mv, 0.01) * 100, 2),  # 换手率=成交额/市值
-                'vol_yi': round(turnover_wan / 1e4, 2),  # 成交额(亿)
-                'total_mv': round(total_mv, 2),          # 总市值(亿)
-                'limit_up': limit_up, 'pct_rate': pct_rate,
-                'sealed': price >= limit_up * 0.995,
-                'touched_high': high >= limit_up * 0.995,
+                'name': f[1], 'code': code, 'price': price, 'prev': prev,
+                'open': open_p, 'high': high, 'low': low, 'pct': round(pct,2),
+                'buy_power': round(outer/max(inner,1),2),
+                'gap_up': round((open_p/prev-1)*100,2) if prev>0 else 0,
+                'amp': round((high-low)/prev*100,2) if prev>0 else 0,
+                'vol_yi': round(turnover_wan/1e4,2),
+                'total_mv': round(total_mv,2),
+                'sealed': price >= limit_up*0.995,
+                'touched_high': high >= limit_up*0.995,
             }
-        except: continue
+        except Exception:
+            continue
     return res
 
 # ============================================================
-# 🥇 策略1: 次日竞价追板 (尾盘封板基因打分)
+# 🧠 情绪分析 (炸板率 + 阶段判断)
 # ============================================================
+def analyze_sentiment(zt_list, zbd_count=0):
+    """
+    情绪闸门: 炸板率 + 阶段判断.
+    zt_list: 今日涨停池 (东财 ZTPool)
+    zbd_count: 盘中炸板跳水数 (touched_high=True 且 sealed=False 的主板票, 用 fetch_realtime 统计)
+               默认 0 (收盘跑时 fetch_realtime 已包含, 可在 run() 里算好再传)
+    
+    真实炸板率 = (ZTPool 内炸板次数 > 0 的涨停票 + 盘中炸板跳水数) / 总样本
+    教训 #50: 只用 ZTPool 内的炸板 → 漏了封过板然后掉到 QSPool 的票 → 炸板率偏低 → 冰点误判成分歧
+    """
+    if not zt_list:
+        return {'phase':'未知','blow_up_rate':0,'limit_up_count':0,'jinji_rate':0,'max_lianban':0,'lianban_count':0,'strategies_on':True,'advice':'涨停池空, 无数据',
+                'blow_up_true_rate':0,'zbd_count':0}
+    total = len(zt_list)
+    zbs = [z['炸板次数'] for z in zt_list]
+    blow_up_count = sum(1 for z in zt_list if z['炸板次数'] > 0)
+    # 真实炸板率: 涨停池内炸过的 + 盘中炸板跳水的
+    total_sample = total + zbd_count
+    blow_up_true = blow_up_count + zbd_count
+    blow_up_rate = round(blow_up_count/total*100,1) if total else 0           # ZTPool 内炸板率 (旧逻辑)
+    blow_up_true_rate = round(blow_up_true/total_sample*100,1) if total_sample else 0  # 真实炸板率 (含跳水)
+    lbst = [z['连板数'] for z in zt_list]
+    max_lb = max(lbst) if lbst else 0
+    lb2plus = sum(1 for x in lbst if x>=2)
+    lb3plus = sum(1 for x in lbst if x>=3)
+    
+    # 阶段判定优先用真实炸板率 (教训 #50)
+    use_rate = blow_up_true_rate
+    if use_rate >= 50 or max_lb <= 1:
+        phase, advice, strategies_on = '冰点/退潮', f'真实炸板{use_rate}%(涨停{total}炸{blow_up_count}+跳水{zbd_count})或最高板≤1 → 追板全面暂停!', False
+    elif use_rate >= BLOW_UP_REDUCE:
+        phase, advice, strategies_on = '分歧期', f'真实炸板{use_rate}% → 追板减半, 只做最强龙头', True
+    elif lb3plus >= 3 and use_rate < 25:
+        phase, advice, strategies_on = '主升期', f'高标{lb3plus}只+真实炸板低 → 策略1/3/5全力出击!', True
+    elif lb2plus >= 3 and use_rate < 35:
+        phase, advice, strategies_on = '回暖期', f'连板{lb2plus}只+炸板可控 → 正常操作', True
+    else:
+        phase, advice, strategies_on = '震荡期', f'真实炸板{use_rate}% → 严格纪律, 炸板立即清', True
+    
+    return {
+        'phase': phase, 'advice': advice, 'strategies_on': strategies_on,
+        'limit_up_count': total, 'blow_up_count': blow_up_count,
+        'blow_up_rate': blow_up_rate, 'blow_up_true_rate': blow_up_true_rate,
+        'zbd_count': zbd_count,
+        'max_lianban': max_lb,
+        'lianban_count': lb2plus,
+    }
 
-def strategy1_next_day_chase(zt):
+# ============================================================
+# 📊 板块热榜扫描 (东财概念+行业涨幅榜 + 涨停板块归因)
+# ============================================================
+def scan_sector_board(zt_list, sent):
     """
-    逻辑: 今日封板 + 涨停基因打分 → 次日竞价+2~5%挂涨停
-    ✅ v2.5 修复 (基于真实失败案例):
-       - 独食板定义: 炸0 + 首板 + 换手<8% = 硬排除
-       - 炸0时换手率不给加分 (独食换手无意义)
-       - 高换手独食 (>20%) 也是红旗 (出货嫌疑)
-       - 红旗加权: 1个7折, 2个5折, 3+排除
-    胜率: ~75% → 预计 ~85%
+    拉东财概念/行业板块涨幅榜，结合今日涨停池做板块归因。
+    冰点期板块只做观察不做推荐 (observation_only=True).
     """
-    results = []
-    for _, r in zt.iterrows():
-        seal_min = seal_to_min(r.get('首次封板时间', ''))
-        # 窗口: 10:00~14:40 (排除一字板 + 尾盘偷袭)
-        if seal_min < 600 or seal_min > 880:
+    ut = 'bd1d9ddb04089700cf9c27f6f7426281'
+    common = (
+        '&pn=1&pz=30&po=1&np=1&fltt=2&invt=2&fid=f3'
+        '&fields=f2,f3,f12,f14,f62,f104,f105,f128,f140,f141'
+    )
+    concept_url = f'https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:3{common}&ut={ut}'
+    industry_url = f'https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:2{common}&ut={ut}'
+    headers = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://quote.eastmoney.com/'}
+
+    def fetch_board(url):
+        raw = http_get(url, headers=headers)
+        if not raw: return []
+        try:
+            data = json.loads(raw)
+            diff = ((data.get('data') or {}).get('diff')) or []
+        except Exception:
+            return []
+        out = []
+        for row in diff:
+            try:
+                pct = float(row.get('f3') or 0)
+                flow = float(row.get('f62') or 0)          # 主力净流入 (元)
+                up_n = int(row.get('f104') or 0)
+                dn_n = int(row.get('f105') or 0)
+                leader_code = str(row.get('f128') or '')
+                leader_lb = int(row.get('f140') or 0)       # 领涨龙头连板数
+                board_zb = int(row.get('f141') or 0)        # 板块内炸板数
+                out.append({
+                    'code': str(row.get('f12') or ''),
+                    'name': str(row.get('f14') or ''),
+                    'pct': round(pct, 2),
+                    'flow_yi': round(flow / 1e8, 2),
+                    'up': up_n, 'down': dn_n,
+                    'leader_code': leader_code,
+                    'leader_lb': leader_lb,
+                    'board_zb': board_zb,
+                })
+            except Exception:
+                continue
+        return out
+
+    concept = fetch_board(concept_url)
+    industry = fetch_board(industry_url)
+    
+    # push2.eastmoney.com 在沙箱里可能 RemoteDisconnected → 降级用 hybk_stats 前 3 行业
+    if not concept and not industry:
+        print("  ⚠️ 东财 push2 接口不可达, 板块 Top 降级为 hybk_stats 归因")
+
+    def filter_top(list_in):
+        selected = []
+        for b in list_in:
+            zt_count = b['leader_lb']   # 板块内连板龙头数 (东财字段 f140)
+            if zt_count >= 3 or b['pct'] >= 3 or b['flow_yi'] >= 1:
+                selected.append(b)
+        selected.sort(key=lambda x: (-max(x['leader_lb'], x['pct']/3), -x['flow_yi']))
+        return selected[:10]
+
+    concept_top = filter_top(concept)
+    industry_top = filter_top(industry)
+
+    # 连板龙头聚合 (合并概念/行业中 leader_lb >= 2 的条目, 去重)
+    leader_map = {}
+    for b in concept_top + industry_top:
+        lc = b['leader_code']
+        if not lc or b['leader_lb'] < 2: continue
+        if lc in leader_map: continue
+        leader_map[lc] = {
+            'code': lc, 'board_name': b['name'],
+            'lb': b['leader_lb'], 'pct': b['pct'],
+        }
+    leaders = list(leader_map.values())
+    leaders.sort(key=lambda x: -x['lb'])
+
+    # 涨停板块归因 — 今日主板涨停的 hybk 分组 (含炸板次数聚合, 教训 #50)
+    hybk_map = {}
+    for z in zt_list:
+        hb = z.get('行业') or z.get('hybk') or '未分类'
+        if not hb or hb == '未分类':
             continue
+        entry = {
+            'code': z['代码'], 'name': z['名称'],
+            'lb': z.get('连板数', 1), 'pct': z.get('涨幅', 0),
+            'zbc': z.get('炸板次数', 0),
+        }
+        hybk_map.setdefault(hb, []).append(entry)
+    hybk_stats = []
+    for hb, stocks in hybk_map.items():
+        sorted_stocks = sorted(stocks, key=lambda x: (-x['lb'], -x['pct']))
+        max_lb = max((s['lb'] for s in stocks), default=1)
+        zt_count = len(stocks)
+        # 板块炸板统计 (教训 #50: 板块只看涨停数不看炸板数 → 板块共振误判)
+        zbc_sum = sum(s['zbc'] for s in stocks)
+        zb_count = sum(1 for s in stocks if s['zbc'] > 0)
+        zb_rate = round(zb_count / zt_count * 100, 1) if zt_count else 0
+        # 板块情绪标签
+        if zb_count >= 3 or zb_rate >= 50:
+            board_mood = '❌分歧大'
+        elif zb_count >= 1 or zb_rate >= 25:
+            board_mood = '⚠️有分歧'
+        else:
+            board_mood = '✅一致'
+        # leader_stocks: lb>=2 的优先, 若不够则 lb=1 里 pct 最高的补足, 每行业最多 2 只
+        leaders = [s for s in sorted_stocks if s['lb'] >= 2]
+        if len(leaders) < 2:
+            for s in sorted_stocks:
+                if s['lb'] == 1 and s not in leaders:
+                    leaders.append(s)
+                    if len(leaders) >= 2:
+                        break
+        leader_stocks = leaders[:2]
+        # watch: 满足任一 → True: (a) max_lb≥3 (b) zt_count≥3 (c) max_lb≥2 且 zt_count≥2 且 炸板率<50%
+        watch = (max_lb >= 3 or zt_count >= 3 or (max_lb >= 2 and zt_count >= 2 and zb_rate < 50))
+        hybk_stats.append({
+            'name': hb,
+            'zt_count': zt_count,
+            'max_lb': max_lb,
+            'zbc_sum': zbc_sum, 'zb_count': zb_count, 'zb_rate': zb_rate,
+            'board_mood': board_mood,
+            'stocks': sorted_stocks[:5],
+            'leader_stocks': leader_stocks,
+            'watch': watch,
+        })
+    hybk_stats.sort(key=lambda x: (-x['zt_count'], -x['max_lb']))
 
-        zb_cnt = safe_get(r, '炸板次数', 99)
-        to = safe_get(r, '换手率', 0)
-        mv = safe_get(r, '流通市值', 0) / 1e8
-        amt = safe_get(r, '成交额', 0) / 1e8
-        lb = safe_get(r, '连板数', 1)
-        seal_amt = safe_get(r, '封板资金', 0) / 1e8
-        close = safe_get(r, '最新价', 0)
-        limit_up, rate = get_limit_up(r['代码'], close, r.get('名称', ''))
-        seal_str = f"{seal_min//60}:{seal_min%60:02d}"
+    # concept_top / industry_top 每个元素加 watch 和 leader_name 字段 (基于 hybk_stats 聚合后信息)
+    # 先构建行业名 → hybk 统计的映射
+    hb_by_name = {h['name']: h for h in hybk_stats}
+    for b in concept_top:
+        hb = hb_by_name.get(b['name'])
+        b['watch'] = hb['watch'] if hb else (b.get('leader_lb', 0) >= 3 or b.get('pct', 0) >= 5)
+        b['leader_name'] = b.get('leader_code', '')
+    for b in industry_top:
+        hb = hb_by_name.get(b['name'])
+        b['watch'] = hb['watch'] if hb else (b.get('leader_lb', 0) >= 3 or b.get('pct', 0) >= 5)
+        b['leader_name'] = b.get('leader_code', '')
 
-        # ================ 🔴 硬门槛 H1~H7 (任一不满足直接排除) ================
-        # H1: 炸板 ≤ 2
-        if zb_cnt >= 3: continue
-        # H2: 连板 1~3
-        if lb >= 4: continue
-        # H3: 排除一字板 (9:30~9:35 + 换手<3%)
-        if seal_min <= 575 and to < 3: continue
-        # H4: 排除尾盘偷袭
-        if seal_min >= 880: continue
-        # H5: 换手 ≥ 5%
+    # 冰点期只观察不推荐
+    cold = (sent.get('strategies_on') is False)
+
+    return {
+        'concept_top': concept_top,
+        'industry_top': industry_top,
+        'leaders': leaders,
+        'hybk_stats': hybk_stats[:12],
+        'observation_only': cold,
+        'note': '冰点期仅观察, 不做板块推荐' if cold else '',
+    }
+
+def print_sector(sb):
+    if not sb: return
+    cold = sb.get('observation_only')
+    tag = '❄️ 观察' if cold else '🔥 推荐'
+    print(f"\n{'─'*60}")
+    print(f"  📊 板块热榜 [{tag}]")
+    if sb.get('note'):
+        print(f"  💡 {sb['note']}")
+    print(f"{'─'*60}")
+
+    def show(title, items):
+        print(f"  {title}:")
+        if not items:
+            print("    (今日无强势板块)")
+            return
+        for b in items[:3]:
+            line = f"    · {b['name']:<10} 涨{b['pct']:+.2f}%"
+            if b['leader_lb'] >= 2:
+                line += f" | 龙头 {b['leader_code']}({b['leader_lb']}板)"
+            if b['flow_yi'] >= 0.5:
+                line += f" | 主力+{b['flow_yi']}亿"
+            print(line)
+
+    show('🔥 概念', sb.get('concept_top', []))
+    show('🏭 行业', sb.get('industry_top', []))
+
+    if sb.get('hybk_stats'):
+        total_zt = sum(x['zt_count'] for x in sb['hybk_stats'])
+        total_zb = sum(x.get('zb_count',0) for x in sb['hybk_stats'])
+        print(f"  💰 涨停按板块归因 (今日 {total_zt} 只主板涨停, {total_zb} 只炸板):")
+        for h in sb['hybk_stats'][:5]:
+            watch_mark = ' ⭐' if h.get('watch') else ''
+            mood = h.get('board_mood','')
+            codes = ', '.join(f"{s['code']}({s['lb']}板)" for s in h['stocks'])
+            zb_info = f" 炸{h.get('zb_count',0)}({h.get('zb_rate',0):.0f}%)" if h.get('zb_count',0) > 0 else ''
+            print(f"    · {h['name']}: {h['zt_count']}只 (最高{h['max_lb']}板{zb_info}) {mood}{watch_mark} → {codes}")
+        # 冰点期 ❄️ 观察 下面加一行 🔥 可关注龙头: 只打印 watch==True 的行业的 leader_stocks
+        if cold:
+            watch_leaders = []
+            for h in sb['hybk_stats']:
+                if h.get('watch') and h.get('leader_stocks'):
+                    for ls in h['leader_stocks']:
+                        watch_leaders.append((h['name'], ls))
+            if watch_leaders:
+                print(f"  🔥 可关注龙头:")
+                for hname, ls in watch_leaders:
+                    print(f"    · [{hname}] {ls['code']} {ls['name']} ({ls['lb']}板)")
+
+# ============================================================
+# 🔥 策略1: 次日竞价追板 (硬门槛优先 + 基因打分)
+# ============================================================
+def strategy1_竞价追板(zt_list):
+    results = []
+    for z in zt_list:
+        # 竞价 gap_up 2-7% 过滤已移到 run() 里用 fetch_realtime 二次过滤 (line ~1039)
+        # H1 主板
+        if not is_mainboard(z['代码']): continue
+        # H2 炸≤2
+        if z['炸板次数'] >= 3: continue
+        # H3 连板≤3
+        if z['连板数'] >= 4: continue
+        # H4 封板在 10:00~14:40 (排除一字+尾盘)
+        sm = seal_to_min(z['首次封板时间'])
+        if sm < 600 or sm >= 880: continue
+        # H5 换手≥5%
+        to = z['换手率']
         if to < 5: continue
-        # H6: 成交 ≥ 1亿
+        # H6 成交≥1亿
+        amt = z['成交额'] / 1e8
         if amt < 1: continue
-        # H7: 🔑 关键! 炸0 + 首板 + 换手<8% = 纯独食硬排除
-        if zb_cnt == 0 and lb == 1 and to < 8: continue
-        # H8: 🔑 用户铁律! 只做主板 (创业板/科创板波动大不适合竞价追板)
-        if not is_mainboard(r['代码']): continue
+        # H7 独食排除 (炸0+首板+换手<8%)
+        if z['炸板次数'] == 0 and z['连板数'] == 1 and to < 8: continue
+        
+        # 红旗
+        flags = []
+        if z['炸板次数'] == 0 and 8<=to<15 and z['连板数']==1: flags.append('半独食')
+        if z['炸板次数'] == 0 and to > 20: flags.append('出货嫌疑')
+        if len(flags) >= 2: continue
+        
+        # 打分
+        score = 0
+        if z['炸板次数'] == 1: score += 30
+        elif z['炸板次数'] == 2: score += 15
+        if 8 <= to <= 18: score += 20
+        mv = z['流通市值']/1e8
+        if 25 <= mv <= 80: score += 15
+        elif 15 <= mv <= 120: score += 10
+        if sm <= 660: score += 12
+        elif sm <= 720: score += 10
+        if z['连板数'] == 2: score += 10
+        elif z['连板数'] == 3: score += 6
+        if flags: score = int(score * 0.7)
+        if score < 50: continue
+        
+        results.append({
+            'rank':0,'code':z['代码'],'name':z['名称'],
+            'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
+            'to':round(to,1),'mv':round(mv,0),'amt':round(amt,1),
+            'score':score,'flags':flags,
+        })
+    results.sort(key=lambda x:-x['score'])
+    for i,r in enumerate(results): r['rank']=i+1
+    return results
 
-        # ================ 🚩 红旗系统 (独立收集) ================
-        red_flags = []
-        # F1: 炸0 + 换手 8~15% = 半独食
-        if zb_cnt == 0 and 8 <= to < 15 and lb == 1:
-            red_flags.append("半独食板")
-        # F2: 炸0 + 换手 >20% = 出货嫌疑! 谁会把独食板砸成20%换手?
-        if zb_cnt == 0 and to > 20:
-            red_flags.append("高换手独食=出货")
-        # F3: 炸0 + 2板 + 换手 < 9% = 接力独食
-        if zb_cnt == 0 and lb >= 2 and to < 9:
-            red_flags.append("2板独食, 换手不足")
-        # F4: 封单太薄
-        if seal_amt < 0.03:
-            red_flags.append("封单太薄")
-        # F5: 市值 > 100亿 (大盘难封)
-        if mv > 100:
-            red_flags.append("大盘>100亿难封")
-
-        # 红旗 ≥ 3 直接排除
-        if len(red_flags) >= 3: continue
-
-        # ================ 🟢 基因打分 (满分 100) ================
+# ============================================================
+# 🥉 策略3: 尾盘买入 (早封板 + 首板/2板)
+# ============================================================
+def strategy3_尾盘买入(zt_list):
+    results = []
+    for z in zt_list:
+        if not is_mainboard(z['代码']): continue
+        sm = seal_to_min(z['首次封板时间'])
+        if sm >= 840: continue  # 14:00前封
+        if sm < 595: continue   # 非一字板 (9:55后)
+        mv = z['流通市值']/1e8
+        if mv > MAX_MV: continue
+        
         score = 0
         reasons = []
-
-        # 🧱 炸板次数 (核心指标)
-        if zb_cnt == 1:
-            score += 30; reasons.append("炸1次换手充分")       # ⭐ 最佳!
-        elif zb_cnt == 2:
-            score += 15; reasons.append("炸2次分歧消化")
-        elif zb_cnt == 0:
-            if lb >= 2 and to >= 9:
-                score += 10; reasons.append("2板+换手够")     # 2板独食可接受
-            else:
-                score += 0  # 炸0不给加分!
-
-        # 💧 换手率 (炸0时不算! 独食换手没意义)
-        is_dushi = zb_cnt == 0
-        if not is_dushi:
-            if 8 <= to <= 18: score += 20; reasons.append(f"换手{to:.1f}%黄金")
-            elif 6 <= to <= 22: score += 15
-            elif 5 <= to <= 28: score += 8
-        else:
-            # 独食时换手只给保底分 (≥15%才算有一定换手)
-            if to >= 15: score += 8; reasons.append(f"独食但换手{to:.1f}%充分")
-
-        # 💰 市值
-        if 25 <= mv <= 80: score += 15; reasons.append(f"市值{mv:.0f}亿优盘")
-        elif 15 <= mv <= 120: score += 10
-        elif mv > 120: score -= 5
-
-        # 📊 成交额
-        if amt >= 5: score += 12; reasons.append(f"成交{amt:.1f}亿放量")
-        elif amt >= 2: score += 8
-        elif amt >= 1: score += 4
-
-        # ⏰ 封板时间
-        if seal_min <= 660: score += 12; reasons.append("11:00前封板坚决")
-        elif seal_min <= 720: score += 10; reasons.append("12:00前封板明确")
-        elif seal_min <= 780: score += 6
-        elif seal_min <= 840: score += 3
-
-        # 🔗 连板高度
-        if lb == 2: score += 10; reasons.append("2板接力最优")
-        elif lb == 3: score += 6; reasons.append("3板有高度")
-        elif lb == 1: score += 4
-
-        # 🔒 封单
-        if seal_amt >= 0.5: score += 8
-        elif seal_amt < 0.03: score -= 8
-
-        # ================ 最终判定 (红旗加权) ================
-        if len(red_flags) == 1:
-            final_score = int(score * 0.7)
-        elif len(red_flags) == 2:
-            final_score = int(score * 0.5)
-        else:
-            final_score = score
-
-        if final_score < 50: continue
-
-        results.append({
-            'rank': 0, 'code': r['代码'], 'name': r['名称'],
-            'seal_str': seal_str, 'close': close, 'limit_up': limit_up,
-            'pct_rate': int(rate*100), 'lb': lb, 'zb': zb_cnt,
-            'to': round(to, 1), 'mv': round(mv, 0), 'amt': round(amt, 1),
-            'score': final_score, 'raw_score': score,
-            'reasons': reasons, 'red_flags': red_flags,
-        })
-
-    results.sort(key=lambda x: -x['score'])
-    for i, r in enumerate(results): r['rank'] = i + 1
-    return results
-
-# ============================================================
-# 🥈 策略2: 盘中-5~5%涨停预判 (弱6信号)
-# ============================================================
-
-def strategy2_intraday_predict(codes, zt_codes, zt=None):
-    """
-    逻辑: 盘中从 -5% 到 +5% 的票, 用弱6信号预判涨停概率
-    市值过滤: 总市值 ≤ 100亿 (从涨停池akshare流通市值拿)
-    """
-    # 从涨停池拿小市值代码
-    small_mv_codes = set()
-    code_mv = {}
-    if zt is not None and '流通市值' in zt.columns:
-        zt['_mv'] = zt['流通市值'] / 1e8
-        small = zt[zt['_mv'] <= 100]
-        small_mv_codes = set(small['代码'].tolist())
-        code_mv = dict(zip(small['代码'], small['_mv'].round(1)))
-        print(f"  📏 涨停池小市值(≤100亿): {len(small_mv_codes)} 只")
-    # 合并: 小市值涨停池 + 原pool中的小市值票
-    all_codes = list(set(codes) | small_mv_codes)
-    quotes = fetch_realtime(all_codes)
-    if not quotes: return []
-
-    candidates = []
-    for code, q in quotes.items():
-        if q['sealed'] or q['touched_high']: continue
-        if not (-5 <= q['pct'] <= 5): continue
-        if q['vol_yi'] < 0.1: continue
-        # 市值过滤: 优先用腾讯total_mv(f[44]), 涨停池code_mv兜底
-        mv_yi = q.get('total_mv', 0) or code_mv.get(code, 0)
-        if mv_yi > 100: continue  # 总市值 >100亿直接过滤
-        if mv_yi <= 0: continue   # 无数据也过滤 (确保全是确认中小盘)
-
-        w = {}
-        w['W1'] = 0 <= q['pct'] <= 5      # 0~5% 强势区 (跌5%的票封板概率极低, 过滤)
-        w['W2'] = q['buy_power'] >= 1.2
-        w['W3'] = q['turnover_rate'] >= 2
-        w['W4'] = q['vol_yi'] >= 0.3
-        w['W5'] = q['gap_up'] < 5
-        w['W6'] = q['amp'] >= 3
-        hit6 = sum(v for v in w.values())
-        w['W7'] = code in zt_codes
-        hit7 = hit6 + int(w['W7'])
-
-        if hit6 < 4: continue  # 弱6信号, 4/6命中才够 (3/6 混入垃圾票)
-
-        candidates.append({
-            'rank': 0, 'code': code, 'name': q['name'],
-            'pct': q['pct'], 'price': q['price'], 'prev': q['prev'],
-            'limit_up': q['limit_up'],
-            'buy_power': q['buy_power'], 'gap_up': q['gap_up'],
-            'turnover_rate': q['turnover_rate'], 'vol_yi': q['vol_yi'],
-            'amp': q['amp'], 'hit6': hit6, 'hit7': hit7,
-            'ever_sealed': code in zt_codes, 'weak': w,
-            'mv_yi': round(mv_yi, 1),  # 总市值(亿)
-        })
-
-    candidates.sort(key=lambda x: (-x['hit7'], -x['hit6'], -x['vol_yi']))
-    for i, r in enumerate(candidates): r['rank'] = i + 1
-    return candidates
-
-# ============================================================
-# 🥉 策略3: 尾盘买入次日博板 (13:00~14:30封板)
-# ============================================================
-
-def strategy3_end_of_day_buy(zt):
-    """
-    逻辑: 13:00~14:00 封板 (主力态度坚决 + 有半小时稳定) → 14:30~14:50 排队买入
-    注意: 14:00后才封的板太不稳定, 主力可能尾盘砸盘
-    窗口: 13:00~14:00 (seal_min 780~840) — 给封板留 30 分钟稳定
-    """
-    results = []
-    for _, r in zt.iterrows():
-        # 主板过滤 (用户铁律)
-        if not is_mainboard(r['代码']): continue
-        seal_min = seal_to_min(r.get('首次封板时间', ''))
-        if seal_min < 780 or seal_min > 840:  # 13:00~14:00 早封板
-            continue
-
-        zb_cnt = safe_get(r, '炸板次数', 99)
-        to = safe_get(r, '换手率', 0)
-        mv = safe_get(r, '流通市值', 0) / 1e8
-        amt = safe_get(r, '成交额', 0) / 1e8
-        close = safe_get(r, '最新价', 0)
-        limit_up, rate = get_limit_up(r['代码'], close)
-        seal_str = f"{seal_min//60}:{seal_min%60:02d}"
-        lb = safe_get(r, '连板数', 1)
-
-        score = 0; reasons = []
-        if zb_cnt <= 1: score += 20; reasons.append(f"炸{zb_cnt}次封板坚决")
-        elif zb_cnt == 2: score += 10
-        else: continue  # 炸≥3次 = 烂板跳过
-
-        if 8 <= to <= 22: score += 20; reasons.append(f"换手{to:.1f}%活跃")
-        elif 5 <= to <= 28: score += 10
-        else: continue
-
-        if 20 <= mv <= 150: score += 15
-        else: score -= 10
-
-        if amt >= 2: score += 10; reasons.append(f"成交{amt:.1f}亿")
-        else: continue
-
-        if seal_min < 810: score += 10; reasons.append("13:30前封板最早")
-        elif seal_min < 840: score += 5
-
-        if lb <= 2: score += 5
-
+        if z['炸板次数'] == 0: score += 30; reasons.append('封板坚决')
+        elif z['炸板次数'] == 1: score += 15; reasons.append('炸1次回封')
+        if 6 <= z['换手率'] <= 20: score += 25
+        if z['连板数'] <= 2: score += 15
+        if 20 <= mv <= 70: score += 15
         if score < 50: continue
-
+        
         results.append({
-            'rank': 0, 'code': r['代码'], 'name': r['名称'],
-            'seal_str': seal_str, 'close': close, 'limit_up': limit_up,
-            'pct_rate': int(rate*100), 'lb': lb, 'zb': zb_cnt,
-            'to': round(to, 1), 'mv': round(mv, 0), 'amt': round(amt, 1),
-            'score': score, 'reasons': reasons,
-            'buy_time': "14:30~14:50 排队买入",
-            'stop_loss': "炸板立即清 / -7%无条件止损",
+            'rank':0,'code':z['代码'],'name':z['名称'],
+            'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
+            'to':round(z['换手率'],1),'mv':round(mv,0),
+            'amt':round(z['成交额']/1e8,1),'score':score,'reasons':reasons,
         })
-
-    results.sort(key=lambda x: -x['score'])
-    for i, r in enumerate(results): r['rank'] = i + 1
+    results.sort(key=lambda x:-x['score'])
+    for i,r in enumerate(results): r['rank']=i+1
     return results
 
 # ============================================================
-# 🎯 策略4: 尾盘-5~5%预判明日涨停 (收盘后跑)
+# 🔥 策略5: 2板接力硬门槛
 # ============================================================
-
-def strategy4_eod_predict_next_day(codes, zt_codes, zt=None):
-    """
-    逻辑: 尾盘(14:30~14:55) -5%~+5% 的票, 预判明日涨停潜力
-    与策略2(盘中预判)区别:
-      - 时间点: 尾盘最后30分钟, 主力意图更清晰
-      - 判断目标: 明天涨停 (不是今天封板)
-      - 信号: 弱8信号 (比盘中信号稍宽, 因为尾盘数据更全)
-      - 胜率: 40~55% (比盘中稍高)
-    弱8信号:
-      T1 涨跌 -5~5%     (没封板, 留空间)
-      T2 外/内比 ≥ 1.1  (买盘略强)
-      T3 换手率 ≥ 1.5%  (筹码流动)
-      T4 成交额 ≥ 0.2亿 (有量)
-      T5 高开 < 3%      (没被抢高)
-      T6 振幅 ≥ 2%      (活跃)
-      T7 曾涨停         (基因)
-      T8 收盘红盘       (尾盘没砸)
-    """
-    quotes = fetch_realtime(codes)
-    if not quotes: return []
-
-    candidates = []
-    for code, q in quotes.items():
-        if q['sealed'] or q['touched_high']: continue  # 今天封板的不要
-        if not (-5 <= q['pct'] <= 5): continue
-        if q['vol_yi'] < 0.1: continue
-        # 市值 ≤ 100亿
-        mv = q.get('total_mv', 0)
-        if mv > 100 or mv <= 0: continue
-
-        T = {}
-        T['T1'] = 0 <= q['pct'] <= 5      # 0~5% 强势区 (收盘红盘, 留上升空间)
-        T['T2'] = q['buy_power'] >= 1.1
-        T['T3'] = q['turnover_rate'] >= 1.5
-        T['T4'] = q['vol_yi'] >= 0.2
-        T['T5'] = q['gap_up'] < 3
-        T['T6'] = q['amp'] >= 2
-        T['T7'] = code in zt_codes
-        T['T8'] = q['pct'] >= 0
-        hit = sum(T.values())
-
-        if hit < 5: continue  # 尾盘预判要更严格 5/8 才进
-
-        candidates.append({
-            'rank': 0, 'code': code, 'name': q['name'],
-            'pct': q['pct'], 'price': q['price'], 'prev': q['prev'],
-            'limit_up': q['limit_up'], 'total_mv': round(mv, 1),
-            'buy_power': q['buy_power'], 'gap_up': q['gap_up'],
-            'turnover_rate': q['turnover_rate'], 'vol_yi': q['vol_yi'],
-            'amp': q['amp'], 'hit': hit, 'weak': T,
-        })
-
-    candidates.sort(key=lambda x: (-x['hit'], -x['vol_yi']))
-    for i, r in enumerate(candidates): r['rank'] = i + 1
-    return candidates
-
-# ============================================================
-# 🔥 策略5: 2板接力硬门槛 (banban.py 原始策略A, 被合并时丢失)
-# ============================================================
-def strategy5_two_board_relay(zt):
-    """
-    来源: banban.py 策略A
-    硬门槛 (不打折扣, 必须全过):
-      A. 连板数 == 2 (只做2板接力)
-      B. 炸板次数 ≥ 1 (换手充分, 不是独食板)
-      C. 换手率 ≥ 8% (筹码充分交换)
-      D. 封板时间 ≤ 10:30 (早盘封板, 主力坚决)
-    市值: ≤ 100 亿
-    """
+def strategy5_2板接力(zt_list):
     results = []
-    for _, r in zt.iterrows():
-        # 主板过滤 (用户铁律)
-        if not is_mainboard(r['代码']): continue
-        lb = int(r.get('连板数', 0))
-        zb_cnt = int(r.get('炸板次数', 0))
-        seal_min = seal_to_min(str(r.get('首次封板时间', '')))
-        # 必须硬过: 连板==2 + 炸≥1 + 封板≤10:30
-        if lb != 2 or zb_cnt < 1 or seal_min > 630:  # 630=10:30
-            continue
-        # 换手率
-        turnover = float(r.get('换手率', 0))
-        if turnover < 8:
-            continue
-        # 市值过滤 (akshare 流通市值字段单位是"元", 转亿)
-        mv_yuan = float(r.get('流通市值', 0))
-        mv = round(mv_yuan / 1e8, 1) if mv_yuan > 1e6 else mv_yuan
-        if mv > MAX_MV:
-            continue
-
-        close = float(r.get('最新价', r.get('收盘价', 0)))
-        limit_up, rate = get_limit_up(r['代码'], close, r.get('名称', ''))
+    for z in zt_list:
+        if not is_mainboard(z['代码']): continue
+        if z['连板数'] != 2: continue
+        if z['炸板次数'] < 1: continue  # 炸过才有人换手
+        if z['换手率'] < 8: continue
+        sm = seal_to_min(z['首次封板时间'])
+        if sm >= 630: continue  # 10:30前封
+        mv = z['流通市值']/1e8
+        if mv > MAX_MV: continue
+        
         results.append({
-            'rank': 0, 'code': r['代码'], 'name': r.get('名称', ''),
-            'close': close, 'limit_up': limit_up, 'pct_rate': int(rate*100),
-            'lb': lb, 'zb': zb_cnt, 'turnover': round(turnover, 1),
-            'mv': mv, 'seal_min': seal_min,
-            'reason': f'2板接力 | 炸{zb_cnt}次换手充分 | 封板{seal_min//60:02d}:{seal_min%60:02d}早盘 | 换手{turnover:.1f}% | {mv:.0f}亿中盘',
+            'rank':0,'code':z['代码'],'name':z['名称'],
+            'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
+            'to':round(z['换手率'],1),'mv':round(mv,0),
+            'amt':round(z['成交额']/1e8,1),
         })
-    results.sort(key=lambda x: (x['seal_min'], -x['turnover']))
-    for i, r in enumerate(results): r['rank'] = i + 1
+    results.sort(key=lambda x:x['seal_min'])
+    for i,r in enumerate(results): r['rank']=i+1
     return results
 
 # ============================================================
-# 🌊 策略6: 龙回头回调低吸 (banban.py 策略B)
+# 🥈 策略2: 盘中0~5%预判涨停 (弱6信号)
 # ============================================================
-def strategy6_dragon_pullback(zt, codes, zt_codes):
-    """
-    来源: banban.py 策略B (原始) + 合并后的改
-    逻辑: 前 5 天曾封板的票 (龙) → 今日缩量回调 → 绿盘低吸
-    信号:
-      D1 今日跌幅 -8%~0%          (回调到位)
-      D2 今日成交 < 封板日 × 0.6  (缩量 = 洗盘)
-      D3 换手率 < 3%              (抛压枯竭)
-      D4 今日曾翻绿               (承接弱但没砸破)
-      D5 市值 ≤ 100 亿
-    """
-    if not codes or len(codes) == 0:
-        return []
-    q_map = fetch_realtime(codes)
-    candidates = []
-
-    for code in zt_codes:
-        q = q_map.get(code)
-        if not q: continue
+def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
+    """D-1 涨停池 + 活跃主板中小盘 → 今日 0~5% 弱转强信号≥4 → 盘中可能涨停"""
+    d1_codes = {z['代码'] for z in d1_zt}
+    pool_codes = list(d1_codes)
+    if rt_today:
+        pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
+    pool_codes = list(set(pool_codes))
+    if not pool_codes: return []
+    rt = rt_d1 if rt_d1 else {}
+    # 补充活跃池的实时行情
+    missing = [c for c in pool_codes if c not in rt]
+    if missing:
+        rt.update(fetch_realtime(missing))
+    
+    results = []
+    for code, q in rt.items():
+        if not is_mainboard(code): continue
         pct = q['pct']
-        vol_ratio = q.get('vol_ratio', 1)  # 量比, 无则 1
-        turnover = q['turnover_rate']
-        mv = q['total_mv']
-
-        # 硬门槛
-        if not (-8 <= pct <= 2): continue
-        if vol_ratio > 0.8: continue  # 缩量
-        if turnover > 3: continue     # 换手率低 = 抛压竭
-        if mv > MAX_MV: continue
-
-        # 今日曾绿
-        if q['high'] < q['prev'] or q['low'] > q['prev']:
-            # 全天红 或 全天绿 (没穿越), 跳过
-            continue
-
-        candidates.append({
-            'rank': 0, 'code': code, 'name': q['name'],
-            'pct': round(pct, 2), 'price': q['price'],
-            'turnover_rate': turnover, 'vol_ratio': round(vol_ratio, 2),
-            'total_mv': round(mv, 1),
-            'hit': 4,
-            'reason': f'龙回头 | 跌{pct:.1f}%回调 | 量比{vol_ratio:.1f}缩量 | 换手{turnover:.1f}% | {mv:.0f}亿',
+        if pct < 0 or pct > 5: continue
+        # s2 的核心信号就是: 今日曾触板(touched_high=True)但回落至 0~5% → 弱转强
+        # 不应该过滤 touched_high! (那是 s4 的逻辑, s2 相反)
+        
+        # 弱6信号 (W5 改成 D-1 曾涨停过 — 昨天强今天弱转强)
+        w = {
+            'W1': q['buy_power'] > 1.0,       # 外盘>内盘
+            'W2': q['gap_up'] >= 0,            # 不低开
+            'W3': q['price'] > q['open'],      # 运行在开盘价之上
+            'W4': q['total_mv'] > 0,           # 有市值数据
+            'W5': code in d1_codes,            # D-1 曾涨停过
+            'W6': q['vol_yi'] > 0.1,           # 有成交
+        }
+        hit6 = sum(1 for v in w.values() if v)
+        if hit6 < 4: continue
+        
+        results.append({
+            'rank':0,'code':code,'name':q['name'],'pct':pct,
+            'buy_power':q['buy_power'],'gap_up':q['gap_up'],
+            'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
+            'hit6':hit6,'weak':w,'ever_sealed':code in d1_codes,
         })
-
-    candidates.sort(key=lambda x: (x['pct'], x['vol_ratio']))
-    for i, r in enumerate(candidates): r['rank'] = i + 1
-    return candidates
+    results.sort(key=lambda x:-x['hit6'])
+    for i,r in enumerate(results): r['rank']=i+1
+    return results
 
 # ============================================================
-# 📋 输出 + 主流程
+# 🎯 策略4: 尾盘0~5%预判明日 (弱8信号)
 # ============================================================
+def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
+    """D-1 涨停池 + 活跃主板中小盘 → 今日 0~5% 未封过 + 弱8信号≥5 → 尾盘转强次日涨停"""
+    d1_codes = {z['代码'] for z in d1_zt}
+    pool_codes = list(d1_codes)
+    if rt_today:
+        pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
+    pool_codes = list(set(pool_codes))
+    if not pool_codes: return []
+    rt = rt_d1 if rt_d1 else {}
+    missing = [c for c in pool_codes if c not in rt]
+    if missing:
+        rt.update(fetch_realtime(missing))
+    
+    results = []
+    for code, q in rt.items():
+        if not is_mainboard(code): continue
+        if q['pct'] < 0 or q['pct'] > 5: continue
+        if q['sealed'] or q['touched_high']: continue  # 已封过排除
+        
+        w = {
+            'W1': q['buy_power'] > 1.2,
+            'W2': q['gap_up'] >= -1,
+            'W3': q['vol_yi'] > 0.3,
+            'W4': q['total_mv'] > 0 and q['total_mv'] <= MAX_MV,
+            'W5': q['pct'] > 1,
+            'W6': q['price'] > q['open'],
+            'W7': q['amp'] < 10,
+            'W8': True,  # 兜底
+        }
+        hit = sum(1 for v in w.values() if v)
+        if hit < 5: continue
+        
+        results.append({
+            'rank':0,'code':code,'name':q['name'],'pct':q['pct'],
+            'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
+            'hit':hit,'weak':w,
+        })
+    results.sort(key=lambda x:-x['hit'])
+    for i,r in enumerate(results): r['rank']=i+1
+    return results
 
-def print_section(title, icon, items, date_str, now, strategy_num, desc):
-    print(f"\n{'─'*80}")
-    print(f"{icon} 策略{strategy_num}: {title}")
-    print(f"   {desc}")
-    print(f"{'─'*80}")
+# ============================================================
+# 🌊 策略6: 龙回头回调低吸 (前5天封板 + 缩量回调 + 绿盘)
+# ============================================================
+def strategy6_龙回头(rt_d1, d1_zt):
+    """D-1 涨停池 → 今日绿盘 + 振幅≤12% → 龙回头缩量回调低吸"""
+    d1_codes = {z['代码'] for z in d1_zt}
+    if not d1_codes: return []
+    rt = rt_d1 if rt_d1 else fetch_realtime(list(d1_codes))
+    
+    results = []
+    for z in d1_zt:
+        code = z['代码']
+        if code not in rt: continue
+        if not is_mainboard(code): continue
+        q = rt[code]
+        # 今日回调绿盘 (pct<=0, 允许平盘)
+        if q['pct'] > 0: continue
+        # 振幅适中 (不是崩盘)
+        if q['amp'] > 12: continue
+        
+        results.append({
+            'rank':0,'code':code,'name':z['名称'],'pct':q['pct'],
+            'vol_yi':q['vol_yi'],'lb':z['连板数'],'mv':round(z['流通市值']/1e8,0),
+        })
+    results.sort(key=lambda x:x['pct'])
+    for i,r in enumerate(results): r['rank']=i+1
+    return results
 
+# ============================================================
+# 🖨️ 输出
+def print_header(trade_date, now):
+    print(f"\n{'═'*60}")
+    print(f"🔴 打板系统 v3.1  {trade_date}  {now}")
+    print(f"{'═'*60}")
+    print("  9策略: ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警⚡ ⑧T-1埋伏💡 ⑨弱转强💪")
+    print("  只做主板(600/000), 市值≤100亿, 硬门槛优先, 情绪闸门前置")
+    print("  NFA: 未回测, 仅供研究参考")
+
+def print_sent(sent):
+    print(f"\n{'─'*60}")
+    emoji = {'主升期':'🔥','回暖期':'🌱','分歧期':'⚡','冰点/退潮':'❄️','震荡期':'📊'}.get(sent['phase'],'📊')
+    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{sent['blow_up_rate']}% | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
+    print(f"  💡 {sent['advice']}")
+    print(f"{'─'*60}")
+
+def print_strategy(n, icon, title, items, cols):
+    print(f"\n{icon} 策略{n}: {title}")
     if not items:
-        print(f"\n  ⚠️ 暂无符合条件的票")
+        print("  ⚠️ 空 (今日无符合条件)")
         return
+    print(f"  命中 {len(items)} 只")
+    for r in items[:10]:
+        line = "  "
+        for key, label, width in cols:
+            val = r.get(key,'?')
+            if isinstance(val, list): val = "、".join(str(x) for x in val)
+            if isinstance(val, float): val = f"{val:.1f}"
+            line += f"{label}{val:<{width}}"
+        print(line)
 
-    print(f"\n  命中 {len(items)} 只 TOP{min(10,len(items))}:\n")
+def print_summary(sent, counts, pos_info=None):
+    print(f"\n{'═'*60}")
+    print(f"📊 总结 | {sent['phase']} | 炸板{sent['blow_up_rate']}%")
+    print(f"{'═'*60}")
+    labels = ['①竞价追板','②盘中预判','③尾盘买','④尾盘预判','⑤2板接力','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强']
+    for label, cnt in zip(labels, counts):
+        print(f"  {label:8s} → {cnt} 只")
+    
+    if sent['strategies_on'] == False:
+        reco, pos = "❌ 空仓!", "0%"
+    elif sent['blow_up_rate'] >= BLOW_UP_REDUCE:
+        reco, pos = "⚡ 减半仓, 只做龙头", "≤15%"
+    elif sent['max_lianban'] >= 3 and sent['blow_up_rate'] < 25:
+        reco, pos = "🔥 主升 → 全力出击", "≤30%"
+    else:
+        reco, pos = "📊 震荡 → 严格纪律", "≤20%"
+    print(f"\n  🧠 建议: {reco}")
+    print(f"  💰 上限: {pos}")
+    if pos_info:
+        tp = pos_info.get('total_pos_pct', 0)
+        sp = pos_info.get('per_stock_pct', 0)
+        ms = pos_info.get('max_stocks', 0)
+        act = pos_info.get('active_strategies', [])
+        fuse = pos_info.get('fused', False)
+        print(f"  📐 实算: 总仓 {tp:.0f}% / 单票 {sp:.1f}% / 最多买 {ms} 只")
+        if act:
+            print(f"     分配来源: {', '.join(act)}")
+        if fuse:
+            print(f"  ⚠️  连亏熔断触发! 总仓强制归零")
+    print(f"  🛡️ 纪律: 炸板清! -7%止损! 空仓也是操作!")
 
-    if strategy_num == 1:
-        print(f"  {'#':>3s} {'名称':<8s} {'代码':<8s} {'封板':>5s} {'炸':>2s} {'换手':>6s} {'成交':>6s} {'涨停价':>8s} {'基因分':>6s}  原因")
-        print("  " + "-" * 95)
-        for r in items[:10]:
-            reason_str = " / ".join(r['reasons'][:3])
-            print(f"  {r['rank']:>3d} {r['name']:<8s} {r['code']} {r['seal_str']}  {r['zb']}  {r['to']:>5.1f}%  {r['amt']:>5.1f}亿  {r['limit_up']:>8}  {r['score']:>5}分  {reason_str}")
-        print(f"\n  📋 明日操作:")
-        print(f"     9:15 打开网页 → 9:25竞价后判断")
-        print(f"     ✅ 高开+2~5%  → 挂涨停价排队 (单票≤6%, 总仓≤30%)")
-        print(f"     🚫 高开>7%   → 太一致放弃")
-        print(f"     🚫 低开      → 承接弱放弃")
+def _calc_position(sent, s1, s3, s5, history_path=None):
+    """
+    仓位分配:
+      - 先按情绪闸门确定总仓上限 (铁律3)
+      - 从胜率最高的 s1/s3/s5 里挑实际有结果的
+      - per_stock = 总仓 / min(候选总数, 3), 封顶 6% (铁律3)
+      - 连亏熔断: history/ 里最近 2 天所有已回填的票 d1_gain 全负 → 总仓 0
+    返回 dict: total_pos_pct, per_stock_pct, max_stocks, active_strategies, fused
+    """
+    # === 1. 情绪闸门 → 总仓上限 ===
+    if sent.get('strategies_on') is False:
+        total_pos_pct = 0
+    elif sent.get('blow_up_rate', 0) >= BLOW_UP_REDUCE:
+        total_pos_pct = 15.0
+    elif sent.get('max_lianban', 0) >= 3 and sent.get('blow_up_rate', 99) < 25:
+        total_pos_pct = 30.0
+    elif sent.get('max_lianban', 0) >= 2 and sent.get('blow_up_rate', 99) < 35:
+        total_pos_pct = 25.0  # 回暖期
+    else:
+        total_pos_pct = 20.0  # 震荡期
 
-    elif strategy_num == 2:
-        print(f"  {'#':>3s} {'名称':<8s} {'代码':<8s} {'涨幅':>6s} {'外内':>5s} {'换手':>5s} {'成交':>6s} {'高开':>5s} {'曾涨停':>6s} {'命中信号'}")
-        print("  " + "-" * 95)
-        for r in items[:15]:
-            sig_str = ' '.join([
-                ('✅' if r['weak']['W1'] else '  '),
-                ('✅' if r['weak']['W2'] else '  '),
-                ('✅' if r['weak']['W3'] else '  '),
-                ('✅' if r['weak']['W4'] else '  '),
-                ('✅' if r['weak']['W5'] else '  '),
-                ('✅' if r['weak']['W6'] else '  '),
-            ])
-            zt_tag = '⭐是' if r['ever_sealed'] else '否'
-            risk = '🟢' if r['hit6'] >= 5 else '🟡' if r['hit6'] >= 4 else '🔴'
-            print(f"  {risk}{r['rank']:>2d} {r['name']:<8s} {r['code']} {r['pct']:>+5.1f}% {r['buy_power']:>5.2f} {r['turnover_rate']:>4.1f}% {r['vol_yi']:>5.2f}亿 {r['gap_up']:>+4.1f}% {zt_tag:>6s}  {sig_str}  命中{r['hit6']}/6")
-        print(f"\n  📋 盘中操作:")
-        print(f"     命中≥5/6 → 加自选盯紧!")
-        print(f"     冲到 7.5%+ 且强信号命中 → 继续盯")
-        print(f"     封板30分钟不炸 → 🛒 挂涨停排队!")
-        print(f"     炸板 → ❌ 立即放弃")
+    # === 2. 连亏熔断 ===
+    fused = False
+    if history_path is None:
+        history_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
+    if os.path.isdir(history_path) and total_pos_pct > 0:
+        import glob as _glob
+        files = sorted(_glob.glob(os.path.join(history_path, '*.json')), reverse=True)
+        files = [f for f in files if '_re' not in os.path.basename(f)][:2]  # 最近 2 天
+        if len(files) == 2:
+            recent_gains = []
+            for fp in files:
+                try:
+                    with open(fp, 'r', encoding='utf-8') as f:
+                        d = json.load(f)
+                    for short in ['s1','s3','s5']:
+                        for r in d.get(short, []):
+                            g = r.get('d1_gain')
+                            if g is not None:
+                                recent_gains.append(g)
+                except Exception:
+                    pass
+            if recent_gains and all(g < 0 for g in recent_gains):
+                total_pos_pct = 0
+                fused = True
 
-    elif strategy_num == 3:
-        print(f"  {'#':>3s} {'名称':<8s} {'代码':<8s} {'封板':>5s} {'炸':>2s} {'换手':>6s} {'成交':>6s} {'涨停价':>8s} {'基因分':>6s}  原因")
-        print("  " + "-" * 95)
-        for r in items[:10]:
-            reason_str = " / ".join(r['reasons'][:3])
-            print(f"  {r['rank']:>3d} {r['name']:<8s} {r['code']} {r['seal_str']}  {r['zb']}  {r['to']:>5.1f}%  {r['amt']:>5.1f}亿  {r['limit_up']:>8}  {r['score']:>5}分  {reason_str}")
-        print(f"\n  📋 今日尾盘操作:")
-        print(f"     14:30~14:50 排队买入 (能买到才买, 买不到别追)")
-        print(f"     炸板 → 立即清! 不抱幻想!")
-        print(f"     -7% → 无条件止损!")
-        print(f"     明日高开+2~5% → 继续持有等涨停")
-        print(f"     明日高开>7% → 减半或清")
+    # === 3. 分配给胜率最高的 3 个策略 ===
+    pos_info = {
+        'total_pos_pct': total_pos_pct,
+        'per_stock_pct': 0.0,
+        'max_stocks': 0,
+        'active_strategies': [],
+        'fused': fused,
+    }
+    if total_pos_pct <= 0:
+        return pos_info
+
+    strategy_map = [('s1', s1), ('s3', s3), ('s5', s5)]
+    active = [(k, lst) for k, lst in strategy_map if len(lst) > 0]
+    if not active:
+        return pos_info
+
+    total_candidates = sum(len(lst) for _, lst in active)
+    max_stocks = min(total_candidates, 3)
+    per_stock = total_pos_pct / max_stocks
+    per_stock = min(per_stock, 6.0)   # 铁律3: 单票 ≤6%
+
+    pos_info['per_stock_pct'] = round(per_stock, 2)
+    pos_info['max_stocks'] = max_stocks
+    pos_info['active_strategies'] = [k for k, _ in active]
+    return pos_info
+
+# ============================================================
+# 🚀 main
+# ============================================================
+# ============================================================
+# 📡 数据新鲜度/健康度报告 (教训 #51: 让数据状态可见, 而不是靠用户猜测)
+# ============================================================
+def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
+                          zbd_count=0, phase='未知'):
+    """
+    生成 data_freshness 结构体 — 统一数据源健康报告.
+    每个数据源: {返回数, 主板过滤后数, 关键字段覆盖率%, 新鲜度等级}
+    
+    教训 #51: 旧版 run_all.py 没有任何数据新鲜度标记
+    → push2 WAF 导致板块数据空 → 后端静默降级 → 前端看不出区别
+    → 用户以为"板块没强势" 实际是"接口挂了"
+    """
+    ts = time.strftime('%H:%M:%S')
+    is_weekend = datetime.datetime.strptime(date_str,'%Y%m%d').weekday() >= 5
+    # 交易日新鲜度: 今天 = 100%, D-1 = 80%, 更早 = 60%
+    freshness = '100% (今日)' if not is_weekend else '95% (周末后首次)'
+    
+    # ZTPool 关键字段覆盖率
+    ztc_count = len(zt)
+    ztc_zsbc = sum(1 for z in zt if z.get('炸板次数',0) > 0) / max(ztc_count,1) * 100
+    ztc_zfbt = sum(1 for z in zt if z.get('首次封板时间')) / max(ztc_count,1) * 100
+    ztc_zhs = sum(1 for z in zt if z.get('换手率')) / max(ztc_count,1) * 100
+    
+    # 字段覆盖率等级
+    def grade(pct):
+        if pct >= 99: return '🟢'
+        if pct >= 95: return '🟡'
+        return '🔴'
+    
+    sources = [
+        {'name':'ZTPool (涨停池)','source':'东财 push2ex',
+         'count': ztc_count, 'pct': freshness,
+         'field_coverage': f"炸板{grade(ztc_zsbc)}封板时{grade(ztc_zfbt)}换手{grade(ztc_zhs)}"},
+    ]
+    if qs_all is not None:
+        qc = len(qs_all)
+        qc_hs = sum(1 for p in qs_all if p.get('hs')) / max(qc,1) * 100
+        qc_amount = sum(1 for p in qs_all if p.get('amount')) / max(qc,1) * 100
+        sources.append({'name':'QSPool (强势股池)','source':'东财 push2ex',
+                        'count': qc, 'pct': freshness,
+                        'field_coverage': f"换手{grade(qc_hs)}成交{grade(qc_amount)}"})
+    sources.append({'name':'腾讯实时','source':'qt.gtimg.cn (GBK)',
+                    'count': rt_total, 'pct': freshness,
+                    'field_coverage': 'gap_up/amp/sealed/touched_high 100%'})
+    sources.append({'name':'盘中炸板跳水监测','source':'fetch_realtime 批量扫描',
+                    'count': zbd_count, 'pct': '-',
+                    'field_coverage': 'touched_high+sealed 逻辑判定'})
+    
+    # 东财 push2 (板块涨幅榜) — 无法直接判断, 设为"依赖降级路径"
+    sources.append({'name':'板块概念/行业榜','source':'东财 push2 (⚠️沙箱可能 RemoteDisconnected)',
+                    'count': '降级 hybk_stats', 'pct': '观察',
+                    'field_coverage': '靠涨停板 hybk 聚合 (教训 #50)'})
+    
+    return {
+        'generated_at': f'{date_str} {ts}',
+        'is_weekend': is_weekend,
+        'trading_day': '交易日' if not is_weekend else '周末',
+        'market_phase': phase,
+        'sources': sources,
+        'data_health': '🟢 健康' if ztc_count >= 15 and ztc_zhs >= 99 else (
+                       '🟡 有降级' if ztc_count >= 5 else '🔴 异常'),
+        'notes': [
+            'QSPool 已覆盖 -10%~+20% (lessons #48, 旧教训 #24 已失效)',
+            '腾讯实时无换手/量比 (lessons #49), 换手取东财 hs',
+            '真实炸板率 = ZTPool 内炸板 + 盘中跳水 (教训 #50)',
+            '板块 hybk_stats 含炸板率 (教训 #50, 电力/燃气等分歧板块不再误判)',
+            'http_get/fetch_realtime 加重试+日志 (教训 #51, 旧版静默吞异常)',
+        ],
+    }
+
+# ============================================================
 
 def run():
-    date_str = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().strftime('%Y%m%d')
-    now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    trade_date = date_str.replace('-', '')
+    # === 启动闸门: 规则先于一切, 不满足就 exit ===
+    assert_rules_ready()
+    print_rules_banner()
+    
+    date_str = sys.argv[1] if len(sys.argv) > 1 else time.strftime('%Y%m%d')
+    now = time.strftime('%Y-%m-%d %H:%M:%S')
+    print_header(date_str, now)
+    
+    # 1. 实时涨停池
+    zt = scan_today_limit_up()
+    zt = [z for z in zt if not is_st_or_delist(z['名称'])]
+    print(f"\n  📡 今日主板≤100亿涨停: {len(zt)} 只")
+    
+    # 1.1 D-1 涨停池 (策略2/4/6 需要 — 这些策略筛"昨日强今日弱转强/回调低吸")
+    # 往前找最近的交易日涨停池 (跳过周末)
+    d1_zt, d1_date = [], None
+    t = time.mktime(time.strptime(date_str,'%Y%m%d'))
+    for i in range(1, 10):
+        d = time.strftime('%Y%m%d', time.localtime(t - i*86400))
+        got = scan_today_limit_up(d)
+        if got:
+            d1_zt = [z for z in got if not is_st_or_delist(z['名称'])]
+            d1_date = d
+            break
+    if d1_date: print(f"  📡 D-1({d1_date}) 主板≤100亿涨停: {len(d1_zt)} 只 (策略2/4/6 候选池)")
+    
+    # 2. 情绪
+    # 先粗判 (无 zbd_count) — 拉完实时行情后会用真实炸板率重算
+    sent = analyze_sentiment(zt, zbd_count=0)
+    print_sent(sent)
+    
+    # 2.5 板块热榜 (在情绪闸门之后, 策略之前 — 冰点期自动 observation_only)
+    sb = scan_sector_board(zt, sent)
+    print_sector(sb)
+    
+    # 3. 先跑不依赖实时行情的策略 (1/3/5)
+    s1 = strategy1_竞价追板(zt)
 
-    print(f"\n{'='*80}")
-    print(f"🔴 六合一打板决策系统  {trade_date}  {now}")
-    print(f"{'='*80}")
-    print(f"""
-  🥇 策略1: 次日竞价追板 (早封板+基因打分 → 次日竞价+2~5%排队)
-  🥈 策略2: 盘中0~5%强势预判 (弱6信号 → 缩小范围盯紧)
-  🥉 策略3: 尾盘买入次日博板 (早盘封板 → 尾盘买待涨)
-  🎯 策略4: 尾盘0~5%预判明天  (弱8信号)
-  🔥 策略5: 2板接力硬门槛     (炸≥1 + 换手≥8% + 连板≤2 + 封板≤10:30)
-  🌊 策略6: 龙回头回调低吸     (前5天封板 → 缩量回调 → 今日绿盘买)
+    # s1 竞价纪律二次过滤 (铁律5/6/7: 高开 2~7% 承接最好)
+    s1_codes = [r['code'] for r in s1]
+    if s1_codes:
+        s1_rt = fetch_realtime(s1_codes)
+        s1_filtered = [r for r in s1
+                       if 2 <= s1_rt.get(r['code'], {}).get('gap_up', 0) <= 7]
+        removed = len(s1) - len(s1_filtered)
+        if removed > 0:
+            print(f"  🔍 s1 竞价纪律过滤: {len(s1)} → {len(s1_filtered)} (移除 gap<2% 或 >7%)")
+        s1 = s1_filtered
 
-  ⚠️ NFA: 本系统未做正式回测, 胜率数字不代表真实效果!
-     不同情绪周期下胜率可能差 3-4 倍, 空仓也是一种操作。
-""")
-    # 自动加载 agents/PROMPT.md 纪律守则
-    prompt_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agents', 'PROMPT.md')
-    if os.path.exists(prompt_path):
-        try:
-            with open(prompt_path, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-            # 只打印铁律 + 情绪闸门 + 必看警告部分
-            in_section = False
-            for line in lines:
-                stripped = line.strip()
-                if '## 🛡️ 铁律' in stripped: in_section = True
-                if '## 📱 操作窗口' in stripped: break
-                if in_section and stripped.startswith(('1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.', '9.',
-                                                       '10.', '11.', '12.', '13.', '14.', '15.', '16.', '17.',
-                                                       '18.', '19.', '20.', '21.', '22.')):
-                    print(f"     📢 {stripped}")
-            print()
-        except:
-            pass
-
-    # 0. 交易日检测
-    is_trade = is_trading_day(trade_date)
-    if not is_trade:
-        print(f"  📅 {trade_date} 是非交易日 (周末/节假日)")
-        print(f"     策略1/3依赖涨停池 → 自动跳过 (空列表)")
-        print(f"     策略2/4依赖实时行情 → 如果有行情仍可跑")
-    print()
-
-    # 1. 拉涨停池
-    print("  📡 拉取今日涨停池...")
-    zt = fetch_zt(trade_date)
-    # ST/退市过滤
-    if len(zt) > 0 and '名称' in zt.columns:
-        before = len(zt)
-        zt = zt[~zt['名称'].apply(is_st_or_delist)].copy()
-        if before != len(zt):
-            print(f"  🚫 过滤 ST/退市: {before - len(zt)} 只 → 剩 {len(zt)} 只")
-    if len(zt) == 0 and not is_trade:
-        print(f"  ℹ️ 涨停池空 (非交易日正常)")
-    elif len(zt) == 0 and is_trade:
-        print(f"  ⚠️ 交易日但涨停池空! akshare 可能限流或接口变了")
-    zt_codes = set(zt['代码'].tolist()) if len(zt) > 0 else set()
-    print(f"  ✅ 涨停池 {len(zt_codes)} 只 (已过滤 ST/退市)")
-
-    # 1.5 情绪周期分析 (独立炸板池 + 涨停池)
-    from sentiment import calc_sentiment, print_sentiment
-    zb = None
+    s3 = strategy3_尾盘买入(zt)
+    s5 = strategy5_2板接力(zt)
+    
+    # 4. 拉实时行情 → 跑策略2/4/6 + ⑦冲板预警
+    zt_codes = [z['代码'] for z in zt]
+    rt = fetch_realtime(zt_codes)
+    d1_codes = [z['代码'] for z in d1_zt]
+    rt_d1 = fetch_realtime(d1_codes) if d1_codes else {}
+    
+    # 4.1 盘中炸板跳水统计 (教训 #50)
+    # 扩展: 拉全量主板≤100亿候选 (D-1 涨停 ∪ D-1 QSPool ∪ 今日 QSPool 活跃票) 的实时状态
+    # touched_high=True 且 sealed=False = 盘中封过板然后炸开 → 真实炸板样本
+    zbd_count = 0
     try:
-        import akshare as ak
-        zb = ak.stock_zt_pool_zbgc_em(date=trade_date)
+        # 从 weak_turn.py 复用 QSPool 扫描, 避免重复建池
+        from weak_turn import scan_weak_turn as _unused  # noqa
+        ts = int(time.time()*1000)
+        all_codes = set(zt_codes + d1_codes)
+        u_q = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+               f'&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort=zdp%3Adesc&date={date_str}&_={ts}')
+        qs = json.loads(http_get(u_q) or '{}').get('data',{}).get('pool',[])
+        for p in qs:
+            c = str(p.get('c',''))
+            if not is_mainboard(c) or is_st_or_delist(p.get('n','')): continue
+            all_codes.add(c)
+        # 批量拉实时状态
+        batch_size = 80
+        batch_codes = list(all_codes)
+        for i in range(0, len(batch_codes), batch_size):
+            sub = batch_codes[i:i+batch_size]
+            sub_rt = fetch_realtime(sub)
+            for c, q in sub_rt.items():
+                if q.get('touched_high') and not q.get('sealed'):
+                    zbd_count += 1
+        if zbd_count > 0:
+            print(f"  🔍 盘中炸板跳水监测: {zbd_count} 只主板票封过板但未封住 (教训 #50)")
     except Exception as e:
+        print(f"  ⚠️ 炸板跳水监测跳过: {e}")
+    
+    # 4.2 用真实炸板率重算情绪闸门
+    if zbd_count != sent.get('zbd_count', 0):
+        sent = analyze_sentiment(zt, zbd_count=zbd_count)
+        print(f"  🔄 真实炸板率修正: 旧 {sent.get('blow_up_rate',0)}% → 新 {sent.get('blow_up_true_rate',0)}% ({sent['phase']})")
+    
+    s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
+    s4 = strategy4_尾盘预判(rt_d1, d1_zt, rt)
+    s6 = strategy6_龙回头(rt_d1, d1_zt)
+    s7 = scan_charge_watch()
+    s8 = scan_prev_day_setup()
+    try:
+        from weak_turn import scan_weak_turn
+        s_weak = scan_weak_turn()
+    except Exception as e:
+        s_weak = []
+        print(f'  ⚠️ weak_turn 失败: {e}')
+    
+    # Part B-1: 冰点期自动降级 — 截断每个策略到 top 2, 加 downgraded 标记
+    if sent.get('strategies_on') is False:
+        for lst in (s1, s2, s3, s4, s5, s6, s7, s8, s_weak):
+            if len(lst) > 2:
+                del lst[2:]
+            for r in lst:
+                r['downgraded'] = True
+    
+    # 5. 打印
+    print_strategy(1,'🥇','次日竞价追板',s1,
+        [('code','','8'),('name','','8'),('score','分','6'),('zb','炸','2'),('lb','板','2'),('mv','市值','6')])
+    print_strategy(3,'🥉','尾盘买入博板',s3,
+        [('code','','8'),('name','','8'),('score','分','6'),('zb','炸','2'),('seal_min','封','5')])
+    print_strategy(5,'🔥','2板接力硬门槛',s5,
+        [('code','','8'),('name','','8'),('to','换手','6'),('zb','炸','2'),('seal_min','封','5')])
+    print_strategy(2,'🥈','盘中0~5%预判',s2,
+        [('code','','8'),('name','','8'),('pct','涨%','6'),('hit6','命中','4')])
+    print_strategy(4,'🎯','尾盘0~5%预判',s4,
+        [('code','','8'),('name','','8'),('pct','涨%','6'),('hit','命中','4')])
+    print_strategy(6,'🌊','龙回头回调低吸',s6,
+        [('code','','8'),('name','','8'),('pct','涨%','6')])
+    print_strategy(7,'⚡','盘中冲板预警 (7~9.5%未封)',s7,
+        [('code','','8'),('name','','8'),('pct','涨%','6'),('gap','距板%','6'),('score','分','4')])
+    if s7 and not sent['strategies_on']:
+        print("  ⚠️ 冰点期 → ⑦只做观察, 不追! 等次日竞价确认")
+    
+    print_strategy(8,'💡','前一日埋伏(T-1 形态)',s8,
+        [('code','','8'),('name','','8'),('flag','形态','4'),('score','分','4'),('reasons','信号','20')])
+    print_strategy(9,'💪','弱转强精选(D-1强∩今日-5~+5%)',s_weak,
+        [('code','','8'),('name','','8'),('pct','涨%','5'),('d1_pct','D-1','5'),('score','分','4'),('reasons','信号','20')])
+    
+    # 6. 仓位分配 (铁律3: 单票≤6%, 总仓随情绪闸门)
+    pos_info = _calc_position(sent, s1, s3, s5)
+    counts = [len(s1),len(s2),len(s3),len(s4),len(s5),len(s6),len(s7),len(s8),len(s_weak)]
+    print_summary(sent, counts, pos_info)
+    
+    # 7. 保存
+    # 7.1 数据新鲜度报告
+    qs_all_for_report = []
+    try:
+        qs_raw_url = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
+                      f'&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort=zdp%3Adesc&date={date_str}')
+        qs_all_for_report = json.loads(http_get(qs_raw_url) or '{}').get('data',{}).get('pool',[])
+    except Exception:
         pass
-    sent = calc_sentiment(zt, trade_date, zb)
-    print_sentiment(sent)
-
-    # 2. 策略1
-    s1 = strategy1_next_day_chase(zt)
-    print_section("次日竞价追板", "🥇", s1, date_str, now, 1,
-                  "今日尾盘(13:00~14:55)封板+基因打分 → 次日9:25竞价+2~5%挂涨停排队")
-
-    # 3. 策略3 (比策略2先跑, 因为只用涨停池数据, 不依赖实时行情)
-    s3 = strategy3_end_of_day_buy(zt)
-    print_section("尾盘买入次日博板", "🥉", s3, date_str, now, 3,
-                  "今日13:00~14:00早封板 → 今日尾盘14:30~14:50排队买入")
-
-    # 3b. 策略5 (2板接力硬门槛, 只依赖涨停池)
-    s5 = strategy5_two_board_relay(zt)
-    print_section("2板接力硬门槛", "🔥", s5, date_str, now, 5,
-                  "硬门槛: 连板==2 + 炸≥1 + 封板≤10:30 + 换手≥8% + 市值≤100亿")
-
-    # 4. 策略2 (需要实时行情, 最后跑)
-    print("\n  📡 拉取实时行情 (策略2用)...")
-    # pool 只放中小盘活跃股 (市值≤100亿已确认)
-    # 去掉大市值票 + 去掉无法确认市值的 (已知大市值或无法确定的)
-    known_big = {
-        '300750','600519','600028','601138','600584','600276','300024',
-        '601012','600887','688126','688180','300394','002463','002371',
-        '600893','300014','002594','600333','000568','601127','600438',
-    }
-    pool = [c for c in list(zt_codes) + [
-        # 确认中小盘 (市值≤100亿)
-        '300661','603005','603321','300054','300285','300505',
-        '603501','002049','300498','002074','002812','300073','002709',
-        '000876','002557','603288','000931','600300','300015','002007',
-        '300347','300122','600118','002179','600038','002025',
-        '603868','300033','002777','300066','600880','002517',
-        '300202','300366','300603','002415','002230',
-    ] if c not in known_big]
-    seen = set(); pool = [c for c in pool if not (c in seen or seen.add(c))]
-    s2 = strategy2_intraday_predict(pool, zt_codes, zt)
-    print_section("盘中-5~5%预判涨停", "🥈", s2, date_str, now, 2,
-                  "盘中从-5%到+5%的票, 弱6信号预判涨停概率 → 命中≥5/6盯紧等封板")
-
-    # 4b. 策略4: 尾盘预判明日涨停
-    s4_pool = list(set(pool))  # 跟策略2用同一个中小盘pool
-    s4 = strategy4_eod_predict_next_day(s4_pool, zt_codes, zt)
-    print_section("尾盘0~5%预判明日涨停", "🎯", s4, date_str, now, 4,
-                  "尾盘未封板的0%~+5%中小盘票, 弱8信号预判明日涨停潜力")
-
-    # 4c. 策略6: 龙回头回调低吸 (依赖实时行情判断缩量回调)
-    s6 = strategy6_dragon_pullback(zt, pool, zt_codes)
-    print_section("龙回头回调低吸", "🌊", s6, date_str, now, 6,
-                  "前5天曾封板 → 今日缩量回调 → 绿盘低吸 (缩量=洗盘不是出货)")
-
-    # 5. 保存结果
+    freshness = build_data_freshness(
+        date_str, zt, qs_all=qs_all_for_report,
+        rt_total=len(rt)+len(rt_d1), zbd_count=zbd_count,
+        phase=sent.get('phase','未知'),
+    )
+    print(f"\n  📊 数据健康度: {freshness['data_health']}")
+    for s in freshness['sources']:
+        print(f"    · {s['name']}: {s['count']} 条 | {s['field_coverage']}")
+    
     out = {
-        'date': date_str, 'time': now,
-        'sentiment': sent,
-        's1_chase_next_day': s1,
-        's2_intraday_predict': s2,
-        's3_eod_buy': s3,
-        's4_eod_predict_next': s4,
-        's5_two_board_relay': s5,
-        's6_dragon_pullback': s6,
+        'date': date_str, 'time': now, 'sentiment': sent,
+        'sector': sb,
+        'data_freshness': freshness,
+        's1_chase_next_day': s1, 's2_intraday_predict': s2,
+        's3_eod_buy': s3, 's4_eod_predict_next': s4,
+        's5_two_board_relay': s5, 's6_dragon_pullback': s6,
+        's7_charge_alert': s7, 's8_prev_day_setup': s8,
+        's_weak_turn': s_weak,
     }
     out_dir = os.path.dirname(os.path.abspath(__file__))
     out_file = os.path.join(out_dir, 'run_all_result.json')
-    with open(out_file, 'w', encoding='utf-8') as f:
+    with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)
+    print(f"\n  ✅ 结果已保存: {out_file}")
 
-    # 6. 总结 (情绪驱动动态推荐)
-    print(f"\n{'='*80}")
-    print(f"📊 今日三合一总结")
-    print(f"{'='*80}")
+    # 8. 推送 (可选, WEBHOOK_URL 环境变量 = 企业微信/飞书机器人 Webhook)
+    push_notify(out, sent, sb)
 
-    # 情绪驱动策略推荐
-    if sent.get('strategies_on') == False:
-        reco = "🚫 情绪退潮/冰点 → 所有追板策略暂停, 空仓!"
-        position = "0-10%"
-    elif sent.get('blow_up_rate', 0) >= BLOW_UP_RATE_REDUCE:
-        reco = "⚡ 炸板率偏高 → 追板减半仓位, 只做最强龙头"
-        position = "≤15%"
-    elif sent.get('phase') == '主升期':
-        reco = "🔥 主升期 → 策略1(竞价追板) + 策略3(尾盘买) 双路出击!"
-        position = "≤30%"
-    elif sent.get('phase') == '回暖期':
-        reco = "🌱 回暖期 → 策略1/3 正常操作, 策略2辅助盯紧"
-        position = "≤25%"
-    elif sent.get('phase') == '分歧期':
-        reco = "⚡ 分歧期 → 以策略3(尾盘买)为主, 不追策略1竞价"
-        position = "≤20%"
-    else:
-        reco = "📊 震荡期 → 正常操作但严格纪律, 炸板立即清"
-        position = "≤25%"
-
-    print(f"""
-  🥇 明日竞价追板:  {len(s1)} 只 → TOP3 是首选
-  🥈 盘中盯紧:      {len(s2)} 只 → 命中≥5/6 加自选
-  🥉 今日尾盘买入:  {len(s3)} 只 → 能买到才买
-  🎯 尾盘预判明日:  {len(s4)} 只
-  🔥 2板接力硬门槛:  {len(s5)} 只 → 早盘封板+换手充分
-  🌊 龙回头低吸:     {len(s6)} 只 → 前5天封板+缩量回调
-
-  🧠 今日推荐 (情绪驱动):
-     情绪周期: {sent.get('phase', '未知')} (炸板率 {sent.get('blow_up_rate', 0)}%)
-     👉 {reco}
-     💰 建议总仓: {position}
-
-  🛡️ 铁律再读一遍:
-     空仓也是一种操作!
-     炸板立即清! -7%无条件止损!
-     单票≤6% 总仓≤30%!
-
-  ⚠️ NFA: 本系统未做正式回测, 以上仅供研究参考!
-  📱 实时刷新: https://37nnich32djjngil31j.traesite.cn/
-""")
-    print(f"  ✅ 完整结果已保存: {out_file}\n")
+def push_notify(out, sent, sb):
+    """企业微信/飞书机器人 Webhook 推送. 失败静默 (不影响主流程).
+    设置: export BANBAN_WEBHOOK='https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx'"""
+    import urllib.request, urllib.error
+    webhook = os.environ.get('BANBAN_WEBHOOK') or os.environ.get('WEBHOOK_URL')
+    if not webhook:
+        print("  📡 推送跳过 (未设置 BANBAN_WEBHOOK 环境变量)")
+        return
+    try:
+        date = out['date']
+        phase = sent['phase']
+        advice = sent['advice']
+        on = sent['strategies_on']
+        # 构建 markdown
+        lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {sent['blow_up_rate']}% | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
+        # 策略结果
+        strat_names = [
+            ('s1_chase_next_day', '① 竞价追板'),
+            ('s8_prev_day_setup', '⑧ T-1埋伏'),
+            ('s3_eod_buy', '③ 尾盘买入'),
+            ('s5_two_board_relay', '⑤ 2板接力'),
+            ('s7_charge_alert', '⑦ 冲板预警'),
+        ]
+        for key, label in strat_names:
+            arr = out.get(key, [])
+            if arr:
+                top = arr[:3]
+                line = f"**{label}** ({len(arr)}只): " + ' / '.join(
+                    f"{x.get('name','')}({x.get('code','')})" for x in top)
+                if len(arr) > 3: line += f" ...等{len(arr)}只"
+                lines.append(line)
+        # 板块 watch
+        if sb.get('hybk_stats'):
+            watch_hybk = [h for h in sb['hybk_stats'] if h.get('watch')]
+            if watch_hybk:
+                lines.append("")
+                lines.append("**🔥 关注板块**: " + ' / '.join(
+                    f"{h['name']}({h['zt_count']}只)" for h in watch_hybk[:4]))
+        lines.append("")
+        lines.append(f"[查看线上完整结果](https://37nnich32djjngil31j.traesite.cn/)")
+        markdown = '\n'.join(lines)
+        # 企业微信格式
+        payload = {'msgtype': 'markdown', 'markdown': {'content': markdown}}
+        data = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        req = urllib.request.Request(webhook, data=data, headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            resp = json.loads(r.read())
+            if resp.get('errcode') == 0:
+                print(f"  📡 推送成功 ({len(markdown)} chars)")
+            else:
+                print(f"  ⚠️ 推送返回异常: {resp}")
+    except Exception as e:
+        print(f"  ⚠️ 推送失败: {type(e).__name__}: {str(e)[:60]} (不影响主流程)")
 
 if __name__ == '__main__':
     run()

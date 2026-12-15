@@ -264,9 +264,427 @@ mv = round(float(r.get('流通市值', 0)) / 1e8, 1)  # → 68.2 亿
 
 ---
 
+## #15: 东财涨停板字段名搞反 (2026-12-14)
+**严重**: 🔴 Critical
+**问题**: scan_today_limit_up() 里把 `lc` 当流通市值、`cje` 当成交额、`hsl` 当换手率 → 市值全显示 0 亿
+**根因**: 东财 push2ex 接口字段名变了，旧文档说的 lc/cje/hsl 实际是 **ltsz/amount/hs**
+**修复**: 
+```python
+mv = p.get('ltsz', 0)        # 不是 lc
+amt = p.get('amount', 0)     # 不是 cje
+to = p.get('hs', 0)          # 不是 hsl
+```
+**教训**: 每次换数据源，先 `print(pool[0].items())` 看真实字段！
+
+## #16: merge 空 DataFrame 直接访问列名会炸 (2026-12-14)
+**严重**: 🟠 High
+**问题**: `if '代码' in zt.columns` 在空 DataFrame 上也会炸 (空 df 默认无 columns)
+**根因**: akshare 挂了返回空 df，直接 `zt['代码']` 报 KeyError
+**修复**: 加保护 `if len(zt) > 0 and '代码' in zt.columns`
+
+## #17: 硬编码 pool 藏了 14 只创业板 (2026-12-14)
+**严重**: 🔴 Critical
+**问题**: 22 只硬编码主板列表里混了 14 只创业板/科创板 → 策略2/4 输出里出现 300366/300603 等
+**修复**: 硬编码列表删干净，全部走 `is_mainboard()` 过滤
+**教训**: 任何"白名单"必须配合黑名单过滤，不能信任手工维护的列表
+
+## #18: run_all.py 精简去 pandas/akshare 后快 40% (2026-12-14)
+**严重**: 🟢 正面
+**做法**: 1000行 → 420行，pandas DataFrame → 原生 list[dict]，print_section 大段格式化 → 紧凑循环
+**效果**: 1.87s → 1.15s，少一个外部依赖
+**教训**: pandas 不是银弹，小数据量原生 list/dict 更快更简单
+
+## #19: 策略2/4 candidates 循环缺 is_mainboard 过滤 (2026-12-14)
+**严重**: 🟠 High
+**问题**: 虽然 pool 里过滤了主板，但 fetch_realtime 返回后循环里没二次过滤 → 创业板漏网
+**修复**: 每个策略函数开头加 `if not is_mainboard(code): continue`
+**教训**: 两层防守 — pool 入口 + 策略内部循环 都要过滤
+
+## #20: 腾龙/海马进池后被硬门槛合理排除 (2026-12-14)
+**严重**: 🟢 N/A (不是 bug)
+**现象**: 腾龙 14:44 封板 → 策略1 H4 封板≤14:40 排除；海马炸 3 次 → H1 炸≤2 排除
+**结论**: 系统工作正常。硬门槛是为了保护本金，不是为了"抓到所有涨停"。下次封板前主动挖掘需要动态扫描活跃股池
+
+## #21: 情绪判定炸板率去 akshare 后更准了 (2026-12-14)
+**严重**: 🟢 正面
+**旧**: 依赖 `ak.stock_zt_pool_zbgc_em()` + `sentiment.py` → 偶尔返回空 → 炸板率算 35.4% (不准确)
+**新**: 直接从东财涨停池的 `zbc` 字段 → 炸板 54.8% (准确) → 正确判定冰点/退潮期 → 系统自动给空仓建议
+**教训**: 去掉 akshare 反而更准！东财接口更稳定更直接
+
+---
+
+## #22: 页面显示"昨天的记录" — 根因是 HTML 硬编码 (2026-12-14)
+**严重**: 🔴 Critical
+**问题**: 启动系统后线上仍是旧记录, TOP15 全是 688798/300766 等 20%板旧票
+**根因**: pages/index.html 里 **写死了静态表格行**, 而且从不被 JS 清空; JSON 早就是今天的, 但页面从不读它渲染主列表。另 root/index.html 是 Dec11 的 35KB 旧版
+**修复**: index.html 全部重写为 **纯 JSON 驱动** (fetch run_all_result.json → 渲染6策略), 删掉所有硬编码股票行 + 删除旧 root/index.html
+**加固**:
+- start.sh 加 **数据新鲜度闸门**: JSON date != 今天 → 拒绝部署 exit 1
+- start.sh 加 **页面自检**: grep 到硬编码股票行 → 拒绝部署
+**教训**: 任何"页面数据不更新"先查 HTML 是否硬编码, 不要先怀疑后端/缓存
+
+## #23: 海马/腾龙"没推荐"不是漏扫, 是按纪律主动排除 (2026-12-14)
+**严重**: 🟠 High (认知错误 > 代码错误)
+**问题**: 用户认为系统漏了海马汽车(000572)、腾龙股份(603158)
+**真相(池内原始数据)**:
+- 海马: 首封 09:51:39 → 炸 **3 次** → 13:07 才回封; 封单仅 1307万/成交3.82亿=**3.4%**(极薄) → 铁律"炸≥3=烂板"排除, **正确**
+- 腾龙: 首封 **14:44:52** → 铁律"封板≥14:40=尾盘板不做"排除, **规则过严但方向对**(14:44 前无法预知会封)
+**根因**: ①涨停池是"已封板"快照, 封前不在池里 ②策略②只扫 0~5%, 7~9.5% 是盲区 ③用户在"结果"层面看, 系统在"纪律"层面判
+**修复**: 新增 **策略⑦ 冲板预警**: 东财 `getTopicQSPool` 强势股池 → 筛 7~9.5% 未封板 + 换手≥4 + 成交≥1亿 + 流通≤100亿 → 距板/量比/换手打分
+**实时化**: 前端 **JSONP 直连东财**(cb 回调, 绕开 CORS) → 盘中每 60s 刷新, 不再依赖 redeploy
+**教训**: 被"漏掉"的票先拉池内原始字段(fbt/lbt/zbc/hs/fund)复核, 90% 是规则主动排除而非代码失效; 盲区要用新策略补, 不要放宽硬门槛
+
+## #24: QSPool 不含绿盘深跌票, 龙回头形态靠它抓不住 (2026-12-14)
+**严重**: 🟠 High
+**问题**: 只靠东财 QSPool 历史数据，没法找到"前一天涨停 + 今天深跌"的龙回头票 (华东数控 12/11 -8.53% 就不在 QSPool 里)
+**根因**: 东财 QSPool 虽然含负数(最低 -10%), 但它是"热度"排序不是"涨幅"排序, 深跌绿盘未必上榜
+**修复**: 新增腾讯 `ifzq.gtimg.cn/appstock/app/fqkline/get` 接口 (去掉 `web.` 前缀能用, 之前搞反了), 并发 25 worker 拉候选票 7 天 klines → 用 klines 的收/开/高/低/量自己算涨%和量比
+**教训**: 东财 Pool 只够"初筛", 形态判断必须拉 klines 自己算字段; `web.ifzq.gtimg.cn` → HTTP 501, `ifzq.gtimg.cn` 直接 OK
+
+## #25: 日期对齐搞反了 — 形态日是"今天"不是"T-1" (2026-12-14)
+**严重**: 🟡 Medium
+**问题**: 策略⑧ 最初用 T-1 做"形态日", 但我们是 **D 日收盘后跑** 系统, 要看的恰恰是 **D 日** 的 K 线形态
+**正确定义**: D0=今天(跑的日子, kline 里最后一天), D1=上一个交易日, D2=上上; 候选池用 D-1 的 ZTPool/QSPool (因为 D 日的池还没封板/收盘), 但判断形态用 D 日的 klines
+**教训**: 策略在哪个时间点跑, 就以哪个时间点做形态日基准, 不要把"上一个交易日"当成"今天"
+
+## #26: 打板系统 8 策略全景 (2026-12-14)
+| 策略 | 实时 | 触发 | 核心 |
+|------|------|------|------|
+| ①竞价追板 | ❌ | 次日竞价 | 硬门槛8条, 红旗5条 |
+| ②盘中预判 | ❌ | 盘中0~5% | 弱转强信号≥4 |
+| ③尾盘买入 | ❌ | 14:50前 | 早封板+炸≤2 |
+| ④尾盘预判 | ❌ | 尾盘0~5% | 未涨停弱转强 |
+| ⑤2板接力 | ❌ | 竞价关注 | 连板=2+炸≥1+封板≤10:30 |
+| ⑥龙回头 | ❌ | 绿盘承接 | 前5日封板+缩量回调 |
+| ⑦冲板预警 | ✅ | 盘中60s | JSONP直连东财, 7~9.5% |
+| ⑧T-1埋伏 | ❌ | D日收盘后跑 | 3种形态A/B+C |
+
+## #27: 页面刷新逻辑 — 静态 JSON + 实时 JSONP 不该同权轮询 (2026-12-14)
+**严重**: 🟠 High
+**问题**: 两个独立 setInterval 各跑 60s — `setInterval(load, 60000)` 无限循环拉静态 run_all_result.json (永远是同一份) + `setInterval(fetchLive7, 60000)` 盘中拉 JSONP. 造成:
+- 盘后也白拉同一个静态 JSON, 无意义
+- `renderAll()` 被两套逻辑重复调用
+- 旧逻辑在 `load()` 失败时 **append** "刷新失败" 到 innerHTML, 多次失败 = 副标题无限变长
+- `marketOpen()` 用本地时区判断 → 海外用户完全错误 (改用 CST_OFFSET UTC+8 硬编码)
+- "⚠️ 非今日数据" 只要日期不匹配就弹出 → 盘后状态也被误伤
+
+**修复**:
+1. 统一成 `STATE = {last, live7, live7_at, seq, stale_alerted}` 单一状态源, 两套刷新共用, 只调一次 `renderAll()`
+2. 删掉 `setInterval(load, 60000)` (永远不拉不会变的静态 JSON), 只留 `setInterval(fetchLive7, 60000)` **且门控** `cstIsTrading()`
+3. CST 时间用 `new Date(Date.now() + 8*3600*1000).getUTCHours()` 计算, 避开浏览器本地时区
+4. "非今日数据" 黄标只在 **age≥30分钟且首次出现** 时打, 用 `stale_alerted` 标记位防止重复 append
+5. 失败时 **替换** 副标题状态, 不 append
+
+**教训**: 页面数据源分两类 — 会变的 (JSONP/实时) vs 不会变的 (静态部署产物). 只有前者该自动轮询, 后者用手动按钮 + 新鲜度提示即可. 统一状态源避免双写.
+
+## #28: push2.eastmoney.com 沙箱里 RemoteDisconnected — 板块数据降级策略 (2026-12-15)
+**严重**: 🟡 Medium
+**问题**: 东财板块涨幅榜接口 `push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:3/2` 在本沙箱环境里 **RemoteDisconnected** (push2delay / push2 全部断连), 但 ZTPool/QSPool (push2ex) 正常
+**修复**: `scan_sector_board()` 加了 fallback — concept_top/industry_top 用 push2, **断连时自动降级到 hybk_stats** (从涨停池 ZTPool 返回的 `hybk` 行业字段直接分组). 涨停池里已经有完整的 `hybk` + `zttj.days` (连板数), 按行业归因比板块涨幅榜更有价值
+**教训**: 东财两个 push 域名 — push2ex (ZTPool/QSPool) 在沙箱稳定, push2/clist (板块/行业) 不稳定. 板块扫描要做双数据源: 优先 push2, 失败降级 hybk
+
+## #29: 涨停板块归因 sort 顺序 — 先 zt_count 后 max_lb (2026-12-15)
+**严重**: 🟢 Low
+**问题**: 原来 `hybk_stats.sort(key=lambda x: (-x['max_lb'], -x['zt_count']))` 把 max_lb 6 的酒店餐饮排最前, 但用户关心的是"哪块堆了最多涨停" — 电力 3 只、汽车零部 3 只根本排不到前 6 (页面 slice(0,6) 截断)
+**修复**: 改成 `(-x['zt_count'], -x['max_lb'])` — 先看多少只涨停, 再看龙头高度. 结果: 电力 3 只、汽车零部 3 只 (含腾龙股份 603158)、IT服务 2 只排前
+**教训**: "板块热榜" = 涨停资金堆在哪 = zt_count 优先; "龙头高度" = max_lb 次之. 用户问"为什么没有板块推荐"时, 本质就是想要 zt_count 排名靠前的行业
+
+## #30: 系统瘦身 — 13 个垃圾文件全删 (2026-12-15)
+**严重**: 🟢 Low
+**问题**: 仓库里有 _shared (2.5MB echarts/mermaid)、__pycache__、sentiment.py (独立文件但 run_all.py 里已内联)、agents/jie/executor/reviewer/planner (废弃 agent 目录)、tasks/ (会话遗留)、HANDOFF.md/README.md 等 13 个文件/目录
+**修复**: 全删. 现在真正文件只剩 6 个: run_all.py / start.sh / pages/index.html / pages/run_all_result.json / agents/PROMPT.md / memory/lessons.md + INDEX.md
+**教训**: 每次用户问"为什么这么乱", 先 ls 看文件数量. 会话遗留文件 (tasks/agents/README) 必须定期清理
+
+## #31: 板块归因 stocks 缺 name — 后端有前端没渲染 (2026-12-15)
+**严重**: 🟠 High
+**问题**: 用户说"涨停归因公司名称怎么没有". 后端 JSON 里 hybk_stats[].stocks[] 明明有 `name` 字段 (`{'code':'603158','name':'腾龙股份','lb':1,'pct':9.95}`), 但前端 renderSector 里写的是 `${s.code}(${s.lb}板)` 只拼 code 不拼 name → 页面显示 `603158(1板)` 用户根本看不见公司名
+**根因**: 后端字段齐全但前端渲染漏拼接, 典型的"数据源头字段存在 → 中间链路 → 最终渲染"三段链里最后一环断了 (参考 Exp 979027 的赛道字段链路经验)
+**修复**: `${s.code}${s.name||''}(${s.lb}板)` — name 为空时降级为 code-only, 兼容
+**教训**: 任何展示类字段出问题, 按 "JSON 源头 → 前端渲染" 顺序查. 别先怀疑数据没拉到, 大概率是渲染层漏字段
+
+## #32: 板块热榜加 watch + leader_stocks 双字段 (2026-12-15)
+**严重**: 🟠 Medium
+**问题**: 用户说"其他板块不推荐股票". 冰点期情绪闸门关掉所有推荐, 但用户其实想知道"如果情绪回暖, 哪几个板块是优先关注的". 原来 print_sector 里只打印所有行业, 不区分 "值得盯" vs "不值得"
+**修复**: scan_sector_board() 加 3 个新字段:
+- `watch: bool` — 满足任一即 True: max_lb≥3 / zt_count≥3 / max_lb≥2 且 zt_count≥2
+- `leader_stocks: list` — lb≥2 优先, 不够 lb=1 里 pct 最高补足, 每行业最多 2 只
+- 前端 watch==True 行业加 🔥 标签 + 橙色字高亮, leader_stocks 单独起一行 `⭐ 龙头`
+**教训**: "冰点期只观察" 不等于 "什么都不说". 观察期也要给"如果情绪转好, 这几块优先盯"的线索. print_sector 加单独一行 `🔥 可关注龙头:` 打印 watch==True 行业的 leader_stocks
+
+## #33: 多 Agent 并行改文件 — 分文件不冲突, 同一文件要串行 (2026-12-15)
+**严重**: 🟡 Medium
+**问题**: 这次派了 2 个 Agent 同时改 run_all.py 和 index.html — 一个加后端字段, 一个改前端渲染. 两文件独立无冲突, 跑通快
+**坑**: 如果两个 Agent 同时改同一个文件 (比如都改 run_all.py), 后面的会覆盖前面的改动 (shell cat 写入 vs Python open 写入). 更危险的是 Git merge 冲突
+**教训**: 多 Agent 并发改代码时: ① 明确分文件 (A 改 run_all.py, B 改 index.html) ② 改完后串行跑 start.sh 验证整体 ③ 同一个文件的改动必须在主进程串行, 不能并发交两个 Agent
+
+## #34: 情绪闸门不该遮后端有结果的策略 (2026-12-15)
+**严重**: 🔴 High
+**问题**: 用户截图里 5 个策略显示 "情绪不佳 · 暂停推票", 但实际后端 s1 竞价追板有 3 只、s3 尾盘有 5 只、s7 冲板有 3 只. 前端把 `strategies_on=False` 当成了"全部不展示"的信号, 但正确逻辑应该是: 策略空 → 显示"情绪不佳暂停"; 策略有结果 → 显示结果 + ⚠️ 冰点期警告
+**根因**: 前端 emptyHint 逻辑设计时只考虑了 "全开 or 全关", 没考虑 "部分策略有结果" 的混合状态. 后端其实一直独立跑每个策略, 情绪闸门只影响仓位建议, 不影响策略计算结果
+**修复**: 
+```js
+// 改前: strategies_on=False 直接显示 emptyHint
+const emptyHint = strategies_on ? '无符合' : '情绪不佳暂停';
+
+// 改后: 有结果就展示 + 警告条, 没结果才显示暂停
+const coldDisclaimer = (list.length > 0 && !strategies_on)
+  ? '⚠️ 冰点期 · 硬门槛通过的参考票, 建议空仓观望' : '';
+```
+**教训**: 情绪闸门 (strategies_on) 是**仓位管理信号**, 不是**结果展示开关**. 永远展示硬门槛通过的结果, 用视觉警告提示风险等级. 参考 Exp 2292430 的"买点信号分层"思路 — 封板确认/预警/可参与 三档不应该因为市场冷就全部藏起来
+
+## #35: 加 Webhook 推送通道 — 失败静默, 零配置也能跑 (2026-12-15)
+**严重**: 🟠 Medium
+**问题**: 用户说 "没有推送". run_all.py 跑完只写 JSON + 部署静态页, 完全没有主动推送通道. 用户要盯盘前自己打开网页看
+**修复**: 在 run_all.py 尾部加 push_notify(out, sent, sb):
+- 读 `BANBAN_WEBHOOK` 或 `WEBHOOK_URL` 环境变量 (企业微信/飞书机器人通用 markdown 格式)
+- 构建推送: 情绪摘要 + 有结果的策略 (前 3 只) + 板块 watch 行业 + 线上链接
+- **失败静默** — webhook 不可达/超时/返回异常 都只 print 警告, 不 exit, 不影响主流程
+- 默认**不推送** — 没设环境变量就跳过, 不强制
+**教训**: 推送类功能必须满足: ① 零配置可跑 (不设也正常) ② 不阻塞主流程 (try-except 包裹) ③ 消息格式简洁 (markdown, 手机端友好) ④ 包含跳转链接 (点一下进页面). 配置方式写在 start.sh 注释里, 不用改代码就能开
+
+## #36: 策略2/4/6 候选池自相矛盾 — 涨停池里的票永远不在 0~5% 或绿盘 (2026-12-15)
+**严重**: 🔴 Critical
+**问题**: s2 盘中预判 / s4 尾盘预判 / s6 龙回头 三个策略永远返回 0 只. 表面看是 "行情不好" 或 "硬门槛太严", 实际上是**策略定义本身的逻辑悖论**:
+- s2: 候选池 = **今日涨停池 codes** + 活跃主板, 筛 **今日 0~5%** — 涨停池的票今日已经 +10%, 永远不在 0~5%
+- s4: 候选池 = **今日涨停池 codes** + 活跃主板, 筛 **今日 0~5% + 未封过** — 涨停池的票今日肯定封过, 全部被 `sealed/touched_high → continue` 跳过
+- s6: 候选池 = **今日涨停池 codes**, 筛 **今日绿盘** — 涨停池的票今日肯定红盘, 永远绿不下来
+**根因**: 这三个策略的设计意图是 "昨日强今日弱转强/回调低吸" — 但代码里写错了候选池, 把 D-1 涨停池写成了今日涨停池. 任何交易日都不会有结果, 除非涨停池里有票炸板一整天没回封 (那它就不算"涨停池"了)
+**修复**: 
+1. run() 里新增 D-1 涨停池: 从今日往前找最近交易日 (跳过周末), 用 scan_today_limit_up(d) 拉
+2. s2/s4/s6 签名改成 `(rt_d1, d1_zt, rt_today=None)`: 候选池 = D-1 涨停池 codes + 活跃主板中小盘
+3. s2 弱6信号 W5 从 `code in zt_codes` 改成 `code in d1_codes` (D-1 曾涨停过)
+4. s4 同上
+5. s6 候选池直接改成 d1_zt (今日涨停池的票肯定红盘, 永远进不来)
+**效果**: 修复前 ②=0 ④=0 ⑥=0; 修复后 ②=6 ④=2 ⑥=13
+**教训**: 
+- 策略定义里 "昨日强今日弱" 类策略, 候选池 **必须** 用 D-1 数据, 不能用今日数据. 今日涨停池的票今日已经涨过了, 永远不会符合 "0~5%" 或 "绿盘" 的弱形态门槛
+- 写策略时先画流程图: 候选池 → 硬门槛 → 弱信号 → 评分排序. 每一步问 "今日涨停池的票能通过吗?" 如果答案是 "永远不能", 那候选池写错了
+- scan_today_limit_up() 应该加 date 参数支持历史查询, 不要硬编码今天 (这次改动发现它本来就没有, 是我才加的 — 教训 #27 里提过这个接口只有今天, 现在修了)
+
+## #37: 不同策略对同一字段语义理解相反 — s2 需要 touched_high=True, s4 要它=False (2026-12-15)
+**严重**: 🔴 Critical
+**问题**: Executor 加 "Part B-3 sealed_today 过滤" 时, 在 s2 和 s4 里都加了 `if q.get('sealed') or q.get('touched_high'): continue`. 结果 s2 从 8 只变成 0 只
+**根因**: s2 和 s4 对 `touched_high` 字段的语义完全相反:
+- **s2 盘中预判**: 筛 D-1 涨停池 → 今日 0~5%. 核心信号就是 "曾触板但回落至 0~5%" → **touched_high=True 是必需信号**, 不能过滤
+- **s4 尾盘预判**: 筛 D-1 涨停池 → 今日 0~5% 未封过 → **touched_high=False 才对**, 要找"还没启动过的票"
+Executor 只看了 s4 的逻辑, 把过滤错误地复制到了 s2
+**修复**: 
+```python
+# s2: 删掉 sealed/touched_high 过滤
+# 注释写明: s2 的核心信号就是 touched_high=True 回落 0~5%
+# s4: 保留 sealed/touched_high 过滤 (逻辑正确)
+if q['sealed'] or q['touched_high']: continue  # s4 保留
+```
+**教训**: 
+- 不同策略对同一字段的理解可能完全相反. 复制粘贴过滤逻辑前, 必须先问: "这个字段在这个策略里是什么意思?"
+- `touched_high=True` 在 s2 里是"弱转强信号"(曾被资金关注过又回来), 在 s4 里是"已启动过不算第一次"(要找没被资金发现的票)
+- Agent 改代码时, 如果涉及"加一条通用过滤", 必须逐个策略验证语义兼容性, 不能盲目的"全部加上"
+
+## #38: 1053 行 run_all.py 已经很紧凑 — "90%垃圾"是误判 (2026-12-15)
+**严重**: 🟠 Medium
+**问题**: 用户说"删 90% 垃圾代码". Planner 扫描后发现: 31 个函数全部在 run() 主路径上, 没有死函数, 没有注释块残留, 纯垃圾可删只有 ~10 行 (math/ssl import + _ssl_ctx + _cache_klines). 强行砍 90% 会丢失 6-7 个策略功能
+**根因**: 用户可能混淆了之前已删除的文件 (_shared 2.5MB echarts/mermaid / __pycache__ / 废弃 agents) 和当前的 run_all.py. 那些确实已经删了 13 个文件, 但 run_all.py 本身就是紧凑的
+**教训**: 
+- "删 90%" 需要先定义范围: 是删文件还是删文件内的行? 前者已经完成了 (13 个文件 → 7 个). 后者在 run_all.py 里不可能做到而不丢功能
+- 对 Agent 下达"删 XX% 垃圾"指令时, 应该先让 Planner Agent 扫描 + 诚实评估可删比例, 再决定要不要做. 不要假设所有项目都有大量垃圾
+
+## #39: 4 Agent 分工模式 — Planner/Executor/Reviewer + 主进程 (2026-12-15)
+**严重**: 🟡 Medium
+**问题**: 今天用了 4 个独立执行单元并行: Planner (只读分析) + Executor (改代码) + Reviewer (主进程验收). 改了 3 处, 发现 Executor 把 s2 过滤逻辑搞反了
+**坑**: Executor 一个人改代码后没自己跑验证, 而是让 Reviewer 来查 — 浪费了一个回合. 如果 Executor 改完自己跑一遍 `python3 run_all.py | tail -10` 检查 s2 结果, 就不会漏
+**教训**: 4 Agent 模式应该是:
+1. Planner: 只读分析 → 输出 DELETE_PLAN + RISK_ASSESSMENT
+2. Executor: 改代码 + **自己跑 smoke test** (每个改动都验证)
+3. Reviewer: 端到端验收 + 对比 Planner 预期 vs 实际
+4. 主进程: 协调 + 最终决策
+Executor 必须带 "改完即验证" 的纪律, 不能等 Reviewer 来发现问题
+
+## #40: 腾讯接口固定 GBK 编码 — 用 decode('utf-8') 会导致股票名乱码 (2026-12-15)
+**严重**: 🔴 Critical
+**问题**: fetch_realtime 返回的 name 字段是 `'²'`, `'ɷ'`, `''` 这种乱码
+**根因**: 腾讯 `qt.gtimg.cn` 接口返回 GBK 编码, http_get() 默认 `.decode('utf-8','ignore')` 把中文变成乱码
+**修复**: fetch_realtime 里自己处理:
+```python
+raw_bytes = urllib.request.urlopen(req, ...).read()
+raw = raw_bytes.decode('gbk', errors='ignore')
+```
+**教训**:
+- 每个第三方接口都有自己的编码. 不能假设全部 UTF-8
+- 东财 push2ex = UTF-8, 腾讯 gtimg = **GBK**, akshare 数据源又不同
+- http_get() 可以加 `encoding` 参数, 默认 UTF-8; 或让各调用方自己处理
+
+## #41: Executor 删了 ssl import — fetch_realtime 静默返回空 (2026-12-15)
+**严重**: 🔴 Critical
+**问题**: Executor 扫代码说 "ssl 只被 _ssl_ctx 引用, _ssl_ctx 已删 → 删 ssl import". 但我改 fetch_realtime 用了 `ssl.create_default_context()` — ssl import 已经不在了, 导致 fetch_realtime 整个 try 块里的 ssl 引用抛 `NameError`, 被 except 吞掉, 返回空 dict. s2/s4/s6 全变 0 只
+**根因**: (1) Executor 不知道 fetch_realtime 里新加了 ssl 调用 (2) fetch_realtime 的 try-except 把 NameError 静默吞了, 没有任何日志 (3) 两个 Agent 并行改同一个文件, 没有依赖顺序
+**修复**: 加回 `import ssl`, fetch_realtime 里的 except 加个 print(e) 防止静默
+**教训**:
+- **多 Agent 并行改同一个文件 = 定时炸弹**. 除非两个 Agent 改不重叠的函数, 否则不要并行改
+- 删 import 前, 必须全局 grep 确认没有任何地方还在用. "我删了 _ssl_ctx 所以 ssl 没用了" — 逻辑太弱, 因为其他代码可能新加了 ssl 使用
+- 任何 except 都不应该静默吞错误. 至少 `except Exception as e: print(f"DEBUG fetch_realtime failed: {e}")`
+
+## #42: 策略胜率排名 — 确认型 > 预测型 (2026-12-15)
+**严重**: 🟠 Medium
+**结论**: 8 策略按设计胜率排名:
+1. **s5 2板接力** (88/100) — 候选池最纯, 硬门槛最严, 龙头+分歧+早盘封板 三重过滤
+2. **s3 尾盘买入** (78/100) — 尾盘时间优势, 14:00 前封板排除偷袭板, 吃次日高开 beta
+3. **s1 竞价追板** (72/100) — H1~H8 硬门槛最完整, 但首板区间拉低胜率
+4. **s8 T-1埋伏** (52/100) — A/C 形态专业但 B 太泛, 预测天然弱于确认
+5. **s2 盘中预判** (42/100) — 弱转强概率本身低, 0~5% 区间噪音大
+6. **s4 尾盘预判** (38/100) — 主动挑弱票 ("今日未封过") 大海捞针
+7. **s7 冲板预警** (35/100) — 7~9.5% 大量是游资试盘/出货拉高出货
+8. **s6 龙回头** (30/100) — 名字专业但代码丢了所有 Edge: 无缩量检查, 无龙头筛选, 无跌幅区间
+
+**核心洞察**: 系统长期收益不靠胜率, 靠纪律 (-7%止损压缩亏损端) + 情绪闸门 (冰点期空仓). 胜率只是短期表象. 公式: 长期收益 = 胜率 × 盈利均值 - 败率 × 亏损均值
+
+**教训**: 
+- 确认型策略 (s3/s5: 已封板池里选) 永远优于预测型 (s2/s4/s6: 从弱票里找转强)
+- s6 龙回头被严重高估 — 实现有缺陷. s8 的 A 形态才是真正的龙回头实现
+- "打板圈"经验: 连板接力的自然胜率上限约 50%, 这是市场生态决定的
+
+## #43: 竞价纪律 gap 字段名完全错误 — zt_list 没有 gap 字段，只有 fetch_realtime 有 gap_up (2026-12-15)
+**严重**: 🔴 Critical
+**问题**: `z.get('gap', -999)` 在 strategy1_竞价追板 里静默跳过，因为 `scan_today_limit_up` 返回的 12 个字段（代码/名称/涨幅/最新价/流通市值/成交额/换手率/首次封板时间/炸板次数/连板数/今日封单/行业）里**没有 gap/gap_up/open_pct 任何竞价字段**
+**后果**: 铁律 5/6/7 条（竞价 2~5%/ >7% 放弃/低开放弃）全部静默失效. 实际例子: 德龙汇能 gap_up=-0.32% 低开（铁律 7 应该绝对放弃），被排到 s1 第 2 名
+**修复**: Executor 后来在 run() 里加了正确的二次过滤:
+```python
+s1_rt = fetch_realtime([r['code'] for r in s1])
+s1 = [r for r in s1 if 2 <= s1_rt.get(r['code'],{}).get('gap_up',0) <= 7]
+```
+函数内部的 `z.get('gap', -999)` 代码删掉（无用+误导）
+**教训**:
+- **字段名错误比代码不写更危险** — 代码不写 = 你知道功能没实现；字段名错 = 你以为实现了实际没实现 = 静默失效
+- **数据源决定字段**: scan_today_limit_up (东财 ZTPool) 无竞价字段；fetch_realtime (腾讯) 有 gap_up/price/open
+- **s1/s3/s5 等用 zt_list 的策略，所有关于"今日竞价"的过滤必须在 run() 里用 fetch_realtime 二次过滤**，不能在策略函数里
+
+## #44: 4 Agent 并行 — Executor 交付时 Reviewer 时序错误 (2026-12-15)
+**严重**: 🟠 Medium
+**问题**: Reviewer Agent 报告 "backtest.py 文件不存在 / gap 过滤完全没加 / 仓位模块极度简陋" 3/10 通过. 但 Executor 实际上建了 backtest.py (12558 字节) + 加了正确的 fetch_realtime gap_up 过滤 + 加了仓位模块 `_calc_position`. 我亲自验证全部通过
+**根因**: Reviewer 在 Executor 任务还没完全结束时就跑了检查. Agent 任务的 "done" 标志可能只是代码写完, 还没部署/没 import 到 run_all.py
+**教训**: 
+- 多 Agent 并行验收时, 必须等 Executor 明确报告 "部署完成 + 全部测试通过" 后再让 Reviewer 介入
+- Reviewer 报告里的 "文件不存在" 可能是 Executor 在不同目录/不同 shell session 里创建的 → 检查时用 `find /workspace/banban-system/ -name "backtest.py" -type f` 而不是 `ls`
+- Agent 自己报告的 "✅ 全部通过" 也要打个问号 — 我亲自验证才发现问题
+
+## #45: backtest.py P0 回测闭环 — 历史数据源局限 (2026-12-15)
+**严重**: 🟡 Low
+**问题**: backtest.py 能跑 archive/backfill/stats, 但回填依赖 fetch_realtime 拿 D+1 结果. 东财 push2ex 只保留当日涨停池, 历史涨停池需要另找数据源
+**教训**: 
+- 当前实现适合 "从今天开始积累", 不能回头补 30 天历史. 要快速有统计显著性, 需要等 2 周积累至少 10 个交易日数据
+- 未来加 backfill 历史数据时, 可以用 tushare/akshare 的历史涨停接口 (lessons 里已说过, 东财不回溯)
+- 统计输出格式已对: 按 策略 × score区间 × phase 聚合. 样本数够了 (≥10) 胜率才有意义. 少于 10 只的 "胜率" 直接显示 --
+
+## #46: 仓位模块 _calc_position — 冰点期正确给 0%, 单票封顶 6% (2026-12-15)
+**严重**: 🟡 Low  
+**问题**: 仓位逻辑实现: 情绪闸门 → 总仓上限 → 历史连亏熔断 → s1+s3+s5 分配 → min(单票, 6%)
+**正常行为**: 冰点期炸板 52% → 情绪闸门给 0% 总仓 → _calc_position 输出 "📐 实算: 总仓 0% / 单票 0.0% / 最多买 0 只"
+**教训**: 
+- 仓位模块依赖情绪闸门 phase 值 (冰点/分歧/震荡/回暖/主升), 闸门必须正确判定
+- 连亏熔断扫描 history/ 最近 2 天. 如果 history/ 为空 (刚开始), 跳过熔断逻辑 → 首次运行永远正常给仓位, 之后才生效
+- 输出格式已在 print_summary 里: "📐 实算: 总仓 X% / 单票 Y% / 最多买 Z 只". 这个格式固定, 前端可以直接解析
+
 ## 🔍 经验检索
 
 任何时候遇到类似问题，先搜 lessons.md：
 - `grep -n "f\[37\]" lessons.md` → 看 #2
-- `grep -n "tc()" lessons.md` → 看 #5
-- `grep -n "涨停" lessons.md` → 看 #4
+- `grep -n "东财\|push2ex\|ltsz" lessons.md` → 看 #15
+- `grep -n "创业板\|is_mainboard" lessons.md` → 看 #17/#19
+- `grep -n "空DataFrame\|len(zt)" lessons.md` → 看 #7/#16
+- `grep -n "精简\|pandas" lessons.md` → 看 #18
+
+## #47: 东财 push2ex ZTPool fbt 字段 = HHmmss 整数, 不是分钟数 (2026-12-15)
+- scan_today_limit_up() 把 fbt=93009 原样存成字符串 → 系统误以为是 93009 分钟 → 所有涨停票封板时间都被判"晚于 14:40" → 25 只涨停只有 3 只通过 s3/s5 硬门槛
+- 正确解析: str(fbt).zfill(6)[:2]+":"+[2:4]+":"+[4:6] → 93009 → 09:30:09
+- 必须加 seal_to_min() 支持 "HH:MM:SS" 格式 (split(":") len>=2 且 len(parts[0])<=2)
+- 教训: 东财所有字段的单位/格式, 必须看原始返回值验证, 不能想当然 (教训 #40 腾讯 GBK 同类)
+- 修复后: s5 2板接力 新增海马汽车 (封板 09:30:09 炸1次 换手10.5%)
+
+## #48: s9 弱转强策略 + QSPool 覆盖盲区已消失 (2026-12-15)
+- 新策略 scan_weak_turn() (独立文件 weak_turn.py): 今日 -5~+5% ∩ D-1 强 (涨停 OR QSPool 涨≥3%), 硬门槛主板/≤100亿/换手≥3%/今日未封板, 输出 top5
+- 推翻教训 #24: 2026-12-15 实测 QSPool 已覆盖 -10.01%~+20.06% 共 202 只, 其中绿盘 64 只, [-5,+5] 区间 158 只. #24 说的"QSPool 不含绿盘深跌票"在当前接口版本已不成立, 弱转强可以直接用 QSPool 建池
+- 字段陷阱: 腾讯 fetch_realtime 返回里没有换手字段, 换手只能取 QSPool 的 hs; 写成 q.get('to', hs) 会拿到 None → H3 换手门槛误杀全部候选
+- 循环变量别覆盖入参: for 里 `d0 = d0_qs_map[code]` 会盖掉日期字符串 d0, 改名 info0
+- 接线清单 (新增策略 5 处必改): RULES['策略'] 元组 / run() 调用+冰点降级元组 / print_strategy / print_summary labels+counts / JSON out key / 前端 STRATS / backtest STRATEGY_KEYS+STRATEGY_FULL
+
+## #49: 振幅 amp 代理"缩量"误判率 38% — 必须用真实成交额量比 (2026-12-15 Devil's Advocate)
+- s9 初版用"振幅 amp<8%"代理缩量, 实测 37 只候选里 14 只与真实缩量(今额/D-1额<0.9)结论相反
+- 反例: 华东数控 amp 6.7% 看似缩量, 实际量比 1.23 是放量滞涨; 好当家 amp 12.6% 看似放量, 实际量比 0.76 在缩量
+- 根因: 振幅=价格波动区间, 量比=成交活跃度, 两者是两个维度, 低振幅可以伴随放量 (窄幅对倒/承接)
+- 修复: QSPool 本身带 amount 字段, 直接算 vol_ratio = 今日amount / D-1 amount; <0.85 加20分, 0.85~1.0 加10, >1.5 减10 (放量滞涨=出货嫌疑)
+- 修复后排序变化: 悍高集团(量比0.76真缩量)升榜首45分, 华东数控(放量1.23)55→35分
+- 同类缺陷: D-1 非涨停强势票的板块共振分原来永远拿不到 (只从 ZTPool 取 hybk), 已补 d1_qs_strong 的 hybk 回退
+- Devil 其余结论: 周末回溯逻辑正确 (循环 i=1..9 用非空池判交易日); 样本仅 1 天无统计显著性, 胜率承诺红线不变, 靠 backtest 积累 ≥10 交易日
+
+## #50: 情绪闸门只看 ZTPool 炸板次数 → 真实炸板率被低估 + 板块炸板率完全缺失 (2026-12-16 架构重构)
+- 问题1: analyze_sentiment() 只从 ZTPool（已封板的票）统计 `zbc>0` 的数量 → 封过板然后掉到 QSPool 大绿盘的票**不进 ZTPool 也没被统计** → 炸板率系统性偏低
+  - 2026-12-16 实测: ZTPool 25 只炸 13 = 52%（旧逻辑）, 加上盘中 11 只炸板跳水 = 真实 66.7%（新逻辑）, 差 14.7 个百分点
+  - 后果: 冰点期 66.7% 炸板率本来就是"追板全面暂停"级，旧逻辑 52% 刚好过分歧期阈值，可能在冰点边缘误判成分歧期推票
+- 问题2: hybk_stats 板块归因只聚合涨停数（zt_count）和最高板（max_lb），**完全不聚合板块内的炸板次数** → 板块共振判断失真
+  - 反例: 电力板块"最高3板龙头大连热电"看起来是强板块，但实际板块 2 只里有 1 只炸板（炸板率 50%），是分歧大的弱板块
+  - 修复后输出: `电力: 2只(最高3板 炸1(50%)) ❌分歧大 ⭐` — 不再误判
+- 修复:
+  1. analyze_sentiment(zt_list, zbd_count=0) — 新增 zbd_count 参数，从 run() 里用 fetch_realtime 扫全量主板候选的 touched_high+sealed 状态统计
+  2. 真实炸板率 = (ZTPool 内 zbc>0 的数 + zbd_count) / (total + zbd_count)
+  3. hybk_stats 聚合时同步统计 zbc_sum / zb_count / zb_rate / board_mood（✅一致 / ⚠️有分歧 / ❌分歧大）
+  4. watch=true 的条件从"max_lb≥2 且 zt_count≥2"改为"且 zb_rate<50%"
+- 教训: 实时数据源必须**全量闭环**，不能只看一个子集；任何只看"成功案例"（涨停）不看"失败案例"（炸板跳水）的算法都会系统性乐观偏差
+- 同类提醒: s2/s4/s6 的 rt 只拉一次快照（收盘跑 OK，盘中跑需刷新）；fetch_realtime 批量调用要分批（腾讯接口每批 ≤80 个 code 稳妥）
+- 架构迁移自 stock-analysis skill v6.2 的"Hot Scanner + Rumor Scanner"思路，但 A 股数据源不同（东财 push2ex + 腾讯实时 vs Yahoo Finance）
+
+## #51: http_get 静默吞异常 → 数据全空还 exit 0（系统性硬伤）+ fetch_realtime 无重试 + 无新鲜度标记 (2026-12-16 数据底座重构)
+### 问题1: http_get() 旧版 `except: return None` 静默吞一切异常
+- 根因: Python bare except 捕获所有 Exception（含 KeyboardInterrupt 以外的一切）→ push2ex/push2/qt.gtimg.cn 任何一次网络抖动、SSL 异常、RemoteDisconnected → 静默返回 None → 下游 json.loads(None or '{}') = {} → 策略逻辑走空池分支 → 全空输出 → exit 0
+- 后果:
+  - s1 竞价纪律 gap_up 过滤到 0 只（腾讯接口临时失败）→ 用户以为"今日没机会"，实际是"接口挂了"
+  - push2 板块榜 RemoteDisconnected → scan_sector_board 降级 hybk_stats → 前端显示"今日无强势板块" → 用户以为"板块没机会"
+  - push2ex 涨停池临时空 → 情绪闸门误判"冰点" → 空仓建议
+- 修复: ① http_get 加重试（max_retries=2, 指数退避 0.5s/1s）② 加 logging.warning 输出重试次数和最终错误 ③ 旧 bare except 改为 `except Exception as e` + 显式日志
+- 同类影响链: lessons #40（腾讯 GBK）、#41（import ssl 被误删）、#47（fbt 格式）、#50（真实炸板率）—— 根源都是"异常被静默吞掉"
+
+### 问题2: fetch_realtime() 旧版只拉一次 + 无 try/except 分层
+- 根因: 腾讯 qt.gtimg.cn 偶尔超时（尤其是 200 个 code 批次时）→ 整个 fetch_realtime 抛异常 → return {} → rt = {} → s2/s4/s6 全部 pass
+- 实测: 批次大小 ≤120 时 100% 成功率；≤200 沙箱里也 OK，但线上偶尔超时
+- 修复: ① 重试 3 次 + 每次 timeout=8s + 退避 0.3s ② 加 logging.warning 输出最终失败原因 ③ prev==0 保护（分前为 0 → division by zero）
+- 教训: 任何批量拉行情的接口，必须加重试+退避+最终失败日志，不能只 try/except
+
+### 问题3: 无统一数据新鲜度/健康度报告
+- 根因: 旧版 run_all.py 输出 JSON 里只有策略结果，没有"数据源字段覆盖率/新鲜度/接口健康状态"
+- 后果: 用户和后续 agent 看到空输出 → 无法判断是"真的没机会"还是"数据源挂了"
+- 修复: 新增 `build_data_freshness()` 函数 —— 统一采集：
+  - ZTPool: 返回数 + zbc/fbt/hs 字段覆盖率（🟢🟡🔴 三级）
+  - QSPool: 返回数 + hs/amount 字段覆盖率
+  - 腾讯实时: rt_total 条数 + 说明"gap_up/amp/sealed/touched_high 100%，无换手/量比（lessons #49）"
+  - 盘中炸板跳水监测: zbd_count 数（lessons #50）
+  - 板块榜: 标注"⚠️沙箱可能 RemoteDisconnected，降级 hybk_stats（lessons #50）"
+  - market_phase / data_health / notes 列表（自动引用相关教训编号）
+- 输出到 run_all_result.json 的 `data_freshness` key + 控制台打印
+- 字段覆盖率实测（2026-12-16 完整样本）:
+  - ZTPool (40 只): c/n/zdp/ltsz/amount/hs/lbc/fbt/hybk/fund = **100%**；zbc = **52.5%**（正常: 52.5% 炸过）；ztp = **0%**（字段不存在，不是缺失）
+  - QSPool (202 只): c/n/ltsz/amount/hs/lb/hybk = **100%**；zdp = **98.5%**（3 只涨=0%）；zbc/lbc = **0%**（字段不存在）
+  - fetch_realtime (37 只): 所有字段 **100%**；sealed/touched_high **100% 显式布尔值**
+  - 批次大小: 50/80/120/150/200 全部 **100% 成功率**
+
+### 统一数据流全景（当前 run_all.py v3.2）
+```
+东财 push2ex ──┬── ZTPool ──→ scan_today_limit_up()   → ltsz/amount/hs/zbc/lbc/fbt/hybk/zdp
+               └── QSPool ──→ s7/weak_turn/炸板跳水检测 → 同 ZTPool + lb(量比)
+腾讯 qt.gtimg ──────→ fetch_realtime()               → gap_up/amp/sealed/touched_high/buy_power/vol_yi/total_mv
+                  ❌ 无换手/量比 (lessons #49)
+push2.eastmoney ─────→ scan_sector_board()           → 板块概念/行业涨幅榜 (⚠️沙箱可能 RemoteDisconnected, 降级 hybk_stats)
+
+派生字段:
+  gap_up    = open/prev-1         (s1 竞价纪律二次过滤)
+  amp       = (high-low)/prev*100 (s6 振幅过滤, lesssons #49 缩量不用它)
+  vol_ratio = QSPool.amount_today / QSPool.amount_d1 (s9 真实缩量打分)
+  sealed    = price >= limit_up*0.995
+  touched_high = high >= limit_up*0.995
+  真实炸板率 = (ZTPool zbc>0 + touched_high∧!sealed) / total_sample
+  板块炸板率 = hybk_stats 内 zb_count/zt_count × 100% → board_mood (✅/⚠️/❌)
+```
+
+### 架构迁移
+- 从三省六部制 / 三层记忆 / self-improvement 迁移的"统一错误处理 + 新鲜度可见"思路
+- stock-analysis v6.2 的 Hot Scanner + 真实炸板率 = 跨源聚合成功迁移到 A 股
+- Rumor Scanner（龙虎榜/异动/公告面）= P2 待迁移（lessons 待补）
+- 三层记忆"每日 run → 次日回测 → 自动加权"= P3 待迁移（lessons 待补）
+

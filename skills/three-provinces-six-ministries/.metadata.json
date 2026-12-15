@@ -1,0 +1,33 @@
+{
+  "assetId": "3bf361089d48dabe04e72f93c296ff8f",
+  "assetType": 1,
+  "category": "",
+  "createdAt": "2026-03-04T00:00:00.000Z",
+  "description": "基于唐朝三省六部制设计的 AI Agent 架构，实现规划审核执行回奏的完整工作流程",
+  "displayName": "三省六部制 AI Agent 架构",
+  "longDescription": "",
+  "name": "three-provinces-six-ministries",
+  "ownerUserId": "3c9c493205a90db1948d819aa786ef27",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "agent-architecture",
+      "tagId": "06d709f150137c07fc50ba22de62e9a7"
+    },
+    {
+      "description": "",
+      "displayName": "quality-assurance",
+      "tagId": "03ccce88be86bdc09ae3a1ea6989e297"
+    },
+    {
+      "description": "",
+      "displayName": "task-planning",
+      "tagId": "5fb54c5a2666df340854dbf3b2295370"
+    }
+  ],
+  "updatedAt": "2026-03-10T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.0",
+  "installedAt": "2026-12-15T16:06:14.439Z",
+  "reversionId": "369b41920c22873b86faf8c840c2633b"
+}

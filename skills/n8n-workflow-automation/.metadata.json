@@ -1,0 +1,33 @@
+{
+  "assetId": "3b3f9c5eeaf7693eaa5a2a612466b8f9",
+  "assetType": 4,
+  "category": "",
+  "createdAt": "2026-03-09T00:00:00.000Z",
+  "description": "设计并输出具有强大触发器、幂等性、错误处理、日志记录、重试和人工审核队列的 n8n 工作流 JSON。当您需要不会静默失败的可审计自动化时使用。",
+  "displayName": "N8n 工作流自动化",
+  "longDescription": "📦 ClawHub: [kowl64/n8n-workflow-automation](https://clawhub.ai/kowl64/n8n-workflow-automation)\n📂 Source: [openclaw/skills](https://github.com/openclaw/skills/tree/main/skills/kowl64/n8n-workflow-automation)\n📅 Published: 2026-01-17",
+  "name": "n8n-workflow-automation",
+  "ownerUserId": "439fcbf1e5c07527a40e08714f9893b3",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "automation",
+      "tagId": "27cbc3e8e4bda87551f9817d0e14a0cd"
+    },
+    {
+      "description": "",
+      "displayName": "n8n",
+      "tagId": "d7dabfad7a94726fd462d41ddea60b25"
+    },
+    {
+      "description": "",
+      "displayName": "workflow",
+      "tagId": "2417498ee5de0b45c0fdaf53ee0de893"
+    }
+  ],
+  "updatedAt": "2026-03-09T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.0",
+  "installedAt": "2026-12-15T16:06:13.384Z",
+  "reversionId": "b2ecbf988284bce6daa2c121e9901095"
+}

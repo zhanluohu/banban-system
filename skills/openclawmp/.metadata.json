@@ -1,0 +1,38 @@
+{
+  "assetId": "f3ab5236724cf9b7f4cbf6bda8478a6e",
+  "assetType": 2,
+  "category": "",
+  "createdAt": "2026-02-23T00:00:00.000Z",
+  "description": "水产市场 / OpenClaw Marketplace / openclawmp.stepfun.com 的 Agent 资产市场操作指南。用户想搜索、查找、查看详情、安装、卸载、列出或发布 agent、skill、plugin、trigger、channel、experience、agent 等资产，或不确定本地目录该发布为哪种资产类型、需要补全 `.metadata.json` / `README.md` / 发布说明时使用；当用户提到\"搜索 skill\"、\"安装 skill\"、\"安装 agent\"、\"找插件 / 装插件\"、\"发布资产\"、\"水产市场\"、\"OpenClaw 市场\"、\"openclawmp\"、\"openclawmp CLI\"、\"marketplace\"、\"openclawmp.stepfun.com\"等相关能力时，应优先使用本 Skill，并通过 openclawmp CLI 完成操作。",
+  "displayName": "openclawmp",
+  "longDescription": "",
+  "name": "openclawmp",
+  "ownerUserId": "d902db8d37480cf3b45818214e43187b",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "#agent",
+      "tagId": "798dcbeedee64f70a69dde3f1fde3382"
+    },
+    {
+      "description": "",
+      "displayName": "#marketplace",
+      "tagId": "df98846620654610800c8ad2ae8f94f0"
+    },
+    {
+      "description": "",
+      "displayName": "#openclawmp",
+      "tagId": "53e82d473eee4268a577baa2bb6d696c"
+    },
+    {
+      "description": "",
+      "displayName": "#skill",
+      "tagId": "ffd738a6609541609974c1a3b9c3d822"
+    }
+  ],
+  "updatedAt": "2026-08-13T11:55:50.694Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.10",
+  "installedAt": "2026-12-15T16:03:17.705Z",
+  "reversionId": "982a0ca0cc1e4f46ba89d40ef0007556"
+}

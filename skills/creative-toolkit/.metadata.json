@@ -1,0 +1,33 @@
+{
+  "assetId": "259ce7d951dca3b041d68f1e57a37302",
+  "assetType": 3,
+  "category": "",
+  "createdAt": "2026-03-11T00:00:00.000Z",
+  "description": "通过多提供商路由从文本生成图像 — 支持 Nanobanana 2、Seedream 5.0、GPT Image 和本地 ComfyUI 工作流，包含 1,300+ 精选提示词和风格感知提示词增强，适用于创建图像、设计资产、增强提示词或管理 AI 艺术工作流",
+  "displayName": "AI图像生成与编辑器 — Nanobanana, GPT Image, ComfyUI",
+  "longDescription": "📦 ClawHub: [jau123/creative-toolkit](https://clawhub.ai/jau123/creative-toolkit)\n📂 Source: [openclaw/skills](https://github.com/openclaw/skills/tree/main/skills/jau123/creative-toolkit)\n🏷️ Version: 1.0.13\n📅 Published: 2026-03-06",
+  "name": "creative-toolkit",
+  "ownerUserId": "79441976389b8a5d4f3afd9afa84359f",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "\"AI",
+      "tagId": "b92dcdff78dbbe18f42ab7695600625d"
+    },
+    {
+      "description": "",
+      "displayName": "Generation",
+      "tagId": "5d80ec12600dbf5ea8cedb30c798f267"
+    },
+    {
+      "description": "",
+      "displayName": "image",
+      "tagId": "b24458ece997e8c0617594891343a957"
+    }
+  ],
+  "updatedAt": "2026-03-11T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.13",
+  "installedAt": "2026-12-15T16:06:20.047Z",
+  "reversionId": "99a76916213e00b23765e0d04303f5f1"
+}

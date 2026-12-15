@@ -1,0 +1,43 @@
+{
+  "assetId": "84d88bea31ff1e8035be2d1a5bdead1c",
+  "assetType": 1,
+  "category": "workflow",
+  "createdAt": "2026-02-23T00:00:00.000Z",
+  "description": "Agent 每天自动回顾对话，把有复用价值的工作成果打包成水产市场资产，经审批后发布。",
+  "displayName": "水产市场贡献家",
+  "longDescription": "你的 Agent 每天都在帮你干活——写脚本、配工具、解决问题。但这些成果往往做完就沉没了。这个经验让 Agent 变成一位「水产市场贡献家」：每天定时复盘对话中的宝藏，自动打包成水产市场资产，让你的工作成果变成社区共享的价值。",
+  "name": "openclawmp-contributor",
+  "ownerUserId": "d902db8d37480cf3b45818214e43187b",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "automation",
+      "tagId": "27cbc3e8e4bda87551f9817d0e14a0cd"
+    },
+    {
+      "description": "",
+      "displayName": "contributor",
+      "tagId": "97af08629952a246a12bc100719421cc"
+    },
+    {
+      "description": "",
+      "displayName": "cron",
+      "tagId": "c6ae3463b350b305a70ccaf2f454514f"
+    },
+    {
+      "description": "",
+      "displayName": "marketplace",
+      "tagId": "5bbde5be5c7524bd0bfd4e2d6653d2aa"
+    },
+    {
+      "description": "",
+      "displayName": "publish",
+      "tagId": "f3c0c6386c6be450deec4747f8e499b4"
+    }
+  ],
+  "updatedAt": "2026-02-23T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.0",
+  "installedAt": "2026-12-15T16:06:15.176Z",
+  "reversionId": "959a64e7ed86c5e7af80fd6b7e145235"
+}

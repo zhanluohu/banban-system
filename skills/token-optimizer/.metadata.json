@@ -1,0 +1,28 @@
+{
+  "assetId": "67bf38f0c275aa4aa230389be9a56f1f",
+  "assetType": 4,
+  "category": "",
+  "createdAt": "2026-03-09T00:00:00.000Z",
+  "description": "降低 OpenClaw AI 成本 97%。支持 Haiku 模型路由、免费的 Ollama 心跳、提示缓存和预算控制。5 分钟内将月成本从 $1,500 降低到 $50。",
+  "displayName": "Token优化器",
+  "longDescription": "📦 ClawHub: [smartpeopleconnected/token-optimizer](https://clawhub.ai/smartpeopleconnected/token-optimizer)\n📂 Source: [openclaw/skills](https://github.com/openclaw/skills/tree/main/skills/smartpeopleconnected/token-optimizer)\n🏷️ Version: 1.0.18\n📅 Published: 2026-02-21",
+  "name": "token-optimizer",
+  "ownerUserId": "1780b5b7311629bc446328089a9ca0bd",
+  "tags": [
+    {
+      "description": "",
+      "displayName": "optimizer",
+      "tagId": "d2d8a63516a903ccc997a783877020c0"
+    },
+    {
+      "description": "",
+      "displayName": "token",
+      "tagId": "f47b7dde043ff6b774d19e4e89a5fab7"
+    }
+  ],
+  "updatedAt": "2026-03-09T00:00:00.000Z",
+  "viewerCanExpandReversionHistory": false,
+  "semver": "1.0.18",
+  "installedAt": "2026-12-15T16:06:18.578Z",
+  "reversionId": "642fed4d027470d19bc7081c4052dc2c"
+}
