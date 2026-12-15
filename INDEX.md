@@ -6,7 +6,8 @@
 
 ```bash
 bash /workspace/banban-system/start.sh   # 跑策略+归档+回填+部署
-cat run_all_result.json | python3 -m json.tool | head -80   # 看结果
+python3 /workspace/banban-system/server.py  # Flask 后端 (port 5055)
+curl http://localhost:5055/api/dashboard   # 一次拿 result+实时+数据源+大盘
 grep -n "关键词" memory/lessons.md   # 改代码前先查教训
 ```
 
@@ -19,6 +20,8 @@ grep -n "关键词" memory/lessons.md   # 改代码前先查教训
 | **冰点** | 炸板率 ≥ **50%** → 追板全停、0 仓 |
 | **分歧** | 炸板率 ≥ **35%** → 追板减半 |
 | **9策略** | ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 |
+| **后端** | Flask `server.py` port **5055**（东财 push2ex ✅/腾讯 ✅/新浪大盘 ✅/GitHub 历史 ✅/通达信 ⚙️/东财 push2 ❌沙箱） |
+| **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章 |
 | **线上** | https://37nnich32djjngil31j.traesite.cn/ |
 
 --- 下面是详细参考（需要深挖时再看） ---

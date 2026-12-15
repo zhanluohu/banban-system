@@ -49,8 +49,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div class="wrap">
 <header>
   <div>
-    <h1>🛡️ 打板系统 v3.1</h1>
-    <div class="sub" id="sub">加载中…</div>
+    <h1>🛡️ 打板系统 v3.2 <span id="idx_bar" style="font-size:11px;color:#6fb3ff;margin-left:8px"></span></h1>
+    <div class="sub" id="sub">加载中…<span id="ds_status" style="margin-left:8px"></span></div>
   </div>
   <button class="btn" onclick="loadStatic()">🔄 刷新快照</button>
 </header>
@@ -313,17 +313,60 @@ function fetchLive7(){
 }
 
 async function loadStatic(){
+  // 优先后端 /api/dashboard（实时 + 数据源健康 + 大盘指数），失败回退静态 JSON
+  const apiBase = location.port === '5055' || location.hostname === 'localhost'
+    ? '' : 'http://localhost:5055';
+  let d = null;
+  let datasources = null, sinaIdx = null;
+
+  // 1. 试后端 dashboard
   try{
-    const r = await fetch('./run_all_result.json?t='+Date.now(), {cache:'no-store'});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const d = await r.json();
-    if(!d || !d.sentiment) throw new Error('JSON 结构异常');
-    STATE.last = d;
-    STATE.stale_alerted = false;
-    renderAll();
-  }catch(e){
-    document.getElementById('sub').innerHTML +=
-      ` <span style="color:#ff6b6b">· 刷新失败(${e.message})</span>`;
+    const r = await fetch(apiBase + '/api/dashboard?t='+Date.now(), {cache:'no-store'});
+    if(r.ok){
+      const j = await r.json();
+      d = j.result || null;
+      datasources = j.datasources || null;
+      sinaIdx = j.realtime?.sina || null;
+    }
+  }catch(e){ log('后端不可达，回退静态 JSON: '+e.message); }
+
+  // 2. 回退本地静态
+  if(!d){
+    try{
+      const r = await fetch('./run_all_result.json?t='+Date.now(), {cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      d = await r.json();
+    }catch(e){
+      document.getElementById('sub').innerHTML =
+        `❌ 后端离线 + 静态 JSON 也找不到 (${e.message})`;
+      return;
+    }
+  }
+
+  if(!d || !d.sentiment){ document.getElementById('sub').innerHTML = '⚠️ JSON 结构异常'; return; }
+  STATE.last = d; STATE.stale_alerted = false;
+  renderAll();
+
+  // 3. 大盘指数条（新浪）
+  if(sinaIdx){
+    const labels = {sh000001:'上证',sz399001:'深成',sz399006:'创业板'};
+    const parts = Object.entries(sinaIdx).map(([k,v]) => {
+      const cls = v.pct>=0?'on':'off';
+      return `${labels[k]||k} <b class="${cls}">${v.pct>=0?'+':''}${v.pct.toFixed(2)}%</b>`;
+    });
+    if(parts.length) document.getElementById('idx_bar').innerHTML = parts.join(' · ');
+  }
+
+  // 4. 数据源健康徽章
+  if(datasources){
+    const ok = Object.values(datasources).filter(x=>x.status==='ok').length;
+    const tot = Object.keys(datasources).length;
+    const icons = {'ok':'✅','down':'❌','unconfigured':'⚙️'};
+    const detail = Object.entries(datasources)
+      .map(([k,v])=>`${icons[v.status]||'?'}${k}`).join(' ');
+    document.getElementById('ds_status').innerHTML =
+      `<span style="color:#3ddc84">📡 ${ok}/${tot} 数据源在线</span>` +
+      `<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`;
   }
 }
 
@@ -331,7 +374,7 @@ async function loadStatic(){
 loadStatic();
 fetchLive7();                                             // 先抓一次, 盘后也有快照
 setInterval(()=>{ if(cstIsTrading()) fetchLive7(); }, 60000);  // 盘中每分钟刷新 ⑦
-// 注: 静态 JSON 只在 start.sh 重跑后才变, 不自动轮询, 避免白拉同一份文件
+setInterval(loadStatic, 300000);                          // 每 5 分钟拉一次后端 dashboard（含大盘+数据源健康）
 </script>
 </body>
 </html>
