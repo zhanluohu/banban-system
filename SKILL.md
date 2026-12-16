@@ -1,10 +1,10 @@
-# 已迁移 → [`/workspace/SKILL.md`](../SKILL.md)
+# 入口见 [`INDEX.md`](INDEX.md)
 
 本文件不再维护内容，避免两处文档漂移。
 
-**唯一权威入口**：[`/workspace/SKILL.md`](../SKILL.md)
-（触发词、铁律、情绪闸门、9 策略硬门槛、Skill 索引、目录地图、自检 Checklist、已知限制）
+**唯一权威入口**：[`INDEX.md`](INDEX.md)
+（索引地图 / 事实上的 README：四步闸门、10 策略速查、情绪闸门 5 档、数据源坑位、回测闭环、部署信息、教训检索）
 
 ```bash
-bash /workspace/banban-system/start.sh   # 一键：跑策略 → 过闸门 → 部署
+bash start.sh   # 一键：跑策略 → 归档/回填/统计 → 两道闸门 → 部署（路径按实际检出目录替换）
 ```

@@ -34,6 +34,12 @@ python3 backtest.py --stats 2>&1 | tail -10
 echo ""
 echo ""
 
+# 1.4 策略权重导出 (三层记忆: 策略 × phase × 持有期)
+echo "⚖️  Step 1.4/4: 权重导出..."
+python3 backtest.py --weight 2>&1 | tail -3
+echo ""
+echo ""
+
 # 1.5 数据新鲜度闸门 — 不是今天的就直接报错, 不允许上线旧数据
 TODAY=$(date +%Y%m%d)
 JDATE=$(python3 -c "import json;print(json.load(open('run_all_result.json'))['date'])")

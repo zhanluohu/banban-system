@@ -1,6 +1,6 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #55
+> **v3.3** | 入口: `bash start.sh` | lessons #56
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
@@ -13,6 +13,9 @@ curl http://localhost:5055/api/dashboard   # Step3 验证全链路: result+实�
 grep -n "关键词" memory/lessons.md   # Step4a 改代码前先查教训
 git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b GitHub 历史 commit 找同类修复
 ```
+
+> **路径说明**: 上面命令里的 `/workspace/banban-system` 是部署机路径，**按实际检出目录替换**（本仓库根以 `git rev-parse --show-toplevel` 为准；`start.sh` 自身写死 `cd /workspace/banban-system`，检出在别处时该脚本会直接失败，需手工改路径或在正确目录执行）。
+> **Step4b 限制**: 仓库为浅克隆（存在 `.git/shallow`、仅 1 个 commit）时 `git log --grep` 无历史可查，跳过此步，改查 `memory/lessons.md` 即可。
 
 **start.sh 四步闸门（任何一步失败即 exit 1）：**
 
@@ -40,21 +43,23 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 --- 下面是详细参考（需要深挖时再看） ---
 
-## 📁 文件清单（8 个 + skills/OpenClaw 资产 + history/归档）
+## 📁 文件清单（13 个 + skills/OpenClaw 资产 + history/归档）
 
 | 文件 | 大小 | 作用 | 改之前先读什么 |
 |------|------|------|---------------|
-| `run_all.py` | 65K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
+| `run_all.py` | 70K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--all` |
-| `start.sh` | 4.4K / 83 行 | 一键启动（跑引擎→新鲜度闸门→自检闸门→部署） | 先看闸门条件 |
-| `server.py` | 9K | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
+| `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
+| `start.sh` | 4.4K / 97 行 | 一键启动（跑引擎→归档/回填/统计→新鲜度闸门→自检闸门→部署；**未跑 `--weight`**） | 先看闸门条件 |
+| `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（改用 `cd "$(dirname "$0")"`，不受检出目录限制） |
+| `server.py` | 24.6K / 512 行 | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
 | `agents/PROMPT.md` | 4K | Agent 行为准则手册（铁律+情绪+10策略速查） | 只读行为 |
-| `memory/lessons.md` | 60K / 802 行 | 历史教训 **#55 条** | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 64K / 827 行 | 历史教训 **#56 条**（编号 #1–#56，#52 拆为 #52-A/#52-B） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 19K / 402 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过自检 |
 | `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
+| `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | 只在 `--weight` 跑过后才更新，start.sh 不刷新它 |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖 |
-| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论迁移参考，无可执行代码 |
+| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | **3 个带可执行脚本**（stock-analysis 7、token-optimizer 8、self-improving-agent 4，共 19 个 `.py/.sh/.js`），但依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx）与 OpenClaw 目录，**实际跑不通**；其余 8 个只有 SKILL.md/README + `.metadata.json`，属概念资产 |
 
 ---
 
@@ -129,10 +134,12 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **#55 条**。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **#56 条**（编号 #1–#56，#52 拆 #52-A/#52-B；#24 已作废见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
+| **56** | 数据类型契约 / 文档漂移 | `grep -n "数据类型契约\|文档漂移\|Array.isArray" lessons.md` |
+| **55** | 全链路 checklist / 静态页缓存 | `grep -n "全链路\|checklist\|缓存" lessons.md` |
 | **51** | http_get retry / data_freshness | `grep -n "retry\|data_freshness\|新鲜" lessons.md` |
 | **50** | 真实炸板率 / 板块炸板率 | `grep -n "真实炸板\|板块炸板\|hybk_stats" lessons.md` |
 | **49** | 腾讯无换手/量比 | `grep -n "换手.*字段\|无.*换手" lessons.md` |
@@ -148,12 +155,13 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ```bash
 python3 backtest.py --archive   # 归档今日推荐到 history/
-python3 backtest.py --backfill  # T+1 回填每只票的次日结果
+python3 backtest.py --backfill  # 回填 D+1/D+3/D+5 真实收盘价（新浪日 K）
 python3 backtest.py --stats     # 按 策略×score×phase 统计胜率/均盈/盈亏比
-python3 backtest.py --all       # 三连跑 (推荐放进 start.sh 每天自动)
+python3 backtest.py --weight    # 导出 strategy_weights.json（三层记忆权重）
+python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weight
 ```
 
-**注意**: 归档从今天才开始. 回填需要次日收盘后跑. 样本 ≥10 天才有统计意义 (lessons #45).
+**注意**: `--all` 是四连（含 `--weight`）；`start.sh` 目前只跑 archive/backfill/stats，**没有 `--weight`**，权重需手工跑一次才会更新。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
 
 ## 📐 竞价纪律 + 仓位模块 (run() 自动生效)
 

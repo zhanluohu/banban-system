@@ -1151,9 +1151,9 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
     仓位分配 (方案 C, phase 为唯一真值):
       - 总仓 = RULES['情绪仓位'][phase] (冰点0/分歧15/震荡20/回暖25/主升30)
       - 单日新开上限 = min(总仓, 18)
-      - 从 s1/s3/s5 里挑实际有结果的, per_stock = 总仓 / min(候选总数, 3), 封顶 6% (铁律3)
+      - 单票 = min(总仓/3, 6) (铁律3, 不按候选数缩小分母); 最多买 min(候选数, 3) 只
       - 连亏熔断: history/ 里最近 2 天所有已回填的票 d1_gain 全负 → 总仓 0
-    返回 dict: total_pos_pct, max_new_pos_pct, per_stock_pct, max_stocks, active_strategies, fused
+    返回 dict: total_pos_pct, max_new_pos_pct(daily_new_pos_pct), per_stock_pct, max_stocks, active_strategies, fused
     """
     # === 1. phase 查表 → 总仓目标 ===
     total_pos_pct = float(POS_BY_PHASE.get(sent.get('phase'), 0))
@@ -1192,6 +1192,8 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
         'active_strategies': [],
         'fused': fused,
     }
+    # 同义字段 (回测/验收用例按 daily_new_pos_pct 取值)
+    pos_info['daily_new_pos_pct'] = pos_info['max_new_pos_pct']
     if total_pos_pct <= 0:
         return pos_info
 
@@ -1202,8 +1204,7 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
 
     total_candidates = sum(len(lst) for _, lst in active)
     max_stocks = min(total_candidates, 3)
-    per_stock = total_pos_pct / max_stocks
-    per_stock = min(per_stock, 6.0)   # 铁律3: 单票 ≤6%
+    per_stock = min(total_pos_pct / 3, 6.0)   # 铁律3: 总仓/3, 单票 ≤6%
 
     pos_info['per_stock_pct'] = round(per_stock, 2)
     pos_info['max_stocks'] = max_stocks
