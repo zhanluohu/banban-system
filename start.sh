@@ -3,8 +3,9 @@
 # 用法: bash /workspace/banban-system/start.sh
 # 等价: run_all.py + 部署 + 打印核心结论
 
-cd /workspace/banban-system
 set -e
+# 固定在脚本所在目录执行: 从任意 cwd 调用都不会跑错目录; cd 失败由 set -e 直接退出
+cd "$(dirname "$0")"
 
 echo ""
 echo "════════════════════════════════════════════════════════════"

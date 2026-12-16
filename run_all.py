@@ -350,7 +350,7 @@ def scan_charge_watch():
         out.append({
             'code': code, 'name': name,
             'pct': round(zdp, 2), 'to': round(hs, 1),
-            'gap': round(gap, 2), 'lb': p.get('lbc', 1) or 1,
+            'gap': round(gap, 2), 'lb': round(lb, 1),   # QSPool 无量比连板字段 lbc, lb 才是真实量比
             'mv': round(mv / 1e8), 'amt': round(amt / 1e8, 2),
             'score': min(score, 100), 'reasons': reasons[:2],
         })
@@ -1658,7 +1658,7 @@ def print_summary(sent, counts, pos_info=None):
 def _calc_position(sent, s1, s3, s5, history_path=None):
     """
     仓位分配 (方案 C, phase 为唯一真值):
-      - 总仓 = RULES['情绪仓位'][phase] (冰点0/分歧15/震荡20/回暖25/主升30)
+      - 总仓 = RULES['情绪仓位'][phase] (冰点0/分歧15/震荡20/回暖20/主升20; 回暖/主升 shadow 目标 25/30 尚未放开)
       - 单日新开上限 = min(总仓, 18)
       - 单票 = min(总仓/3, 6) (铁律3, 不按候选数缩小分母); 最多买 min(候选数, 3) 只
       - 连亏熔断: history/ 里最近 2 天所有已回填的票 d1_gain 全负 → 总仓 0
@@ -1939,6 +1939,7 @@ def run():
     if weights:
         phase = sent.get('phase', '')
         for short, lst in mapping:
+            if BY_SHORT[short].get('shadow'): continue   # 影子策略不进权重截断 (lessons #58)
             hold = STRATEGY_HOLD.get(short, 1)
             phase_data = weights.get(short, {}).get(phase, {})
             hold_data = phase_data.get(hold, phase_data.get(1, {}))  # 没有推荐持有期则读 D+1
