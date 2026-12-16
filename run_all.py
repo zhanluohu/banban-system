@@ -206,6 +206,28 @@ def is_st_or_delist(name):
     n = str(name or '').upper()
     return 'ST' in n or '*ST' in n or '退' in n or '整理' in n
 
+def limit_up_price(code, name, prev, raw_limit=None):
+    """涨停价: 优先用行情源真实值 (腾讯 f47), 拿不到再按规则计算.
+    2026-07-06 新规后 ST 与同板块同幅 (主板 10%), 只有名称含「退/整理」才是 5%;
+    旧实现「名字含 ST → 5%」把 ST 涨停价压低, 最高价没到板也被判封板 (12-16 002217).
+    板块幅度: 创业板/科创板 20%, 北交所 30%, 其余主板 10%."""
+    try:
+        real = float(raw_limit)
+        if real > 0:
+            return round(real, 2)
+    except (TypeError, ValueError):
+        pass
+    n = str(name or '')
+    if '退' in n or '整理' in n:
+        rate = 0.05
+    elif str(code or '').startswith(('688', '300', '301')):
+        rate = 0.20
+    elif str(code or '').startswith(('8', '4')):
+        rate = 0.30
+    else:
+        rate = 0.10
+    return round(prev * (1 + rate), 2)
+
 def tc(code):
     """代码 → 腾讯代码"""
     if code.startswith(('0','3','2')): return 'sz' + code
@@ -517,8 +539,9 @@ def fetch_realtime(codes):
             turnover_wan = float(f[37]) if len(f)>37 and f[37] else 0
             total_mv = float(f[44]) if len(f)>44 and f[44] else 0
             pct = (price/prev - 1)*100 if prev>0 else 0
-            rate = 0.05 if (str(f[1]).upper().find('ST')>=0 or '退' in str(f[1])) else (0.20 if code.startswith(('688','300','301')) else (0.30 if code.startswith(('8','4')) else 0.10))
-            limit_up = round(prev * (1+rate), 2)
+            # 真实涨停价: 优先腾讯 f47 (盘口自带, 与交易所口径一致), 拿不到才按规则算
+            limit_up = limit_up_price(code, f[1], prev,
+                                      f[47] if len(f) > 47 else None)
             res[code] = {
                 'name': f[1], 'code': code, 'price': price, 'prev': prev,
                 'open': open_p, 'high': high, 'low': low, 'pct': round(pct,2),
@@ -527,6 +550,7 @@ def fetch_realtime(codes):
                 'amp': round((high-low)/prev*100,2) if prev>0 else 0,
                 'vol_yi': round(turnover_wan/1e4,2),
                 'total_mv': round(total_mv,2),
+                'limit_up': limit_up,
                 'sealed': price >= limit_up*0.995,
                 'touched_high': high >= limit_up*0.995,
             }
@@ -619,7 +643,8 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
                 score += 10; reasons.append(f'买占比{br}%')
             elif br <= 40:
                 reasons.append(f'卖占比{100-br}%⚠️')
-        if rt.get('touched_high') and rt.get('turnover_wan', 0) > 3000:
+        # fetch_realtime 只产出 vol_yi (亿), 没有 turnover_wan; 旧条件读死字段恒 False
+        if rt.get('touched_high') and rt.get('vol_yi', 0) > 0.3:   # 0.3 亿 = 3000 万
             score += 15; reasons.append('今日触板放量')
         if rt.get('sealed'):
             score += 10; reasons.append('今日封板')
@@ -637,7 +662,9 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
             'lhb_net_buy': round(nb/1e8, 2),
         })
 
-    results.sort(key=lambda x: -x['score'])
+    # 确定性排序: score → 龙虎榜净买额降序 → 代码升序.
+    # 旧实现只按 -score, 90 分并列时依赖 dict/set 迭代序, 每次运行 top2 名单都可能不同.
+    results.sort(key=lambda x: (-x['score'], -(x.get('lhb_net_buy') or 0), x['code']))
     # 放宽: 不卡 score≥40, 只要上榜就出 (但 top_n 截断)
     results = results[:top_n]
     print(f'  🐉 s10 龙虎榜: {query_date} 上榜 {len(lhb_codes)} 只 → 主板≤100亿 {len(results)} 只')
@@ -801,7 +828,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
                 'blow_up_rate_old': 0, 'degraded': True,
                 'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate,
                 'rate_caliber': RATE_CALIBER, 'phase_version': PHASE_VERSION,
-                'max_board': 0, 'max_board_ok': False}
+                'limit_up_mainboard_count': 0, 'max_board': 0, 'max_board_ok': False}
     zbc_missing, lbc_missing = _pool_missing(zt_pool)
     if zbc_missing:
         # zbc 缺失不能当 0 (未炸过) 处理: 该日 degraded + 兜底下限 (v2: 72)
@@ -815,6 +842,9 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         degraded_reason = _merge_reason(degraded_reason, 'zt_pool_lbc_missing')
         log.warning("  ⚠️ 涨停池缺 lbc 字段: 连板数缺失, 已标 degraded (不静默默认)")
     total = len(rows)
+    # 主板只数 (全市场池里主板行数, 不做市值/ST 过滤) — 仅供页面口径标注:
+    # 涨停 total 是全市场口径, 主板子集与「策略池(主板≤100亿)」都要另注, 避免裸写数字被误读
+    mb_total = sum(1 for r in rows if is_mainboard(r['code']))
     zbc_count = sum(1 for r in rows if (r['zbc'] or 0) > 0)
     zt_codes = {r['code'] for r in rows}
     if zb_pool is not None:
@@ -861,6 +891,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
     return {
         'phase': phase, 'advice': advice, 'strategies_on': strategies_on,
         'limit_up_count': total, 'blow_up_count': zbc_count,
+        'limit_up_mainboard_count': mb_total,
         'blow_up_rate': rate_old, 'blow_up_true_rate': rate_new, 'blow_up_rate_old': rate_old,
         'zbd_count': int(zbd_count or 0),  # 盘中跳水实测数, 与 B (zb_new_count) 分开
         'zb_pool_count': zb_count, 'zb_new_count': zb_new,
@@ -1592,7 +1623,7 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
         return '🔴'
     
     sources = [
-        {'name':'ZTPool (涨停池)','source':'东财 push2ex',
+        {'name':'策略池 (主板≤100亿)','source':'东财 push2ex',
          'count': ztc_count, 'pct': freshness,
          'field_coverage': (f"炸板{grade(ztc_zsbc)}封板时{grade(ztc_zfbt)}换手{grade(ztc_zhs)}"
                             f"｜策略口径 {ztc_count} / 情绪口径 {zt_sent_count if zt_sent_count is not None else ztc_count}")},
@@ -1732,6 +1763,8 @@ def run():
         sent = resolve_sentiment(zt_sent_pool, date=date_str, zbd_count=zbd_count)
     # zbd_count 恒为盘中跳水实测数, 不参与主路径 B (B=zb_new_count)
     sent['zbd_count'] = zbd_count
+    # 策略池 = 主板 + ≤100亿 + 非ST (zt 的来源口径); 与全市场涨停口径分开标注
+    sent['limit_up_pool_count'] = len(zt)
     print_sent(sent)
     
     # 4.3 板块热榜用最终情绪判定冷/热 (冰点期 observation_only=True → 前端只显示 ❄️ 观察)
