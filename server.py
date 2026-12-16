@@ -263,7 +263,9 @@ _MEM = {
     'phase': None, 'blow_up_rate': None, 'max_lb': None,
     'light_errors': [], 'full_errors': [],
 }
-_LOCK = threading.Lock()
+# RLock: refresh_loop / api_run / api_refresh_light 会在持锁状态下调用内部还会
+# 再取同一个锁的 light_refresh() / full_refresh(), 普通 Lock 会自死锁 (同线程不可重入)
+_LOCK = threading.RLock()
 _LIGHT_INTERVAL = 300   # 盘中轻量刷新间隔 5 分钟
 _FULL_TIME = (15, 5)     # 收盘完整刷新时间 15:05
 _LAST_FULL_DATE = None
