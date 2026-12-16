@@ -86,7 +86,7 @@ start.sh
 | 东财 `push2ex` ZTPool | **可用** | **仅最近约 15 个交易日** | 涨停池、情绪分母 C、s1/s3/s5/s8 | `ltsz`/`amount`/`hs`；`fbt` 是 HHmmss 整数（#47） |
 | 东财 `push2ex` ZBPool（炸板池） | **可用** | **仅最近约 15 个交易日** | 情绪分子 B、真实炸板率（#50/#57） | 同日重复行需去重；`qdate` 可能滞后 |
 | 东财 `push2ex` QSPool | **可用** | **仅最近约 15 个交易日** | s7 冲板、s8/s9 候选、D-1 强势 | 覆盖 -10%~+20%（#48）；无 `zbc/lbc` |
-| 腾讯 `qt.gtimg.cn/q=` | **可用** | **仅当日** | s1 gap_up、s2/s4/s6/s8 实时、炸板跳水 | GBK；**无换手/量比**（#49）；批次 ≤80 稳妥 |
+| 腾讯 `qt.gtimg.cn/q=` | **可用** | **仅当日** | s1 gap_up、s2/s4/s6/s8 实时、炸板跳水 | GBK；**无换手/量比**（#49）；市值 `f[44]`=流通、`f[45]`=总（#60）；批次 ≤80 稳妥 |
 | 新浪行情 `hq.sinajs.cn` | **可用**（需 Referer+UA） | **仅当日** | 大盘指数、个股实时；push2 不通时唯一指数源 | 缺 `Referer: https://finance.sina.com.cn/` → **403**；GBK |
 | 新浪 K 线 `money.finance.sina.com.cn` | **可用** | 历史日 K | `backtest.py --backfill` 回填 D+1/D+3/D+5 | 只做回填，不参与选股 |
 | 东财炸板池（同上 ZBPool） | **可用** | **仅最近约 15 个交易日** | 真实炸板率、板块炸板率 | 与涨停池按代码去重后再算 B |
@@ -129,14 +129,14 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | `s8_prev_day_setup` | 4 形态埋伏：龙回头深跌 / 堆量 2 连阳 / 炸板回封 / 温和回调缩量 | D-1/D-2 ZTPool+QSPool + 腾讯实时 | **主策略**（D+1 胜率 46.3% / 盈亏比 1.23，n=436） |
 | `s_weak_turn`（s9） | D-1 强 ∩ 今日 -5~+5%，真实量比+绿盘+板块共振，top5 | D-1 ZTPool+QSPool、今日 QSPool、腾讯实时 | **观察**（D+1 胜率 51.5% / 盈亏比 1.64，n=66；D+3 胜率 35.7%） |
 | `s10_dragon_tiger` | 龙虎榜上榜 + 机构/游资净买 + 买占比 ≥60% → 次日竞价 | 东财龙虎榜（不强制 ZT/QS） | **回避**（D+1 胜率 39.7% / 盈亏比 0.84，n=295） |
-| `s11_pre_ambush`（影子） | D 收盘 QSPool 涨 1~9.5% 未封板 + 总市值≤100亿 + 换手≥5% + 成交≥1亿 + 板块共振 → 只出名单/分数/D+1 挂单价 | QSPool + 腾讯实时 `total_mv` + ZTPool hybk 归因 | **影子观察**（不占仓位/不推送/不进权重，与 s8/s9 同票让位） |
+| `s11_pre_ambush`（影子） | D 收盘 QSPool 首板前（`zttj.ct=0`）+ 涨 1~9.5% 未封板 + 总市值≤100亿 + 换手≥5% + 成交≥1亿 + 板块共振 → 只出名单/分数/D+1 挂单价 | QSPool + 腾讯实时 `total_mv`(f45) + ZTPool hybk 归因 | **影子观察**（不占仓位/不推送/不进权重，与 s8/s9 同票让位） |
 
 **s8 与 s9 的关系**：
 
 - **s8 = ⑧**（`scan_prev_day_setup`，在 [run_all.py](run_all.py#L365)）：看 **形态**，候选来自 D-1/D-2 的 ZT/QSPool，四个形态 A/B/C/D，收盘跑一次。
 - **s9 = ⑨**（`scan_weak_turn`，在 [weak_turn.py](weak_turn.py#L15)）：看 **强弱转换**，候选 = D-1 强（涨停或涨≥3%）∩ 今日 -5~+5%，再用真实量比/绿盘/板块共振打分。
 - 两者都产出“次日候选”，**允许重叠**；`run()` 按策略分卡输出，s8 与 s9 之间不去重。s8 是当前主策略，s9 因样本少、D+3 衰减快，先观察。
-- s11（影子）反过来：与 s8/s9 同票时让位（`dedupe_codes`），且不参与仓位/推送/权重（#59）。
+- s11（影子）反过来：与 s8/s9 同票时让位（`dedupe_codes`），且只收首板前（`zttj.ct=0`）、不参与仓位/推送/权重（#59/#60）。
 
 > 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s9/s10 可 replay，s2/s4/s7 不参与）。
 
@@ -221,12 +221,12 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 54 条。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 55 条。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
-| **数据源 / 接口 / 字段** | #2 #7 #8 #9 #13 #15 #16 #21 #28 #40 #41 #47 #48 #49 #51 #53 #58 | 腾讯字段/GBK、东财 ltsz/amount/hs、fbt、QSPool 覆盖、静默吞异常、资金流口径 |
-| **口径 / 规则 / 策略** | #3 #4 #10 #11 #12 #14 #17 #19 #20 #23 #25 #26 #34 #36 #37 #42 #43 #46 #50 #57 #59 | 尾盘窗口、涨停价、ST、D-1 池、炸板率、阈值、仓位、预测型 vs 确认型、影子策略隔离 |
+| **数据源 / 接口 / 字段** | #2 #7 #8 #9 #13 #15 #16 #21 #28 #40 #41 #47 #48 #49 #51 #53 #58 #60 | 腾讯字段/GBK、东财 ltsz/amount/hs、fbt、QSPool 覆盖、静默吞异常、资金流口径、腾讯 f44/f45 市值口径 |
+| **口径 / 规则 / 策略** | #3 #4 #10 #11 #12 #14 #17 #19 #20 #23 #25 #26 #34 #36 #37 #42 #43 #46 #50 #57 #59 #60 | 尾盘窗口、涨停价、ST、D-1 池、炸板率、阈值、仓位、预测型 vs 确认型、影子策略隔离、s11 首板前 |
 | **并发 / 协作** | #33 #39 #44 | 同一文件串行、4 Agent 分工、Reviewer 时序 |
 | **前端 / 展示** | #1 #5 #22 #27 #31 #32 #55 #56 | JS/Python 语法混写、硬编码、刷新逻辑、板块 stocks 缺 name、reasons 类型崩页 |
 | **回测 / 权重** | #42 #45 #52-A #52-B #54 | 历史数据源局限、多持有期、rule-diff、三层记忆熔断、s10 输出层遗漏 |
@@ -240,8 +240,8 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | [tests/README.md](tests/README.md) | 仍写“43 tests / 10 failures / 不接 CI”；实际 113 passed / 4 skipped，且已有 `.github/workflows/tests.yml` | 下次改测试文档时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
-| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后把条数声明改为 58 |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh `--weight`、数据源状态、策略 60 日定位、skills 处置、lessons 54 条、s11 影子策略 | 本次已完成 |
+| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 55 条，已与 INDEX/PROMPT 对齐） |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh `--weight`、数据源状态、策略 60 日定位、skills 处置、lessons 55 条、s11 影子策略 | 本次已完成 |
 
 ---
 
@@ -249,9 +249,9 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ```bash
 git diff --name-only        # 期望只有本次改动涉及的文件（md / 策略代码 / 测试）
-python3 -m pytest -q        # 期望 132 passed, 4 skipped
-grep -n "^## #59" memory/lessons.md   # 期望唯一
+python3 -m pytest -q        # 期望 136 passed, 5 skipped
+grep -n "^## #60" memory/lessons.md   # 期望唯一
 ```
 
 - INDEX 内相对路径均已改为仓库根可访问路径；`/workspace/banban-system` 仅作为 `start.sh:6` 的代码事实保留。
-- 新 lessons 编号 **#59** 唯一；`#58`（数据口径事实）为前一条。
+- 新 lessons 编号 **#60** 唯一；`#59`（s11 影子隔离）、`#58`（数据口径事实）为前两条。

@@ -85,7 +85,8 @@ def fetch_tencent_realtime(codes):
                         'pct': float(parts[32]) if parts[32] else 0,
                         'vol_wan': float(parts[36])/1e4 if len(parts)>36 and parts[36] else 0,
                         'amt_yi': float(parts[37])/1e4 if len(parts)>37 and parts[37] else 0,
-                        'total_mv_yi': float(parts[44]) if len(parts)>44 and parts[44] else 0,
+                        # 腾讯 qt: f44=流通市值, f45=总市值 (亿元, lessons #60)
+                        'total_mv_yi': float(parts[45]) if len(parts)>45 and parts[45] else 0,
                     }
                 except (ValueError, IndexError): continue
         except Exception as e:

@@ -109,7 +109,7 @@ const STRATS = [
   {key:'s4_eod_predict_next', name:'④ 尾盘预判',     tip:'0~5% 弱转强命中≥5 + 未封过 → 次日涨停'},
   {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'},
   {key:'s10_dragon_tiger',    name:'🐉 龙虎榜异动',   tip:'东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)'},
-  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重'}
+  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 
@@ -156,7 +156,7 @@ function renderRow(it, i, key){
   if(it.pct!==undefined) meta.push(`涨${it.pct}%`);
   if(it.gap!==undefined) meta.push(`距板${it.gap}%`);
   if(it.seal_min!==undefined) meta.push(fmtSeal(it.seal_min));
-  // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #58)
+  // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #59)
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
