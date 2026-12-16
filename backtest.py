@@ -212,7 +212,8 @@ def _print_archive_summary(archives, skipped):
 # ============================================================
 def archive_daily(sent=None, strategies=None, output_path=None):
     """
-    把当天 run_all 结果归档, 不覆盖历史.
+    把当天 run_all 结果归档到 history/YYYY-MM-DD.json.
+    同日重复归档以最新结果为准覆盖; 旧版本转 _reN 备份 (保留追溯, 不参与统计).
     sent       = run_all analyze_sentiment() 的返回
     strategies = dict {'s1': [...], 's2': [...], ...}
     output_path = 默认 history/YYYY-MM-DD.json
@@ -295,13 +296,17 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         **slim,
     }
 
-    # 不覆盖历史 — 如果文件已存在, 加个 _reN 后缀
+    # 覆盖当日快照 — 同名文件先转 _reN 备份 (保留追溯, 统计侧一律排除 _re),
+    # 再写最新结果; 旧实现「不覆盖」导致同日最终版只落在 _reN 而不进统计 (12-16 断档)
     if os.path.exists(output_path):
         n = 1
         base = output_path
-        while os.path.exists(output_path):
-            output_path = base.replace('.json', f'_re{n}.json')
+        backup = base
+        while os.path.exists(backup):
+            backup = base.replace('.json', f'_re{n}.json')
             n += 1
+        os.replace(output_path, backup)
+        print(f"  ♻️ 旧档转备份 {os.path.basename(backup)} (备份不计入统计)")
 
     with open(output_path, 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)

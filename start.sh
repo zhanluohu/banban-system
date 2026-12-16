@@ -20,6 +20,7 @@ DONE=$(date +%s)
 echo "✅ 策略引擎跑完 ($((DONE-START))秒)"
 
 # 1.1 归档今日推荐到回测闭环
+# 顺序约束: 归档必须在最终一次 run_all.py 之后 (同日重跑覆盖主档, 旧版转 _re 备份)
 echo "📦 Step 1.1/4: 归档今日快照..."
 python3 backtest.py --archive 2>&1 | tail -3
 echo ""

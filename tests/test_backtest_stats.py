@@ -3,13 +3,22 @@
 只校验「命令行能跑通 + 表头/数据行格式稳定」，不校验具体胜率数值
 （胜率随 history/ 归档与回填进度变化，写死数字必然误报）。
 """
+import json
 import os
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import backtest  # noqa: E402
+
 HEADER_COLUMNS = ["策略", "score", "phase", "样本", "已回填", "胜率", "均盈%", "均亏%", "盈亏比"]
 
 
@@ -90,3 +99,56 @@ class BacktestStatsTest(unittest.TestCase):
             self.skipTest("当前没有已回填样本，--stats 按设计不输出合计行")
         summary = next(ln for ln in self.stdout.splitlines() if "合计" in ln)
         self.assertRegex(summary, r"\d+(\.\d+)?%", f"合计行缺少总胜率: {summary!r}")
+
+
+class ArchiveOverwriteTest(unittest.TestCase):
+    """同日重复归档: 主档覆盖为最新结果, 旧版本转 _reN 备份且不进统计.
+
+    12-16 现场: history/2026-12-16.json 停在 21:04 (75.0%), 21:42 最终版只落到 _reN
+    被统计排除 → 线上 JSON 与归档不一致.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "history").mkdir()
+        patcher = mock.patch.object(backtest, "_HERE", str(self.root))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _write_result(self, rate):
+        payload = {
+            "date": time.strftime("%Y%m%d"),
+            "sentiment": {
+                "phase": "冰点/退潮", "blow_up_true_rate": rate, "blow_up_rate": 56.25,
+                "zbd_count": 9, "degraded": False, "blow_up_basis": "zb_pool",
+                "strategies_on": False, "max_lianban": 3, "caliber": "zb_pool_abcd_v1",
+                "rate_caliber": "full_market", "zb_qdate": time.strftime("%Y%m%d"),
+                "zb_pool_count": 21, "zb_new_count": 21,
+            },
+            "s1_chase_next_day": [{"code": "603926", "name": "铁流股份", "score": 87}],
+        }
+        with (self.root / "run_all_result.json").open("w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+
+    def test_second_archive_overwrites_and_keeps_backup(self):
+        self._write_result(75.0)
+        first = backtest.archive_daily()
+        self._write_result(73.58)
+        second = backtest.archive_daily()
+
+        self.assertEqual(first, second, "同日归档必须写同一个主档路径, 不再落到 _reN")
+        with open(second, encoding="utf-8") as f:
+            main = json.load(f)
+        self.assertEqual(main["sentiment"]["blow_up_true_rate"], 73.58, "主档必须是最新结果")
+
+        backups = sorted((self.root / "history").glob("*_re*.json"))
+        self.assertEqual(len(backups), 1, f"旧版本应转 1 份 _re 备份, 实际: {backups}")
+        with backups[0].open(encoding="utf-8") as f:
+            old = json.load(f)
+        self.assertEqual(old["sentiment"]["blow_up_true_rate"], 75.0, "_re 备份应保留旧值")
+
+        archives, _skipped = backtest.load_valid_archives()
+        self.assertEqual(len(archives), 1, "_re 备份不得进入统计")
+        self.assertEqual(archives[0][1]["sentiment"]["blow_up_true_rate"], 73.58)

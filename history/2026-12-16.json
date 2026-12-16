@@ -1,19 +1,21 @@
 {
   "date": "2026-12-16",
-  "timestamp": "2026-12-16 21:04:30",
+  "timestamp": "2026-12-16 22:32:55",
   "sentiment": {
     "phase": "冰点/退潮",
-    "blow_up_rate": 58.6,
-    "blow_up_true_rate": 75.0,
+    "blow_up_rate": 56.25,
+    "blow_up_true_rate": 73.58,
     "zbd_count": 9,
     "degraded": false,
     "blow_up_basis": "zb_pool",
     "strategies_on": false,
     "max_lianban": 3,
+    "phase_version": "v2-fullmarket",
+    "rate_caliber": "full_market",
     "caliber": "zb_pool_abcd_v1",
     "zb_qdate": "20261216",
-    "zb_pool_count": 19,
-    "zb_new_count": 19
+    "zb_pool_count": 21,
+    "zb_new_count": 21
   },
   "s1": [
     {
@@ -139,15 +141,15 @@
     {
       "code": "600103",
       "name": "青山纸业",
-      "score": 90,
+      "score": 105,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     },
     {
-      "code": "002217",
-      "name": "ST合力泰",
-      "score": 90,
+      "code": "603926",
+      "name": "铁流股份",
+      "score": 105,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
