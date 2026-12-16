@@ -747,10 +747,18 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
                                      degraded_reason='zb_pool_unavailable_touched_high',
                                      rate_floor=max(50.0, prev_rate))
     if sent.get('degraded') and prev:
-        assert _POOL_PHASE_RANK.get(sent['phase'], 4) >= _POOL_PHASE_RANK.get(prev.get('phase'), 0), \
-            f"降级路径 phase 不得放宽: {prev.get('phase')} → {sent['phase']}"
-        assert not (prev.get('strategies_on') is False and sent.get('strategies_on') is True), \
-            '降级路径 strategies_on 不得从 False 翻 True'
+        # 收敛而不是崩: 强制取更保守的 phase / 保持 strategies_on, 并留痕
+        tighter = False
+        if _POOL_PHASE_RANK.get(sent['phase'], 4) < _POOL_PHASE_RANK.get(prev.get('phase'), 0):
+            log.warning(f"  ⚠️ 降级路径 phase 收敛: {sent['phase']} → {prev.get('phase')} (不放宽)")
+            sent['phase'] = prev.get('phase') or sent['phase']
+            tighter = True
+        if prev.get('strategies_on') is False and sent.get('strategies_on') is True:
+            log.warning("  ⚠️ 降级路径 strategies_on 收敛: True → False (保持上次)")
+            sent['strategies_on'] = False
+            tighter = True
+        if tighter:
+            sent['degraded_reason'] = f"{sent.get('degraded_reason') or 'degraded'}+converged"
     return sent
 
 # ============================================================
@@ -1325,7 +1333,8 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
 # 📡 数据新鲜度/健康度报告 (教训 #51: 让数据状态可见, 而不是靠用户猜测)
 # ============================================================
 def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
-                          zbd_count=0, phase='未知', zb_count=0, zb_degraded=False):
+                          zbd_count=0, phase='未知', zb_count=0, zb_degraded=False,
+                          zt_sent_count=None):
     """
     生成 data_freshness 结构体 — 统一数据源健康报告.
     每个数据源: {返回数, 主板过滤后数, 关键字段覆盖率%, 新鲜度等级}
@@ -1354,7 +1363,8 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
     sources = [
         {'name':'ZTPool (涨停池)','source':'东财 push2ex',
          'count': ztc_count, 'pct': freshness,
-         'field_coverage': f"炸板{grade(ztc_zsbc)}封板时{grade(ztc_zfbt)}换手{grade(ztc_zhs)}"},
+         'field_coverage': (f"炸板{grade(ztc_zsbc)}封板时{grade(ztc_zfbt)}换手{grade(ztc_zhs)}"
+                            f"｜策略口径 {ztc_count} / 情绪口径 {zt_sent_count if zt_sent_count is not None else ztc_count}")},
         {'name':'东财炸板池 (ZBPool)','source':'东财 push2ex',
          'count': zb_count if not zb_degraded else '降级',
          'pct': freshness if not zb_degraded else '降级',
@@ -1574,6 +1584,7 @@ def run():
         rt_total=len(rt)+len(rt_d1), zbd_count=zbd_count,
         phase=sent.get('phase','未知'),
         zb_count=sent.get('zb_pool_count', 0), zb_degraded=sent.get('degraded', False),
+        zt_sent_count=sent.get('limit_up_count'),
     )
     print(f"\n  📊 数据健康度: {freshness['data_health']}")
     for s in freshness['sources']:

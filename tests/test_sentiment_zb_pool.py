@@ -80,6 +80,17 @@ class DegradedPathTest(unittest.TestCase):
                                 run_all._POOL_PHASE_RANK[prev["phase"]])
         self.assertFalse(sent["strategies_on"], "不得从 False 翻 True (此处亦不得放宽)")
 
+    def test_d_converges_instead_of_crashing(self):
+        """降级候选更宽松时: 强制收敛到上次 phase / strategies_on, 不抛异常."""
+        prev = {"phase": "冰点/退潮", "strategies_on": False,
+                "blow_up_true_rate": 10.0, "zb_pool_count": 1}
+        with self.assertLogs("banban", level="WARNING") as cm:
+            sent = self._resolve(_zt(n=10, zbc=1, lbc=2), zbd=0, prev=prev)
+        self.assertEqual(sent["phase"], "冰点/退潮", "应收敛到更保守的 phase")
+        self.assertFalse(sent["strategies_on"], "应保持上次的 strategies_on")
+        self.assertIn("converged", sent["degraded_reason"] or "")
+        self.assertTrue(any("收敛" in m for m in cm.output), "应输出收敛 warning")
+
     def test_l1_history_count_and_old_archive_skipped(self):
         hist = {"sentiment": {"zb_pool_count": 5, "blow_up_true_rate": 40.0,
                               "phase": "分歧期", "strategies_on": True}}
