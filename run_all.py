@@ -619,31 +619,38 @@ def _merge_reason(reason, extra):
     return '+'.join(parts)
 
 def _pool_row(p):
-    """兼容东财原始池 (c/n/zbc/lbc)、scan_today_limit_up 中文键、以及本文件的归一化键"""
+    """兼容东财原始池 (c/n/zbc/lbc)、scan_today_limit_up 中文键、以及本文件的归一化键.
+    zbc/lbc 缺失时保留 None + *_missing 标记, 不静默补 0/1."""
+    zbc_key = next((k for k in ('zbc', '炸板次数') if k in p), None)
+    lbc_key = next((k for k in ('lbc', '连板数') if k in p), None)
+    zbc_val = p.get(zbc_key) if zbc_key else None
+    lbc_val = p.get(lbc_key) if lbc_key else None
     return {
         'code': str(p.get('code') or p.get('c') or p.get('代码') or ''),
         'name': str(p.get('name') or p.get('n') or p.get('名称') or ''),
-        'zbc': int(p.get('zbc') or p.get('炸板次数') or 0),
-        'lbc': int(p.get('lbc') or p.get('连板数') or 1),
+        'zbc': int(zbc_val) if zbc_val is not None else None,
+        'lbc': int(lbc_val) if lbc_val is not None else None,
+        'zbc_missing': zbc_val is None,
+        'lbc_missing': lbc_val is None,
     }
 
 def _mainboard_rows(pool):
-    """原始池 → 主板非 ST 行"""
+    """原始池/归一化行 → 主板非 ST 行"""
     return [r for r in (_pool_row(p) for p in (pool or []))
             if r['code'] and is_mainboard(r['code']) and not is_st_or_delist(r['name'])]
 
 def _pool_missing(pool):
-    """主板非 ST 行是否缺 zbc / lbc 字段. 缺失返回 True, 不允许静默按默认值处理."""
-    zbc_missing = lbc_missing = False
-    for p in (pool or []):
-        r = _pool_row(p)
-        if not r['code'] or not is_mainboard(r['code']) or is_st_or_delist(r['name']):
-            continue
-        if 'zbc' not in p and '炸板次数' not in p:
-            zbc_missing = True
-        if 'lbc' not in p and '连板数' not in p:
-            lbc_missing = True
-    return zbc_missing, lbc_missing
+    """主板非 ST 行是否缺 zbc / lbc 字段. 在归一化行上判断, 避免原始键被 _pool_row 补掉."""
+    rows = _mainboard_rows(pool)
+    return (any(r['zbc_missing'] for r in rows),
+            any(r['lbc_missing'] for r in rows))
+
+def _archive_b(sent):
+    """旧档 B: 按键存在判断, 0 是合法值; 返回 None 表示两个字段都缺."""
+    for key in ('zb_new_count', 'zb_pool_count'):
+        if key in (sent or {}) and sent[key] is not None:
+            return int(sent[key])
+    return None
 
 
 def _fetch_push2ex_pool(kind, date=None):
@@ -708,7 +715,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         degraded_reason = _merge_reason(degraded_reason, 'zt_pool_lbc_missing')
         log.warning("  ⚠️ 涨停池缺 lbc 字段: 连板数缺失, 已标 degraded (不静默默认)")
     total = len(zt_rows)
-    zbc_count = sum(1 for r in zt_rows if r['zbc'] > 0)
+    zbc_count = sum(1 for r in zt_rows if (r['zbc'] or 0) > 0)
     zt_codes = {r['code'] for r in zt_rows}
     if zb_pool is not None:
         zb_rows = _mainboard_rows(zb_pool)
@@ -723,7 +730,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
     rate_new = round((zbc_count + zb_new) / (total + zb_new) * 100, 1) if (total + zb_new) else 0.0
     if rate_floor:
         rate_new = max(rate_new, float(rate_floor))
-    lbst = [r['lbc'] for r in zt_rows]
+    lbst = [r['lbc'] for r in zt_rows if r['lbc'] is not None]
     max_lb = max(lbst) if lbst else 0
     lb2plus = sum(1 for x in lbst if x >= 2)
     lb3plus = sum(1 for x in lbst if x >= 3)
@@ -795,11 +802,10 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
         sent = analyze_sentiment(zt_pool, zb_pool=zb['pool'], zb_qdate=zb['date'])
     else:
         # L1: B 优先新口径 zb_new_count; 旧归档只有 zb_pool_count 时回退
-        # 两个字段都缺的旧档不回退 zbd_count, 一律 L2
-        zb_hist = next((s for s in hist
-                        if int(s.get('zb_new_count') or s.get('zb_pool_count') or 0) > 0), None)
-        if zb_hist:
-            cnt = int(zb_hist.get('zb_new_count') or zb_hist.get('zb_pool_count') or 0)
+        # 按键存在判断 (0 是合法 B); 两个字段都缺的旧档不回退 zbd_count, 一律 L2
+        zb_hist = next((s for s in hist if _archive_b(s) is not None), None)
+        if zb_hist is not None:
+            cnt = _archive_b(zb_hist)
             sent = analyze_sentiment(zt_pool, zb_new_override=cnt, degraded=True,
                                      degraded_reason='zb_pool_unavailable_history',
                                      rate_floor=prev_rate)

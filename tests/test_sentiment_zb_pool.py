@@ -148,14 +148,14 @@ class ArchiveCaliberTest(unittest.TestCase):
         self.assertEqual(a["zbd_count"], 6, "zbd_count 是盘中跳水实测, 与 B 分开")
 
     def test_old_sentiment_no_zbd_fallback(self):
-        """旧 run_all_result 无 zb_new_count: 不回退 zbd_count, 缺字段补默认值."""
+        """旧 run_all_result 无 zb_new_count: 不回退 zbd_count, 不贴 v1."""
         sent = {"phase": "冰点/退潮", "blow_up_rate": 52.0, "blow_up_true_rate": 67.9,
                 "zbd_count": 6, "blow_up_basis": "true", "strategies_on": False}
         a = self._archive(sent)
         self.assertEqual(a["zb_new_count"], 0, "zbd_count 不得冒充 B")
         self.assertEqual(a["zb_pool_count"], 0)
         self.assertEqual(a["zb_qdate"], "")
-        self.assertEqual(a["caliber"], "zb_pool_abcd_v1")
+        self.assertNotIn("caliber", a, "旧 JSON 重归档不得贴 v1 (读取侧推导 legacy)")
         self.assertFalse(a["degraded"])
 
 
@@ -213,6 +213,15 @@ class L1FieldPriorityTest(unittest.TestCase):
         self.assertEqual(sent["blow_up_basis"], "history")
         self.assertEqual(sent["zb_new_count"], 4, "旧归档缺 zb_new_count 时用 zb_pool_count")
         self.assertAlmostEqual(sent["blow_up_true_rate"], 35.7, places=1)
+
+    def test_b_zero_is_legitimate_not_missing(self):
+        """zb_new_count=0 是合法 B, 不得按 or 回退到 zb_pool_count."""
+        prev = {"phase": "冰点/退潮", "strategies_on": False,
+                "zb_new_count": 0, "zb_pool_count": 19}
+        sent = self._resolve(_zt(n=29, zbc=17, lbc=2), prev=prev)
+        self.assertEqual(sent["blow_up_basis"], "history")
+        self.assertEqual(sent["zb_new_count"], 0, "B=0 必须保留, 不能用 19")
+        self.assertAlmostEqual(sent["blow_up_true_rate"], 58.6, places=1)
 
     def test_both_missing_goes_l2(self):
         prev = {"phase": "主升期", "strategies_on": True, "blow_up_true_rate": 10.0}
@@ -306,6 +315,57 @@ class MissingFieldTest(unittest.TestCase):
         self.assertTrue(sent["degraded"], "lbc 缺失必须标 degraded")
         self.assertIn("zt_pool_lbc_missing", sent["degraded_reason"])
         self.assertTrue(any("lbc" in m for m in cm.output), "应输出 lbc 缺失 warning")
+
+
+class MissingFieldLiveTest(unittest.TestCase):
+    """live 路径: fetch_zt_pool 归一化后仍保留 zbc/lbc 缺失态."""
+
+    @staticmethod
+    def _live_pool(rows):
+        raw = json.dumps({"data": {"qdate": "20261216", "pool": rows}})
+        with mock.patch.object(run_all, "http_get", return_value=raw):
+            return run_all.fetch_zt_pool("20261216")["pool"]
+
+    def test_zbc_missing_survives_normalization(self):
+        rows = self._live_pool([{"c": "600000", "n": "甲", "lbc": 2},
+                                {"c": "600001", "n": "乙", "lbc": 3}])
+        self.assertIsNone(rows[0]["zbc"], "归一化不得把缺失 zbc 补成 0")
+        with self.assertLogs("banban", level="WARNING"):
+            sent = run_all.analyze_sentiment(rows)
+        self.assertTrue(sent["degraded"], "live 缺 zbc 必须 degraded")
+        self.assertIn("zt_pool_zbc_missing", sent["degraded_reason"])
+        self.assertGreaterEqual(sent["blow_up_true_rate"], 50.0)
+
+    def test_lbc_missing_survives_normalization(self):
+        rows = self._live_pool([{"c": "600000", "n": "甲", "zbc": 0},
+                                {"c": "600001", "n": "乙", "zbc": 0}])
+        self.assertIsNone(rows[0]["lbc"], "归一化不得把缺失 lbc 补成 1")
+        with self.assertLogs("banban", level="WARNING") as cm:
+            sent = run_all.analyze_sentiment(rows)
+        self.assertTrue(sent["degraded"])
+        self.assertIn("zt_pool_lbc_missing", sent["degraded_reason"])
+        self.assertTrue(any("lbc" in m for m in cm.output))
+        self.assertEqual(sent["max_lianban"], 0, "不得静默造出 max_lianban=1")
+
+
+class WeightExportTest(unittest.TestCase):
+    def test_all_legacy_does_not_overwrite_existing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp) / "history"
+            hist.mkdir()
+            (hist / "2026-12-15.json").write_text(json.dumps({
+                "sentiment": {"phase": "冰点/退潮"},
+                "s1": [{"code": "600000", "d1_gain": 1.0}],
+            }), encoding="utf-8")
+            out = Path(tmp) / "strategy_weights.json"
+            out.write_text('{"keep": true}', encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                w = backtest.export_weights(history_path=str(hist), out_path=str(out))
+            self.assertEqual(w, {}, "全旧档不产出权重")
+            self.assertEqual(out.read_text(encoding="utf-8"), '{"keep": true}',
+                             "空结果不得覆盖已有权重文件")
+            self.assertIn("不覆盖", buf.getvalue())
 
 
 if __name__ == "__main__":
