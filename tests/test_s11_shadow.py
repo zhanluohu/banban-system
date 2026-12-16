@@ -67,8 +67,21 @@ class ScanPreAmbushTest(unittest.TestCase):
         self.assertIsInstance(row['score'], int)
         # 基础10 + 板块2只涨停10 + 低吸10 + 换手10 + 成交10 + 量比10 = 60
         self.assertEqual(row['score'], 60)
-        # D+1 挂单价: P=10 → L1/L2/L3 = 9.7/9.5/9.3; 止损 = max(9.5*0.93, 9.05) = 9.05
-        self.assertEqual(row['plan'], {'p': 10.0, 'l1': 9.7, 'l2': 9.5, 'l3': 9.3, 'stop': 9.05})
+        # D+1 五档: P=10 → L1/L2/L3 = 9.7/9.5/9.3, M1/M2 = 10.35/10.7 (各 1.2%, 满配 6%)
+        # 止损: 负档 max(成本×0.93, 0.905P) = 9.05; 正档 max(成本×0.95, 0.99P) = 9.9 / 10.17
+        plan = row['plan']
+        self.assertEqual(plan['ladder_version'], 'v4-5tier')
+        self.assertEqual(plan['p'], 10.0)
+        self.assertEqual(plan['levels'],
+                         {'L1': 9.7, 'L2': 9.5, 'L3': 9.3, 'M1': 10.35, 'M2': 10.7})
+        self.assertEqual(plan['size_pct'],
+                         {'L1': 1.2, 'L2': 1.2, 'L3': 1.2, 'M1': 1.2, 'M2': 1.2})
+        self.assertEqual(plan['stops'],
+                         {'L1': 9.05, 'L2': 9.05, 'L3': 9.05, 'M1': 9.9, 'M2': 10.17})
+        self.assertEqual(plan['tp_pct'],
+                         {'L1': 8.0, 'L2': 8.0, 'L3': 8.0, 'M1': 5.0, 'M2': 5.0})
+        self.assertEqual(plan['skipped'], [])
+        self.assertEqual(sum(plan['size_pct'].values()), 6.0, "五档满配必须是 6% (铁律3)")
 
     def test_mainboard_hard_filter(self):
         self.assertEqual(self._scan([_qs_row(code='300001')], {'300001': _rt_row('300001')}), [])
@@ -160,23 +173,47 @@ class FetchRealtimeMarketCapTest(unittest.TestCase):
 
 
 class BuyPlanSpecTest(unittest.TestCase):
-    """D+1 挂单档位 / 止损公式 (量化规格)."""
+    """D+1 五档挂单 / 正负档止损 (spec docs/SPEC-s11-五档埋伏-v4.md §4/§6/§9)."""
 
     def test_gap_dispatch(self):
         self.assertEqual(run_all.s11_buy_levels(-5.1), [], "gap<-5% 当日放弃")
-        self.assertEqual(run_all.s11_buy_levels(-5), ['L1', 'L2', 'L3'])
-        self.assertEqual(run_all.s11_buy_levels(0), ['L1', 'L2', 'L3'])
-        self.assertEqual(run_all.s11_buy_levels(2.9), ['L1', 'L2', 'L3'])
-        self.assertEqual(run_all.s11_buy_levels(3), ['L2', 'L3'], "+3~+7% 只挂 L2/L3")
-        self.assertEqual(run_all.s11_buy_levels(6.9), ['L2', 'L3'])
-        self.assertEqual(run_all.s11_buy_levels(7), [], "≥+7% 不挂")
-        self.assertEqual(run_all.s11_buy_levels(10), [])
+        self.assertEqual(run_all.s11_buy_levels(-5.0), ['L1', 'L2', 'L3', 'M1', 'M2'])
+        self.assertEqual(run_all.s11_buy_levels(0), ['L1', 'L2', 'L3', 'M1', 'M2'])
+        self.assertEqual(run_all.s11_buy_levels(2.9), ['L1', 'L2', 'L3', 'M1', 'M2'])
+        self.assertEqual(run_all.s11_buy_levels(3.0), ['M1', 'M2'], "+3~+7% 只挂正档")
+        self.assertEqual(run_all.s11_buy_levels(6.9), ['M1', 'M2'])
+        self.assertEqual(run_all.s11_buy_levels(7.0), [], "≥+7% 不挂")
 
     def test_stop_is_max_of_cost_and_floor(self):
-        # 成本 9.5, P=10 → max(8.835, 9.05) = 9.05
-        self.assertEqual(run_all.s11_stop_price(9.5, 10.0), 9.05)
-        # 成本很高时按成本×0.93
-        self.assertEqual(run_all.s11_stop_price(12.0, 10.0), 11.16)
+        # 负档: 成本 9.5, P=10 → max(8.835, 9.05) = 9.05
+        self.assertEqual(run_all.s11_stop_price(9.50, 10.0, 'L2'), 9.05)
+        # 正档: max(成本×0.95, 0.99P) → M1 9.90 / M2 10.17
+        self.assertEqual(run_all.s11_stop_price(10.35, 10.0, 'M1'), 9.90)
+        self.assertEqual(run_all.s11_stop_price(10.70, 10.0, 'M2'), 10.17)
+        # 正档成本高时按成本×0.95 (仍严于铁律2 的 -7%)
+        self.assertEqual(run_all.s11_stop_price(12.00, 10.0, 'M1'), 11.40)
+
+    def test_price_rounds_half_up(self):
+        # 银行家舍入会把 10.165 算成 10.16, 必须 ROUND_HALF_UP
+        self.assertEqual(run_all.s11_price(10.165), 10.17)
+        self.assertEqual(run_all.s11_price(10.345), 10.35)
+
+    def test_plan_matches_spec_example(self):
+        plan = run_all.s11_build_plan(12.34)
+        self.assertEqual(plan['levels'],
+                         {'L1': 11.97, 'L2': 11.72, 'L3': 11.48, 'M1': 12.77, 'M2': 13.20})
+        self.assertEqual(plan['stops'],
+                         {'L1': 11.17, 'L2': 11.17, 'L3': 11.17, 'M1': 12.22, 'M2': 12.54})
+        self.assertEqual(plan['skipped'], [])
+
+    def test_plan_skips_levels_near_limit(self):
+        # M2 = 1.07P 贴近涨停价 (1.10P×0.995) → 不出现在 levels, 记 skipped
+        plan = run_all.s11_build_plan(10.0, limit_up=10.78)   # 10.78*0.995=10.726 < 10.70? 否
+        self.assertIn('M2', plan['levels'])
+        plan2 = run_all.s11_build_plan(10.0, limit_up=10.70)  # 10.70*0.995=10.647 ≤ 10.70 → 跳过
+        self.assertNotIn('M2', plan2['levels'])
+        self.assertEqual(plan2['skipped'], [{'tier': 'M2', 'reason': 'near_limit_up'}])
+
 
 
 class ShadowSemanticsTest(unittest.TestCase):
