@@ -29,6 +29,7 @@ import random
 import re
 import sys
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -439,11 +440,9 @@ def _fetch_tushare_day(kind, day, token, cache_dir, use_cache=True, offline=Fals
             cached['cached'] = True
             return cached
     if offline:
-        return _tushare_day_result(kind, day, [], 0,
-                                   err='not_cached') if False else {
-            'date': ymd, 'kind': kind, 'source': 'tushare', 'ok': False,
-            'reason': 'not_cached', 'qdate': '', 'tc': 0, 'raw_rows': 0,
-            'pool': [], 'dropped': 0, 'cached': False}
+        return {'date': ymd, 'kind': kind, 'source': 'tushare', 'ok': False,
+                'reason': 'not_cached', 'qdate': '', 'tc': 0, 'raw_rows': 0,
+                'pool': [], 'dropped': 0, 'cached': False}
     rows, err = fetch_limit_list_range(ymd, ymd, limit_type, token)
     if rows is None:
         return _tushare_day_result(kind, day, [], 0, err=err)
@@ -467,18 +466,65 @@ def fetch_zb_tushare(day, token, cache_dir, use_cache=True, offline=False):
 # 2. 交易日历 (ZTPool 非空)
 # ============================================================
 class DataStore:
-    """一天四池 + qdate 内容判定 + 供 replay 复用的内存映射."""
+    """一天四池 + qdate 内容判定 + 供 replay 复用的内存映射.
+    source='tushare' 时 ZT/ZB 走 limit_list_d (U/Z), QS/龙虎榜仍走东财."""
 
-    def __init__(self, cache_dir, strict=False, use_cache=True, offline=False):
+    def __init__(self, cache_dir, strict=False, use_cache=True, offline=False,
+                 source='eastmoney', token=''):
         self.cache_dir = cache_dir
         self.strict = strict
         self.use_cache = use_cache
         self.offline = offline
+        self.source = source
+        self.token = token
         self.raw = {}            # (kind, ymd) → 原始 fetch 结果
         self.evaluated = {}      # (kind, ymd) → 判定后结果
         self.lhb = {}            # ymd → lhb
+        self.tushare = {}        # (kind, ymd) → 池行
+        self.tushare_err = {}    # kind → err
+        self.tushare_dropped = {}  # kind → 被丢弃行数 (日期越界/类型不符)
 
+    # ---------- tushare ----------
+    def warm_tushare(self, start_day, end_day):
+        """按区间一次拉 U/Z 两类, 切日写缓存; 失败只记录, 由调用方决定是否回退."""
+        if self.source != 'tushare':
+            return
+        for lt, kind in (('U', 'ZT'), ('Z', 'ZB')):
+            rows, err = fetch_limit_list_range(_ymd(start_day), _ymd(end_day), lt, self.token)
+            if rows is None:
+                self.tushare_err[kind] = err
+                log.warning(f'  ⚠️ tushare {kind} 区间拉取失败: {err}')
+                continue
+            by_day, dropped = split_limit_list_by_day(rows, _ymd(start_day), _ymd(end_day), lt)
+            self.tushare_dropped[kind] = dropped
+            for ymd, pool in by_day.items():
+                self.tushare[(kind, ymd)] = pool
+                try:
+                    _write_json(os.path.join(self.cache_dir, ymd, f'{kind.lower()}_tushare.json'),
+                                _tushare_day_result(kind, _norm_date(ymd), pool, 0))
+                except Exception:
+                    pass
+            print(f'  📥 tushare {kind}: {len(rows)} 行 → {len(by_day)} 个交易日, 丢弃 {dropped} 行')
+
+    def _tushare_pool(self, kind, day):
+        ymd = _ymd(day)
+        key = (kind, ymd)
+        if key in self.tushare:
+            res = _tushare_day_result(kind, day, self.tushare[key], 0)
+        else:
+            res = _fetch_tushare_day(kind, day, self.token, self.cache_dir,
+                                     self.use_cache, self.offline)
+            if res.get('ok') and res.get('pool'):
+                self.tushare[key] = res['pool']
+        return evaluate_pool(res, day, lambda q: self.pool_codes(kind, q),
+                             self.strict, allow_empty=False)
+
+    # ---------- 统一入口 ----------
     def pool(self, kind, day):
+        if self.source == 'tushare' and kind in ('ZT', 'ZB'):
+            res = self._tushare_pool(kind, day)
+            self.evaluated[(kind, _ymd(day))] = res
+            return res
         ymd = _ymd(day)
         key = (kind, ymd)
         if key not in self.raw:
@@ -495,11 +541,14 @@ class DataStore:
             day = _norm_date(qdate_ymd)
         except ValueError:
             return None
-        key = (kind, qdate_ymd)
-        if key not in self.raw:
-            self.raw[key] = fetch_day_pool(kind, day, self.cache_dir,
-                                           self.use_cache, self.offline)
-        res = self.raw.get(key) or {}
+        if self.source == 'tushare' and kind in ('ZT', 'ZB'):
+            res = self._tushare_pool(kind, day)
+        else:
+            key = (kind, qdate_ymd)
+            if key not in self.raw:
+                self.raw[key] = fetch_day_pool(kind, day, self.cache_dir,
+                                               self.use_cache, self.offline)
+            res = self.raw.get(key) or {}
         pool = res.get('pool') or []
         if not pool:
             return None
@@ -902,8 +951,30 @@ def run(args):
     bad = [s for s in strategies if s not in SUPPORTED]
     if bad:
         raise SystemExit(f'❌ 不支持: {bad}; 支持 {SUPPORTED} (②④⑦ 盘中策略不进统计)')
+    source, note = resolve_source(args.source)
+    if note:
+        print(f'\n  ⚠️ {note}')
+    print(f'  📚 数据源: {source}'
+          + ('  (ZT/ZB = limit_list_d U/Z, QS/龙虎榜仍走东财)'
+             if source == 'tushare' else '  (ZT/ZB/QS = 东财 push2ex)'))
     store = DataStore(cache_dir, strict=args.strict_qdate,
-                      use_cache=not args.refresh, offline=args.report_only)
+                      use_cache=not args.refresh, offline=args.report_only,
+                      source=source, token=tushare_token() if source == 'tushare' else '')
+
+    # tushare 先按区间一次拉全 (分页), 失败则整体回退东财
+    if source == 'tushare' and not args.report_only:
+        if args.start and args.end:
+            warm_start, warm_end = _norm_date(args.start), _norm_date(args.end)
+        else:
+            warm_end = _norm_date(args.end) if args.end else datetime.now().date()
+            warm_start = warm_end - timedelta(days=args.limit)
+        store.warm_tushare(warm_start, warm_end)
+        if store.tushare_err.get('ZT') and not store.tushare:
+            note = (f"tushare limit_list_d 不可用 → 回退东财 (仅约 15 个交易日): "
+                    f"{store.tushare_err.get('ZT')}")
+            print(f'  ⚠️ {note}')
+            store.source = 'eastmoney'
+            source = 'eastmoney'
 
     if args.start or args.end:
         if not (args.start and args.end):
@@ -1054,6 +1125,10 @@ def run(args):
             'trading_days': len(days), 'strategies': strategies,
             'holds': list(HOLDS), 'entry': {s: ENTRY_KIND[s] for s in strategies},
             'qdate_policy': 'strict' if args.strict_qdate else 'content',
+            'data_source': source,
+            'data_source_note': note,
+            'tushare_dropped': store.tushare_dropped,
+            'tushare_errors': store.tushare_err,
             'cache_dir': cache_dir, 'kline_cache_dir': kline_dir,
             'elapsed_sec': elapsed,
         },
@@ -1106,6 +1181,8 @@ def write_markdown(path, p):
     lines = [f"# 历史回测 — {' / '.join(m['strategies'])} ({m['start']} ~ {m['end']})", '',
              f"- 交易日 {m['trading_days']} 个, 缺数 {len(p['missing_days'])} 日",
              f"- qdate 策略: `{m['qdate_policy']}` (content = 内容为准 + 逐日标注 stale)",
+             f"- 数据源: `{m.get('data_source', 'eastmoney')}`"
+             + (f" — {m['data_source_note']}" if m.get('data_source_note') else ''),
              f"- 入场价: " + ', '.join(f"{s}={ENTRY_DESC[m['entry'][s]]}" for s in m['strategies']),
              f"- 出场价: D+1 / D+3 / D+5 收盘",
              f"- 生成: {m['generated_at']}, 耗时 {m['elapsed_sec']}s", '',
@@ -1176,6 +1253,10 @@ def write_markdown(path, p):
               'qdate 判定用"已拉行数==tc + 代码集与 qdate 当日不同", 同码重复单独记录并去重.',
               '- 主板边界 = 白名单 600/601/603/605 + 000/001/002/003; '
               '920(北交所)/900/200(B股)/可转债(11x,12x)/基金(5xx) 全部排除.']
+    qs_empty = [r['date'] for r in p['days'] if not r['qs']]
+    if qs_empty:
+        lines.append(f'- QS 池为 0 的交易日 {len(qs_empty)} 个: 东财强势股池只保留约 15 日, '
+                     f'tushare limit_list_d 无对应池 → s8/s9 在这些日子缺候选 (s1/s3/s5/s6/s10 不受影响).')
     stale = [r for r in p['days'] if r['zt_stale'] or r['zb_stale']]
     if stale:
         lines += ['', '## 6. qdate 说明', '',
@@ -1192,6 +1273,17 @@ def write_selfcheck(path, p):
     m = p['meta']
     days = p['days']
     checks = []
+
+    src = m.get('data_source') or 'eastmoney'
+    if src == 'tushare':
+        checks.append(('数据源', 'PASS',
+                       f"tushare limit_list_d (U/Z); 丢弃行 {m.get('tushare_dropped') or 0}; "
+                       f"errors {m.get('tushare_errors') or '无'}"))
+    else:
+        checks.append(('数据源', 'WARN',
+                       f"东财 (仅约 15 个交易日)"
+                       + (f"; {m['data_source_note']}" if m.get('data_source_note') else '')
+                       + (f"; tushare errors {m['tushare_errors']}" if m.get('tushare_errors') else '')))
 
     stale = [r for r in days if r['zt_stale'] or r['zb_stale']]
     checks.append(('qdate 逐日标注', 'WARN' if stale else 'PASS',
@@ -1284,12 +1376,25 @@ def main(argv=None):
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
     ap.add_argument('--strict-qdate', action='store_true',
                     help='严格复核: qdate 必须等于请求日, 否则该日失败')
+    ap.add_argument('--source', choices=['auto', 'eastmoney', 'tushare'], default='auto',
+                    help='数据源: auto=有 TUSHARE_TOKEN 用 tushare 否则东财 (默认)')
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
 
     if args.probe_range:
+        source, note = resolve_source(args.source)
+        if note:
+            print(f'  ⚠️ {note}')
+        print(f'  📚 数据源: {source}')
         store = DataStore(os.path.abspath(args.cache_dir), strict=args.strict_qdate,
-                          use_cache=not args.refresh)
+                          use_cache=not args.refresh, source=source,
+                          token=tushare_token() if source == 'tushare' else '')
+        if source == 'tushare' and not args.report_only:
+            today = datetime.now().date()
+            store.warm_tushare(today - timedelta(days=args.limit), today)
+            if store.tushare_err.get('ZT') and not store.tushare:
+                print(f'  ⚠️ tushare 不可用 ({store.tushare_err.get("ZT")}) → 回退东财')
+                store.source = 'eastmoney'
         probe_range(store, args.limit)
         return 0
     run(args)

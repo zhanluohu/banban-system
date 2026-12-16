@@ -172,6 +172,7 @@ python3 backtest_history.py --days 20                           # 7 策略（②
 python3 backtest_history.py --start 20261126 --end 20261216
 python3 backtest_history.py --days 20 --report-only             # 只用缓存重出报告
 python3 backtest_history.py --days 20 --strict-qdate            # 复核：qdate 必须等于请求日
+python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TOKEN 环境变量；无权限自动回退东财
 ```
 
 - 交易日历 = ZTPool 非空（不做工作日推算）；缓存 `.cache/hist/YYYYMMDD/` 与 `.cache/kline/`（均已 gitignore）。
@@ -180,6 +181,7 @@ python3 backtest_history.py --days 20 --strict-qdate            # 复核：qdate
 - 产物：`backtest_out/hb_{start}_{end}.{json,md}` + `selfcheck_{start}_{end}.md`（JSON 不入库）。
 - replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。
 - 行情用历史 K 线 + 当日池字段模拟 `fetch_realtime`（pct/成交额/换手取池，振幅/开盘/封板由 K 线或池成员判定），缺失记 `派生行情` 并写入报告。
+- 数据源 `--source auto|eastmoney|tushare`（默认 auto）：有 `TUSHARE_TOKEN` 时 ZT/ZB 走 tushare `limit_list_d`（U/Z，2500/页翻页，200 次/分限速），QS/龙虎榜仍走东财；token 只读环境变量，不落盘、不进日志/报告。无 token 或无接口权限时明确提示并回退东财（约 15 个交易日）。
 
 ## 📐 竞价纪律 + 仓位模块 (run() 自动生效)
 
