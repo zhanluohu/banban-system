@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 19:34:50",
+  "time": "2026-12-16 19:40:14",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板67.9%(涨停22炸13+跳水6)或最高板≤1 → 追板全面暂停!",
@@ -410,7 +410,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 19:34:57",
+    "generated_at": "20261216 19:40:22",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -685,34 +685,34 @@
   ],
   "s10_dragon_tiger": [
     {
-      "code": "002133",
-      "name": "广宇集团",
+      "code": "002217",
+      "name": "ST合力泰",
       "score": 60,
-      "pct": 9.92,
-      "mv": 21.33,
+      "pct": 6.36,
+      "mv": 85.17,
       "reasons": [
         "龙虎榜上榜",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "主力做T，成功率11.73%",
+      "lhb_explain": "主力做T，成功率42.71%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     },
     {
-      "code": "603098",
-      "name": "森特股份",
+      "code": "600376",
+      "name": "首开股份",
       "score": 60,
-      "pct": 10.04,
-      "mv": 64.39,
+      "pct": 10.07,
+      "mv": 81.77,
       "reasons": [
         "龙虎榜上榜",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "买一主买，成功率43.94%",
+      "lhb_explain": "普通席位买入，成功率69.43%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     }
