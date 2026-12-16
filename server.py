@@ -12,6 +12,9 @@ log = logging.getLogger('banban-server')
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
+# 情绪判定单一来源: 复用 run_all 的主板过滤 + 情绪闸门 (不在此文件维护副本)
+from run_all import analyze_sentiment, is_mainboard
+
 # 可选: Flask 没装就用内置 http.server
 try:
     from flask import Flask, jsonify, request, send_from_directory, abort
@@ -272,13 +275,6 @@ def _is_trading_now():
     return ((t >= datetime.time(9, 15) and t <= datetime.time(11, 30)) or
             (t >= datetime.time(13, 0) and t <= datetime.time(15, 0)))
 
-def _calc_phase(blow_up_rate, max_lb):
-    if blow_up_rate >= 50 or max_lb <= 1: return '冰点/退潮'
-    if blow_up_rate >= 35: return '分歧期'
-    if blow_up_rate >= 25: return '震荡期'
-    if blow_up_rate < 25 and max_lb >= 3: return '回暖期'
-    return '主升期' if blow_up_rate < 25 else '震荡期'
-
 def light_refresh():
     """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康 → 更新情绪"""
     global _MEM
@@ -290,12 +286,19 @@ def light_refresh():
         tencent = fetch_tencent_realtime([str(p.get('c','')) for p in zt[:20] if p.get('c')])
         ds = check_data_sources()
 
-        # 情绪闸门：真实炸板率
-        zt_mainboard = [p for p in zt if str(p.get('c','')).startswith(('6','0','3'))]
-        blow_up = sum(1 for p in zt_mainboard if p.get('zbc',0) and p['zbc'] > 0)
-        blow_up_rate = (blow_up / max(len(zt_mainboard), 1)) * 100 if zt_mainboard else 0
-        max_lb = max((p.get('lbc',1) for p in zt_mainboard), default=1)
-        phase = _calc_phase(blow_up_rate, max_lb)
+        # 情绪闸门: 复用 run_all.analyze_sentiment() (单一来源, 含真实炸板率口径)
+        # 主板过滤复用 run_all.is_mainboard() (硬过滤 300/301/688/8xx/4xx)
+        # 盘中轻量刷新只有 ZT 前 20 只腾讯行情, 拿不到全量盘中跳水数
+        # → zbd_count=0, 即 run_all.run() 首次粗判口径 (lessons #50), 不另造规则
+        zt_mainboard = [p for p in zt if is_mainboard(str(p.get('c', '')))]
+        sent = analyze_sentiment(
+            [{'炸板次数': p.get('zbc', 0) or 0, '连板数': p.get('lbc', 1) or 1}
+             for p in zt_mainboard],
+            zbd_count=0,
+        )
+        blow_up_rate = sent['blow_up_true_rate']
+        max_lb = sent['max_lianban']
+        phase = sent['phase']
 
         with _LOCK:
             _MEM['zt_pool'] = zt
