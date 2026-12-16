@@ -1,6 +1,6 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #61 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
+> **v3.3** | 入口: `bash start.sh` | lessons #62 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
@@ -58,7 +58,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 6.8K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 106 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 69K / 945 行 | 历史教训 **56 条**（编号 #1–#61；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 69K / 977 行 | 历史教训 **57 条**（编号 #1–#62；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 24K / 492 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 19K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
@@ -94,6 +94,14 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 **s11 D+1 计划（量化规格 v4-5tier，影子版只展示）**: 五档 = 负档 L1/L2/L3（0.970P/0.950P/0.930P，低吸）+ 正档 M1/M2（1.035P/1.070P，追强），每档 1.2%、满配 6%（= 铁律3 单票上限）；gap<-5% 放弃、-5~+3% 五档全挂、+3~+7% 只挂 M1/M2、≥+7% 不挂；止损 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)；止盈 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖、T+1 收盘<成本当日清；撤单 触板/14:45 未成交全撤、负档跌破 0.905P、**正档跌破 P**、放量1.5倍下杀、板块-2%、跌停封死；正档限价不追市价。规格原文：[docs/SPEC-s11-五档埋伏-v4.md](docs/SPEC-s11-五档埋伏-v4.md)。
 **s11 资金流软加分未接入**: 多日净流入待接东财 `emdatah5`（见 lessons #58 §2），本分支按规格跳过，不用代理数据。
 
+**🔥 今日妖股榜（纯展示，spec [docs/SPEC-今日榜单-妖股Top5-Top6.md](docs/SPEC-今日榜单-妖股Top5-Top6.md)）**: 看板顶部两张表——强势妖股 Top6（总市值 15~200 亿）/ 小市值强势妖股 Top5（总市值 15~100 亿）。
+候选池 = 东财 `ZTPool ∪ QSPool` 按代码去重（**QSPool 不是涨停池超集**：2026-12-16 实测 ZT 32 只中 19 只不在 QSPool）。
+漏斗（顺序固定）：主板 → 非 ST/退 → 涨幅≥5% → 换手≥5% → 成交额≥2 亿 → 总市值 15~200 亿（`tshare/1e8`，回退腾讯 `f[45]`；**禁止用 `ltsz`/`f[44]` 流通市值**）→ 妖股基因（近 10 日涨停≥1 或 连板≥2）。
+资金流只用东财 `emdatah5 getDBHistoryData`（`f52` 主力 / `f55` 大单 / `f56` 特大单，合成 1/2/3/5/10 日 + 连续净流入天数 + 区间净额），**不用 push2his**，单位入口归一为亿元；`f52=f55+f56` 不成立标 `inconsistent` 且不参与排序加分。
+形态（多头向上/底部刚启动）与 `zt10` 用新浪日 K 60 根不复权，降级用 emdatah5 收盘序列，再降级显式标「不可用」。
+**日频字段盘中不可得**：`session=preview`（当日 15:05 前）时整块截至上一交易日，当日未定格值只进 `flow.today_partial`，不参与排序与连续天数。
+定位：不进 `counts`/仓位/推送/权重/回测归档；表头顺序与前端渲染见 `pages/index.html` 的 `renderBoards()`。
+
 **评分口径**: ①~⑪ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；`score` 只用于看板展示/复盘解释/回测分桶，**不参与候选池、硬门槛与排序**。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量，s11 见 `SCORE_W_S11`。
 
 ---
@@ -111,7 +119,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `hq.sinajs.cn/list=` | **可用**（需 `Referer: https://finance.sina.com.cn/` + UA） | **仅当日实时** | 大盘指数 + 个股实时（push2 不通时唯一指数源） | 缺 Referer 直接 **403**；GBK；server 探测 3s/0 重试 |
 | `money.finance.sina.com.cn` K 线 | **可用** | 历史日 K | `backtest.py --backfill` 回填 D+1/D+3/D+5 收盘 | 只做回填，不参与选股 |
 | `datacenter-web.eastmoney.com` 龙虎榜 | **可用** | 当日（盘中自动回退 D-1） | s10 龙虎榜上榜/机构游资净买 | `SECURITY_CODE` 是纯 code；今日榜 ~15:30 才出 |
-| `emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData` | **可用** | **多日**（实测回溯到 2026-06-23，约 120 个交易日） | 大盘/个股**主力净流入**多日序列；**可替代 push2his** | 需 `ut`；`fields2=f51,f52,f62,f63` → 日期/主力净流入(元)/收盘/涨跌幅；当前代码未接入 |
+| `emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData` | **可用** | **多日**（实测回溯到 2026-06-23，约 120 个交易日） | 大盘/个股**主力净流入**多日序列；**可替代 push2his**；今日妖股榜的资金流来源 | 需 `ut`；`fields2=f51,f52,f53,f54,f55,f56,...,f62,f63` → 日期/主力/小单/中单/大单/特大单/占比/收盘/涨跌幅；`f52=f55+f56` 必须校验；单位元→亿在入口归一 |
 | `vip.stock.finance.sina.com.cn` 资金流 | **可用** | 多日 | 个股资金流备选/交叉核验；当前代码未接入 | 与东财资金流**口径不同，不可混用**（大单方向一致率仅 45%，#58） |
 | `push2.eastmoney.com/api/qt/clist` | **沙箱不可达** | 仅当日 | 板块/行业涨幅榜、`f62` 主力净流入单日快照 | TLS `unexpected eof`（旧版 RemoteDisconnected）→ 自动降级 hybk_stats（#50） |
 | `push2his.eastmoney.com/api/qt/stock/fflow/daykline/get` | **沙箱不可达** | 多日 | 多日资金流（旧方案） | TLS `unexpected eof`；改用上面的 emdatah5 |
@@ -168,13 +176,14 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **56 条**（编号 #1–#61；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **57 条**（编号 #1–#62；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
 | **60** | 腾讯 f44/f45 市值口径 / s11 首板前 | `grep -n "f\[44\]\|zttj\|首板前" lessons.md` |
 | **59** | s11 影子语义 / 影子隔离三条链路 | `grep -n "影子\|SHADOW_KEYS\|s11" lessons.md` |
 | **61** | s11 五档挂单 + 正档止损重锚 / ROUND_HALF_UP | `grep -n "五档\|S11_STOP_POS\|s11_price" lessons.md` |
+| **62** | 今日妖股榜 / f44 流通市值 / QSPool 并集 / emdatah5 字段 | `grep -n "妖股榜\|f\[45\]\|emdatah5" lessons.md` |
 | **58** | 全市场口径原因 / emdatah5 资金流 / 东财 vs 新浪 | `grep -n "emdatah5\|全市场口径\|45%" lessons.md` |
 | **57** | 情绪口径 v2 / 阈值重标 | `grep -n "v2-fullmarket\|阈值\|全市场" lessons.md` |
 | **56** | 数据类型契约 / 文档漂移 | `grep -n "数据类型契约\|文档漂移\|Array.isArray" lessons.md` |

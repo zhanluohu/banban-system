@@ -1,26 +1,26 @@
 {
-  "date": "20261216",
-  "time": "2026-12-16 23:59:10",
+  "date": "20261217",
+  "time": "2026-12-17 00:08:03",
   "sentiment": {
     "phase": "冰点/退潮",
-    "advice": "真实炸板73.58% ≥72%(涨停32炸18+炸板池新增21) → 追板全面暂停!",
+    "advice": "真实炸板79.07% ≥72%(涨停22炸13+旧归档炸板21) → 追板全面暂停!",
     "strategies_on": false,
-    "limit_up_count": 32,
-    "blow_up_count": 18,
-    "limit_up_mainboard_count": 29,
-    "blow_up_rate": 56.25,
-    "blow_up_true_rate": 73.58,
-    "blow_up_rate_old": 56.25,
-    "zbd_count": 9,
-    "zb_pool_count": 21,
+    "limit_up_count": 22,
+    "blow_up_count": 13,
+    "limit_up_mainboard_count": 22,
+    "blow_up_rate": 59.09,
+    "blow_up_true_rate": 79.07,
+    "blow_up_rate_old": 59.09,
+    "zbd_count": 4,
+    "zb_pool_count": 0,
     "zb_new_count": 21,
-    "blow_up_basis": "zb_pool",
+    "blow_up_basis": "history",
     "caliber": "zb_pool_abcd_v1",
-    "zb_qdate": "20261216",
-    "degraded": false,
-    "degraded_reason": null,
+    "zb_qdate": "",
+    "degraded": true,
+    "degraded_reason": "zb_pool_unavailable_history",
     "max_lianban": 3,
-    "lianban_count": 5,
+    "lianban_count": 3,
     "lianban3_count": 1,
     "max_board": 3,
     "max_board_ok": true,
@@ -29,16 +29,16 @@
     "limit_up_pool_count": 22
   },
   "blow_up_detail": {
-    "zt_count": 32,
-    "zt_zbc_count": 18,
-    "zb_count": 21,
+    "zt_count": 22,
+    "zt_zbc_count": 13,
+    "zb_count": 0,
     "zb_new_count": 21,
-    "rate_new": 73.58,
-    "rate_old": 56.25,
-    "degraded": false,
-    "degraded_reason": null,
-    "source": "zb_pool",
-    "qdate": "20261216",
+    "rate_new": 79.07,
+    "rate_old": 59.09,
+    "degraded": true,
+    "degraded_reason": "zb_pool_unavailable_history",
+    "source": "history",
+    "qdate": "",
     "rate_caliber": "full_market",
     "phase_version": "v2-fullmarket",
     "max_board": 3,
@@ -440,7 +440,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 23:59:18",
+    "generated_at": "20261217 00:08:11",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -450,14 +450,14 @@
         "source": "东财 push2ex",
         "count": 22,
         "pct": "100% (今日)",
-        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 22 / 情绪口径 32"
+        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 22 / 情绪口径 22"
       },
       {
         "name": "东财炸板池 (ZBPool)",
         "source": "东财 push2ex",
-        "count": 21,
-        "pct": "100% (今日)",
-        "field_coverage": "qdate 校验 + 全市场口径 (v2)"
+        "count": "降级",
+        "pct": "降级",
+        "field_coverage": "旧归档/盘中跳水兜底 (下限 72%)"
       },
       {
         "name": "QSPool (强势股池)",
@@ -469,14 +469,14 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 66,
+        "count": 44,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
       {
         "name": "盘中炸板跳水监测",
         "source": "fetch_realtime 批量扫描",
-        "count": 9,
+        "count": 4,
         "pct": "-",
         "field_coverage": "touched_high+sealed 逻辑判定"
       },
@@ -497,6 +497,709 @@
       "板块 hybk_stats 含炸板率 (教训 #50, 电力/燃气等分歧板块不再误判)",
       "http_get/fetch_realtime 加重试+日志 (教训 #51, 旧版静默吞异常)"
     ]
+  },
+  "hot_boards": {
+    "asof": "2026-12-17 00:08:11",
+    "session": "final",
+    "unit": {
+      "price": "元",
+      "pct": "%",
+      "total_mv": "亿元",
+      "amount": "亿元",
+      "flow": "亿元"
+    },
+    "caliber": {
+      "pool": "eastmoney_push2ex_ZT_union_QS",
+      "flow": "eastmoney_emdatah5_getDBHistoryData",
+      "kline": "sina_daily_unadjusted"
+    },
+    "small_cap_yaogu_top5": [
+      {
+        "rank": 1,
+        "code": "002467",
+        "name": "二六三",
+        "price": 6.77,
+        "pct": 10.08,
+        "total_mv": 93.79,
+        "turnover": 36.1,
+        "amount": 30.34,
+        "flow": {
+          "main": {
+            "d1": -0.95,
+            "d2": 1.56,
+            "d3": 4.71,
+            "d5": 5.43,
+            "d10": 7.6
+          },
+          "lg": {
+            "d1": -1.63,
+            "d2": -3.83,
+            "d3": -4.05,
+            "d5": -4.13,
+            "d10": -4.49
+          },
+          "xl": {
+            "d1": 0.67,
+            "d2": 5.39,
+            "d3": 8.76,
+            "d5": 9.56,
+            "d10": 12.09
+          },
+          "range10_main": 7.6,
+          "streak_main": 0,
+          "streak_lg": 0,
+          "streak_xl": 3,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": true,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 100.0,
+          "r5": 33.5,
+          "vol_ratio5": 1.69
+        },
+        "zt10": 5,
+        "lbc": 1,
+        "score": 100,
+        "tags": [
+          "多头向上",
+          "5日主力+5.43亿",
+          "大单/特大单背离"
+        ]
+      },
+      {
+        "rank": 2,
+        "code": "600103",
+        "name": "青山纸业",
+        "price": 3.5,
+        "pct": 10.06,
+        "total_mv": 77.43,
+        "turnover": 16.4,
+        "amount": 12.33,
+        "flow": {
+          "main": {
+            "d1": 5.52,
+            "d2": 4.14,
+            "d3": 3.84,
+            "d5": 4.64,
+            "d10": 3.09
+          },
+          "lg": {
+            "d1": 0.58,
+            "d2": -0.05,
+            "d3": -0.22,
+            "d5": -0.02,
+            "d10": -1.27
+          },
+          "xl": {
+            "d1": 4.93,
+            "d2": 4.19,
+            "d3": 4.06,
+            "d5": 4.66,
+            "d10": 4.36
+          },
+          "range10_main": 3.09,
+          "streak_main": 1,
+          "streak_lg": 1,
+          "streak_xl": 1,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": true,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": false,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 50.7,
+          "r5": 7.0,
+          "vol_ratio5": 1.73
+        },
+        "zt10": 1,
+        "lbc": 1,
+        "score": 76.3,
+        "tags": [
+          "5日主力+4.64亿",
+          "大单/特大单背离"
+        ]
+      },
+      {
+        "rank": 3,
+        "code": "000818",
+        "name": "航锦科技",
+        "price": 11.33,
+        "pct": 10.0,
+        "total_mv": 74.78,
+        "turnover": 8.3,
+        "amount": 5.87,
+        "flow": {
+          "main": {
+            "d1": 1.83,
+            "d2": 1.57,
+            "d3": 1.23,
+            "d5": 2.47,
+            "d10": 2.36
+          },
+          "lg": {
+            "d1": -0.19,
+            "d2": -0.34,
+            "d3": -0.31,
+            "d5": -0.03,
+            "d10": -0.09
+          },
+          "xl": {
+            "d1": 2.02,
+            "d2": 1.9,
+            "d3": 1.55,
+            "d5": 2.5,
+            "d10": 2.45
+          },
+          "range10_main": 2.36,
+          "streak_main": 1,
+          "streak_lg": 0,
+          "streak_xl": 1,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": true,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 73.6,
+          "r5": 22.9,
+          "vol_ratio5": 1.94
+        },
+        "zt10": 3,
+        "lbc": 1,
+        "score": 74.4,
+        "tags": [
+          "多头向上",
+          "大单/特大单背离"
+        ]
+      },
+      {
+        "rank": 4,
+        "code": "002009",
+        "name": "天奇股份",
+        "price": 17.42,
+        "pct": 9.97,
+        "total_mv": 70.07,
+        "turnover": 16.5,
+        "amount": 9.69,
+        "flow": {
+          "main": {
+            "d1": 1.65,
+            "d2": 1.91,
+            "d3": 2.03,
+            "d5": 2.0,
+            "d10": 1.6
+          },
+          "lg": {
+            "d1": 0.09,
+            "d2": 0.3,
+            "d3": 0.45,
+            "d5": 0.4,
+            "d10": 0.09
+          },
+          "xl": {
+            "d1": 1.56,
+            "d2": 1.62,
+            "d3": 1.58,
+            "d5": 1.61,
+            "d10": 1.52
+          },
+          "range10_main": 1.6,
+          "streak_main": 4,
+          "streak_lg": 4,
+          "streak_xl": 2,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 62.6,
+          "r5": 14.0,
+          "vol_ratio5": 3.56
+        },
+        "zt10": 1,
+        "lbc": 1,
+        "score": 73.8,
+        "tags": [
+          "多头向上",
+          "连续4日主力净流入"
+        ]
+      },
+      {
+        "rank": 5,
+        "code": "600592",
+        "name": "龙溪股份",
+        "price": 16.87,
+        "pct": 9.97,
+        "total_mv": 67.4,
+        "turnover": 10.7,
+        "amount": 6.96,
+        "flow": {
+          "main": {
+            "d1": 1.63,
+            "d2": 1.89,
+            "d3": 1.95,
+            "d5": 1.9,
+            "d10": 2.38
+          },
+          "lg": {
+            "d1": 0.33,
+            "d2": 0.51,
+            "d3": 0.57,
+            "d5": 0.52,
+            "d10": 0.56
+          },
+          "xl": {
+            "d1": 1.3,
+            "d2": 1.39,
+            "d3": 1.38,
+            "d5": 1.39,
+            "d10": 1.82
+          },
+          "range10_main": 2.38,
+          "streak_main": 3,
+          "streak_lg": 3,
+          "streak_xl": 2,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 88.5,
+          "r5": 13.1,
+          "vol_ratio5": 2.35
+        },
+        "zt10": 2,
+        "lbc": 1,
+        "score": 72.6,
+        "tags": [
+          "多头向上",
+          "连续3日主力净流入"
+        ]
+      }
+    ],
+    "strong_yaogu_top6": [
+      {
+        "rank": 1,
+        "code": "002467",
+        "name": "二六三",
+        "price": 6.77,
+        "pct": 10.08,
+        "total_mv": 93.79,
+        "turnover": 36.1,
+        "amount": 30.34,
+        "flow": {
+          "main": {
+            "d1": -0.95,
+            "d2": 1.56,
+            "d3": 4.71,
+            "d5": 5.43,
+            "d10": 7.6
+          },
+          "lg": {
+            "d1": -1.63,
+            "d2": -3.83,
+            "d3": -4.05,
+            "d5": -4.13,
+            "d10": -4.49
+          },
+          "xl": {
+            "d1": 0.67,
+            "d2": 5.39,
+            "d3": 8.76,
+            "d5": 9.56,
+            "d10": 12.09
+          },
+          "range10_main": 7.6,
+          "streak_main": 0,
+          "streak_lg": 0,
+          "streak_xl": 3,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": true,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 100.0,
+          "r5": 33.5,
+          "vol_ratio5": 1.69
+        },
+        "zt10": 5,
+        "lbc": 1,
+        "score": 100,
+        "tags": [
+          "多头向上",
+          "5日主力+5.43亿",
+          "大单/特大单背离"
+        ]
+      },
+      {
+        "rank": 2,
+        "code": "002979",
+        "name": "雷赛智能",
+        "price": 57.99,
+        "pct": 10.0,
+        "total_mv": 183.29,
+        "turnover": 13.3,
+        "amount": 16.88,
+        "flow": {
+          "main": {
+            "d1": 2.72,
+            "d2": 3.16,
+            "d3": 3.34,
+            "d5": 3.37,
+            "d10": 3.36
+          },
+          "lg": {
+            "d1": -0.11,
+            "d2": 0.32,
+            "d3": 0.38,
+            "d5": 0.43,
+            "d10": 0.46
+          },
+          "xl": {
+            "d1": 2.83,
+            "d2": 2.84,
+            "d3": 2.96,
+            "d5": 2.94,
+            "d10": 2.9
+          },
+          "range10_main": 3.36,
+          "streak_main": 4,
+          "streak_lg": 0,
+          "streak_xl": 3,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 98.6,
+          "r5": 12.7,
+          "vol_ratio5": 2.13
+        },
+        "zt10": 1,
+        "lbc": 1,
+        "score": 82.0,
+        "tags": [
+          "多头向上",
+          "连续4日主力净流入",
+          "5日主力+3.37亿"
+        ]
+      },
+      {
+        "rank": 3,
+        "code": "600103",
+        "name": "青山纸业",
+        "price": 3.5,
+        "pct": 10.06,
+        "total_mv": 77.43,
+        "turnover": 16.4,
+        "amount": 12.33,
+        "flow": {
+          "main": {
+            "d1": 5.52,
+            "d2": 4.14,
+            "d3": 3.84,
+            "d5": 4.64,
+            "d10": 3.09
+          },
+          "lg": {
+            "d1": 0.58,
+            "d2": -0.05,
+            "d3": -0.22,
+            "d5": -0.02,
+            "d10": -1.27
+          },
+          "xl": {
+            "d1": 4.93,
+            "d2": 4.19,
+            "d3": 4.06,
+            "d5": 4.66,
+            "d10": 4.36
+          },
+          "range10_main": 3.09,
+          "streak_main": 1,
+          "streak_lg": 1,
+          "streak_xl": 1,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": true,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": false,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 50.7,
+          "r5": 7.0,
+          "vol_ratio5": 1.73
+        },
+        "zt10": 1,
+        "lbc": 1,
+        "score": 76.3,
+        "tags": [
+          "5日主力+4.64亿",
+          "大单/特大单背离"
+        ]
+      },
+      {
+        "rank": 4,
+        "code": "000818",
+        "name": "航锦科技",
+        "price": 11.33,
+        "pct": 10.0,
+        "total_mv": 74.78,
+        "turnover": 8.3,
+        "amount": 5.87,
+        "flow": {
+          "main": {
+            "d1": 1.83,
+            "d2": 1.57,
+            "d3": 1.23,
+            "d5": 2.47,
+            "d10": 2.36
+          },
+          "lg": {
+            "d1": -0.19,
+            "d2": -0.34,
+            "d3": -0.31,
+            "d5": -0.03,
+            "d10": -0.09
+          },
+          "xl": {
+            "d1": 2.02,
+            "d2": 1.9,
+            "d3": 1.55,
+            "d5": 2.5,
+            "d10": 2.45
+          },
+          "range10_main": 2.36,
+          "streak_main": 1,
+          "streak_lg": 0,
+          "streak_xl": 1,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": true,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 73.6,
+          "r5": 22.9,
+          "vol_ratio5": 1.94
+        },
+        "zt10": 3,
+        "lbc": 1,
+        "score": 74.4,
+        "tags": [
+          "多头向上",
+          "大单/特大单背离"
+        ]
+      },
+      {
+        "rank": 5,
+        "code": "002009",
+        "name": "天奇股份",
+        "price": 17.42,
+        "pct": 9.97,
+        "total_mv": 70.07,
+        "turnover": 16.5,
+        "amount": 9.69,
+        "flow": {
+          "main": {
+            "d1": 1.65,
+            "d2": 1.91,
+            "d3": 2.03,
+            "d5": 2.0,
+            "d10": 1.6
+          },
+          "lg": {
+            "d1": 0.09,
+            "d2": 0.3,
+            "d3": 0.45,
+            "d5": 0.4,
+            "d10": 0.09
+          },
+          "xl": {
+            "d1": 1.56,
+            "d2": 1.62,
+            "d3": 1.58,
+            "d5": 1.61,
+            "d10": 1.52
+          },
+          "range10_main": 1.6,
+          "streak_main": 4,
+          "streak_lg": 4,
+          "streak_xl": 2,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 62.6,
+          "r5": 14.0,
+          "vol_ratio5": 3.56
+        },
+        "zt10": 1,
+        "lbc": 1,
+        "score": 73.8,
+        "tags": [
+          "多头向上",
+          "连续4日主力净流入"
+        ]
+      },
+      {
+        "rank": 6,
+        "code": "600592",
+        "name": "龙溪股份",
+        "price": 16.87,
+        "pct": 9.97,
+        "total_mv": 67.4,
+        "turnover": 10.7,
+        "amount": 6.96,
+        "flow": {
+          "main": {
+            "d1": 1.63,
+            "d2": 1.89,
+            "d3": 1.95,
+            "d5": 1.9,
+            "d10": 2.38
+          },
+          "lg": {
+            "d1": 0.33,
+            "d2": 0.51,
+            "d3": 0.57,
+            "d5": 0.52,
+            "d10": 0.56
+          },
+          "xl": {
+            "d1": 1.3,
+            "d2": 1.39,
+            "d3": 1.38,
+            "d5": 1.39,
+            "d10": 1.82
+          },
+          "range10_main": 2.38,
+          "streak_main": 3,
+          "streak_lg": 3,
+          "streak_xl": 2,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false,
+          "pos60": 88.5,
+          "r5": 13.1,
+          "vol_ratio5": 2.35
+        },
+        "zt10": 2,
+        "lbc": 1,
+        "score": 72.6,
+        "tags": [
+          "多头向上",
+          "连续3日主力净流入"
+        ]
+      }
+    ],
+    "meta": {
+      "pool_zt": 32,
+      "pool_qs": 97,
+      "pool_union": 116,
+      "funnel": {
+        "mainboard": 88,
+        "non_st": 88,
+        "pct": 34,
+        "turnover": 19,
+        "amount": 17,
+        "mv": 14,
+        "zt_gene": 13
+      },
+      "shortfall": {
+        "small_cap": 0,
+        "strong": 0
+      },
+      "flow_failed_codes": [],
+      "kline_failed_codes": [],
+      "shape_degraded_codes": [],
+      "dropped_codes": [],
+      "mv_unknown_codes": [],
+      "zt10_unknown": 0,
+      "flow_degraded": false,
+      "partial": false,
+      "degraded": false,
+      "degraded_reasons": [],
+      "session": "final",
+      "data_date": "2026-12-16",
+      "elapsed_ms": 916
+    }
   },
   "s1_chase_next_day": [
     {
@@ -520,64 +1223,7 @@
       "downgraded": true
     }
   ],
-  "s2_intraday_predict": [
-    {
-      "rank": 1,
-      "code": "002058",
-      "name": "紫竹高科",
-      "pct": 2.46,
-      "buy_power": 0.75,
-      "gap_up": 1.02,
-      "vol_yi": 7.55,
-      "total_mv": 31.62,
-      "hit6": 5,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 75,
-      "reasons": [
-        "弱转强5/6",
-        "不低开",
-        "站上开盘价",
-        "D-1涨停"
-      ],
-      "downgraded": true
-    },
-    {
-      "rank": 2,
-      "code": "600903",
-      "name": "贵州燃气",
-      "pct": 1.63,
-      "buy_power": 1.13,
-      "gap_up": 3.9,
-      "vol_yi": 8.22,
-      "total_mv": 72.75,
-      "hit6": 5,
-      "weak": {
-        "W1": true,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 75,
-      "reasons": [
-        "弱转强5/6",
-        "不低开",
-        "D-1涨停",
-        "成交8.2亿"
-      ],
-      "downgraded": true
-    }
-  ],
+  "s2_intraday_predict": [],
   "s3_eod_buy": [
     {
       "rank": 1,
@@ -612,157 +1258,50 @@
       "downgraded": true
     }
   ],
-  "s4_eod_predict_next": [
-    {
-      "rank": 1,
-      "code": "605555",
-      "name": "德昌股份",
-      "pct": 1.17,
-      "vol_yi": 4.65,
-      "total_mv": 58.57,
-      "hit": 6,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": false,
-        "W7": true,
-        "W8": true
-      },
-      "score": 93,
-      "reasons": [
-        "弱转强6/8",
-        "未封过",
-        "成交4.7亿",
-        "涨1.2%"
-      ],
-      "downgraded": true
-    },
-    {
-      "rank": 2,
-      "code": "000593",
-      "name": "德龙汇能",
-      "pct": 0.44,
-      "vol_yi": 5.98,
-      "total_mv": 73.95,
-      "hit": 5,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": false,
-        "W6": false,
-        "W7": true,
-        "W8": true
-      },
-      "score": 75,
-      "reasons": [
-        "弱转强5/8",
-        "未封过",
-        "成交6.0亿",
-        "振幅6.9%"
-      ],
-      "downgraded": true
-    }
-  ],
+  "s4_eod_predict_next": [],
   "s5_two_board_relay": [],
-  "s6_dragon_pullback": [
-    {
-      "rank": 1,
-      "code": "000890",
-      "name": "法尔胜",
-      "pct": -10.05,
-      "vol_yi": 5.63,
-      "lb": 1,
-      "mv": 27.0,
-      "score": 40,
-      "reasons": [
-        "回调-10.1%",
-        "中小市值"
-      ],
-      "downgraded": true
-    },
-    {
-      "rank": 2,
-      "code": "600712",
-      "name": "南宁百货",
-      "pct": -9.96,
-      "vol_yi": 2.18,
-      "lb": 1,
-      "mv": 30.0,
-      "score": 55,
-      "reasons": [
-        "回调-10.0%",
-        "振幅6.0%",
-        "中小市值"
-      ],
-      "downgraded": true
-    }
-  ],
+  "s6_dragon_pullback": [],
   "s7_charge_alert": [],
   "s8_prev_day_setup": [
     {
-      "code": "600658",
-      "name": "电子城",
-      "pct": -5.28,
-      "mv": 46.6,
-      "flag": "A",
-      "score": 100,
+      "code": "001306",
+      "name": "夏厦精密",
+      "pct": 2.02,
+      "mv": 43.7,
+      "flag": "B",
+      "score": 60,
       "reasons": [
-        "龙回头跌-5%/前日板",
-        "D-1炸3次回封/换手10%"
+        "堆量阳2→2%"
       ],
-      "vol_ratio": 0.82,
+      "vol_ratio": 1.0,
       "downgraded": true
     },
     {
-      "code": "600712",
-      "name": "南宁百货",
-      "pct": -9.96,
-      "mv": 29.7,
-      "flag": "A",
-      "score": 80,
+      "code": "002406",
+      "name": "远东传动",
+      "pct": 3.58,
+      "mv": 37.4,
+      "flag": "B",
+      "score": 60,
       "reasons": [
-        "龙回头跌-10%/前日板"
+        "堆量阳4→4%"
       ],
-      "vol_ratio": 0.39,
+      "vol_ratio": 1.0,
       "downgraded": true
     }
   ],
   "s_weak_turn": [
     {
-      "code": "603088",
-      "name": "宁波精达",
-      "pct": -1.27,
-      "d1_pct": 6.77,
-      "hs": 3.9,
-      "mv": 47.7,
-      "score": 55,
-      "reasons": [
-        "缩量0.66",
-        "绿盘-1.3%",
-        "换手3.9%"
-      ],
-      "hybk": "通用设备",
-      "vol_ratio": 0.66,
-      "downgraded": true
-    },
-    {
-      "code": "603080",
-      "name": "新疆火炬",
-      "pct": -1.52,
-      "d1_pct": 8.58,
-      "hs": 15.2,
-      "mv": 38.4,
-      "score": 35,
-      "reasons": [
-        "绿盘-1.5%"
-      ],
-      "hybk": "燃气Ⅱ",
-      "vol_ratio": 0.92,
+      "code": "002017",
+      "name": "东信和平",
+      "pct": 3.13,
+      "d1_pct": 3.13,
+      "hs": 16.9,
+      "mv": 93.8,
+      "score": 10,
+      "reasons": [],
+      "hybk": "通信设备",
+      "vol_ratio": 1.0,
       "downgraded": true
     }
   ],
@@ -806,107 +1345,7 @@
       "downgraded": true
     }
   ],
-  "s11_pre_ambush": [
-    {
-      "code": "001306",
-      "name": "夏厦精密",
-      "hybk": "通用设备",
-      "pct": 2.02,
-      "hs": 6.4,
-      "amt": 2.77,
-      "mv": 44.0,
-      "lb": 2.2,
-      "score": 55,
-      "reasons": [
-        "低吸2.0%",
-        "换手6.4%",
-        "量比2.2"
-      ],
-      "plan": {
-        "p": 70.05,
-        "ladder_version": "v4-5tier",
-        "levels": {
-          "L1": 67.95,
-          "L2": 66.55,
-          "L3": 65.15,
-          "M1": 72.5,
-          "M2": 74.95
-        },
-        "size_pct": {
-          "L1": 1.2,
-          "L2": 1.2,
-          "L3": 1.2,
-          "M1": 1.2,
-          "M2": 1.2
-        },
-        "stops": {
-          "L1": 63.4,
-          "L2": 63.4,
-          "L3": 63.4,
-          "M1": 69.35,
-          "M2": 71.2
-        },
-        "tp_pct": {
-          "L1": 8.0,
-          "L2": 8.0,
-          "L3": 8.0,
-          "M1": 5.0,
-          "M2": 5.0
-        },
-        "skipped": []
-      }
-    },
-    {
-      "code": "002406",
-      "name": "远东传动",
-      "hybk": "汽车零部",
-      "pct": 3.58,
-      "hs": 9.6,
-      "amt": 3.61,
-      "mv": 48.6,
-      "lb": 5.8,
-      "score": 45,
-      "reasons": [
-        "低吸3.6%",
-        "换手9.6%",
-        "量比5.8"
-      ],
-      "plan": {
-        "p": 6.66,
-        "ladder_version": "v4-5tier",
-        "levels": {
-          "L1": 6.46,
-          "L2": 6.33,
-          "L3": 6.19,
-          "M1": 6.89
-        },
-        "size_pct": {
-          "L1": 1.2,
-          "L2": 1.2,
-          "L3": 1.2,
-          "M1": 1.2
-        },
-        "stops": {
-          "L1": 6.03,
-          "L2": 6.03,
-          "L3": 6.03,
-          "M1": 6.59
-        },
-        "tp_pct": {
-          "L1": 8.0,
-          "L2": 8.0,
-          "L3": 8.0,
-          "M1": 5.0
-        },
-        "skipped": [
-          {
-            "tier": "M2",
-            "reason": "near_limit_up"
-          }
-        ]
-      }
-    }
-  ],
+  "s11_pre_ambush": [],
   "strategy_weights_used": {
     "s2": {
       "冰点/退潮": {

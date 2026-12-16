@@ -59,6 +59,19 @@ section h2.st-h{gap:8px}
 .score .v{font-size:17px;font-weight:700;color:#3ddc84;line-height:1}
 .score .l{font-size:9px;color:#4b5a6b;margin-top:3px}
 .empty{padding:20px 14px;text-align:center;color:#4b5a6b;font-size:12px}
+/* 🔥 今日妖股榜: 列多 → 横向滚动, 不折叠 (spec §12.3-8) */
+#hot_boards{margin-bottom:14px}
+.hb-scroll{overflow-x:auto}
+.hb-title{font-size:12px;color:#dbe6f0;padding:8px 10px 4px;white-space:nowrap}
+table.hb{border-collapse:collapse;font-size:11px;white-space:nowrap;width:100%}
+table.hb th,table.hb td{padding:4px 6px;border-bottom:1px solid #141b24;text-align:right}
+table.hb th{background:#121922;color:#8b9aab;font-weight:600;font-size:10px}
+table.hb td.l,table.hb th.l{text-align:left}
+table.hb tbody tr:last-child td{border-bottom:none}
+table.hb .sub{font-size:9px;color:#5d6d7e;margin-top:2px;white-space:nowrap}
+table.hb .sub .tag{margin-right:3px}
+.hb-badge{font-size:10px;padding:1px 6px;border-radius:3px;background:#1b2b3d;color:#6fb3ff;font-weight:400;margin-left:6px;white-space:nowrap}
+.hb-badge.warn{background:#3b2a0d;color:#ffb84d}
 footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-height:1.8}
 @media (max-width:560px){
   section h2.st-h{flex-direction:column;align-items:flex-start;gap:2px}
@@ -88,6 +101,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
 
 <div id="sector" style="display:none"></div>
+
+<div id="hot_boards"></div>
 
 <div id="strategies"></div>
 
@@ -258,6 +273,9 @@ function renderAll(){
   // ===== 板块热榜 =====
   renderSector(d.sector || {});
 
+  // ===== 🔥 今日妖股榜 (纯展示, 不是策略卡: 不进 STRATS, lessons #59) =====
+  renderBoards(d.hot_boards || {});
+
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
   const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
@@ -302,6 +320,96 @@ function renderAll(){
     ? `交易日 ${d.date||'—'} · 生成于 <span class="nw">${t||'—'}</span>${stale}${warning}`
     : `交易日 ${d.date||'—'} · <span class="nw">收盘快照</span> · 生成于 <span class="nw">${hm||'—'}</span>${warning}`;
   renderStatusBar();
+}
+
+// ===== 🔥 今日妖股榜: 强势 Top6 + 小市值 Top5 (纯展示, 不改 counts/仓位/权重) =====
+// 后端字段: hot_boards.{strong_yaogu_top6, small_cap_yaogu_top5, meta, session, asof}
+// 资金流为日频: 盘中 session=preview 时整块截至上一交易日, 今日未定格值只在 today_partial
+function hbNum(v, d, signed){
+  const n = asNum(v);
+  if(n===null) return '—';
+  const s = n.toFixed(d===undefined?2:d);
+  return signed ? (n>0?'+'+s:s) : s;
+}
+function hbCls(v){ const n=asNum(v); return n===null?'':(n>0?'on':(n<0?'off':'')); }
+function hbFlowCell(flow, kind, d){
+  const seg = (flow && flow[kind]) ? flow[kind] : null;
+  const v = seg ? asNum(seg[d]) : null;
+  if(v===null) return '<td>—</td>';
+  return `<td class="${hbCls(v)}">${v>0?'+':''}${v.toFixed(2)}</td>`;
+}
+function hbStreak(flow){
+  if(!flow) return '—';
+  const m=asNum(flow.streak_main), x=asNum(flow.streak_xl), l=asNum(flow.streak_lg);
+  if(m===null && x===null && l===null) return '—';
+  const txt = `${m===null?'—':m}<span class="sub"> (特${x===null?'—':x}/大${l===null?'—':l})</span>`;
+  return flow.divergence ? `${txt} <span title="大单与特大单方向相反且差≥1亿">⚠️</span>` : txt;
+}
+function hbTable(rows, emptyHint){
+  const head = `<thead>
+    <tr>
+      <th class="l">#</th><th class="l">名称/代码</th><th>现价</th><th>涨幅%</th>
+      <th>总市值(亿)</th><th>换手%</th><th>成交额(亿)</th>
+      <th colspan="5">特大单净额(亿)</th><th colspan="5">大单净额(亿)</th>
+      <th>区间净额(亿)</th><th>连续净流入</th><th>妖股分</th>
+    </tr>
+    <tr><th>1日</th><th>2日</th><th>3日</th><th>5日</th><th>10日</th>
+        <th>1日</th><th>2日</th><th>3日</th><th>5日</th><th>10日</th>
+        <th></th><th></th><th></th></tr>
+  </thead>`;
+  const body = rows.length ? rows.map(r=>{
+    const tags = Array.isArray(r.tags) ? r.tags.map(t=>`<span class="tag tl">${t}</span>`).join('') : '';
+    const flow = (r.flow && typeof r.flow==='object') ? r.flow : null;
+    const cells = ['d1','d2','d3','d5','d10'].map(d=>hbFlowCell(flow,'xl',d)).join('')
+                + ['d1','d2','d3','d5','d10'].map(d=>hbFlowCell(flow,'lg',d)).join('');
+    return `<tr>
+      <td class="l">${r.rank||''}</td>
+      <td class="l">${r.name||''} <span class="cd">${r.code||''}</span>${tags?`<div class="sub">${tags}</div>`:''}</td>
+      <td>${hbNum(r.price,2)}</td>
+      <td class="${hbCls(r.pct)}">${hbNum(r.pct,2,true)}</td>
+      <td>${hbNum(r.total_mv,2)}</td>
+      <td>${hbNum(r.turnover,1)}</td>
+      <td>${hbNum(r.amount,2)}</td>
+      ${cells}
+      <td class="${hbCls(flow?flow.range10_main:null)}">${hbNum(flow?flow.range10_main:null,2,true)}</td>
+      <td>${hbStreak(flow)}</td>
+      <td>${hbNum(r.score,1)}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="20" class="empty">${emptyHint}</td></tr>`;
+  return `<table class="hb">${head}<tbody>${body}</tbody></table>`;
+}
+function renderBoards(hb){
+  const el = document.getElementById('hot_boards');
+  if(!el) return;                                        // 先判空再赋值 (lessons #56 同类)
+  const strong = Array.isArray(hb.strong_yaogu_top6) ? hb.strong_yaogu_top6 : [];
+  const small = Array.isArray(hb.small_cap_yaogu_top5) ? hb.small_cap_yaogu_top5 : [];
+  if(!hb.session && !strong.length && !small.length){    // 老快照没有 hot_boards → 整块隐藏
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  const meta = (hb.meta && typeof hb.meta==='object') ? hb.meta : {};
+  const flowOf = r => (r && r.flow && typeof r.flow==='object') ? r.flow : null;
+  const asofFlow = (flowOf(strong[0])||{}).asof || (flowOf(small[0])||{}).asof || '—';
+  const badges = [];
+  badges.push(hb.session==='preview'
+    ? `<span class="hb-badge">盘中预览 · 资金流截至 ${asofFlow}</span>`
+    : `<span class="hb-badge">收盘定稿 · ${hb.asof||'—'}</span>`);
+  if(meta.flow_degraded) badges.push('<span class="hb-badge warn">资金流暂不可用</span>');
+  if(Array.isArray(meta.shape_degraded_codes) && meta.shape_degraded_codes.length)
+    badges.push('<span class="hb-badge warn">形态降级</span>');
+  if(meta.partial) badges.push('<span class="hb-badge warn">涨停池缺失，榜单可能不完整</span>');
+  const emptyHint = '今日无符合条件的标的（阈值未放宽）';
+  el.style.display = 'block';
+  el.innerHTML = `<section>
+    <h2>🔥 今日妖股榜 <span class="cnt">${badges.join('')}</span></h2>
+    <div class="hb-scroll">
+      <div class="hb-title">🐉 强势妖股 Top6（ZTPool∪QSPool · 主板 · 总市值15~200亿）</div>
+      ${hbTable(strong, emptyHint)}
+      <div class="hb-title">🐣 小市值强势妖股 Top5（总市值≤100亿）</div>
+      ${hbTable(small, emptyHint)}
+    </div>
+  </section>`;
 }
 
 // ===== 板块热榜 =====
