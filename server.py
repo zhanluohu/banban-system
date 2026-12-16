@@ -183,7 +183,7 @@ def check_data_sources(sina_ok=None):
     return {
         'eastmoney_push2ex': {
             'status': 'ok' if fetch_eastmoney_pool('zt') else 'down',
-            'note': 'ZTPool/QSPool（涨停/强势股池）',
+            'note': 'ZTPool/QSPool（涨停/强势股池；⑦冲板预警与 s11 提前埋伏均取 QSPool）',
             'lessons': '#47 fbt=HHmmss整数, #48 QSPool覆盖-10~+20%, #50 真实炸板率',
         },
         'eastmoney_push2ex_zb': {

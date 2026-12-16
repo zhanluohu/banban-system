@@ -24,10 +24,10 @@
 
 | 文件 | 作用 | 权威性 | 备注 |
 |------|------|--------|------|
-| [INDEX.md](INDEX.md) | 事实上的 README：四步闸门、10 策略速查、情绪闸门、数据源坑位、回测、部署、教训检索 | **文档第一权威** | 数字/路径过期时以代码为准回改它 |
-| [agents/PROMPT.md](agents/PROMPT.md) | Agent 行为准则：铁律 10 条、情绪表、10 策略速查、禁止事项 | **第二权威**（行为层） | 事实引用 `run_all.py → RULES`，不复制参数 |
+| [INDEX.md](INDEX.md) | 事实上的 README：四步闸门、11 策略速查、情绪闸门、数据源坑位、回测、部署、教训检索 | **文档第一权威** | 数字/路径过期时以代码为准回改它 |
+| [agents/PROMPT.md](agents/PROMPT.md) | Agent 行为准则：铁律 10 条、情绪表、11 策略速查、禁止事项 | **第二权威**（行为层） | 事实引用 `run_all.py → RULES`，不复制参数 |
 | [SKILL.md](SKILL.md) | 10 行跳转页，明确“不再维护内容，避免两处漂移” | **仅入口，无独立事实** | 指向 [INDEX.md](INDEX.md)，该文件存在 |
-| [strategy_manifest.json](strategy_manifest.json) | 10 策略单一来源：key/tag/持有期/前端顺序/控制台列 | **机器可读事实源** | 改策略先改它，再跑 12 环 checklist（#55） |
+| [strategy_manifest.json](strategy_manifest.json) | 11 策略单一来源：key/tag/持有期/前端顺序/控制台列 | **机器可读事实源** | 改策略先改它，再跑 12 环 checklist（#55） |
 | `run_all.py → RULES` | 铁律、阈值、仓位、情绪闸门的最终真值 | **代码最高** | 文档只允许引用，不允许另写一套 |
 
 **权威顺序**：代码（RULES / manifest）→ INDEX.md → agents/PROMPT.md → SKILL.md → lessons 旧条目。
@@ -45,7 +45,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 > **结论**：三份 md 的相互链接都指向存在的文件；根 `SKILL.md` 已从“指向不存在的 `/workspace/SKILL.md`”改为指向 `INDEX.md`。目前没有活跃的坏指针，只剩 lessons #56 的历史叙述提到旧路径，不作为入口。
 
 > 仍存在的**代码/数据漂移**（本次只改 md，未动代码）：
-> - [run_all.py](run_all.py#L1-L8) 顶部 docstring 仍写“9 策略”，实际 10 策略。
+> - [run_all.py](run_all.py#L1-L8) 顶部 docstring 已改为“11 策略”，与 manifest 一致。
 > - [strategy_manifest.json](strategy_manifest.json) 的 s8 `desc` 仍写“3 形态”，代码已有 A/B/C/D 四形态；s9 `desc` 仍写“振幅<8%”，代码已改用真实量比（#49）。
 > 这两项列入 §7 的过期文档同步清单，交开发同事修。
 
@@ -55,7 +55,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 
 | 文件 | 职责边界 | 关键入口 / 耦合 |
 |------|----------|----------------|
-| [run_all.py](run_all.py) | 主引擎与编排：读 manifest → 抓东财/腾讯 → 情绪闸门 → 10 策略 → 仓位 → 写 JSON → data_freshness → 可选推送 | `run()`（L1674）、`RULES`（L41）、`scan_*` 系列；导入 `weak_turn.scan_weak_turn` |
+| [run_all.py](run_all.py) | 主引擎与编排：读 manifest → 抓东财/腾讯 → 情绪闸门 → 11 策略 → 仓位 → 写 JSON → data_freshness → 可选推送 | `run()`（L1674）、`RULES`（L41）、`scan_*` 系列；导入 `weak_turn.scan_weak_turn` |
 | [weak_turn.py](weak_turn.py) | s9 弱转强独立模块：D-1 强 ∩ 今日 -5~+5%，真实量比 + 绿盘 + 板块共振打分，top5 | `scan_weak_turn()`（L15）；从 `run_all` 复用 `http_get`/`fetch_realtime`/`fetch_push2ex_pool` |
 | [backtest.py](backtest.py) | 每日回测闭环：归档快照、回填 D+1/D+3/D+5 新浪收盘、信号健康度、rule-diff、三层记忆权重导出 | CLI `--archive/--backfill/--stats/--rule-diff/--weight/--all`；读 `history/`，写 `strategy_weights.json` |
 | [backtest_history.py](backtest_history.py) | 独立历史回测：ZT/ZB/QS/龙虎榜按 `tc` 翻页缓存，replay 7 策略，D+1/D+3/D+5 收盘出场，自检报告 | CLI `--days/--start/--end/--source/--report-only/--strict-qdate`；不参与每日流程 |
@@ -65,7 +65,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 
 ```text
 start.sh
-  → run_all.py  ── push2ex ZT/ZB/QS + 腾讯实时 ──→ 情绪闸门 → 10 策略 → run_all_result.json
+  → run_all.py  ── push2ex ZT/ZB/QS + 腾讯实时 ──→ 情绪闸门 → 11 策略 → run_all_result.json
        ↳ weak_turn.py（s9）
        ↳ strategy_manifest.json（策略 key/顺序）
        ↳ strategy_weights.json（三层记忆权重）
@@ -129,12 +129,14 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | `s8_prev_day_setup` | 4 形态埋伏：龙回头深跌 / 堆量 2 连阳 / 炸板回封 / 温和回调缩量 | D-1/D-2 ZTPool+QSPool + 腾讯实时 | **主策略**（D+1 胜率 46.3% / 盈亏比 1.23，n=436） |
 | `s_weak_turn`（s9） | D-1 强 ∩ 今日 -5~+5%，真实量比+绿盘+板块共振，top5 | D-1 ZTPool+QSPool、今日 QSPool、腾讯实时 | **观察**（D+1 胜率 51.5% / 盈亏比 1.64，n=66；D+3 胜率 35.7%） |
 | `s10_dragon_tiger` | 龙虎榜上榜 + 机构/游资净买 + 买占比 ≥60% → 次日竞价 | 东财龙虎榜（不强制 ZT/QS） | **回避**（D+1 胜率 39.7% / 盈亏比 0.84，n=295） |
+| `s11_pre_ambush`（影子） | D 收盘 QSPool 涨 1~9.5% 未封板 + 总市值≤100亿 + 换手≥5% + 成交≥1亿 + 板块共振 → 只出名单/分数/D+1 挂单价 | QSPool + 腾讯实时 `total_mv` + ZTPool hybk 归因 | **影子观察**（不占仓位/不推送/不进权重，与 s8/s9 同票让位） |
 
 **s8 与 s9 的关系**：
 
 - **s8 = ⑧**（`scan_prev_day_setup`，在 [run_all.py](run_all.py#L365)）：看 **形态**，候选来自 D-1/D-2 的 ZT/QSPool，四个形态 A/B/C/D，收盘跑一次。
 - **s9 = ⑨**（`scan_weak_turn`，在 [weak_turn.py](weak_turn.py#L15)）：看 **强弱转换**，候选 = D-1 强（涨停或涨≥3%）∩ 今日 -5~+5%，再用真实量比/绿盘/板块共振打分。
-- 两者都产出“次日候选”，**允许重叠**；`run()` 按策略分卡输出，没有跨策略去重。s8 是当前主策略，s9 因样本少、D+3 衰减快，先观察。
+- 两者都产出“次日候选”，**允许重叠**；`run()` 按策略分卡输出，s8 与 s9 之间不去重。s8 是当前主策略，s9 因样本少、D+3 衰减快，先观察。
+- s11（影子）反过来：与 s8/s9 同票时让位（`dedupe_codes`），且不参与仓位/推送/权重（#59）。
 
 > 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s9/s10 可 replay，s2/s4/s7 不参与）。
 
@@ -219,12 +221,12 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 53 条。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 54 条。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
 | **数据源 / 接口 / 字段** | #2 #7 #8 #9 #13 #15 #16 #21 #28 #40 #41 #47 #48 #49 #51 #53 #58 | 腾讯字段/GBK、东财 ltsz/amount/hs、fbt、QSPool 覆盖、静默吞异常、资金流口径 |
-| **口径 / 规则 / 策略** | #3 #4 #10 #11 #12 #14 #17 #19 #20 #23 #25 #26 #34 #36 #37 #42 #43 #46 #50 #57 | 尾盘窗口、涨停价、ST、D-1 池、炸板率、阈值、仓位、预测型 vs 确认型 |
+| **口径 / 规则 / 策略** | #3 #4 #10 #11 #12 #14 #17 #19 #20 #23 #25 #26 #34 #36 #37 #42 #43 #46 #50 #57 #59 | 尾盘窗口、涨停价、ST、D-1 池、炸板率、阈值、仓位、预测型 vs 确认型、影子策略隔离 |
 | **并发 / 协作** | #33 #39 #44 | 同一文件串行、4 Agent 分工、Reviewer 时序 |
 | **前端 / 展示** | #1 #5 #22 #27 #31 #32 #55 #56 | JS/Python 语法混写、硬编码、刷新逻辑、板块 stocks 缺 name、reasons 类型崩页 |
 | **回测 / 权重** | #42 #45 #52-A #52-B #54 | 历史数据源局限、多持有期、rule-diff、三层记忆熔断、s10 输出层遗漏 |
@@ -236,20 +238,20 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 文件 | 过期点 | 建议 |
 |------|--------|------|
 | [tests/README.md](tests/README.md) | 仍写“43 tests / 10 failures / 不接 CI”；实际 113 passed / 4 skipped，且已有 `.github/workflows/tests.yml` | 下次改测试文档时同步 |
-| [run_all.py](run_all.py#L1-L8) | docstring 写“9 策略” | 开发同事改为 10 策略 |
+| [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
 | [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后把条数声明改为 58 |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh `--weight`、数据源状态、策略 60 日定位、skills 处置、lessons 53 条 | 本次已完成 |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh `--weight`、数据源状态、策略 60 日定位、skills 处置、lessons 54 条、s11 影子策略 | 本次已完成 |
 
 ---
 
 ## 8. 本次验收
 
 ```bash
-git diff --name-only        # 期望只有 INDEX.md / memory/lessons.md / INDEX_MAP_V2.md（以及同步的 agents/PROMPT.md）
-python3 -m pytest -q        # 期望 113 passed, 4 skipped
-grep -n "^## #58" memory/lessons.md   # 期望唯一
+git diff --name-only        # 期望只有本次改动涉及的文件（md / 策略代码 / 测试）
+python3 -m pytest -q        # 期望 132 passed, 4 skipped
+grep -n "^## #59" memory/lessons.md   # 期望唯一
 ```
 
 - INDEX 内相对路径均已改为仓库根可访问路径；`/workspace/banban-system` 仅作为 `start.sh:6` 的代码事实保留。
-- 新 lessons 编号 **#58** 唯一；`#57` 仍是最新历史条目的前一条。
+- 新 lessons 编号 **#59** 唯一；`#58`（数据口径事实）为前一条。
