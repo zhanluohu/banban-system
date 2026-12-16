@@ -535,7 +535,7 @@ def scan_dragon_tiger(date_str=None, top_n=5):
             'score': score,
             'pct': rt.get('pct', 0),
             'mv': mv,
-            'reasons': ', '.join(reasons),
+            'reasons': reasons,  # 必须存 list, 前端 renderRow 用 .map() (lessons #56, 字符串会崩整页)
             'lhb': True,
             'lhb_date': query_date,
             'lhb_explain': lhb_explain.get(code, ''),

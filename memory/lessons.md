@@ -800,3 +800,28 @@ push2.eastmoney ─────→ scan_sector_board()           → 板块概�
 - **新策略上线 checklist**（每条都要 grep 验证）：RULES dict → scan 函数 → run() 调用 → print_strategy → counts → out JSON → backtest STRATEGY_KEYS → start.sh summary → INDEX.md → PROMPT.md → pages/index.html STRATS → server.py 数据源健康 → assert 守护。
 - **assert 阈值要跟当前策略数同步**，>=7 在 9 策略时就已经失效了，更别说 10 策略。
 - **静态部署页面缓存**: meta 三标签 + fetch cache:no-store + 时间戳 query = 三层破解。traesite CDN 缓存时间通常 1-5 分钟，部署后等一会或强刷。
+
+## #56 s10 reasons 字符串让前端 .map() 崩整页 — 数据类型契约 + 文档漂移 (2026-12-16)
+
+**现象**: 用户反馈"页面被删了、越来越垃圾"。浏览器取证发现线上页面策略区完全空白（0 个策略卡片），控制台报错：
+```
+Unhandled Promise rejection: (it.reasons || []).map is not a function
+```
+
+**根因**: run_all.py 的 s10 `scan_dragon_tiger` 输出 `'reasons': ', '.join(reasons)` → **字符串**，但其他策略（s3/s8/s9）输出的 reasons 是 **list**。前端 `renderRow` 里 `(it.reasons||[]).map(...)` 对字符串调用 `.map()` → 抛异常 → `renderAll` 整个中断 → **所有策略卡片都不渲染**。一个策略的数据类型错误让整页崩。
+
+**修**:
+1. **run_all.py**: s10 reasons 改存 list `'reasons': reasons`（和其他策略一致）。
+2. **前端防御**: renderRow 兼容 list/字符串/None — `Array.isArray` 判断，字符串自动 split。双保险，历史 JSON 也不崩。
+3. **版本号一致**: index.html H1 v3.2 → v3.3（之前 title 改了 H1 没改）。
+
+**连带修 — 文档漂移（用户说"请阅读所有规则和md"）**:
+- `/workspace/SKILL.md`（唯一权威入口）严重过时：还写"9 策略"、完全没提 s10、lessons #49、目录地图缺 server.py/start_flask.sh、策略表格缺 s10 行、checklist 还写"9 个策略 key"。
+- INDEX.md/PROMPT.md 残留"9策略"引用、lessons #51（应 #55）、文件行数/大小过时。
+- 全部同步更新到 10 策略 + lessons #55 + 实际文件信息。
+
+**教训**:
+- **数据类型契约**: 同一字段（reasons）在所有策略里必须类型一致（都是 list）。一个策略输出字符串会让通用渲染器崩整页。前端渲染器必须做类型防御（Array.isArray），不能假设后端永远对。
+- **文档漂移 = 隐形 bug**: SKILL.md 是新会话 agent 的注入入口，写"9 策略"会让后续 agent 以为 s10 不存在。代码改了文档没同步 = 规则与实现不一致（经验 #1878823 同类）。每次改策略数/lesson 号，必须 grep 全量 md 同步更新。
+- **用户说"页面垃圾"先取证**: 不要凭感觉改，先用浏览器打开看实际渲染 + 控制台报错。这次根因是 JS 异常不是数据少。
+- **关于"页面被删除"**: daily.html/mobile.html/wanpan.html/banban-system.html + tasks/ + AGENT.md 是 lessons #30（12 commit 前）故意清理的废弃/会话遗留文件，功能已统一到 pages/index.html。如需恢复可 `git show <commit>:<file>`。

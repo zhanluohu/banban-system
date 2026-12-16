@@ -59,7 +59,7 @@ bash /workspace/banban-system/start.sh
 四步顺序，任何一步失败就 `exit 1`：
 
 ```
-1. python3 run_all.py        → 拉涨停池 → 情绪闸门 → 9策略 → 写 run_all_result.json
+1. python3 run_all.py        → 拉涨停池 → 情绪闸门 → 10策略 → 写 run_all_result.json
 2. 新鲜度闸门               → JSON['date'] 不是今天 → 拒绝部署
 3. 页面自检闸门             → index.html 里 grep 到硬编码股票代码 → 拒绝
 4. 部署 traesite            → https://37nnich32djjngil31j.traesite.cn/

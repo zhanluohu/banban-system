@@ -1,6 +1,6 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #51
+> **v3.3** | 入口: `bash start.sh` | lessons #55
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
@@ -44,20 +44,21 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 | 文件 | 大小 | 作用 | 改之前先读什么 |
 |------|------|------|---------------|
-| `run_all.py` | 63K / 1183 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness） | 先 grep `RULES` + lessons #51 (http_get retry) |
+| `run_all.py` | 65K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 13K | 回测闭环（归档/回填/统计） | CLI: `python3 backtest.py --archive/--backfill/--stats/--all` |
+| `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--all` |
 | `start.sh` | 4.4K / 83 行 | 一键启动（跑引擎→新鲜度闸门→自检闸门→部署） | 先看闸门条件 |
-| `agents/PROMPT.md` | 4K | Agent 行为准则手册（铁律+情绪+策略速查） | 只读行为 |
-| `memory/lessons.md` | 4.4K / 620 行 | 历史教训 **#51 条** | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 16K / 360 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时） | 改完必须过自检 |
+| `server.py` | 9K | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
+| `agents/PROMPT.md` | 4K | Agent 行为准则手册（铁律+情绪+10策略速查） | 只读行为 |
+| `memory/lessons.md` | 60K / 802 行 | 历史教训 **#55 条** | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `pages/index.html` | 19K / 402 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过自检 |
 | `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖 |
 | `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论迁移参考，无可执行代码 |
 
 ---
 
-## 🎯 9 策略速查表
+## 🎯 10 策略速查表
 
 | # | JSON key | 策略名 | 硬门槛 | 实时度 | 情绪闸门店员 |
 |---|----------|--------|--------|--------|--------------|
@@ -108,7 +109,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 ```bash
 bash /workspace/banban-system/start.sh
 
-Step 1. python3 run_all.py      # assert_rules_ready → print_rules_banner → 拉东财 → 9策略 → 写 JSON
+Step 1. python3 run_all.py      # assert_rules_ready → print_rules_banner → 拉东财 → 10策略 → 写 JSON
 Step 2. 🚧 新鲜度闸门          # JDATE (run_all_result.json['date']) != 今天 → exit 1
 Step 3. 🚧 页面自检闸门        # grep -E '"cd">[0-9]{6}<' pages/index.html 命中 → exit 1
 Step 4. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site 37nnich32djjngil31j
@@ -128,7 +129,7 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **#51 条**。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **#55 条**。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|

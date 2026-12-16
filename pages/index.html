@@ -52,7 +52,7 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div class="wrap">
 <header>
   <div>
-    <h1>🛡️ 打板系统 v3.2 <span id="idx_bar" style="font-size:11px;color:#6fb3ff;margin-left:8px"></span></h1>
+    <h1>🛡️ 打板系统 v3.3 <span id="idx_bar" style="font-size:11px;color:#6fb3ff;margin-left:8px"></span></h1>
     <div class="sub" id="sub">加载中…<span id="ds_status" style="margin-left:8px"></span></div>
   </div>
   <button class="btn" onclick="loadStatic()">🔄 刷新快照</button>
@@ -134,7 +134,9 @@ function renderRow(it, i){
   if(it.seal_min!==undefined) meta.push(fmtSeal(it.seal_min));
   if(it.to!==undefined) meta.push(`换手${it.to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
-  const reasons = (it.reasons||[]).map(r=>`<span class="rs">${r}</span>`).join('');
+  // reasons 兼容 list 和字符串 (lessons #56: s10 曾输出字符串导致 .map 崩整页)
+  const _rs = Array.isArray(it.reasons) ? it.reasons : (typeof it.reasons==='string' ? it.reasons.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []);
+  const reasons = _rs.map(r=>`<span class="rs">${r}</span>`).join('');
   return `<div class="row">
     <div class="idx">${i+1}</div>
     <div class="main">
