@@ -1,8 +1,9 @@
-"""s11 提前埋伏影子版回归 (lessons #58).
+"""s11 提前埋伏影子版回归 (lessons #59).
 
 覆盖:
   - 影子语义: 不推送 / 不进权重导出 / 不参与仓位与新开仓预算 / 冰点期不截断
-  - 池硬门槛: 主板 / 总市值≤100亿 / 当日未封板 / 涨1~9.5% / 换手≥5% / 成交≥1亿 / 板块共振
+  - 池硬门槛: 主板 / 首板前(zttj.ct=0) / 总市值≤100亿 / 当日未封板 / 涨1~9.5% / 换手≥5% / 成交≥1亿 / 板块共振
+  - 异常隔离: 接口异常 / zttj 缺失 → 输出 [] + 日志, 不影响其他策略
   - 与 s8/s9 同票时让位
   - D+1 挂单档位 (gap 分派) + 止损公式
   - 12 环注册表自检 (run_all.py --check-registry 同源)
@@ -25,11 +26,11 @@ import run_all  # noqa: E402
 
 
 def _qs_row(code='600001', name='测试股份', zdp=3.0, hs=8.0, amount=2e8,
-            price=10.0, ztp=11.0, hybk='电力', lb=1.8):
-    """东财 QSPool 原始行: p/ztp 单位是厘, amount 单位是元."""
+            price=10.0, ztp=11.0, hybk='电力', lb=1.8, zttj_ct=0, zttj_days=0):
+    """东财 QSPool 原始行: p/ztp 单位是厘, amount 单位是元; zttj=涨停统计."""
     return {'c': code, 'n': name, 'zdp': zdp, 'hs': hs, 'amount': amount,
             'p': int(round(price * 1000)), 'ztp': int(round(ztp * 1000)),
-            'hybk': hybk, 'lb': lb}
+            'hybk': hybk, 'lb': lb, 'zttj': {'days': zttj_days, 'ct': zttj_ct}}
 
 
 def _rt_row(code='600001', pct=3.0, total_mv=50.0, sealed=False,
@@ -98,6 +99,30 @@ class ScanPreAmbushTest(unittest.TestCase):
         # 银行今日没有涨停 → 不共振
         self.assertEqual(self._scan([_qs_row(hybk='银行')]), [])
 
+    def test_first_board_only_excludes_recent_limit_up(self):
+        """首板启动前: zttj.ct>=1 = 已连板/近几日涨停过 → 剔除 (lessons #60)."""
+        self.assertEqual(self._scan([_qs_row(zttj_ct=2, zttj_days=3)]), [], "3天2板不是首板前")
+        self.assertEqual(self._scan([_qs_row(zttj_ct=1, zttj_days=2)]), [], "近2日涨停过也不埋伏")
+        self.assertEqual(len(self._scan([_qs_row(zttj_ct=0, zttj_days=0)])), 1, "无近期涨停保留")
+
+    def test_missing_zttj_fail_closed(self):
+        """zttj 缺失无法判定首板 → 剔除 + 日志, 不猜."""
+        row = _qs_row()
+        row.pop('zttj')
+        with self.assertLogs('banban', level='WARNING') as cm:
+            out = self._scan([row])
+        self.assertEqual(out, [])
+        self.assertTrue(any('zttj' in line for line in cm.output))
+
+    def test_exception_isolation_returns_empty(self):
+        """接口异常不冒泡: s11 返回 [] + 日志, 其他策略不受影响 (lessons #51 同类)."""
+        with mock.patch.object(run_all, 'fetch_push2ex_pool',
+                               side_effect=RuntimeError('qspool down')):
+            with self.assertLogs('banban', level='WARNING') as cm:
+                out = run_all.scan_pre_ambush('20261216')
+        self.assertEqual(out, [])
+        self.assertTrue(any('s11' in line for line in cm.output))
+
     def test_gives_way_to_s8_s9(self):
         self.assertEqual(self._scan([_qs_row()], dedupe=('600001',)), [])
 
@@ -108,6 +133,30 @@ class ScanPreAmbushTest(unittest.TestCase):
             rows.append(_qs_row(code=code, name=f'测试{i}'))
             rt[code] = _rt_row(code=code)
         self.assertEqual(len(self._scan(rows, rt, top_n=6)), 6, "影子名单上限 6 只")
+
+
+class FetchRealtimeMarketCapTest(unittest.TestCase):
+    """腾讯 qt 字段口径: f44=流通市值, f45=总市值 (lessons #60)."""
+
+    def test_total_mv_uses_f45(self):
+        fields = [''] * 88
+        fields[0], fields[1], fields[2] = '1', '测试股份', '600001'
+        fields[3], fields[4], fields[5] = '10.00', '9.50', '9.60'
+        fields[6], fields[7], fields[8] = '1000', '600', '400'
+        fields[33], fields[34] = '10.20', '9.40'
+        fields[37] = '12345'      # 成交额(万)
+        fields[44] = '228.91'     # 流通市值(亿)
+        fields[45] = '294.54'     # 总市值(亿)
+        fields[47] = '10.45'
+        raw = ('v_sh600001="' + '~'.join(fields) + '";').encode('gbk')
+
+        class _Resp:
+            def read(self):
+                return raw
+
+        with mock.patch.object(run_all.urllib.request, 'urlopen', return_value=_Resp()):
+            rt = run_all.fetch_realtime(['600001'])
+        self.assertEqual(rt['600001']['total_mv'], 294.54, "total_mv 必须取 f45 总市值, 不是 f44 流通市值")
 
 
 class BuyPlanSpecTest(unittest.TestCase):

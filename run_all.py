@@ -52,7 +52,7 @@ RULES = {
     (10,'空仓也是操作','冰点期不推票就是最好的推票'),
   ],
   '参数': {
-    'MAX_MV': 100,          # 流通市值上限 (亿)
+    'MAX_MV': 100,          # 市值上限 (亿): 东财池策略用流通市值 ltsz; 腾讯实时/ s11 用总市值 (lessons #60)
     'BLOW_UP_PAUSE': 72,    # 全市场口径炸板率 ≥72% → 冰点, 追板暂停
     'BLOW_UP_REDUCE': 67,   # ≥67% → 分歧, 追板减半
     'BLOW_UP_MID': 61,      # ≥61% → 震荡
@@ -129,7 +129,7 @@ def print_rules_banner():
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #58)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #60)')
     print()
 
 def assert_rules_ready():
@@ -530,14 +530,16 @@ def fetch_realtime(codes):
         m = re.search(rf'v_{re.escape(t)}="([^"]+)"', raw)
         if not m: continue
         f = m.group(1).split('~')
-        if len(f) < 45: continue
+        if len(f) < 46: continue
         try:
             code = t[2:]
             price = float(f[3]); prev = float(f[4]); open_p = float(f[5])
             vol = int(f[6]); outer = int(f[7]); inner = int(f[8])
             high = float(f[33]); low = float(f[34])
             turnover_wan = float(f[37]) if len(f)>37 and f[37] else 0
-            total_mv = float(f[44]) if len(f)>44 and f[44] else 0
+            # 腾讯 qt 市值字段 (lessons #60): f[44]=流通市值, f[45]=总市值, 单位都是亿元
+            # 2026-12-16 实测: 兆威机电 f44=228.91/f45=294.54, 与东财 QSPool ltsz/tshare 一一对应
+            total_mv = float(f[45]) if len(f)>45 and f[45] else 0
             pct = (price/prev - 1)*100 if prev>0 else 0
             # 真实涨停价: 优先腾讯 f47 (盘口自带, 与交易所口径一致), 拿不到才按规则算
             limit_up = limit_up_price(code, f[1], prev,
@@ -672,7 +674,7 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
 
 
 # ============================================================
-# 🕳️ 策略⑪ 提前埋伏 (影子版, lessons #58)
+# 🕳️ 策略⑪ 提前埋伏 (影子版, lessons #59)
 #   D 日收盘筛池: 东财 QSPool(强势股池) → 主板 / 总市值≤100亿 / 当日未封板 /
 #   涨幅 +1%~+9.5% / 换手率≥5% / 成交额≥1亿 / 板块热榜共振 (同行业今日有涨停)
 #   影子语义: 只出名单+分数; 不占仓位、不推送、不进权重导出;
@@ -708,10 +710,23 @@ def s11_stop_price(cost, p):
 
 
 def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
+    """s11 入口: 异常隔离 — 池/实时接口失败或字段缺失只影响 s11, 输出 [] + 日志."""
+    try:
+        return _scan_pre_ambush(date_str, top_n, dedupe_codes, zt_list)
+    except Exception as e:
+        log.warning(f'  ❌ s11 提前埋伏失败, 输出空列表 (其他策略不受影响): '
+                    f'{type(e).__name__}: {e}')
+        return []
+
+
+def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     """提前埋伏 (影子版): D 日收盘筛池, 只出名单+分数+D+1 挂单价, 不参与仓位与推送.
 
-    硬门槛 (量化规格): 主板 / 总市值≤100亿 / 当日未封板 / 涨 +1%~+9.5% /
+    硬门槛 (量化规格): 主板 / 首板启动前 / 总市值≤100亿 / 当日未封板 / 涨 +1%~+9.5% /
       换手≥5% / 成交额≥1亿 / 板块热榜共振 (同行业今日有涨停)
+    首板前: QSPool `zttj` = {days: 统计窗口, ct: 窗口内涨停次数} (2026-12-16 实测,
+      与 ZTPool `lbc` 交叉校验: 首开股份 3天3板 → zttj={days:3,ct:3}, lbc=3);
+      `ct>=1` = 近几日涨停过 / 已连板 → 剔除; `zttj` 缺失按「未知」剔除并计数, 不猜.
     软加分: 板块涨停只数 / 低吸涨幅区间 / 换手适中 / 成交额 / 量比; 触板回落扣分
     让位: dedupe_codes (s8/s9 已选中的票) 直接跳过
     """
@@ -730,7 +745,7 @@ def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         hb = z.get('行业') or ''
         if hb: sector_zt[hb] = sector_zt.get(hb, 0) + 1
 
-    pre, gave_way = [], 0
+    pre, gave_way, recent_zt, bad_zttj = [], 0, 0, 0
     for p in qs:
         code = str(p.get('c') or '')
         name = p.get('n') or ''
@@ -746,14 +761,27 @@ def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         if price <= 0 or ztp <= 0 or price >= ztp - 1e-6: continue   # 当日已封板
         hb = p.get('hybk') or ''
         if not hb or hb not in sector_zt: continue  # 板块热榜共振
+        # 首板启动前: 近期涨停过 (含连板) 的票不埋伏; zttj 缺失不敢判定 → 同样剔除
+        zttj = p.get('zttj')
+        if not isinstance(zttj, dict) or zttj.get('ct') is None:
+            bad_zttj += 1
+            continue
+        if (zttj.get('ct') or 0) >= 1:
+            recent_zt += 1
+            continue
         if code in dedupe:                          # 让位给 s8/s9
             gave_way += 1
             continue
         pre.append({'code': code, 'name': name, 'pct': pct, 'hs': hs,
                     'amount': amount, 'price': price, 'hybk': hb,
                     'lb': p.get('lb', 0) or 0})
+    if bad_zttj:
+        log.warning(f'  ⚠️ s11: {bad_zttj} 只 QSPool 行缺 zttj 涨停统计, 按「未知」剔除')
     if not pre:
-        print(f'  🕳️ s11 提前埋伏(影子): 硬门槛后 0 只 (让位 s8/s9 {gave_way} 只)')
+        print(f'  🕳️ s11 提前埋伏(影子): 硬门槛后 0 只'
+              f' (剔除近期涨停/连板 {recent_zt} 只'
+              f'{f", 缺 zttj {bad_zttj} 只" if bad_zttj else ""}'
+              f'{f", 让位 s8/s9 {gave_way} 只" if gave_way else ""})')
         return []
 
     rt = fetch_realtime([x['code'] for x in pre])
@@ -761,7 +789,7 @@ def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     for it in pre:
         q = rt.get(it['code']) or {}
         if not q: continue
-        mv = q.get('total_mv', 0) or 0             # 总市值 (亿元, 腾讯 f[44])
+        mv = q.get('total_mv', 0) or 0             # 总市值 (亿元, 腾讯 f[45], lessons #60)
         if mv <= 0 or mv > MAX_MV: continue         # 总市值 ≤100亿
         pct_rt = q.get('pct', it['pct'])
         if not (1 <= pct_rt <= 9.5): continue
@@ -799,7 +827,10 @@ def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     out.sort(key=lambda x: (-x['score'], x['pct'], x['code']))
     out = out[:top_n]
     print(f'  🕳️ s11 提前埋伏(影子): 候选 {len(pre)} 只 → 出 {len(out)} 只'
-          f'{f", 让位 s8/s9 {gave_way} 只" if gave_way else ""} | 只观察, 不占仓位/不推送/不进权重')
+          f' | 剔除近期涨停/连板 {recent_zt} 只'
+          f'{f", 缺 zttj {bad_zttj} 只" if bad_zttj else ""}'
+          f'{f", 让位 s8/s9 {gave_way} 只" if gave_way else ""}'
+          f' | 只观察, 不占仓位/不推送/不进权重')
     if out:
         print(f'     D+1 挂单: -5~+3% 三档 L1/L2/L3 各{S11_TRANCHE_PCT}% | +3~+7% 只挂 L2/L3 |'
               f' ≥+7% 不挂 | <-5% 放弃')
@@ -1922,7 +1953,7 @@ def run():
     # --- s10 龙虎榜异动 Rumor Scanner (lessons #52) ---
     s10 = scan_dragon_tiger(date_str)
 
-    # --- s11 提前埋伏 影子版 (lessons #58): 与 s8/s9 同票时让位, 不占仓位/不推送/不进权重 ---
+    # --- s11 提前埋伏 影子版 (lessons #59): 与 s8/s9 同票时让位, 不占仓位/不推送/不进权重 ---
     s11_give_way = {r.get('code') for r in (s8 or [])} | {r.get('code') for r in (s_weak or [])}
     s11 = scan_pre_ambush(date_str, dedupe_codes=s11_give_way, zt_list=zt)
 
@@ -1939,7 +1970,7 @@ def run():
     if weights:
         phase = sent.get('phase', '')
         for short, lst in mapping:
-            if BY_SHORT[short].get('shadow'): continue   # 影子策略不进权重截断 (lessons #58)
+            if BY_SHORT[short].get('shadow'): continue   # 影子策略不进权重截断 (lessons #59)
             hold = STRATEGY_HOLD.get(short, 1)
             phase_data = weights.get(short, {}).get(phase, {})
             hold_data = phase_data.get(hold, phase_data.get(1, {}))  # 没有推荐持有期则读 D+1
@@ -1959,7 +1990,7 @@ def run():
                 print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
     # Part B-1: 冰点期自动降级 — 按 mapping 顺序截断每个策略到 top 2, 加 downgraded 标记
-    # 影子策略 (shadow=true) 不占仓位, 不截断, 保持完整观察名单 (lessons #58)
+    # 影子策略 (shadow=true) 不占仓位, 不截断, 保持完整观察名单 (lessons #59)
     if sent.get('strategies_on') is False:
         for short, lst in mapping:
             if BY_SHORT[short].get('shadow'): continue
@@ -2215,7 +2246,7 @@ def check_registry():
         problems.append('console_order 未覆盖全部 short')
     add('manifest 结构', not problems, '; '.join(problems))
 
-    # 0.1 影子策略约束: shadow=true 的策略必须不推送 (s11 提前埋伏, lessons #58)
+    # 0.1 影子策略约束: shadow=true 的策略必须不推送 (s11 提前埋伏, lessons #59)
     shadow_shorts = [s['short'] for s in ms if s.get('shadow')]
     shadow_bad = [s['short'] for s in ms if s.get('shadow') and s.get('push')]
     add('影子策略约束', shadow_shorts == ['s11'] and not shadow_bad,

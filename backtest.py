@@ -5,7 +5,8 @@
 三个功能:
   archive_daily       归档 (--archive / --all)
   backfill_results     新浪日K回填 D+1/D+3/D+5 (--backfill / --all)
-  print_signal_health  按 策略×score×phase×持有期 统计 (--stats / --all)
+  print_signal_health  按 策略×score×phase 统计 D+1 胜率/均盈/均亏/盈亏比 (--stats / --all)
+                       (持有期 D+1/D+3/D+5 的维度只在 --weight 导出时使用)
 
 用法:
   python3 backtest.py --archive
@@ -603,7 +604,7 @@ def export_weights(history_path=None, out_path=None):
             skipped_v1 += 1
             phase = 'v1-未分桶'
         for short in STRATEGY_KEYS:
-            if short in SHADOW_KEYS: continue   # 影子策略不进权重导出 (lessons #58)
+            if short in SHADOW_KEYS: continue   # 影子策略不进权重导出 (lessons #59)
             full_key = STRATEGY_FULL.get(short, short)
             rows = d.get(full_key, d.get(short, []))
             for row in rows:
