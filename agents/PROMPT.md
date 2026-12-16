@@ -1,7 +1,7 @@
-# 🛡️ 打板系统 v3.1 — 行为准则手册
+# 🛡️ 打板系统 v3.3 — 行为准则手册
 
-> **Agent 每次执行前必读**。位置: `/workspace/banban-system/agents/PROMPT.md`
-> **唯一权威入口**: `/workspace/SKILL.md`（触发词、铁律完整版本、Skill 索引、自检 Checklist）
+> **Agent 每次执行前必读**。位置: `agents/PROMPT.md`（路径按实际检出目录替换）
+> **唯一权威入口**: `INDEX.md`（索引地图 / 事实上的 README：闸门、策略表、数据源坑位、部署信息）
 > **规则源**: `run_all.py → RULES dict`（本文件只引用行为，不放代码细节）
 
 ---
@@ -81,15 +81,17 @@ bash /workspace/banban-system/start.sh
 
 # 六、教训索引（改代码前先搜）
 
-`lessons.md` 已 50 条。关键词快速定位：
+`lessons.md` 已 **56 条**（编号 #1–#56，#52 拆 #52-A/#52-B；**#24 已作废，见 #48**）。关键词快速定位：
 
 | 要避免 | 搜 |
 |--------|----|
-| 腾讯行情 f[37]/f[44] 搞反 | `grep -n "f\[37\]" lessons.md` |
-| 涨停价不分板块 | `grep -n "20%" lessons.md` |
-| pages/index.html 忘同步 | `grep -n "cp pages" lessons.md` |
-| 新鲜度闸门导致部署失败 | `grep -n "新鲜" lessons.md` |
+| 数据类型契约（reasons 字符串崩整页）/ 文档漂移（#56） | `grep -n "数据类型契约\|文档漂移" lessons.md` |
+| 新策略上线漏输出层（12 环 checklist，缺一环=跑了等于没跑，#55） | `grep -n "全链路\|checklist" lessons.md` |
+| 静默吞异常 / 无重试 / 无新鲜度标记（#51） | `grep -n "静默\|retry\|data_freshness" lessons.md` |
+| 真实炸板率被低估 / 板块炸板率缺失（#50） | `grep -n "真实炸板\|hybk_stats" lessons.md` |
 | 弱转强量比/换手字段坑（#48/#49） | `grep -n "weak_turn\|量比\|amp" lessons.md` |
-| JS 里混 Python 三元 | `grep -n "三元" lessons.md` |
+| 东财 fbt=HHmmss 整数 / 字段名 ltsz·amount·hs（#47/#15） | `grep -n "fbt\|ltsz" lessons.md` |
+| 竞价 gap_up 必须用 fetch_realtime 二次过滤（#43） | `grep -n "gap_up" lessons.md` |
+| 腾讯 GBK 编码 / ifzq 已封（#40） | `grep -n "GBK\|ifzq\|WAF" lessons.md` |
 
-**文件地图** 见 `/workspace/banban-system/INDEX.md`
+**文件地图** 见 `INDEX.md`（路径按实际检出目录替换）
