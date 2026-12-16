@@ -1543,5 +1543,287 @@ def push_notify(out, sent, sb):
     except Exception as e:
         print(f"  ⚠️ 推送失败: {type(e).__name__}: {str(e)[:60]} (不影响主流程)")
 
+# ============================================================
+# 🧾 策略注册表自检 (只读, 不跑策略/不发请求) — python3 run_all.py --check-registry
+#    退出码: 0 = manifest 与各处一致, 1 = 有差异
+# ============================================================
+MANIFEST_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strategy_manifest.json')
+
+# run() 里的变量名 → 策略 short (s9 在代码里叫 s_weak)
+_VAR2SHORT = {'s1':'s1','s2':'s2','s3':'s3','s4':'s4','s5':'s5','s6':'s6',
+              's7':'s7','s8':'s8','s_weak':'s9','s10':'s10'}
+
+def _ast_parse(path):
+    import ast
+    with open(path, encoding='utf-8') as f:
+        return ast.parse(f.read(), path)
+
+def _ast_func(tree, name):
+    import ast
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return node
+    return None
+
+def _ast_assign(scope, name):
+    import ast
+    if scope is None:
+        return None
+    for node in ast.walk(scope):
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name) and t.id == name:
+                    return node.value
+    return None
+
+def _scan_run_all():
+    """从本文件源码抽出策略相关的注册点 (只读): 按函数作用域定位, 避免同名词误取"""
+    import ast
+    tree = _ast_parse(os.path.abspath(__file__))
+    run_fn = _ast_func(tree, 'run')
+    summary_fn = _ast_func(tree, 'print_summary')
+    push_fn = _ast_func(tree, 'push_notify')
+    out = {'hold': {}, 'mapping': [], 'counts': [], 'ice': [], 'json_keys': [],
+           'console_order': [], 'console': {}, 'labels': None, 'push': []}
+
+    hold = _ast_assign(run_fn, 'STRATEGY_HOLD')
+    if isinstance(hold, ast.Dict):
+        for k, v in zip(hold.keys, hold.values):
+            out['hold'][ast.literal_eval(k)] = ast.literal_eval(v)
+
+    for node in ast.walk(run_fn) if run_fn else []:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if not isinstance(t, ast.Name):
+                    continue
+                v = node.value
+                if t.id == 'mapping' and isinstance(v, ast.List):
+                    out['mapping'] = [e.elts[0].value for e in v.elts if isinstance(e, ast.Tuple)]
+                elif t.id == 'counts' and isinstance(v, ast.List):
+                    out['counts'] = [_VAR2SHORT.get(e.args[0].id) for e in v.elts
+                                     if isinstance(e, ast.Call) and e.args and isinstance(e.args[0], ast.Name)]
+                elif t.id == 'out' and isinstance(v, ast.Dict):
+                    out['json_keys'] = [ast.literal_eval(k) for k in v.keys if isinstance(k, ast.Constant)]
+        elif isinstance(node, ast.For) and isinstance(node.iter, ast.Tuple):
+            names = [e.id for e in node.iter.elts if isinstance(e, ast.Name)]
+            if len(names) == 10 and names[0] == 's1':
+                out['ice'] = [_VAR2SHORT[n] for n in names]
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'print_strategy':
+            args = node.args
+            short = _VAR2SHORT.get(getattr(args[3], 'id', None)) if len(args) >= 5 else None
+            if short:
+                out['console_order'].append(short)
+                out['console'][short] = {
+                    'icon': ast.literal_eval(args[1]),
+                    'title': ast.literal_eval(args[2]),
+                    'cols': [list(c) for c in ast.literal_eval(args[4])],
+                }
+
+    labels = _ast_assign(summary_fn, 'labels')
+    if isinstance(labels, ast.List):
+        out['labels'] = [ast.literal_eval(e) for e in labels.elts]
+    pushes = _ast_assign(push_fn, 'strat_names')
+    if isinstance(pushes, ast.List):
+        out['push'] = [e.elts[0].value for e in pushes.elts if isinstance(e, ast.Tuple)]
+    return out
+
+def _scan_backtest(path):
+    import ast
+    tree = _ast_parse(path)
+    keys = _ast_assign(tree, 'STRATEGY_KEYS')
+    full = _ast_assign(tree, 'STRATEGY_FULL')
+    keys = [ast.literal_eval(x) for x in keys.elts] if isinstance(keys, ast.List) else []
+    full_map = {}
+    if isinstance(full, ast.Dict):
+        for k, v in zip(full.keys, full.values):
+            full_map[ast.literal_eval(k)] = ast.literal_eval(v)
+    return keys, full_map
+
+def _scan_start_sh(path):
+    import ast
+    keys = labels = None
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            m = re.match(r'\s*keys\s*=\s*(\[.*\])\s*$', line)
+            if m: keys = ast.literal_eval(m.group(1))
+            m = re.match(r'\s*labels\s*=\s*(\[.*\])\s*$', line)
+            if m: labels = ast.literal_eval(m.group(1))
+    return keys or [], labels or []
+
+def _scan_index_html(path):
+    with open(path, encoding='utf-8') as f:
+        src = f.read()
+    block = src.split('const STRATS = [', 1)[1].split('];', 1)[0]
+    pat = re.compile(r"\{key:'([^']+)',\s*name:'([^']+)',\s*tip:'([^']*)'(?:,\s*live:(true|false))?\}")
+    return [{'key': m.group(1), 'name': m.group(2), 'tip': m.group(3),
+             'live': m.group(4) == 'true'} for m in pat.finditer(block)]
+
+def check_registry():
+    """逐项比对 strategy_manifest.json 与各处注册点, 打印差异表"""
+    root = os.path.dirname(os.path.abspath(__file__))
+    rows = []   # (检查项, 是否一致, 差异说明)
+
+    def add(name, ok, detail=''):
+        rows.append((name, ok, detail))
+
+    try:
+        with open(MANIFEST_FILE, encoding='utf-8') as f:
+            manifest = json.load(f)
+    except Exception as e:
+        print(f'❌ 读取 strategy_manifest.json 失败: {e}')
+        return 1
+
+    ms = manifest.get('strategies') or []
+    by_short = {s['short']: s for s in ms}
+    by_key = {s['key']: s for s in ms}
+    canon = sorted(ms, key=lambda s: s.get('order', 0))
+    canon_shorts = [s['short'] for s in canon]
+    canon_keys = [s['key'] for s in canon]
+    canon_labels = [s.get('summary_label', '') for s in canon]
+    front_expected = [s['key'] for s in sorted(ms, key=lambda s: s.get('front', {}).get('order', 0))]
+
+    # 0. manifest 自身完整性
+    problems = []
+    if len(ms) != 10: problems.append(f'策略数 {len(ms)} != 10')
+    for name, vals in (('short', [s['short'] for s in ms]), ('key', [s['key'] for s in ms]),
+                       ('order', [s['order'] for s in ms]), ('front.order', [s['front']['order'] for s in ms])):
+        if len(set(vals)) != len(vals): problems.append(f'{name} 重复')
+    if sorted(s['order'] for s in ms) != list(range(1, len(ms) + 1)):
+        problems.append('order 不是 1..N 连续')
+    add('manifest 结构', not problems, '; '.join(problems))
+
+    # 1. RULES['策略'] (顺序 + tag/name/desc)
+    rules = [(t, k, n, d) for t, k, n, d in RULES['策略']]
+    ok = [k for _, k, _, _ in rules] == canon_keys
+    detail = ''
+    if not ok:
+        detail = f'顺序 期望 {canon_keys} / 实际 {[k for _, k, _, _ in rules]}'
+    diffs = []
+    for tag, key, name, desc in rules:
+        m = by_key.get(key)
+        if not m: diffs.append(f'{key} 不在 manifest'); continue
+        if (tag, name, desc) != (m['tag'], m['name'], m['desc']):
+            diffs.append(f'{key} tag/name/desc 不一致')
+    add("RULES['策略']", ok and not diffs, '; '.join(([detail] if detail else []) + diffs))
+
+    src = _scan_run_all()
+
+    # 2. STRATEGY_HOLD (集合 + 值, 不比较字典顺序)
+    hd = []
+    for short in canon_shorts:
+        m = by_short[short]
+        if src['hold'].get(short) != m['hold']:
+            hd.append(f"{short} 期望 {m['hold']} / 实际 {src['hold'].get(short)}")
+    add('STRATEGY_HOLD', not hd and set(src['hold']) == set(canon_shorts), '; '.join(hd))
+
+    # 3. weights mapping 顺序
+    add('weights mapping 顺序', src['mapping'] == canon_shorts,
+        f"期望 {canon_shorts} / 实际 {src['mapping']}")
+
+    # 4. 冰点降级元组顺序
+    add('冰点降级元组顺序', src['ice'] == canon_shorts,
+        f"期望 {canon_shorts} / 实际 {src['ice']}")
+
+    # 5. print_strategy (顺序 + icon/title/cols)
+    cdiff = []
+    if src['console_order'] != canon_shorts:
+        cdiff.append(f"顺序 期望 {canon_shorts} / 实际 {src['console_order']}")
+    for short in canon_shorts:
+        m, c = by_short[short], src['console'].get(short)
+        if not c:
+            cdiff.append(f'{short} 缺少 print_strategy'); continue
+        if c['icon'] != m['console']['icon']:
+            cdiff.append(f"{short} icon 期望 {m['console']['icon']} / 实际 {c['icon']}")
+        if c['title'] != m['console']['title']:
+            cdiff.append(f"{short} title 不一致")
+        if c['cols'] != [list(x) for x in m['console']['cols']]:
+            cdiff.append(f"{short} cols 不一致")
+    add('print_strategy (icon/title/cols)', not cdiff, '; '.join(cdiff))
+
+    # 6. print_summary labels
+    labels = src['labels'] or []
+    ldiff = []
+    if len(labels) != len(canon_labels):
+        ldiff.append(f'条数 期望 {len(canon_labels)} / 实际 {len(labels)}')
+    for i, (exp, act) in enumerate(zip(canon_labels, labels)):
+        if exp != act:
+            ldiff.append(f'第{i+1}条 期望 {exp} / 实际 {act}')
+    if len(labels) < len(canon_labels):
+        ldiff.append(f'缺失 {canon_labels[len(labels):]}')
+    add('print_summary labels', not ldiff, '; '.join(ldiff))
+
+    # 7. counts 顺序
+    add('counts 顺序', src['counts'] == canon_shorts,
+        f"期望 {canon_shorts} / 实际 {src['counts']}")
+
+    # 8. 输出 JSON key
+    jk = [k for k in src['json_keys'] if k in by_key]
+    jdiff = []
+    if jk != canon_keys:
+        jdiff.append(f'顺序/集合 期望 {canon_keys} / 实际 {jk}')
+    add('输出 JSON key', not jdiff, '; '.join(jdiff))
+
+    # 9. push_notify 覆盖集合
+    push_exp = sorted(s['key'] for s in ms if s.get('push'))
+    push_act = sorted(src['push'])
+    add('push_notify 集合', push_act == push_exp, f'期望 {push_exp} / 实际 {push_act}')
+
+    # 10-11. backtest
+    bt_keys, bt_full = _scan_backtest(os.path.join(root, 'backtest.py'))
+    bdiff = []
+    if bt_keys != [s['short'] for s in canon]:
+        bdiff.append(f'STRATEGY_KEYS 期望 {canon_shorts} / 实际 {bt_keys}')
+    exp_full = {s['short']: s['key'] for s in ms}
+    if bt_full != exp_full:
+        bdiff.append(f'STRATEGY_FULL 期望 {exp_full} / 实际 {bt_full}')
+    add('backtest STRATEGY_KEYS/FULL', not bdiff, '; '.join(bdiff))
+
+    # 12. start.sh keys/labels
+    sh_keys, sh_labels = _scan_start_sh(os.path.join(root, 'start.sh'))
+    sdiff = []
+    if sh_keys != canon_keys:
+        sdiff.append(f'keys 顺序 期望 {canon_keys} / 实际 {sh_keys}')
+    sh_map = dict(zip(sh_keys, sh_labels))
+    for s in canon:
+        if sh_map.get(s['key']) != s['summary_label']:
+            sdiff.append(f"{s['key']} label 期望 {s['summary_label']} / 实际 {sh_map.get(s['key'])}")
+    add('start.sh keys/labels', not sdiff, '; '.join(sdiff))
+
+    # 13. index.html STRATS (顺序 + name/tip/live)
+    front = _scan_index_html(os.path.join(root, 'pages', 'index.html'))
+    fdiff = []
+    f_keys = [x['key'] for x in front]
+    if f_keys != front_expected:
+        fdiff.append(f'展示顺序 期望 {front_expected} / 实际 {f_keys}')
+    fmap = {x['key']: x for x in front}
+    for s in ms:
+        x = fmap.get(s['key'])
+        if not x:
+            fdiff.append(f"{s['key']} 不在 STRATS"); continue
+        if x['name'] != s['front']['name']:
+            fdiff.append(f"{s['key']} name 不一致")
+        if x['tip'] != s['front']['tip']:
+            fdiff.append(f"{s['key']} tip 不一致")
+        if x['live'] != s['live']:
+            fdiff.append(f"{s['key']} live 期望 {s['live']} / 实际 {x['live']}")
+    add('index.html STRATS', not fdiff, '; '.join(fdiff))
+
+    # 汇总输出
+    print(f"\n🧾 策略注册表自检 — {os.path.basename(MANIFEST_FILE)} (version {manifest.get('version')}, updated {manifest.get('updated')})")
+    print('=' * 78)
+    bad = 0
+    for name, ok, detail in rows:
+        print(f"  {'✅' if ok else '❌'} {name:<32s} {'一致' if ok else '差异'}")
+        if not ok:
+            bad += 1
+            for d in detail.split('; '):
+                if d:
+                    print(f"       · {d}")
+    print('=' * 78)
+    print(f"  结果: {len(rows) - bad}/{len(rows)} 项一致" + ('' if bad else '  → 退出码 0'))
+    return 0 if bad == 0 else 1
+
 if __name__ == '__main__':
+    if '--check-registry' in sys.argv:
+        sys.exit(check_registry())
     run()

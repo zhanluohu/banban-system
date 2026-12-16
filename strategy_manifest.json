@@ -1,0 +1,186 @@
+{
+  "version": "v3.3",
+  "updated": "2026-12-16",
+  "strategies": [
+    {
+      "order": 1,
+      "tag": "①",
+      "short": "s1",
+      "key": "s1_chase_next_day",
+      "hold": 1,
+      "name": "竞价追板",
+      "desc": "硬门槛H1~H8 + 红旗F1~F5 + 失败案例打分",
+      "live": false,
+      "summary_label": "①竞价追板",
+      "console": {
+        "icon": "🥇",
+        "title": "次日竞价追板",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["score", "分", "6"], ["zb", "炸", "2"], ["lb", "板", "2"], ["mv", "市值", "6"]]
+      },
+      "front": {"name": "① 次日竞价追板", "tip": "尾盘封板 → 次日9:25竞价+2~5%挂涨停排队", "order": 4},
+      "push": true
+    },
+    {
+      "order": 2,
+      "tag": "②",
+      "short": "s2",
+      "key": "s2_intraday_predict",
+      "hold": 1,
+      "name": "盘中0~5%预判",
+      "desc": "弱转强信号≥4",
+      "live": false,
+      "summary_label": "②盘中预判",
+      "console": {
+        "icon": "🥈",
+        "title": "盘中0~5%预判",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["pct", "涨%", "6"], ["hit6", "命中", "4"]]
+      },
+      "front": {"name": "② 盘中预判", "tip": "0~5% 弱转强信号命中≥4 → 当日可能涨停", "order": 7},
+      "push": false
+    },
+    {
+      "order": 3,
+      "tag": "③",
+      "short": "s3",
+      "key": "s3_eod_buy",
+      "hold": 3,
+      "name": "尾盘买入博板",
+      "desc": "封板<14:00 + 非一字 + 市值≤100亿 + 换手5~20%",
+      "live": false,
+      "summary_label": "③尾盘买",
+      "console": {
+        "icon": "🥉",
+        "title": "尾盘买入博板",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["score", "分", "6"], ["zb", "炸", "2"], ["seal_min", "封", "5"]]
+      },
+      "front": {"name": "③ 尾盘买入", "tip": "封板坚决 → 14:50前买入, 次日高开走", "order": 5},
+      "push": true
+    },
+    {
+      "order": 4,
+      "tag": "④",
+      "short": "s4",
+      "key": "s4_eod_predict_next",
+      "hold": 3,
+      "name": "尾盘0~5%预判",
+      "desc": "未封板 + 弱转强≥5",
+      "live": false,
+      "summary_label": "④尾盘预判",
+      "console": {
+        "icon": "🎯",
+        "title": "尾盘0~5%预判",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["pct", "涨%", "6"], ["hit", "命中", "4"]]
+      },
+      "front": {"name": "④ 尾盘预判", "tip": "0~5% 弱转强命中≥5 + 未封过 → 次日涨停", "order": 8},
+      "push": false
+    },
+    {
+      "order": 5,
+      "tag": "⑤",
+      "short": "s5",
+      "key": "s5_two_board_relay",
+      "hold": 1,
+      "name": "2板接力",
+      "desc": "连板=2 + 炸≥1 + 封板≤10:30 + 换手≥8%",
+      "live": false,
+      "summary_label": "⑤2板接力",
+      "console": {
+        "icon": "🔥",
+        "title": "2板接力硬门槛",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["to", "换手", "6"], ["zb", "炸", "2"], ["seal_min", "封", "5"]]
+      },
+      "front": {"name": "⑤ 2板接力", "tip": "连板=2 + 炸≥1 + 10:30前封 + 换手≥8%", "order": 6},
+      "push": true
+    },
+    {
+      "order": 6,
+      "tag": "⑥",
+      "short": "s6",
+      "key": "s6_dragon_pullback",
+      "hold": 5,
+      "name": "龙回头绿盘",
+      "desc": "前5日封板 + 振幅<12% + 缩量",
+      "live": false,
+      "summary_label": "⑥龙回头",
+      "console": {
+        "icon": "🌊",
+        "title": "龙回头回调低吸",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["pct", "涨%", "6"]]
+      },
+      "front": {"name": "⑥ 龙回头低吸", "tip": "前5日封板 → 缩量回调 → 今日绿盘承接", "order": 9},
+      "push": false
+    },
+    {
+      "order": 7,
+      "tag": "⑦",
+      "short": "s7",
+      "key": "s7_charge_alert",
+      "hold": 1,
+      "name": "⚡ 冲板预警 (实时)",
+      "desc": "前端JSONP直连东财, 7~9.5% + 放量, 盘中60s刷新",
+      "live": true,
+      "summary_label": "⑦冲板预警",
+      "console": {
+        "icon": "⚡",
+        "title": "盘中冲板预警 (7~9.5%未封)",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["pct", "涨%", "6"], ["gap", "距板%", "6"], ["score", "分", "4"]]
+      },
+      "front": {"name": "⚡ 冲板预警", "tip": "7~9.5% 未封板 + 放量 → 盯 5 分钟内是否冲板", "order": 3},
+      "push": true
+    },
+    {
+      "order": 8,
+      "tag": "⑧",
+      "short": "s8",
+      "key": "s8_prev_day_setup",
+      "hold": 3,
+      "name": "💡 T-1埋伏 (收盘跑)",
+      "desc": "3形态: A龙回头深跌 / B堆量2连阳 / C炸板回封",
+      "live": false,
+      "summary_label": "⑧T-1埋伏",
+      "console": {
+        "icon": "💡",
+        "title": "前一日埋伏(T-1 形态)",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["flag", "形态", "4"], ["score", "分", "4"], ["reasons", "信号", "20"]]
+      },
+      "front": {"name": "💡 T-1埋伏", "tip": "前一日形态好（龙回头/堆量/炸板回封）→ 次日竞价关注", "order": 1},
+      "push": true
+    },
+    {
+      "order": 9,
+      "tag": "⑨",
+      "short": "s9",
+      "key": "s_weak_turn",
+      "hold": 3,
+      "name": "💪 弱转强精选 (收盘跑)",
+      "desc": "今日-5~+5% ∩ D-1强(涨停/涨≥3%), 振幅<8%+绿盘+板块共振加分",
+      "live": false,
+      "summary_label": "⑨弱转强",
+      "console": {
+        "icon": "💪",
+        "title": "弱转强精选(D-1强∩今日-5~+5%)",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["pct", "涨%", "5"], ["d1_pct", "D-1", "5"], ["score", "分", "4"], ["reasons", "信号", "20"]]
+      },
+      "front": {"name": "💪 弱转强精选", "tip": "今日-5~+5% 且 D-1强（涨停/涨≥3%）→ 次日涨停候选, 振幅小+绿盘+板块共振优先", "order": 2},
+      "push": false
+    },
+    {
+      "order": 10,
+      "tag": "⑩",
+      "short": "s10",
+      "key": "s10_dragon_tiger",
+      "hold": 3,
+      "name": "🐉 龙虎榜异动 (Rumor Scanner)",
+      "desc": "东财龙虎榜上榜+机构/游资净买+北向净流入 → 次日竞价候选",
+      "live": false,
+      "summary_label": "⑩龙虎榜",
+      "console": {
+        "icon": "🐉",
+        "title": "龙虎榜异动(东财上榜+机构游资净买)",
+        "cols": [["code", "", "8"], ["name", "", "8"], ["score", "分", "6"], ["pct", "涨%", "5"], ["mv", "市值", "6"], ["reasons", "信号", "20"]]
+      },
+      "front": {"name": "🐉 龙虎榜异动", "tip": "东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)", "order": 10},
+      "push": false
+    }
+  ]
+}
