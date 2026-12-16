@@ -91,14 +91,17 @@ def fetch_tencent_realtime(codes):
 # ───────────────────────────────────────────────
 # 数据源 3: 新浪 hq.sinajs.cn（大盘指数 + 个股，GBK）
 # ───────────────────────────────────────────────
-def fetch_sina(codes):
-    """codes=['sh000001','sz399006','sh600519'] → dict[code]"""
+def fetch_sina(codes, max_retries=2, timeout=8):
+    """codes=['sh000001','sz399006','sh600519'] → dict[code]
+    max_retries/timeout 供调用方收紧: 新浪偶发 403/读超时, 默认 2 重试 × 8s 会把
+    /api/refresh-light 拖到 10s+; 轻量刷新与健康探测传更小的值, 行情抓取仍用默认。"""
     if not codes: return {}
     results = {}
     for i in range(0, len(codes), 50):
         batch = codes[i:i+50]
         url = f'https://hq.sinajs.cn/list={",".join(batch)}'
-        raw = http_get(url, headers={'Referer':'https://finance.sina.com.cn/','User-Agent':'Mozilla/5.0'}, timeout=8)
+        raw = http_get(url, headers={'Referer':'https://finance.sina.com.cn/','User-Agent':'Mozilla/5.0'},
+                       timeout=timeout, max_retries=max_retries)
         if not raw: continue
         try:
             text = raw.decode('gbk', 'ignore')
@@ -163,7 +166,16 @@ def fetch_dragon_tiger(date_str=None):
 # ───────────────────────────────────────────────
 # 数据源健康检查
 # ───────────────────────────────────────────────
-def check_data_sources():
+def check_data_sources(sina_ok=None):
+    """sina_ok=None → 现场探测新浪(给 /api/datasources); light_refresh 传入本次拉取结果, 省掉重复请求。
+    降级语义: 上次新浪拉取失败 → 指数保留旧值, sina_hq 标 down + degraded=true + last_success_at,
+    不让过期值冒充实时值。"""
+    if sina_ok is None:
+        # 新浪探测收紧: 0 重试 + 3s 超时 (403/挂起时默认 2 重试会累加到 10s+)
+        sina_ok = bool(fetch_sina(['sh000001','sz399006'], max_retries=0, timeout=3))
+    with _LOCK:
+        sina_state = dict(_SINA_STATE)
+    sina_ok = bool(sina_ok) and not sina_state['degraded']
     return {
         'eastmoney_push2ex': {
             'status': 'ok' if fetch_eastmoney_pool('zt') else 'down',
@@ -181,9 +193,11 @@ def check_data_sources():
             'lessons': '#40 GBK, #49 无换手, #51 retry 3次',
         },
         'sina_hq': {
-            'status': 'ok' if fetch_sina(['sh000001','sz399006']) else 'down',
-            'note': '大盘指数 + 个股实时（东财 push2 不通时的唯一指数源）',
+            'status': 'ok' if sina_ok else 'down',
+            'note': '大盘指数 + 个股实时（东财 push2 不通时的唯一指数源；探测 3s/0 重试，失败保留上次成功值并标降级）',
             'lessons': '新接',
+            'degraded': sina_state['degraded'],
+            'last_success_at': sina_state['last_success_at'] or None,
         },
         'github_history': {
             'status': 'ok' if fetch_github_history('2026-12-15') else 'down',
@@ -264,6 +278,9 @@ def _is_trading_now():
 # 阶段棘轮/盘中跳水/冻结情绪等第二套 phase 计算已删除:
 # 情绪唯一来源 = full_refresh 读入的 run_all_result.json['sentiment']
 
+# 新浪指数降级状态: 拉取失败时保留上次成功值, 用 degraded/last_success_at 标明"不是新鲜数据"
+_SINA_STATE = {'last_success_at': 0, 'degraded': False}
+
 def light_refresh():
     """盘中轻量刷新: 只更新原始池/实时行情/数据源健康 + 时间戳.
     phase / blow_up_rate / max_lb 只在 full_refresh 里由 run_all 产出, 这里不再计算."""
@@ -271,20 +288,31 @@ def light_refresh():
     try:
         zt = fetch_eastmoney_pool('zt')
         qs = fetch_eastmoney_pool('qs')
-        sina = fetch_sina(['sh000001', 'sz399001', 'sz399006'])
+        # 新浪偶发 403/读超时: 0 重试 + 4s 超时; 失败保留上次成功值并标降级, 不拖垮整次刷新
+        sina = fetch_sina(['sh000001', 'sz399001', 'sz399006'], max_retries=0, timeout=4)
+        now_ts = int(time.time())
         # 腾讯只拉今日涨停前 20 只（代表性行情）
         tencent = fetch_tencent_realtime([str(p.get('c','')) for p in zt[:20] if p.get('c')])
-        ds = check_data_sources()
+        with _LOCK:
+            if sina:
+                _MEM['sina_indexes'] = sina
+                _SINA_STATE['last_success_at'] = now_ts
+            _SINA_STATE['degraded'] = not sina
+            idx_count = len(_MEM['sina_indexes'])  # 降级时为上一次成功值的条数
+        if not sina:
+            log.warning(f'📉 新浪指数拉取失败 → 保留上次成功值({idx_count}条, '
+                        f'last_success_at={_SINA_STATE["last_success_at"] or "无"}), sina_hq 标降级')
+        ds = check_data_sources(sina_ok=bool(sina))
 
         with _LOCK:
             _MEM['zt_pool'] = zt
             _MEM['qs_pool'] = qs
-            _MEM['sina_indexes'] = sina
             _MEM['tencent_realtime'] = tencent
             _MEM['datasources'] = ds
             _MEM['light_refreshed_at'] = int(time.time())
             _MEM['light_errors'] = []
-        log.info(f'🔄 轻量刷新 OK | ZT:{len(zt)} QS:{len(qs)} (情绪以 full_refresh 为准)')
+        log.info(f'🔄 轻量刷新 OK | ZT:{len(zt)} QS:{len(qs)} 指数:{idx_count}'
+                 f'{"(降级,沿用上次)" if not sina else ""} (情绪以 full_refresh 为准)')
     except Exception as e:
         log.error(f'🔄 轻量刷新失败: {e}')
         _MEM['light_errors'] = _MEM.get('light_errors', [])[-4:] + [str(e)]
