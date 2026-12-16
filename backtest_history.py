@@ -457,6 +457,116 @@ def fetch_zt_tushare(day, token, cache_dir, use_cache=True, offline=False):
     return _fetch_tushare_day('ZT', day, token, cache_dir, use_cache, offline)
 
 
+# ============================================================
+# 2C. 同花顺涨停池 (dataapi/limit_up/limit_up_pool)
+#     单请求上限 200 条, 必须按 total 翻页 (11-27 C=417 会被截断)
+#     open_num=None 表示"未炸板"(0 次), 全为 None 才是字段缺失 → degraded
+# ============================================================
+THS_API = 'https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool'
+THS_FIELDS = ('199112,10,9001,330323,330324,330325,9002,330329,'
+              '133971,133970,1968584,3475914,9003,9004')
+THS_PAGE = 200
+
+
+def _ths_get(day_ymd, page):
+    url = (f'{THS_API}?page={page}&limit={THS_PAGE}&field={THS_FIELDS}'
+           f'&filter=HS,GEM2STAR&order_field=330324&order_type=0'
+           f'&date={day_ymd}&_={int(time.time() * 1000)}')
+    raw = R.http_get(url, headers={'Referer': 'https://data.10jqka.com.cn/'},
+                     timeout=15, max_retries=RETRIES)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:
+        return None
+
+
+def _ths_hhmmss(v):
+    try:
+        ts = int(float(v))
+    except (TypeError, ValueError):
+        return ''
+    return datetime.fromtimestamp(ts).strftime('%H%M%S')
+
+
+def _parse_high_days(text, val=None):
+    """同花顺 high_days: 首板=1, N连板=N, N天M板=M (high_days_value 是编码位, 不可直接用)."""
+    s = str(text or '')
+    if s == '首板':
+        return 1
+    m = re.match(r'^(\d+)天(\d+)板$', s)
+    if m:
+        return int(m.group(2))
+    m = re.match(r'^(\d+)连板$', s)
+    if m:
+        return int(m.group(1))
+    return 0
+
+
+def _ths_row_to_pool_row(r):
+    return {
+        'c': str(r.get('code') or ''),
+        'n': r.get('name') or '',
+        'p': _num(r.get('latest')),
+        'zdp': _num(r.get('change_rate')),
+        'fbt': _ths_hhmmss(r.get('first_limit_up_time')),
+        'zbc': int(_num(r.get('open_num'))),
+        'lbc': _parse_high_days(r.get('high_days'), r.get('high_days_value')) or 1,
+        'hs': _num(r.get('turnover_rate')),
+        'ltsz': _num(r.get('currency_value')),      # 流通市值 (元)
+        'amount': _num(r.get('order_amount')),      # 同花顺只给封单额, 无成交额
+        'hybk': r.get('reason_type') or '',
+        'fund': _num(r.get('order_amount')),
+        'high_days': r.get('high_days') or '',
+        'open_num_none': r.get('open_num') is None,
+    }
+
+
+def fetch_zt_ths(day, cache_dir, use_cache=True, offline=False):
+    """同花顺涨停池单日: 按 total 翻页拉满 + 校验 n==C + open_num 全空判 degraded."""
+    ymd = _ymd(day)
+    cpath = os.path.join(cache_dir, ymd, 'zt_ths.json')
+    if use_cache:
+        cached = _read_json(cpath)
+        if cached is not None:
+            cached['cached'] = True
+            return cached
+    if offline:
+        return {'date': ymd, 'kind': 'ZT', 'source': 'ths', 'ok': False,
+                'reason': 'not_cached', 'qdate': '', 'tc': 0, 'raw_rows': 0, 'pool': []}
+    rows, total, page = [], 0, 1
+    while page <= 10:
+        j = _ths_get(ymd, page)
+        if j is None or j.get('status_code') not in (0, None):
+            return {'date': ymd, 'kind': 'ZT', 'source': 'ths', 'ok': False,
+                    'reason': f'ths_fail(status={None if j is None else j.get("status_code")})',
+                    'qdate': '', 'tc': 0, 'raw_rows': 0, 'pool': []}
+        data = j.get('data') or {}
+        total = int((data.get('page') or {}).get('total')
+                    or ((data.get('limit_up_count') or {}).get('today') or {}).get('num') or 0)
+        info = data.get('info') or []
+        rows += info
+        if not info or (total and len(rows) >= total):
+            break
+        page += 1
+        time.sleep(0.3)      # 同花顺限速, 翻页间隔 300ms
+    reason = ''
+    if total and len(rows) != total:
+        reason = f'page_truncated(n={len(rows)}!=C={total})'
+    elif rows and all(r.get('open_num') is None for r in rows):
+        reason = 'open_num_all_null'
+    pool = [_ths_row_to_pool_row(r) for r in rows if str(r.get('code') or '')]
+    res = {'date': ymd, 'kind': 'ZT', 'source': 'ths',
+           'ok': not reason, 'reason': reason or ('' if pool else 'ths_empty'),
+           'qdate': ymd, 'tc': total, 'raw_rows': len(rows), 'pool': pool,
+           'open_num_coverage': round(
+               sum(1 for r in rows if r.get('open_num') is not None) / len(rows) * 100, 1)
+           if rows else 0.0}
+    _write_json(cpath, res)
+    return res
+
+
 def fetch_zb_tushare(day, token, cache_dir, use_cache=True, offline=False):
     """炸板池 (limit_list_d, limit_type=Z) 单日."""
     return _fetch_tushare_day('ZB', day, token, cache_dir, use_cache, offline)
@@ -520,7 +630,15 @@ class DataStore:
                              self.strict, allow_empty=False)
 
     # ---------- 统一入口 ----------
+    def _ths_pool(self, day):
+        res = fetch_zt_ths(day, self.cache_dir, self.use_cache, self.offline)
+        return evaluate_pool(res, day, None, self.strict, allow_empty=False)
+
     def pool(self, kind, day):
+        if self.source == 'ths' and kind == 'ZT':
+            res = self._ths_pool(day)
+            self.evaluated[(kind, _ymd(day))] = res
+            return res
         if self.source == 'tushare' and kind in ('ZT', 'ZB'):
             res = self._tushare_pool(kind, day)
             self.evaluated[(kind, _ymd(day))] = res
@@ -955,7 +1073,9 @@ def run(args):
     if note:
         print(f'\n  ⚠️ {note}')
     print(f'  📚 数据源: {source}'
-          + ('  (ZT/ZB = limit_list_d U/Z, QS/龙虎榜仍走东财)'
+          + ('  (ZT = 同花顺 limit_up_pool, 按 total 翻页; ZB/QS/龙虎榜仍走东财)'
+             if source == 'ths' else
+             '  (ZT/ZB = limit_list_d U/Z, QS/龙虎榜仍走东财)'
              if source == 'tushare' else '  (ZT/ZB/QS = 东财 push2ex)'))
     store = DataStore(cache_dir, strict=args.strict_qdate,
                       use_cache=not args.refresh, offline=args.report_only,
@@ -1279,6 +1399,10 @@ def write_selfcheck(path, p):
         checks.append(('数据源', 'PASS',
                        f"tushare limit_list_d (U/Z); 丢弃行 {m.get('tushare_dropped') or 0}; "
                        f"errors {m.get('tushare_errors') or '无'}"))
+    elif src == 'ths':
+        checks.append(('数据源', 'PASS',
+                       '同花顺 limit_up_pool (按 total 翻页; 无成交额字段, amount=封单额); '
+                       'ZB/QS/龙虎榜仍走东财'))
     else:
         checks.append(('数据源', 'WARN',
                        f"东财 (仅约 15 个交易日)"
@@ -1376,8 +1500,8 @@ def main(argv=None):
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
     ap.add_argument('--strict-qdate', action='store_true',
                     help='严格复核: qdate 必须等于请求日, 否则该日失败')
-    ap.add_argument('--source', choices=['auto', 'eastmoney', 'tushare'], default='auto',
-                    help='数据源: auto=有 TUSHARE_TOKEN 用 tushare 否则东财 (默认)')
+    ap.add_argument('--source', choices=['auto', 'eastmoney', 'tushare', 'ths'], default='auto',
+                    help='数据源: auto=有 TUSHARE_TOKEN 用 tushare 否则东财; ths=同花顺涨停池 (默认)')
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
 
