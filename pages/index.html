@@ -193,19 +193,26 @@ function renderAll(){
   document.getElementById('bAdvice').textContent = s.advice || '';
 
   // 炸板拆两个口径: blow_up_count(涨停池内炸板) + zb_pool_count(炸板池新增).
-  // 横幅显示合计 39 = 18+21, 炸板率小字标注真实公式 (18+21)/(32+21), 避免用户按 18/32 误算.
+  // 横幅显示合计 39 = 池内18 + 炸板池21, 炸板率小字标注真实公式 (18+21)/(32+21), 避免按 18/32 误算.
   const lim = asNum(s.limit_up_count ?? s.limit_up);
   const zbc = asNum(s.blow_up_count);
   const zbp = asNum(s.zb_pool_count);
   const rate = asNum(s.blow_up_true_rate);
   const stats = [];
-  if(lim!==null) stats.push(`<div>涨停 <b>${lim}</b></div>`);
+  if(lim!==null){
+    // 涨停是全市场口径, 主板子集与策略池必须另注, 不能裸写一个数字
+    const caliber = ['全市场'];
+    const mb = asNum(s.limit_up_mainboard_count), pool = asNum(s.limit_up_pool_count);
+    if(mb!==null) caliber.push(`主板${mb}`);
+    if(pool!==null) caliber.push(`策略池${pool}`);
+    stats.push(`<div>涨停 <b>${lim}</b><span class="fx">${caliber.join(' · ')}</span></div>`);
+  }
   let zbTotal = null, zbExpr = '';
-  if(zbc!==null && zbp!==null){ zbTotal = zbc + zbp; zbExpr = `${zbc}+${zbp}`; }
+  if(zbc!==null && zbp!==null){ zbTotal = zbc + zbp; zbExpr = `池内${zbc} + 炸板池${zbp}`; }
   else if(zbc!==null){ zbTotal = zbc; }
   else if(zbp!==null){ zbTotal = zbp; }
   if(zbTotal!==null){
-    stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">= ${zbExpr}</span>`:''}</div>`);
+    stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">${zbExpr}</span>`:''}</div>`);
   }
   if(rate!==null){
     const formula = (zbc!==null && zbp!==null && lim!==null)
@@ -240,22 +247,28 @@ function renderAll(){
   const anyHit = STRATS.some(st => (listOf(st) || []).length > 0);
   document.getElementById('cold_note').style.display = (!s.strategies_on && anyHit) ? 'block' : 'none';
 
-  // 副标题: 显示生成时间 + 新鲜度 (仅当今天不匹配且已过期 30 分钟才打黄标, 避免误伤盘后状态)
+  // 副标题: 交易时段内才按时钟计时; 收盘后不再显示「已 N 分钟未更新」, 固定「收盘快照 · 生成于 HH:MM」
   const t = d.time || '';
+  const hm = (t.split(' ')[1] || '').slice(0,5);
+  const trading = cstIsTrading();
   const age = ageMin(t);
-  let stale = age===null ? '' : (age>=30 ? ` · <span class="nw">已 ${age} 分钟未更新</span>` : ` · <span class="nw">${age} 分钟前</span>`);
+  let stale = '';
+  if(trading){
+    stale = age===null ? '' : (age>=30 ? ` · <span class="nw">已 ${age} 分钟未更新</span>` : ` · <span class="nw">${age} 分钟前</span>`);
+  }
   let warning = '';
   if(d.date && d.date !== cstToday){
     // 今天日期不匹配 = 盘后或新一天还没部署; 仅当 age>30 才提示 (等下一次部署)
     if(age!==null && age>=30 && !STATE.stale_alerted){
-      warning = ` <span style="color:#ffb84d" class="nw">⚠️ 非今日数据 · 等 ${cstIsTrading()?'盘中刷新':'明日部署'}</span>`;
+      warning = ` <span style="color:#ffb84d" class="nw">⚠️ 非今日数据 · 等 ${trading?'盘中刷新':'明日部署'}</span>`;
       STATE.stale_alerted = true;  // 只打一次, 不再重复追加
     }
   } else {
     STATE.stale_alerted = false;
   }
-  document.getElementById('sub').innerHTML =
-    `交易日 ${d.date||'—'} · 生成于 <span class="nw">${t||'—'}</span>${stale}${warning}`;
+  document.getElementById('sub').innerHTML = trading
+    ? `交易日 ${d.date||'—'} · 生成于 <span class="nw">${t||'—'}</span>${stale}${warning}`
+    : `交易日 ${d.date||'—'} · <span class="nw">收盘快照</span> · 生成于 <span class="nw">${hm||'—'}</span>${warning}`;
   renderStatusBar();
 }
 
