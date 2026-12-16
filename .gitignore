@@ -17,3 +17,5 @@ history/*_re*.json
 # 回测 K 线缓存 (已迁出 history/, 旧文件防回流)
 .cache/
 history/_kline_*.json
+# 历史回测产物 (backtest_out/*.md 进版本库, JSON 不入库)
+backtest_out/*.json
