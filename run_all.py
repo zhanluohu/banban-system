@@ -1563,7 +1563,17 @@ def _scan_run_all():
     }
 
 def _scan_backtest(path):
+    """backtest 已从 manifest 派生: 直接 import 读运行期值; 退回 AST 读字面量"""
     import ast
+    try:
+        import importlib
+        root = os.path.dirname(os.path.abspath(path))
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        bt = importlib.import_module('backtest')
+        return list(bt.STRATEGY_KEYS), dict(bt.STRATEGY_FULL)
+    except Exception:
+        pass
     tree = _ast_parse(path)
     keys = _ast_assign(tree, 'STRATEGY_KEYS')
     full = _ast_assign(tree, 'STRATEGY_FULL')
@@ -1578,11 +1588,20 @@ def _scan_start_sh(path):
     import ast
     keys = labels = None
     with open(path, encoding='utf-8') as f:
-        for line in f:
-            m = re.match(r'\s*keys\s*=\s*(\[.*\])\s*$', line)
-            if m: keys = ast.literal_eval(m.group(1))
-            m = re.match(r'\s*labels\s*=\s*(\[.*\])\s*$', line)
-            if m: labels = ast.literal_eval(m.group(1))
+        src = f.read()
+    for line in src.splitlines():
+        m = re.match(r'\s*keys\s*=\s*(\[.*\])\s*$', line)
+        if m: keys = ast.literal_eval(m.group(1))
+        m = re.match(r'\s*labels\s*=\s*(\[.*\])\s*$', line)
+        if m: labels = ast.literal_eval(m.group(1))
+    if keys is None and 'strategy_manifest.json' in src and 'console_order' in src:
+        # start.sh 已改为 heredoc 读 manifest: 按同一文件解析出期望的 key/label
+        with open(MANIFEST_FILE, encoding='utf-8') as f:
+            mf = json.load(f)
+        by = {s['short']: s for s in mf['strategies']}
+        order = mf.get('console_order') or [s['short'] for s in sorted(mf['strategies'], key=lambda s: s['order'])]
+        keys = [by[s]['key'] for s in order]
+        labels = [by[s]['summary_label'] for s in order]
     return keys or [], labels or []
 
 def _scan_index_html(path):

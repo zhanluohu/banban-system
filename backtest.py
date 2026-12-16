@@ -25,14 +25,14 @@ if _HERE not in sys.path:
 
 from run_all import fetch_realtime, scan_today_limit_up, is_mainboard  # noqa: E402
 
-STRATEGY_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10']
-STRATEGY_FULL = {
-    's1': 's1_chase_next_day', 's2': 's2_intraday_predict',
-    's3': 's3_eod_buy',       's4': 's4_eod_predict_next',
-    's5': 's5_two_board_relay', 's6': 's6_dragon_pullback',
-    's7': 's7_charge_alert',   's8': 's8_prev_day_setup',
-    's9': 's_weak_turn',       's10': 's10_dragon_tiger',
-}
+# 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..10
+def _load_strategy_registry():
+    with open(os.path.join(_HERE, 'strategy_manifest.json'), encoding='utf-8') as f:
+        m = json.load(f)
+    strats = sorted(m['strategies'], key=lambda s: s['order'])
+    return ([s['short'] for s in strats], {s['short']: s['key'] for s in strats})
+
+STRATEGY_KEYS, STRATEGY_FULL = _load_strategy_registry()
 
 # ============================================================
 # 0. 新浪日 K 线 (东财 push2his/push2 沙箱 RemoteDisconnected, 腾讯 ifzq 501)

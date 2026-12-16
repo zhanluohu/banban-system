@@ -44,19 +44,41 @@ fi
 echo "✅ 数据新鲜度校验通过: $JDATE"
 echo ""
 
-# 2. 核心结论 (快速摘要)
+# 2. 核心结论 (快速摘要) — keys/labels 由 strategy_manifest.json 派生 (顺序 = console_order)
+if ! MANIFEST_ROWS=$(python3 - <<'PY'
+import json, sys
+try:
+    with open('strategy_manifest.json', encoding='utf-8') as f:
+        m = json.load(f)
+    by = {s['short']: s for s in m['strategies']}
+    order = m.get('console_order') or [s['short'] for s in sorted(m['strategies'], key=lambda s: s['order'])]
+    rows = [by[short] for short in order]
+    if not rows:
+        raise ValueError('console_order / strategies 为空')
+except Exception as e:
+    print(f'manifest 读取失败: {e}', file=sys.stderr)
+    sys.exit(1)
+for s in rows:
+    print(f"{s['key']}\t{s['summary_label']}")
+PY
+); then
+    echo "❌ strategy_manifest.json 缺失或解析失败 — 拒绝继续"
+    exit 1
+fi
+export MANIFEST_ROWS
 python3 -c "
-import json
+import json, os
 with open('run_all_result.json') as f: d = json.load(f)
 s = d['sentiment']
 print(f'════════════════════════════════════════════════════════════')
 print(f' 📊 情绪: {s[\"phase\"]} | 炸板率: {s[\"blow_up_rate\"]}% | 最高板: {s[\"max_lianban\"]}')
 print(f' ⚙️ 追板: {\"✅启用\" if s[\"strategies_on\"] else \"❌暂停 → 空仓!\"}')
 print(f'════════════════════════════════════════════════════════════')
-keys = ['s1_chase_next_day','s3_eod_buy','s5_two_board_relay','s2_intraday_predict','s4_eod_predict_next','s6_dragon_pullback','s7_charge_alert','s8_prev_day_setup','s_weak_turn','s10_dragon_tiger']
-labels = ['①竞价追板','③尾盘买','⑤2板接力','②盘中预判','④尾盘预判','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强','⑩龙虎榜']
-for k,l in zip(keys,labels):
-    lst = d.get(k,[])
+rows = [ln.split('\t') for ln in os.environ.get('MANIFEST_ROWS','').splitlines() if ln.strip()]
+if not rows:
+    raise SystemExit('❌ manifest 行数据为空 — 拒绝继续')
+for k, l in rows:
+    lst = d.get(k, [])
     if lst:
         top = lst[0]
         extra = top.get('name','') + (f' 分{top.get(\"score\",\"\")}' if 'score' in top else '')
@@ -77,6 +99,30 @@ if grep -qE '"cd">[0-9]{6}<' pages/index.html; then
     exit 1
 fi
 echo "✅ 页面自检通过 (无硬编码股票)"
+# 部署前自检 2: 页面 STRATS 顺序必须与 manifest 的 front.order 一致
+if ! python3 - <<'PY'
+import json, re, sys
+try:
+    with open('strategy_manifest.json', encoding='utf-8') as f:
+        m = json.load(f)
+    with open('pages/index.html', encoding='utf-8') as f:
+        src = f.read()
+    block = src.split('const STRATS = [', 1)[1].split('];', 1)[0]
+    keys = re.findall(r"\{key:'([^']+)'", block)
+    want = [s['key'] for s in sorted(m['strategies'], key=lambda s: s['front']['order'])]
+except Exception as e:
+    print(f'❌ 页面/清单解析失败: {e}')
+    sys.exit(1)
+if keys != want:
+    print('❌ pages/index.html 的 STRATS 顺序与 manifest front.order 不一致 — 拒绝部署')
+    print(f'   页面: {keys}')
+    print(f'   清单: {want}')
+    sys.exit(1)
+print('✅ 页面 STRATS 顺序与 manifest front.order 一致')
+PY
+then
+    exit 1
+fi
 CLI="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
 echo '{}' > /tmp/exec_cfg.json
 if bash "$CLI" deployments create --site-id 37nnich32djjngil31j --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" 2>&1 | grep -q '"ok":true'; then
