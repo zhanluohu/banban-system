@@ -282,27 +282,50 @@ _LIGHT_INTERVAL = 300   # 盘中轻量刷新间隔 5 分钟
 _FULL_TIME = (15, 5)     # 收盘完整刷新时间 15:05
 _LAST_FULL_DATE = None
 
+# 启动预载标记: 冷启动时 _MEM.result 来自上次 JSON, 与"本轮 full_refresh 跑出来的"区分开
+# (放在 _LAST_FULL_DATE 之后, 与 _SINA_STATE 隔开, 便于两个提交各自独立 revert)
+_PRELOAD = {'preloaded': False, 'date': None, 'at': None}
+
+def _json_time_to_epoch(s):
+    """run_all_result.json 的 'time' ('2026-12-16 12:12:58') → epoch 秒; 解析失败返回 None"""
+    try:
+        return int(time.mktime(time.strptime(s, '%Y-%m-%d %H:%M:%S')))
+    except (TypeError, ValueError) as e:
+        log.warning(f'📦 预载生成时间解析失败: {s!r} ({e})')
+        return None
+
 def preload_result():
     """启动预载: 读上次的 run_all_result.json 作为 _MEM['result'] 初始缓存，
     冷启动（full_refresh 还没跑完）时 /api/dashboard 也能出数。
     路径按脚本所在目录解析（ROOT），不写死 /workspace/banban-system。
+    full_refreshed_at 用 JSON 内生成时间填充, 并单独标记 preloaded/preloaded_date/preloaded_at,
+    避免把上次数据当成"刚刷新出来的"。
     文件缺失或解析失败 → 保持空缓存 + 错误日志，服务照常启动。
     情绪三字段仍由 /api/dashboard 从 result.sentiment 派生，这里不重算。"""
     fp = os.path.join(ROOT, 'run_all_result.json')
     if not os.path.exists(fp):
-        log.error(f'📦 启动预载跳过: {fp} 不存在 → _MEM.result 保持空缓存')
+        log.error(f'📦 启动预载跳过: {fp} 不存在 → _MEM.result 保持空缓存, preloaded=false')
         return
     try:
         with open(fp, encoding='utf-8') as f:
             d = json.load(f)
     except Exception as e:
-        log.error(f'📦 启动预载失败: {fp} 解析异常 {e} → _MEM.result 保持空缓存')
+        log.error(f'📦 启动预载失败: {fp} 解析异常 {e} → _MEM.result 保持空缓存, preloaded=false')
         return
+    gen_at = _json_time_to_epoch(d.get('time'))
+    if gen_at is None:
+        gen_at = int(os.path.getmtime(fp))
+        log.warning(f'📦 JSON 无可用生成时间 → full_refreshed_at 回退文件 mtime={gen_at}')
     with _LOCK:
         _MEM['result'] = d
+        _MEM['full_refreshed_at'] = gen_at
+        _PRELOAD['preloaded'] = True
+        _PRELOAD['date'] = d.get('date')
+        _PRELOAD['at'] = d.get('time')
     sent = d.get('sentiment') or {}
     log.info(f'📦 启动预载 OK: 数据日期={d.get("date")} 生成时间={d.get("time")} '
-             f'情绪={sent.get("phase")} 炸板={sent.get("blow_up_rate")}% 最高板={sent.get("max_lianban")}')
+             f'full_refreshed_at={gen_at} 情绪={sent.get("phase")} 炸板={sent.get("blow_up_rate")}% '
+             f'最高板={sent.get("max_lianban")} (preloaded=true)')
     today = time.strftime('%Y%m%d')
     if str(d.get('date')) != today:
         log.warning(f'📦 预载数据日期 {d.get("date")} != 今天 {today} → 可能是过期数据, 等 full_refresh 覆盖')
@@ -387,6 +410,7 @@ def full_refresh():
             _MEM['result'] = d
             _MEM['full_refreshed_at'] = int(time.time())
             _MEM['full_errors'] = []
+            _PRELOAD.update({'preloaded': False, 'date': None, 'at': None})  # 本轮已是新数据
         _LAST_FULL_DATE = datetime.date.today()
         log.info(f'🧠 完整刷新 OK | 日期:{d.get("date")} 情绪:{d.get("sentiment",{}).get("phase")}')
         return True
@@ -551,6 +575,9 @@ def api_dashboard():
         qs_count = len(_MEM['qs_pool'])
         light_at = _MEM['light_refreshed_at']
         full_at = _MEM['full_refreshed_at']
+        preloaded = _PRELOAD['preloaded']
+        preloaded_date = _PRELOAD['date']
+        preloaded_at = _PRELOAD['at']
     # 情绪三字段唯一规则源 = run_all.analyze_sentiment（server 只做缓存 + 转发，不重算）
     sent = (result or {}).get('sentiment') or {}
     out = {
@@ -564,6 +591,9 @@ def api_dashboard():
         'max_lb': sent.get('max_lianban'),
         'light_refreshed_at': light_at,
         'full_refreshed_at': full_at,
+        'preloaded': preloaded,
+        'preloaded_date': preloaded_date,
+        'preloaded_at': preloaded_at,
         'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
     }
     return jsonify(out)
