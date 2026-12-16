@@ -227,6 +227,33 @@ _LIGHT_INTERVAL = 300   # 盘中轻量刷新间隔 5 分钟
 _FULL_TIME = (15, 5)     # 收盘完整刷新时间 15:05
 _LAST_FULL_DATE = None
 
+def preload_result():
+    """启动预载: 读上次的 run_all_result.json 作为 _MEM['result'] 初始缓存,
+    冷启动(full_refresh 还没跑完)时 /api/dashboard 也能出数。
+    路径按脚本所在目录(ROOT)解析, 不写死 /workspace/banban-system。
+    文件缺失或解析失败 → 保持空缓存 + ERROR 日志(含实际路径与原因), 服务照常启动。
+    情绪仍以 result.sentiment 为唯一来源, 本函数不参与任何情绪计算。"""
+    fp = os.path.join(ROOT, 'run_all_result.json')
+    if not os.path.exists(fp):
+        log.error(f'📦 启动预载跳过: {fp} 不存在 → _MEM.result 保持空缓存')
+        return
+    try:
+        with open(fp, encoding='utf-8') as f:
+            d = json.load(f)
+    except Exception as e:
+        log.error(f'📦 启动预载失败: {fp} 解析异常 {type(e).__name__}: {e} → _MEM.result 保持空缓存')
+        return
+    with _LOCK:
+        _MEM['result'] = d
+    sent = d.get('sentiment') or {}
+    log.info(f'📦 启动预载 OK: 数据日期={d.get("date")} 生成时间={d.get("time")} '
+             f'情绪={sent.get("phase")} 炸板={sent.get("blow_up_rate")}% 最高板={sent.get("max_lianban")}')
+    today = time.strftime('%Y%m%d')
+    if str(d.get('date')) != today:
+        log.warning(f'📦 预载数据日期 {d.get("date")} != 今天 {today} → 可能是过期数据, 等 full_refresh 覆盖')
+
+preload_result()
+
 def _is_trading_now():
     n = datetime.datetime.now()
     if n.weekday() >= 5: return False  # 周末
