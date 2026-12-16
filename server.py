@@ -257,7 +257,6 @@ _MEM = {
     'result': None, 'zt_pool': [], 'qs_pool': [],
     'tencent_realtime': {}, 'sina_indexes': {}, 'datasources': {},
     'light_refreshed_at': 0, 'full_refreshed_at': 0,
-    'phase': None, 'blow_up_rate': None, 'max_lb': None,
     'light_errors': [], 'full_errors': [],
 }
 _LOCK = threading.Lock()       # 只保护 _MEM 读写（持锁时间极短，不跑网络/子进程）
@@ -273,15 +272,9 @@ def _is_trading_now():
     return ((t >= datetime.time(9, 15) and t <= datetime.time(11, 30)) or
             (t >= datetime.time(13, 0) and t <= datetime.time(15, 0)))
 
-def _calc_phase(blow_up_rate, max_lb):
-    if blow_up_rate >= 50 or max_lb <= 1: return '冰点/退潮'
-    if blow_up_rate >= 35: return '分歧期'
-    if blow_up_rate >= 25: return '震荡期'
-    if blow_up_rate < 25 and max_lb >= 3: return '回暖期'
-    return '主升期' if blow_up_rate < 25 else '震荡期'
-
 def light_refresh():
-    """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康 → 更新情绪
+    """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康（缓存 + 转发）
+    情绪规则不在这里算: run_all.analyze_sentiment 是唯一规则源, /api/dashboard 从 result.sentiment 派生。
     入口持有 _JOB_LOCK（同一时刻只跑一个刷新任务）；写 _MEM 才用 _LOCK。
     返回 True=本次已执行, False=已有刷新任务在跑, 本次跳过"""
     if not _JOB_LOCK.acquire(blocking=False):
@@ -295,25 +288,15 @@ def light_refresh():
         tencent = fetch_tencent_realtime([str(p.get('c','')) for p in zt[:20] if p.get('c')])
         ds = check_data_sources()
 
-        # 情绪闸门：真实炸板率
-        zt_mainboard = [p for p in zt if str(p.get('c','')).startswith(('6','0','3'))]
-        blow_up = sum(1 for p in zt_mainboard if p.get('zbc',0) and p['zbc'] > 0)
-        blow_up_rate = (blow_up / max(len(zt_mainboard), 1)) * 100 if zt_mainboard else 0
-        max_lb = max((p.get('lbc',1) for p in zt_mainboard), default=1)
-        phase = _calc_phase(blow_up_rate, max_lb)
-
         with _LOCK:
             _MEM['zt_pool'] = zt
             _MEM['qs_pool'] = qs
             _MEM['sina_indexes'] = sina
             _MEM['tencent_realtime'] = tencent
             _MEM['datasources'] = ds
-            _MEM['blow_up_rate'] = round(blow_up_rate, 1)
-            _MEM['max_lb'] = max_lb
-            _MEM['phase'] = phase
             _MEM['light_refreshed_at'] = int(time.time())
             _MEM['light_errors'] = []
-        log.info(f'🔄 轻量刷新 OK | 情绪:{phase} 炸板:{blow_up_rate:.0f}% 最高板:{max_lb} ZT:{len(zt)} QS:{len(qs)}')
+        log.info(f'🔄 轻量刷新 OK | ZT:{len(zt)} QS:{len(qs)} 指数:{len(sina)} 实时:{len(tencent)}')
         return True
     except Exception as e:
         log.error(f'🔄 轻量刷新失败: {e}')
@@ -505,19 +488,29 @@ def api_dashboard():
         threading.Thread(target=light_refresh, daemon=True).start()
 
     with _LOCK:
-        out = {
-            'result': _MEM['result'],
-            'realtime': {'tencent': _MEM['tencent_realtime'], 'sina': _MEM['sina_indexes']},
-            'datasources': _MEM['datasources'],
-            'ztpool_count': len(_MEM['zt_pool']),
-            'qspool_count': len(_MEM['qs_pool']),
-            'phase': _MEM['phase'],
-            'blow_up_rate': _MEM['blow_up_rate'],
-            'max_lb': _MEM['max_lb'],
-            'light_refreshed_at': _MEM['light_refreshed_at'],
-            'full_refreshed_at': _MEM['full_refreshed_at'],
-            'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
-        }
+        result = _MEM['result']
+        tencent = _MEM['tencent_realtime']
+        sina = _MEM['sina_indexes']
+        datasources = _MEM['datasources']
+        zt_count = len(_MEM['zt_pool'])
+        qs_count = len(_MEM['qs_pool'])
+        light_at = _MEM['light_refreshed_at']
+        full_at = _MEM['full_refreshed_at']
+    # 情绪三字段唯一规则源 = run_all.analyze_sentiment（server 只做缓存 + 转发，不重算）
+    sent = (result or {}).get('sentiment') or {}
+    out = {
+        'result': result,
+        'realtime': {'tencent': tencent, 'sina': sina},
+        'datasources': datasources,
+        'ztpool_count': zt_count,
+        'qspool_count': qs_count,
+        'phase': sent.get('phase'),
+        'blow_up_rate': sent.get('blow_up_rate'),
+        'max_lb': sent.get('max_lianban'),
+        'light_refreshed_at': light_at,
+        'full_refreshed_at': full_at,
+        'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
+    }
     return jsonify(out)
 
 # ───────────────────────────────────────────────
