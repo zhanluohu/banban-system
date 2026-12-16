@@ -23,7 +23,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from run_all import fetch_realtime, scan_today_limit_up, is_mainboard  # noqa: E402
+from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
+                     CALIBER_V1, sentiment_caliber)
 
 # 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..10
 def _load_strategy_registry():
@@ -154,10 +155,8 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         os.makedirs(hist_dir, exist_ok=True)
         output_path = os.path.join(hist_dir, f"{time.strftime('%Y-%m-%d')}.json")
 
-    # 炸板率 (A+B)/(C+D): B 只认 zb_new_count; 旧 run_all_result 只有 zbd_count 时回退
-    zb_new_count = sent.get('zb_new_count')
-    if zb_new_count is None:
-        zb_new_count = sent.get('zbd_count', 0)
+    # 炸板率 (A+B)/(C+D): B 只认 zb_new_count, 旧 sentiment 缺该字段不回退 zbd_count
+    zb_new_count = sent.get('zb_new_count', 0)
     blow_up_basis = sent.get('blow_up_basis') or ('true' if sent.get('zbd_count') else 'pool')
 
     payload = {
@@ -172,8 +171,8 @@ def archive_daily(sent=None, strategies=None, output_path=None):
             'zb_pool_count': sent.get('zb_pool_count', 0),
             'zb_new_count':  zb_new_count,
             'zb_qdate':      str(sent.get('zb_qdate') or ''),
-            # caliber = 归档这份炸板率的口径来源 (zb_pool/history/touched_high, 旧档为 true/pool)
-            'caliber':       sent.get('caliber') or blow_up_basis,
+            # caliber 是口径版本号: 新档固定 v1; legacy_pool_v0 只在读取侧推导, 不写回
+            'caliber':       CALIBER_V1,
             'degraded':      bool(sent.get('degraded', False)),
             'blow_up_basis': blow_up_basis,
             'strategies_on': sent.get('strategies_on', True),
@@ -465,9 +464,15 @@ def export_weights(history_path=None, out_path=None):
 
     # (short, phase, hold) → [gain, ...]
     buckets = {}
+    skipped_legacy = 0
     for fp in files:
         with open(fp) as f: d = json.load(f)
-        phase = (d.get('sentiment') or {}).get('phase', '未知')
+        sent = d.get('sentiment') or {}
+        # 旧档 (legacy_pool_v0) 口径不同, 只展示, 不参与权重
+        if sentiment_caliber(sent) != CALIBER_V1:
+            skipped_legacy += 1
+            continue
+        phase = sent.get('phase', '未知')
         for short in STRATEGY_KEYS:
             full_key = STRATEGY_FULL.get(short, short)
             rows = d.get(full_key, d.get(short, []))
@@ -496,6 +501,8 @@ def export_weights(history_path=None, out_path=None):
         json.dump(weights, f, ensure_ascii=False, indent=2)
     total = sum(1 for s in weights.values() for p in s.values() for h in p.values())
     print(f"  ✅ 策略权重已输出: {out_path}")
+    if skipped_legacy:
+        print(f"  ⏭️ 跳过 {skipped_legacy} 个 legacy_pool_v0 旧档 (不参与权重)")
     print(f"  📊 覆盖 {len(weights)} 策略 × {len(set((s,p) for s,v in weights.items() for p in v))} phase × {len(HOLDS)}持有期 = {total} 组合")
     return weights
 

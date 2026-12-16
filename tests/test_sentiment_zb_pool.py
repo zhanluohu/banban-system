@@ -143,19 +143,19 @@ class ArchiveCaliberTest(unittest.TestCase):
         self.assertEqual(a["zb_pool_count"], 19)
         self.assertEqual(a["zb_new_count"], 17)
         self.assertEqual(a["zb_qdate"], "20261216")
-        self.assertEqual(a["caliber"], "zb_pool")
+        self.assertEqual(a["caliber"], "zb_pool_abcd_v1", "新档固定写口径版本号")
         self.assertFalse(a["degraded"])
         self.assertEqual(a["zbd_count"], 6, "zbd_count 是盘中跳水实测, 与 B 分开")
 
-    def test_old_sentiment_uses_zbd_as_b_fallback(self):
-        """旧 run_all_result 无 zb_new_count: B 回退 zbd_count, 其余缺字段补默认值."""
+    def test_old_sentiment_no_zbd_fallback(self):
+        """旧 run_all_result 无 zb_new_count: 不回退 zbd_count, 缺字段补默认值."""
         sent = {"phase": "冰点/退潮", "blow_up_rate": 52.0, "blow_up_true_rate": 67.9,
                 "zbd_count": 6, "blow_up_basis": "true", "strategies_on": False}
         a = self._archive(sent)
-        self.assertEqual(a["zb_new_count"], 6, "旧口径的 B 存在 zbd_count")
+        self.assertEqual(a["zb_new_count"], 0, "zbd_count 不得冒充 B")
         self.assertEqual(a["zb_pool_count"], 0)
         self.assertEqual(a["zb_qdate"], "")
-        self.assertEqual(a["caliber"], "true")
+        self.assertEqual(a["caliber"], "zb_pool_abcd_v1")
         self.assertFalse(a["degraded"])
 
 
@@ -173,7 +173,7 @@ class ZbOverlapTest(unittest.TestCase):
         self.assertEqual(sent["zb_new_count"], 2, "B = 与涨停池去重后的新增")
         self.assertEqual(sent["blow_up_true_rate"], 33.3, "(A+B)/(C+D) = (2+2)/(10+2)")
         self.assertEqual(sent["blow_up_basis"], "zb_pool")
-        self.assertEqual(sent["caliber"], "zb_pool")
+        self.assertEqual(sent["caliber"], "zb_pool_abcd_v1")
         self.assertEqual(sent["zbd_count"], 0, "主路径 zbd_count 不冒充 B")
         self.assertFalse(sent["degraded"])
 
@@ -227,6 +227,85 @@ class L1FieldPriorityTest(unittest.TestCase):
             json.dump({"sentiment": {"phase": "冰点/退潮"}}, f)  # 旧归档无 zb 字段
         sent = self._resolve(_zt(n=10, zbc=1), zbd=2)
         self.assertEqual(sent["blow_up_basis"], "touched_high")
+
+
+class CaliberReadSideTest(unittest.TestCase):
+    """caliber 版本号: 新档 v1; 旧档读取侧推导 legacy_pool_v0, 不写回文件."""
+
+    def test_legacy_caliber_derived_without_writeback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "2026-12-15.json"
+            fp.write_text(json.dumps({"sentiment": {"phase": "冰点/退潮",
+                                                   "blow_up_rate": 52.0,
+                                                   "zb_pool_count": 5}}), encoding="utf-8")
+            before = fp.read_text(encoding="utf-8")
+            got = run_all._history_sentiments(tmp)
+            self.assertEqual(got[0]["caliber"], "legacy_pool_v0")
+            self.assertEqual(fp.read_text(encoding="utf-8"), before,
+                             "读取侧推导 caliber 不得写回归档文件")
+
+    def test_new_caliber_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "2026-12-16.json"
+            fp.write_text(json.dumps({"sentiment": {"phase": "冰点/退潮",
+                                                   "caliber": "zb_pool_abcd_v1"}}),
+                          encoding="utf-8")
+            self.assertEqual(run_all._history_sentiments(tmp)[0]["caliber"],
+                             "zb_pool_abcd_v1")
+
+    def test_old_archive_without_zb_fields_goes_l2(self):
+        """旧档无 zb_* 且只有 zbd_count: 不回退 zbd_count, 一律 L2."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "2026-12-15.json"
+            fp.write_text(json.dumps({"sentiment": {"phase": "回暖期",
+                                                   "blow_up_true_rate": 20.0,
+                                                   "zbd_count": 7}}), encoding="utf-8")
+            with mock.patch.object(run_all, "fetch_zb_pool", return_value=None):
+                sent = run_all.resolve_sentiment(_zt(n=10, zbc=1, lbc=2), zbd_count=2,
+                                                 history_path=tmp)
+        self.assertEqual(sent["blow_up_basis"], "touched_high")
+        self.assertEqual(sent["zb_new_count"], 2, "只认本次盘中跳水, 不用旧档 zbd_count=7")
+        self.assertEqual(sent["degraded_reason"], "zb_pool_unavailable_touched_high")
+
+
+class MissingFieldTest(unittest.TestCase):
+    """zbc 缺失按保守侧 degraded 并倾向 L2; lbc 缺失不得静默默认."""
+
+    @staticmethod
+    def _zt_missing(field, n=10):
+        rows = []
+        for i in range(n):
+            r = {"c": f"6000{i:02d}", "n": f"测试{i}"}
+            if field != "zbc":
+                r["zbc"] = 1 if i == 0 else 0
+            if field != "lbc":
+                r["lbc"] = 2
+            rows.append(r)
+        return rows
+
+    def test_zbc_missing_degrades(self):
+        zb = [{"c": "600099", "n": "炸板", "zbc": 1, "lbc": 1}]
+        sent = run_all.analyze_sentiment(self._zt_missing("zbc"), zb_pool=zb)
+        self.assertTrue(sent["degraded"], "zbc 缺失不能当没炸过")
+        self.assertIn("zt_pool_zbc_missing", sent["degraded_reason"])
+        self.assertGreaterEqual(sent["blow_up_true_rate"], 50.0, "按保守下限处理")
+
+    def test_zbc_missing_resolve_goes_l2(self):
+        zb = {"pool": [{"c": "600099", "n": "炸板", "zbc": 1, "lbc": 1}],
+              "date": "20261216"}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(run_all, "fetch_zb_pool", return_value=zb):
+            sent = run_all.resolve_sentiment(self._zt_missing("zbc"), zbd_count=2,
+                                             history_path=tmp)
+        self.assertEqual(sent["blow_up_basis"], "touched_high", "倾向 L2")
+        self.assertIn("zt_pool_zbc_missing", sent["degraded_reason"])
+
+    def test_lbc_missing_not_silent(self):
+        with self.assertLogs("banban", level="WARNING") as cm:
+            sent = run_all.analyze_sentiment(self._zt_missing("lbc"))
+        self.assertTrue(sent["degraded"], "lbc 缺失必须标 degraded")
+        self.assertIn("zt_pool_lbc_missing", sent["degraded_reason"])
+        self.assertTrue(any("lbc" in m for m in cm.output), "应输出 lbc 缺失 warning")
 
 
 if __name__ == "__main__":

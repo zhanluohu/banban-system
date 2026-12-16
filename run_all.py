@@ -603,6 +603,21 @@ def load_strategy_weights():
 # ============================================================
 _POOL_PHASE_RANK = {'主升期': 0, '回暖期': 1, '震荡期': 2, '分歧期': 3, '冰点/退潮': 4, '未知': 4}
 
+# 炸板率口径版本号: 新档固定 v1; 旧档缺 caliber 时读取侧推导 legacy_pool_v0 (不回写文件)
+CALIBER_V1 = 'zb_pool_abcd_v1'
+CALIBER_LEGACY = 'legacy_pool_v0'
+
+def sentiment_caliber(sent):
+    """读取侧推导口径版本号: 有 caliber 用自身, 旧档缺省 legacy_pool_v0."""
+    return (sent or {}).get('caliber') or CALIBER_LEGACY
+
+def _merge_reason(reason, extra):
+    """degraded_reason 追加去重 (用 + 连接)."""
+    parts = [p for p in str(reason or '').split('+') if p]
+    if extra not in parts:
+        parts.append(extra)
+    return '+'.join(parts)
+
 def _pool_row(p):
     """兼容东财原始池 (c/n/zbc/lbc)、scan_today_limit_up 中文键、以及本文件的归一化键"""
     return {
@@ -616,6 +631,20 @@ def _mainboard_rows(pool):
     """原始池 → 主板非 ST 行"""
     return [r for r in (_pool_row(p) for p in (pool or []))
             if r['code'] and is_mainboard(r['code']) and not is_st_or_delist(r['name'])]
+
+def _pool_missing(pool):
+    """主板非 ST 行是否缺 zbc / lbc 字段. 缺失返回 True, 不允许静默按默认值处理."""
+    zbc_missing = lbc_missing = False
+    for p in (pool or []):
+        r = _pool_row(p)
+        if not r['code'] or not is_mainboard(r['code']) or is_st_or_delist(r['name']):
+            continue
+        if 'zbc' not in p and '炸板次数' not in p:
+            zbc_missing = True
+        if 'lbc' not in p and '连板数' not in p:
+            lbc_missing = True
+    return zbc_missing, lbc_missing
+
 
 def _fetch_push2ex_pool(kind, date=None):
     """东财 push2ex ZT/ZB 原始池. 校验 data.qdate == 请求日期; 失败返回 None (不返回空列表)."""
@@ -663,9 +692,21 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
                 'max_lianban': 0, 'lianban_count': 0, 'strategies_on': True,
                 'advice': '涨停池空, 无数据', 'blow_up_true_rate': 0,
                 'zbd_count': int(zbd_count or 0),
-                'blow_up_basis': 'none', 'caliber': 'none', 'zb_pool_count': 0, 'zb_new_count': 0,
+                'blow_up_basis': 'none', 'caliber': CALIBER_V1, 'zb_pool_count': 0, 'zb_new_count': 0,
                 'blow_up_rate_old': 0, 'degraded': True,
                 'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate}
+    zbc_missing, lbc_missing = _pool_missing(zt_pool)
+    if zbc_missing:
+        # zbc 缺失不能当 0 (未炸过) 处理: 该日 degraded + 保守下限, resolve 会优先走 L2
+        degraded = True
+        degraded_reason = _merge_reason(degraded_reason, 'zt_pool_zbc_missing')
+        rate_floor = max(float(rate_floor or 0), 50.0)
+        log.warning("  ⚠️ 涨停池缺 zbc 字段: 炸板数不可信, 按保守下限 50% 且标 degraded")
+    if lbc_missing:
+        # lbc 缺失不得静默按 1 连板默认: 显式 degraded + warning
+        degraded = True
+        degraded_reason = _merge_reason(degraded_reason, 'zt_pool_lbc_missing')
+        log.warning("  ⚠️ 涨停池缺 lbc 字段: 连板数缺失, 已标 degraded (不静默默认)")
     total = len(zt_rows)
     zbc_count = sum(1 for r in zt_rows if r['zbc'] > 0)
     zt_codes = {r['code'] for r in zt_rows}
@@ -709,7 +750,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         'blow_up_rate': rate_old, 'blow_up_true_rate': rate_new, 'blow_up_rate_old': rate_old,
         'zbd_count': int(zbd_count or 0),  # 盘中跳水实测数, 与 B (zb_new_count) 分开
         'zb_pool_count': zb_count, 'zb_new_count': zb_new,
-        'blow_up_basis': source, 'caliber': source, 'zb_qdate': zb_qdate,
+        'blow_up_basis': source, 'caliber': CALIBER_V1, 'zb_qdate': zb_qdate,
         'degraded': bool(degraded), 'degraded_reason': degraded_reason,
         'max_lianban': max_lb, 'lianban_count': lb2plus,
     }
@@ -724,22 +765,37 @@ def _history_sentiments(history_path=None):
     for fp in files:
         try:
             with open(fp, encoding='utf-8') as f:
-                out.append(json.load(f).get('sentiment') or {})
+                s = dict(json.load(f).get('sentiment') or {})
+            # 旧档读取侧推导口径版本, 只在内存里标注, 不回写文件
+            s['caliber'] = sentiment_caliber(s)
+            out.append(s)
         except Exception:
             continue
     return out
 
 def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_path=None):
     """主路径炸板池 → L1 旧归档炸板只数 (优先 zb_new_count) → L2 touched_high(≥50).
+    旧档 (legacy_pool_v0) 不参与 phase 收敛; zbc 缺失跳过主路径/L1 直接走 L2.
     降级时收敛(不抛异常): phase 不得比上次更宽松, strategies_on 不得 False→True."""
-    hist = [prev_sent] if prev_sent else _history_sentiments(history_path)
-    prev = hist[0] if hist else {}
+    if prev_sent:
+        hist = [dict(prev_sent, caliber=prev_sent.get('caliber') or CALIBER_V1)]
+    else:
+        hist = _history_sentiments(history_path)
+    # 旧档只以 legacy_pool_v0 展示, 不参与 phase 收敛/下限
+    prev = next((s for s in hist if sentiment_caliber(s) == CALIBER_V1), {})
     prev_rate = float(prev.get('blow_up_true_rate') or prev.get('blow_up_rate') or 0)
+    zbc_missing, _ = _pool_missing(zt_pool)
     zb = fetch_zb_pool(date)
-    if zb is not None:
+    if zbc_missing:
+        # zbc 缺失 → A 不可信, 跳过主路径与 L1, 直接 L2 touched_high
+        sent = analyze_sentiment(zt_pool, zbd_count=zbd_count, degraded=True,
+                                 degraded_reason='zt_pool_zbc_missing',
+                                 rate_floor=max(50.0, prev_rate))
+    elif zb is not None:
         sent = analyze_sentiment(zt_pool, zb_pool=zb['pool'], zb_qdate=zb['date'])
     else:
         # L1: B 优先新口径 zb_new_count; 旧归档只有 zb_pool_count 时回退
+        # 两个字段都缺的旧档不回退 zbd_count, 一律 L2
         zb_hist = next((s for s in hist
                         if int(s.get('zb_new_count') or s.get('zb_pool_count') or 0) > 0), None)
         if zb_hist:
