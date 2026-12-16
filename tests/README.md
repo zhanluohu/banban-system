@@ -17,8 +17,8 @@ python3 -m unittest tests.test_doc_index -v
 python3 -m unittest tests.test_release_checklist -v
 ```
 
-当前基线有 6 个已知失败（见「失败项与转绿条件」），退出码为 1；
-6 项全部落地后应恢复 `OK (skipped=3)`。
+当前基线有 10 个已知失败（见「失败项与转绿条件」），退出码为 1；
+10 项全部落地后应恢复 `OK (skipped=3)`。
 
 ### 手动跑 /api/dashboard 集成用例（默认跳过）
 
@@ -47,7 +47,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_backtest_stats.py` | `backtest.py --stats` 退出码、无异常栈、表头九列（策略/score/phase/样本/已回填/胜率/均盈%/均亏%/盈亏比）、数据行可解析、合计行 | 4 |
 | `test_lessons_regressions.py` | #36 D-1 候选池（功能 + run() 接线 + 产物涨幅区间）、#43 gap 字段契约、#56 reasons 一律 list + 前端 `Array.isArray` 防御 | 14 |
 | `test_dashboard_api.py` | `/api/dashboard` 顶层 `phase` 与 `run_all_result.json` 的 `sentiment.phase` 一致；嵌套 `result.sentiment.phase` 一致 | 3（默认跳过） |
-| `test_doc_index.py` | lessons `## #N` 编号唯一；INDEX 的 `#N 条` 与 lessons 实际标题数一致；PROMPT 与 INDEX 版本一致；INDEX 的 skills 清单（数量/名称/版本）与 `skills/` 目录及 `.metadata.json` 吻合 | 4 |
+| `test_doc_index.py` | lessons `## #N` / `## #N-A` 编号唯一（`#52-A`/`#52-B` 不算重复）；标题或前 5 行标「已作废」的条目不参与重复/条数；INDEX/lessons 头部 `N 条` 与非作废条目数一致；PROMPT 与 INDEX 版本一致；INDEX 的 skills 清单（数量/名称/版本）与 `skills/` 目录及 `.metadata.json` 吻合 | 4 |
 | `test_release_checklist.py` | start.sh 是否执行 `backtest.py --weight`（或 `--all`）；`flask.pid` 是否已脱离 git 跟踪；`flask.pid` 是否被 `.gitignore` 命中 | 3 |
 | `test_position_rules.py` | 目标仓位规格（按规格先写，允许失败）：RULES「情绪仓位」五档；单日新开 min(总仓,18)；单票 min(总仓/3,6)；max_stocks 3；`_calc_position` 按 phase 查表；banner/summary/start.sh/JSON 同用 `blow_up_true_rate`；归档 sentiment 三个新字段。第 6 项 `/api/dashboard` phase 一致性由 `test_dashboard_api.py` 覆盖 | 11 |
 
@@ -60,27 +60,28 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 ```text
 Ran 43 tests in 0.160s
-FAILED (failures=16, skipped=3)
+FAILED (failures=10, skipped=3)
 ```
 
-- 通过 24，失败 16，跳过 3（`/api/dashboard` 集成用例）。
-- 其中仓位规格新增 11 例：通过 1（max_stocks 仍为 3），失败 10（按规格待落地）。
-- 失败项全部是「文档/清单/仓位规格尚未落地」的事实差异，不是断言写错；明细见下节。
+- 通过 30，失败 10，跳过 3（`/api/dashboard` 集成用例）。
+- 此前 6 条文档/清单失败（lessons 重复、INDEX 条数、PROMPT 版本、start.sh `--weight`、`flask.pid` 跟踪/忽略）已转绿。
+- 剩余 10 条全部是仓位规格用例（按规格待后端落地）；明细见下节。
 - 集成用例手动结果（Flask 3.1.3 临时 venv）：`Ran 3 tests in 14.079s / OK`。
   - 该次运行 `run_all_result.json` 被 run_all.py 重写为 `date=20261216,
     blow_up_rate=59.1, blow_up_true_rate=67.9, phase=冰点/退潮`，已还原为原快照。
   - 两个炸板率都 ≥50，所以顶层 phase 恰好一致；这是数据相关结果，不是稳定保证（见下）。
 
+## lessons 编号与条数口径
+
+- 标题格式支持 `## #52` 和 `## #52-A` / `## #52-B`；完整编号（数字 + 后缀）不同即视为不同条目，**不算重复**。
+- 标题或条目前 5 行出现「已作废」的条目 `obsolete=True`，**不参与**重复检测和条数统计。
+- 条数口径 = 非作废标题数；`#52-A` / `#52-B` 各算 1 条；唯一基础编号只用于失败诊断，不作为条数声明口径。
+- 真重复仍报错：两个 `#7`、两个 `#52-A` 等完整编号重复会失败。
+
 ## 失败项与转绿条件（不放宽断言）
 
 | 用例 | 当前事实 | 转绿条件 |
 | --- | --- | --- |
-| `test_lessons_numbers_are_unique` | lessons.md 的 `#52` 重复：行 694 与行 713 | 把后一条重新编号（并同步 INDEX/PROMPT 引用） |
-| `test_index_lessons_count_matches_file` | INDEX 写 `#55 条`（2 处），实际 52 个 `## #N` 标题（唯一编号 51） | 先修重复编号/补条目，再把 INDEX 条数改为实际值 |
-| `test_prompt_version_matches_index` | INDEX 是 `v3.3`，PROMPT 抬头仍是 `v3.1` | PROMPT 抬头同步到 v3.3 |
-| `test_start_sh_contains_weight_step` | start.sh 只有 `--archive / --backfill / --stats` | 在 `--stats` 后补 `backtest.py --weight`（或 `--all`） |
-| `test_flask_pid_not_tracked_by_git` | `git ls-files flask.pid` 仍有输出 | 执行 `git rm --cached flask.pid`（本任务不 commit） |
-| `test_flask_pid_is_gitignored` | `git check-ignore flask.pid` 返回 1 | `.gitignore` 增加 `flask.pid` 或 `*.pid` |
 | `test_rules_has_emotion_position_table` | RULES 只有「情绪闸门」，仓位列是 `0%/≤15%/...` 字符串，无「情绪仓位」表 | 新增 `RULES['情绪仓位']`：冰点 0 / 分歧 15 / 震荡 20 / 回暖 25 / 主升 30 |
 | `test_daily_new_cap_is_min_total_18` | `_calc_position` 返回无单日新开字段 | 输出 `daily_new_pct = min(total_pos_pct, 18)`（或约定的等价字段名） |
 | `test_per_stock_uses_total_divided_by_three` | 1 只候选时 分歧期单票=6%（按候选数分母），冰点期仍给 6% | 改为 `per_stock = min(total_pos_pct/3, 6)`，冰点 0 |
@@ -97,9 +98,6 @@ FAILED (failures=16, skipped=3)
 `_calc_position` 单日新开字段优先读 `daily_new_pct`（兼容 `daily_new_pos_pct` / `new_pos_pct`）；
 “banner”指 `pages/index.html` 的 `#banner` 区块。第 6 项 `/api/dashboard` phase 一致性沿用
 `test_dashboard_api.py`，默认跳过，手动跑法见上。
-
-相邻漂移（未纳入断言，供文档维护参考）：PROMPT 第 84 行仍写「lessons.md 已 50 条」；
-INDEX 抬头 `lessons #55` 与 lessons.md 实际最大编号 `#56` 不一致。
 
 ## 已知环境限制 / 残余差异（不通过放宽断言规避）
 
