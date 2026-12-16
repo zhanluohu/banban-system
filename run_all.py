@@ -654,18 +654,27 @@ def _merge_reason(reason, extra):
         parts.append(extra)
     return '+'.join(parts)
 
+def _to_int(v):
+    """池字段转 int; 空串/非数字/null 一律返回 None (按缺失处理, 不抛异常)."""
+    if v is None:
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
 def _pool_row(p):
     """兼容东财原始池 (c/n/zbc/lbc)、scan_today_limit_up 中文键、以及本文件的归一化键.
-    zbc/lbc 缺失时保留 None + *_missing 标记, 不静默补 0/1."""
+    zbc/lbc 缺失/空串/非数字时保留 None + *_missing 标记, 不静默补 0/1."""
     zbc_key = next((k for k in ('zbc', '炸板次数') if k in p), None)
     lbc_key = next((k for k in ('lbc', '连板数') if k in p), None)
-    zbc_val = p.get(zbc_key) if zbc_key else None
-    lbc_val = p.get(lbc_key) if lbc_key else None
+    zbc_val = _to_int(p.get(zbc_key)) if zbc_key else None
+    lbc_val = _to_int(p.get(lbc_key)) if lbc_key else None
     return {
         'code': str(p.get('code') or p.get('c') or p.get('代码') or ''),
         'name': str(p.get('name') or p.get('n') or p.get('名称') or ''),
-        'zbc': int(zbc_val) if zbc_val is not None else None,
-        'lbc': int(lbc_val) if lbc_val is not None else None,
+        'zbc': zbc_val,
+        'lbc': lbc_val,
         'zbc_missing': zbc_val is None,
         'lbc_missing': lbc_val is None,
     }
@@ -682,9 +691,11 @@ def _pool_missing(pool):
             any(r['lbc_missing'] for r in rows))
 
 def _archive_b(sent):
-    """旧档 B: 按键存在判断, 0 是合法值; 返回 None 表示两个字段都缺."""
+    """旧档 B: 只信任 caliber==v1 的新档; 0 是合法值, 其余返回 None (旧档不参与 L1)."""
+    if (sent or {}).get('caliber') != CALIBER_V1:
+        return None
     for key in ('zb_new_count', 'zb_pool_count'):
-        if key in (sent or {}) and sent[key] is not None:
+        if key in sent and sent[key] is not None:
             return int(sent[key])
     return None
 
@@ -812,7 +823,7 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
     旧档 (legacy_pool_v0) 不参与 phase 收敛; zbc 缺失跳过主路径/L1 直接走 L2.
     降级时收敛(不抛异常): phase 不得比上次更宽松, strategies_on 不得 False→True."""
     if prev_sent:
-        hist = [dict(prev_sent, caliber=prev_sent.get('caliber') or CALIBER_V1)]
+        hist = [prev_sent]
     else:
         hist = _history_sentiments(history_path)
     # 旧档只以 legacy_pool_v0 展示, 不参与 phase 收敛/下限

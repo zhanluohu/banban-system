@@ -156,10 +156,9 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         output_path = os.path.join(hist_dir, f"{time.strftime('%Y-%m-%d')}.json")
 
     # 炸板率 (A+B)/(C+D): B 只认 zb_new_count, 旧 sentiment 缺该字段不回退 zbd_count
-    zb_new_count = sent.get('zb_new_count', 0)
     blow_up_basis = sent.get('blow_up_basis') or ('true' if sent.get('zbd_count') else 'pool')
-    # 入参没有 B 字段说明是旧 JSON 重归档: 不贴 v1, 留给读取侧推导 legacy_pool_v0
-    has_b = sent.get('zb_new_count') is not None
+    # 只有带新口径标记 (caliber=v1) 的入参才写 zb_*; 旧 JSON 原样透传, 不补 0/null
+    is_new = sent.get('caliber') == CALIBER_V1
 
     sentiment_payload = {
         'phase':         sent.get('phase', '未知'),
@@ -167,17 +166,17 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'blow_up_true_rate': sent.get('blow_up_true_rate', sent.get('blow_up_rate', 0)),
         # zbd_count = 盘中炸板跳水实测数, 与 B (zb_new_count) 语义分开
         'zbd_count':     sent.get('zbd_count', 0),
-        'zb_pool_count': sent.get('zb_pool_count', 0),
-        'zb_new_count':  zb_new_count,
-        'zb_qdate':      str(sent.get('zb_qdate') or ''),
         'degraded':      bool(sent.get('degraded', False)),
         'blow_up_basis': blow_up_basis,
         'strategies_on': sent.get('strategies_on', True),
         'max_lianban':   sent.get('max_lianban', 0),
     }
-    if has_b:
-        # caliber 是口径版本号: 只有含 B 字段的新档才写 v1
+    if is_new:
         sentiment_payload['caliber'] = CALIBER_V1
+        sentiment_payload['zb_qdate'] = str(sent.get('zb_qdate') or '')
+        for key in ('zb_pool_count', 'zb_new_count'):
+            if sent.get(key) is not None:
+                sentiment_payload[key] = sent[key]
 
     payload = {
         'date': time.strftime('%Y-%m-%d'),
