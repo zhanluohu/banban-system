@@ -159,5 +159,75 @@ class ArchiveCaliberTest(unittest.TestCase):
         self.assertFalse(a["degraded"])
 
 
+class ZbOverlapTest(unittest.TestCase):
+    """ZT/ZB 有重叠时的合成用例: B 只算去重后新增, zbd_count 不混入 B."""
+
+    def test_overlap_dedup_and_zbd_split(self):
+        zt = _zt(n=10, zbc=2, lbc=2)
+        zt_codes = {r["c"] for r in zt}
+        overlap = [{"c": c, "n": "重叠", "zbc": 1, "lbc": 1} for c in list(zt_codes)[:2]]
+        fresh = [{"c": "600090", "n": "新增A", "zbc": 1, "lbc": 1},
+                 {"c": "600091", "n": "新增B", "zbc": 1, "lbc": 1}]
+        sent = run_all.analyze_sentiment(zt, zb_pool=overlap + fresh, zb_qdate="20261216")
+        self.assertEqual(sent["zb_pool_count"], 4, "炸板池主板非ST只数")
+        self.assertEqual(sent["zb_new_count"], 2, "B = 与涨停池去重后的新增")
+        self.assertEqual(sent["blow_up_true_rate"], 33.3, "(A+B)/(C+D) = (2+2)/(10+2)")
+        self.assertEqual(sent["blow_up_basis"], "zb_pool")
+        self.assertEqual(sent["caliber"], "zb_pool")
+        self.assertEqual(sent["zbd_count"], 0, "主路径 zbd_count 不冒充 B")
+        self.assertFalse(sent["degraded"])
+
+
+class L1FieldPriorityTest(unittest.TestCase):
+    """L1 旧归档: B 优先 zb_new_count, 旧归档只有 zb_pool_count 时回退; 两者都缺走 L2."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def _resolve(self, zt, zbd=0, prev=None):
+        with mock.patch.object(run_all, "fetch_zb_pool", return_value=None):
+            return run_all.resolve_sentiment(zt, zbd_count=zbd, prev_sent=prev,
+                                             history_path=self.tmp.name)
+
+    def test_only_zb_new_count(self):
+        prev = {"phase": "回暖期", "strategies_on": True, "blow_up_true_rate": 20.0,
+                "zb_new_count": 3}
+        sent = self._resolve(_zt(n=10, zbc=1, lbc=2), prev=prev)
+        self.assertEqual(sent["blow_up_basis"], "history")
+        self.assertEqual(sent["zb_new_count"], 3, "B 取 zb_new_count")
+        self.assertAlmostEqual(sent["blow_up_true_rate"], 30.8, places=1)
+        self.assertTrue(sent["degraded"])
+
+    def test_both_counts_present_prefers_zb_new(self):
+        prev = {"phase": "回暖期", "strategies_on": True, "blow_up_true_rate": 20.0,
+                "zb_pool_count": 9, "zb_new_count": 3}
+        sent = self._resolve(_zt(n=10, zbc=1, lbc=2), prev=prev)
+        self.assertEqual(sent["zb_new_count"], 3, "不得用 zb_pool_count 的 9")
+        self.assertAlmostEqual(sent["blow_up_true_rate"], 30.8, places=1)
+
+    def test_legacy_only_zb_pool_count_falls_back(self):
+        prev = {"phase": "回暖期", "strategies_on": True, "blow_up_true_rate": 20.0,
+                "zb_pool_count": 4}
+        sent = self._resolve(_zt(n=10, zbc=1, lbc=2), prev=prev)
+        self.assertEqual(sent["blow_up_basis"], "history")
+        self.assertEqual(sent["zb_new_count"], 4, "旧归档缺 zb_new_count 时用 zb_pool_count")
+        self.assertAlmostEqual(sent["blow_up_true_rate"], 35.7, places=1)
+
+    def test_both_missing_goes_l2(self):
+        prev = {"phase": "主升期", "strategies_on": True, "blow_up_true_rate": 10.0}
+        sent = self._resolve(_zt(n=10, zbc=1, lbc=2), zbd=2, prev=prev)
+        self.assertEqual(sent["blow_up_basis"], "touched_high", "两者都缺 → L2")
+        self.assertEqual(sent["degraded_reason"], "zb_pool_unavailable_touched_high")
+        self.assertEqual(sent["zb_new_count"], 2, "L2 用盘中跳水数")
+        self.assertGreaterEqual(sent["blow_up_true_rate"], 50.0, "L2 兜底下限 50%")
+
+    def test_empty_archive_history_goes_l2(self):
+        with (Path(self.tmp.name) / "2026-12-14.json").open("w", encoding="utf-8") as f:
+            json.dump({"sentiment": {"phase": "冰点/退潮"}}, f)  # 旧归档无 zb 字段
+        sent = self._resolve(_zt(n=10, zbc=1), zbd=2)
+        self.assertEqual(sent["blow_up_basis"], "touched_high")
+
+
 if __name__ == "__main__":
     unittest.main()
