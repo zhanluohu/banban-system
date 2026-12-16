@@ -103,14 +103,17 @@ def fetch_tencent_realtime(codes):
 # ───────────────────────────────────────────────
 # 数据源 3: 新浪 hq.sinajs.cn（大盘指数 + 个股，GBK）
 # ───────────────────────────────────────────────
-def fetch_sina(codes):
-    """codes=['sh000001','sz399006','sh600519'] → dict[code]"""
+def fetch_sina(codes, max_retries=2, timeout=8):
+    """codes=['sh000001','sz399006','sh600519'] → dict[code]
+    max_retries/timeout 供调用方收紧: hq.sinajs.cn 偶发 403/挂起，默认 2 重试 × 8s 会把
+    /api/refresh-light 拖到 10s+；轻量刷新与健康探测传更小的值，行情抓取仍用默认。"""
     if not codes: return {}
     results = {}
     for i in range(0, len(codes), 50):
         batch = codes[i:i+50]
         url = f'https://hq.sinajs.cn/list={",".join(batch)}'
-        raw = http_get(url, headers={'Referer':'https://finance.sina.com.cn/','User-Agent':'Mozilla/5.0'}, timeout=8)
+        raw = http_get(url, headers={'Referer':'https://finance.sina.com.cn/','User-Agent':'Mozilla/5.0'},
+                       timeout=timeout, max_retries=max_retries)
         if not raw: continue
         try:
             text = raw.decode('gbk', 'ignore')
@@ -199,6 +202,9 @@ def fetch_dragon_tiger(date_str=None):
 # 数据源健康检查
 # ───────────────────────────────────────────────
 def check_data_sources():
+    # 新浪探测收紧: 0 重试 + 3s 超时。hq.sinajs.cn 偶发 403/挂起时默认 2 重试会累加到 10s+，
+    # 拖垮 /api/refresh-light；失败只把条目标成 down（降级），不影响整次轻量刷新
+    sina_probe = fetch_sina(['sh000001','sz399006'], max_retries=0, timeout=3)
     return {
         'eastmoney_push2ex': {
             'status': 'ok' if fetch_eastmoney_pool('zt') else 'down',
@@ -216,8 +222,8 @@ def check_data_sources():
             'lessons': '#40 GBK, #49 无换手, #51 retry 3次',
         },
         'sina_hq': {
-            'status': 'ok' if fetch_sina(['sh000001','sz399006']) else 'down',
-            'note': '大盘指数 + 个股实时（东财 push2 不通时的唯一指数源）',
+            'status': 'ok' if sina_probe else 'down',
+            'note': '大盘指数 + 个股实时（东财 push2 不通时的唯一指数源；探测 3s/0 重试，失败降级不阻塞）',
             'lessons': '新接',
         },
         'tdx': {
@@ -310,7 +316,8 @@ def light_refresh():
     try:
         zt = fetch_eastmoney_pool('zt')
         qs = fetch_eastmoney_pool('qs')
-        sina = fetch_sina(['sh000001', 'sz399001', 'sz399006'])
+        # 新浪偶发 403/挂起: 限额 0 重试 + 4s 超时, 失败返回空 dict 降级, 不拖垮整次轻量刷新
+        sina = fetch_sina(['sh000001', 'sz399001', 'sz399006'], max_retries=0, timeout=4)
         # 腾讯只拉今日涨停前 20 只（代表性行情）
         tencent = fetch_tencent_realtime([str(p.get('c','')) for p in zt[:20] if p.get('c')])
         ds = check_data_sources()
