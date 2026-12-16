@@ -53,6 +53,15 @@ MAX_PAGES = 6
 RETRIES = 3
 HOLDS = (1, 3, 5)
 
+# ── tushare (limit_list_d) ────────────────────────────────
+# token 只从环境变量读, 不落盘/不进日志/不进报告
+TUSHARE_API = 'https://api.tushare.pro'
+TUSHARE_PAGE = 2500          # 单次返回上限
+TUSHARE_MIN_INTERVAL = 0.3   # 200 次/分钟 → 300ms 间隔 (保守)
+TUSHARE_MV_UNIT = 1e4        # float_mv 万元 → 元
+TUSHARE_AMT_UNIT = 1000.0    # amount 千元 → 元
+_TUSHARE_STATE = {'last': 0.0, 'warned_mv': False}
+
 SUPPORTED = ['s1', 's3', 's5', 's6', 's8', 's9', 's10']
 EXCLUDED = {'s2': '盘中弱转强 (需要盘中快照)', 's4': '尾盘预判 (需要盘中快照)',
             's7': '冲板预警 (实时 JSONP)'}
@@ -268,6 +277,190 @@ def evaluate_pool(res, day, get_qdate_codes, strict, allow_empty=False):
     out.update({'ok': True, 'stale': True,
                 'reason': f'qdate_stale:{qdate}' + ('' if other else '(unverified)')})
     return out
+
+
+# ============================================================
+# 2B. tushare 数据源 (limit_list_d U/Z)
+#     token 只从环境变量 TUSHARE_TOKEN 读, 不写仓库/日志/缓存/报告
+# ============================================================
+def tushare_token():
+    return (os.environ.get('TUSHARE_TOKEN') or '').strip()
+
+
+def resolve_source(requested, token=None):
+    """auto: 有 token 用 tushare, 否则东财; 指定 tushare 但没 token 时明确回退."""
+    tok = tushare_token() if token is None else token
+    if requested == 'auto':
+        if tok:
+            return 'tushare', ''
+        return 'eastmoney', '未检测到 TUSHARE_TOKEN → 用东财 (仅最近约 15 个交易日)'
+    if requested == 'tushare' and not tok:
+        return ('eastmoney',
+                '指定 --source tushare 但未检测到 TUSHARE_TOKEN → 回退东财 (仅最近约 15 个交易日)')
+    return requested, ''
+
+
+def _tushare_call(api_name, params, token):
+    """POST api.tushare.pro → list[dict]. 200 次/分钟限速 + 重试 3 次 (warning).
+    返回值 (rows, err); rows=None 表示失败. token 不打印、不落盘."""
+    err = None
+    for attempt in range(RETRIES + 1):
+        wait = TUSHARE_MIN_INTERVAL - (time.time() - _TUSHARE_STATE['last'])
+        if wait > 0:
+            time.sleep(wait)
+        _TUSHARE_STATE['last'] = time.time()
+        body = json.dumps({'api_name': api_name, 'token': token,
+                           'params': params, 'fields': ''}).encode('utf-8')
+        try:
+            req = urllib.request.Request(
+                TUSHARE_API, data=body,
+                headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                payload = json.loads(resp.read().decode('utf-8', 'ignore'))
+        except Exception as e:
+            err = type(e).__name__
+        else:
+            if payload.get('code') == 0:
+                data = payload.get('data') or {}
+                fields = data.get('fields') or []
+                items = data.get('items') or []
+                return [dict(zip(fields, it)) for it in items], None
+            err = f"code={payload.get('code')}:{str(payload.get('msg'))[:60]}"
+        if attempt < RETRIES:
+            log.warning(f'  ⚠️ tushare {api_name} 第 {attempt + 1} 次失败 ({err}), 重试')
+            time.sleep(0.5 * (attempt + 1))
+    return None, f'tushare_fail_x{RETRIES + 1}:{err}'
+
+
+def _hhmmss(v):
+    """'09:30:00' / '093000' / 93000 / '930' → 'HHMMSS' (seal_to_min 认 'HH:MM:SS')."""
+    if v is None or v == '':
+        return ''
+    s = str(v).strip().replace(':', '')
+    if not s.isdigit():
+        return ''
+    s = s.zfill(6) if len(s) >= 5 else s.zfill(4) + '00'
+    return s if len(s) == 6 else ''
+
+
+def _num(v, default=0.0):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def tushare_row_to_pool_row(r, limit_type):
+    """limit_list_d 一行 → 东财池同构行 (策略入参不变).
+    列名映射: first_time→fbt, open_times→zbc, limit_times→lbc, turnover_ratio→hs,
+    float_mv→ltsz(万元→元), industry→hybk, amount(千元→元)."""
+    code = str(r.get('ts_code') or '').split('.')[0]
+    if not code:
+        return None
+    mv_raw = _num(r.get('float_mv'))
+    if not mv_raw and not _TUSHARE_STATE['warned_mv']:
+        _TUSHARE_STATE['warned_mv'] = True
+        log.warning('  ⚠️ limit_list_d 缺 float_mv (流通市值), 策略市值门槛会全部过滤; 请核对字段/权限')
+    return {
+        'c': code,
+        'n': r.get('name') or '',
+        'p': _num(r.get('close')),
+        'zdp': _num(r.get('pct_chg')),
+        'fbt': _hhmmss(r.get('first_time') or r.get('fb_time')),
+        'zbc': int(_num(r.get('open_times'))),
+        'lbc': int(_num(r.get('limit_times'), 1)) or 1,
+        'hs': _num(r.get('turnover_ratio') if r.get('turnover_ratio') is not None
+                   else r.get('fl_ratio')),
+        'ltsz': mv_raw * TUSHARE_MV_UNIT,
+        'amount': _num(r.get('amount')) * TUSHARE_AMT_UNIT,
+        'hybk': r.get('industry') or '',
+        'fund': _num(r.get('fd_amount')),
+        'lbc_raw': r.get('up_stat') or '',
+        'limit_type': limit_type,
+    }
+
+
+def split_limit_list_by_day(rows, start_ymd, end_ymd, limit_type):
+    """按 trade_date 切日; 行日期必须落在请求区间内且 limit 类型一致, 否则丢弃并计数."""
+    by_day, dropped = {}, 0
+    for r in rows or []:
+        td = str(r.get('trade_date') or '')
+        lt = str(r.get('limit') or limit_type)
+        if not td or td < start_ymd or td > end_ymd or lt != limit_type:
+            dropped += 1
+            continue
+        row = tushare_row_to_pool_row(r, limit_type)
+        if not row or not row.get('c'):
+            dropped += 1
+            continue
+        by_day.setdefault(td, []).append(row)
+    return by_day, dropped
+
+
+def fetch_limit_list_range(start_ymd, end_ymd, limit_type, token):
+    """limit_list_d 区间拉取 (2500/次, offset 翻页直到不足一页). 返回 (rows|None, err)."""
+    rows, offset = [], 0
+    while True:
+        page, err = _tushare_call('limit_list_d', {
+            'start_date': start_ymd, 'end_date': end_ymd,
+            'limit_type': limit_type, 'offset': offset, 'limit': TUSHARE_PAGE,
+        }, token)
+        if page is None:
+            return None, err
+        rows += page
+        if len(page) < TUSHARE_PAGE:
+            break
+        offset += TUSHARE_PAGE
+        if offset >= 200000:
+            break
+    return rows, None
+
+
+def _tushare_day_result(kind, day, pool, dropped, err=None):
+    ymd = _ymd(day)
+    if err:
+        return {'date': ymd, 'kind': kind, 'source': 'tushare', 'ok': False,
+                'reason': err, 'qdate': '', 'tc': 0, 'raw_rows': 0,
+                'pool': [], 'dropped': 0}
+    return {'date': ymd, 'kind': kind, 'source': 'tushare', 'ok': True,
+            'reason': '' if pool else 'tushare_empty', 'qdate': ymd,
+            'tc': len(pool), 'raw_rows': len(pool), 'pool': pool or [],
+            'dropped': dropped}
+
+
+def _fetch_tushare_day(kind, day, token, cache_dir, use_cache=True, offline=False):
+    """按日抓 limit_list_d (带 _tushare 后缀缓存, 不与东财缓存混用)."""
+    ymd = _ymd(day)
+    limit_type = 'U' if kind == 'ZT' else 'Z'
+    cpath = os.path.join(cache_dir, ymd, f'{kind.lower()}_tushare.json')
+    if use_cache:
+        cached = _read_json(cpath)
+        if cached is not None:
+            cached['cached'] = True
+            return cached
+    if offline:
+        return _tushare_day_result(kind, day, [], 0,
+                                   err='not_cached') if False else {
+            'date': ymd, 'kind': kind, 'source': 'tushare', 'ok': False,
+            'reason': 'not_cached', 'qdate': '', 'tc': 0, 'raw_rows': 0,
+            'pool': [], 'dropped': 0, 'cached': False}
+    rows, err = fetch_limit_list_range(ymd, ymd, limit_type, token)
+    if rows is None:
+        return _tushare_day_result(kind, day, [], 0, err=err)
+    by_day, dropped = split_limit_list_by_day(rows, ymd, ymd, limit_type)
+    res = _tushare_day_result(kind, day, by_day.get(ymd, []), dropped)
+    _write_json(cpath, res)
+    return res
+
+
+def fetch_zt_tushare(day, token, cache_dir, use_cache=True, offline=False):
+    """涨停池 (limit_list_d, limit_type=U) 单日."""
+    return _fetch_tushare_day('ZT', day, token, cache_dir, use_cache, offline)
+
+
+def fetch_zb_tushare(day, token, cache_dir, use_cache=True, offline=False):
+    """炸板池 (limit_list_d, limit_type=Z) 单日."""
+    return _fetch_tushare_day('ZB', day, token, cache_dir, use_cache, offline)
 
 
 # ============================================================
