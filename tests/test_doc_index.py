@@ -20,7 +20,7 @@ PROMPT = ROOT / "agents" / "PROMPT.md"
 SKILLS_DIR = ROOT / "skills"
 
 LESSON_HEADING_RE = re.compile(r"^##\s+#(\d+)\b", re.MULTILINE)
-LESSON_COUNT_CLAIM_RE = re.compile(r"#(\d+)\s*条")
+LESSON_COUNT_CLAIM_RE = re.compile(r"(\d+)\s*条")
 VERSION_RE = re.compile(r"v(\d+\.\d+)")
 SKILL_COUNT_RE = re.compile(r"OpenClaw 资产（(\d+)\s*个")
 SKILL_ROW_RE = re.compile(r"^\|\s*(?:Experience|Skill)\s*\|")
@@ -59,7 +59,13 @@ class DocIndexConsistencyTest(unittest.TestCase):
         lessons = _collect_lessons()
         actual_entries = len(lessons)
         actual_unique = len({num for num, _ in lessons})
-        claims = [int(x) for x in LESSON_COUNT_CLAIM_RE.findall(_read(INDEX))]
+        claims = [
+            int(m.group(1))
+            for line in _read(INDEX).splitlines()
+            if "lessons" in line and "条" in line
+            for m in [LESSON_COUNT_CLAIM_RE.search(line)]
+            if m
+        ]
         self.assertTrue(claims, "INDEX.md 未找到形如「#N 条」的 lessons 条数声明")
         for claim in claims:
             self.assertEqual(

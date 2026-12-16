@@ -36,7 +36,7 @@ STRATEGY_FULL = {
 
 # ============================================================
 # 0. 新浪日 K 线 (东财 push2his/push2 沙箱 RemoteDisconnected, 腾讯 ifzq 501)
-# 新浪是唯一可用历史 K 线源. lessons #52
+# 新浪是唯一可用历史 K 线源. lessons #57
 # ============================================================
 def _to_sina_symbol(secid_or_code):
     """run_all 用 secid '1.600519' / '0.000001' → 新浪 'sh600519' / 'sz000001'.
@@ -93,7 +93,7 @@ def fetch_sina_kline(code, days=90, use_cache=True):
     return data
 
 
-# 持有期常量 (豆包建议 3-5 天持有期, lessons #52)
+# 持有期常量 (豆包建议 3-5 天持有期, lessons #57)
 HOLDS = [1, 3, 5]
 
 
@@ -184,7 +184,7 @@ def archive_daily(sent=None, strategies=None, output_path=None):
 # ============================================================
 # 2. 回填 D+1 / D+3 / D+5 多持有期真实表现
 #    用新浪日 K 线 (交易日) 计算真实收盘价收益
-#    lessons #52: 回填不能只用 fetch_realtime 快照
+#    lessons #57: 回填不能只用 fetch_realtime 快照
 # ============================================================
 def backfill_results(history_path=None):
     if history_path is None:
@@ -432,7 +432,7 @@ def rule_diff(history_path=None):
 
 # ============================================================
 # 5. 三层记忆: 输出策略×phase×持有期 胜率权重 (run_all 自动读)
-#    lessons #52: 按持有期分别输出权重 (s3 尾盘买入适合 D+3, s1 竞价追板适合 D+1)
+#    lessons #57: 按持有期分别输出权重 (s3 尾盘买入适合 D+3, s1 竞价追板适合 D+1)
 # ============================================================
 def export_weights(history_path=None, out_path=None):
     if history_path is None:
