@@ -6,6 +6,7 @@
   s3 / s6        入场 = D 收盘
   s1/s5/s8/s9/s10 入场 = D+1 开盘
   出场 = D+1 / D+3 / D+5 收盘
+  s1 竞价纪律 2~7% 作用在 D+1 入场日 (gap = D+1 开盘 / D 收盘 - 1)
 
 用法:
   python3 backtest_history.py --probe-range
@@ -930,6 +931,33 @@ def make_quotes(day, klines, kidx, info, lhb_info, zt_codes, zb_codes):
     return _get
 
 
+def make_entry_gap(day, klines, kidx):
+    """D+1 入场日竞价 gap (%) = D+1 开盘 / D 收盘 - 1 (与 replay_one 的 D+1 开盘入场同源).
+
+    s1 的竞价纪律 (2~7%) 问的是"D+1 能不能买", 必须用 D+1 竞价; 用 D 日自身 gap 是昨日竞价,
+    与入场无关 (错杀/错放). 返回 {code: gap}; D+1 K 线缺失时给 None, 由调用方决定保留.
+    """
+    iso = _iso(day)
+
+    def _get(codes):
+        out = {}
+        for c in sorted(set(codes)):
+            bars = klines.get(c) or []
+            i = (kidx.get(c) or {}).get(iso)
+            if i is None or i + 1 >= len(bars):
+                out[c] = None
+                continue
+            try:
+                prev_close = float(bars[i]['close'])
+                open_p = float(bars[i + 1]['open'])
+            except (KeyError, TypeError, ValueError):
+                out[c] = None
+                continue
+            out[c] = round((open_p / prev_close - 1) * 100, 2) if prev_close > 0 else None
+        return out
+    return _get
+
+
 # ============================================================
 # 5. 回放环境: 用缓存池/模拟行情替换 run_all 的联网函数
 # ============================================================
@@ -995,7 +1023,7 @@ def replay_env(quotes, cached_http):
         (R.fetch_realtime, W.fetch_realtime, R.http_get, W.http_get) = saved
 
 
-def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies):
+def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, entry_gap):
     """在 D 日跑已实现的策略, 返回 {short: [signal dict]}"""
     ymd = _ymd(day)
     zt_rows = to_strategy_rows(store.pool('ZT', day)['pool'])
@@ -1018,10 +1046,12 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies):
     if 's1' in strategies:
         raw = R.strategy1_竞价追板(zt_rows)
         if raw:
-            q = quotes([r['code'] for r in raw])
-            # run() 的竞价纪律二次过滤 (铁律 5/6/7), 阈值不变
+            # 竞价纪律 (铁律 5/6/7) 作用在 D+1 入场日: gap = D+1 开盘 / D 收盘 - 1, 阈值不变.
+            # 用 D 日 gap 是口径错误 (D 日竞价 ≠ 入场日竞价); D+1 无 K 线时无法判定 → 保留,
+            # 该笔在 replay 里是 pending_entry/no_kline, 不进胜率分母.
+            gaps = entry_gap([r['code'] for r in raw])
             out['s1'] = [dict(r) for r in raw
-                         if 2 <= q.get(r['code'], {}).get('gap_up', 0) <= 7]
+                         if gaps.get(r['code']) is None or 2 <= gaps[r['code']] <= 7]
     if 's3' in strategies:
         out['s3'] = [dict(r) for r in R.strategy3_尾盘买入(zt_rows)]
     if 's5' in strategies:
@@ -1275,7 +1305,8 @@ def run(args):
         quotes = make_quotes(d, klines, kidx, info_by_day[ymd], lhb_info_by_day[ymd],
                              zt_codes, zb_codes)
         cached_http = make_cached_http(store, day_pools)
-        got = run_day_strategies(d, store, quotes, cached_http, prev_day, strategies)
+        got = run_day_strategies(d, store, quotes, cached_http, prev_day, strategies,
+                                 make_entry_gap(d, klines, kidx))
         day_records[idx]['quote_derived'] = quotes.derived
         for s in strategies:
             for r in got[s]:

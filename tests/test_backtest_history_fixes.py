@@ -1,4 +1,5 @@
-"""历史回测三处修复的离线用例: 长假不截断日历 / 成交额补齐与剔除计数 / pf 与胜率自洽."""
+"""历史回测修复的离线用例: 长假不截断日历 / 成交额补齐与剔除计数 / pf 与胜率自洽 /
+s1 竞价 gap 口径 (过滤必须落在 D+1 入场日)."""
 import json
 import sys
 import tempfile
@@ -79,6 +80,68 @@ class PfConsistencyTest(unittest.TestCase):
     def test_pf_none_below_ten(self):
         st = H.stats_for([{'exits': {'d1': {'status': 'ok', 'ret': 3}}}] * 9, 1)
         self.assertIsNone(st['pf'], '<10 笔只给胜率')
+
+
+class _PoolStore:
+    """只回答 ZT 池与日线成交额, 供 run_day_strategies 的 s1 回放用."""
+
+    def __init__(self, rows, amounts):
+        self.rows = rows
+        self.amounts = amounts
+        self.amount_missing = 0
+
+    def pool(self, kind, day):
+        if kind == 'ZT':
+            return {'ok': True, 'pool': self.rows, 'reason': ''}
+        return {'ok': True, 'pool': [], 'reason': ''}
+
+    def amount(self, day, code):
+        return self.amounts.get(code)
+
+
+class S1EntryGapTest(unittest.TestCase):
+    """s1 的竞价纪律 2~7% 是 D+1 入场日的门槛, 不能用 D 日 gap."""
+
+    DAY = date(2026, 12, 16)
+    CODES = ['600000', '600001', '600002']
+
+    def _klines(self):
+        return {
+            # D 收盘 10.00 → D+1 开盘 10.50 = +5.0% (通过)
+            '600000': [{'day': '2026-12-16', 'open': 9.80, 'close': 10.00},
+                       {'day': '2026-12-17', 'open': 10.50, 'close': 10.60}],
+            # D 收盘 20.00 → D+1 开盘 20.10 = +0.5% (低于 2%, 剔除)
+            '600001': [{'day': '2026-12-16', 'open': 19.00, 'close': 20.00},
+                       {'day': '2026-12-17', 'open': 20.10, 'close': 20.20}],
+            # D+1 无 K 线 → gap 不可判定 (保留, 该笔不进胜率分母)
+            '600002': [{'day': '2026-12-16', 'open': 29.00, 'close': 30.00}],
+        }
+
+    def test_gap_is_d_plus_1_open_over_d_close(self):
+        klines = self._klines()
+        kidx = {c: {b['day']: i for i, b in enumerate(bars)} for c, bars in klines.items()}
+        gaps = H.make_entry_gap(self.DAY, klines, kidx)(self.CODES)
+        self.assertEqual(gaps['600000'], 5.0)
+        self.assertEqual(gaps['600001'], 0.5)
+        self.assertIsNone(gaps['600002'])
+
+    def test_filter_ignores_d_day_quotes(self):
+        klines = self._klines()
+        kidx = {c: {b['day']: i for i, b in enumerate(bars)} for c, bars in klines.items()}
+        rows = [{'c': c, 'n': n, 'p': 10.0, 'zdp': 9.9, 'fbt': 100000, 'zbc': 0,
+                 'lbc': 1, 'hs': 6.0, 'ltsz': 30e8, 'amount': 2e8, 'hybk': '测试'}
+                for c, n in zip(self.CODES, ['甲股', '乙股', '丙股'])]
+        store = _PoolStore(rows, {c: 2e8 for c in self.CODES})
+
+        def d_day_quotes(_codes):
+            raise AssertionError('s1 竞价过滤必须用 D+1 入场日 gap, 不能回落到 D 日行情')
+
+        raw = [{'code': c, 'name': n} for c, n in zip(self.CODES, ['甲股', '乙股', '丙股'])]
+        with mock.patch.object(H.R, 'strategy1_竞价追板', return_value=raw):
+            got = H.run_day_strategies(self.DAY, store, d_day_quotes, None, None, ['s1'],
+                                       H.make_entry_gap(self.DAY, klines, kidx))
+        self.assertEqual([r['code'] for r in got['s1']], ['600000', '600002'],
+                         'D+1 gap 0.5% 的 600001 必须剔除; 无 D+1 K 线的 600002 保留')
 
 
 if __name__ == '__main__':
