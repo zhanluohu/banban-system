@@ -2,11 +2,13 @@
 """
 📊 打板系统 — P0 回测闭环
 
-三个功能:
+功能:
   archive_daily       归档 (--archive / --all)
   backfill_results     新浪日K回填 D+1/D+3/D+5 (--backfill / --all)
   print_signal_health  按 策略×score×phase 统计 D+1 胜率/均盈/均亏/盈亏比 (--stats / --all)
                        (持有期 D+1/D+3/D+5 的维度只在 --weight 导出时使用)
+  rule_diff            新旧规则候选集/phase 对比 (--rule-diff)
+  export_weights       策略×phase×持有期 权重导出 (--weight)
 
 用法:
   python3 backtest.py --archive
@@ -25,7 +27,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
-                     CALIBER_V1, sentiment_caliber)
+                     CALIBER_V1, sentiment_caliber, RULES)
 
 # 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..11
 def _load_strategy_registry():
@@ -111,7 +113,10 @@ HOLDS = [1, 3, 5]
 #   但不参与 --stats / --weight / --rule-diff.
 # ============================================================
 ARCHIVE_REQUIRED_SENTIMENT = ('blow_up_true_rate', 'zbd_count', 'blow_up_basis',
-                              'zb_pool_count', 'zb_new_count', 'zb_qdate', 'degraded')
+                              'zb_pool_count', 'zb_new_count', 'degraded')
+# zb_qdate 可缺失: 盘前/池未更新时数据源 qdate 滞后, 拒绝按当日使用后写 None,
+# 但必须带 zb_qdate_source 标注来源 (见 _archive_missing_fields), 不再静默丢快照.
+ARCHIVE_QDATE_SOURCE_FIELD = 'zb_qdate_source'
 # B (新增炸板只数) 只认这一个字段, 不回退 zbd_count (盘中跳水实测数语义不同)
 ARCHIVE_B_FIELD = 'zb_new_count'
 
@@ -124,6 +129,9 @@ def _archive_missing_fields(data):
     sent = data.get('sentiment') or {}
     missing = [k for k in ARCHIVE_REQUIRED_SENTIMENT
                if sent.get(k) in (None, '') or (k == 'degraded' and not isinstance(sent.get(k), bool))]
+    # zb_qdate 缺失不再阻断: 必须写 None 且带来源标注, 否则视为不明来源仍跳过
+    if not sent.get('zb_qdate') and not sent.get(ARCHIVE_QDATE_SOURCE_FIELD):
+        missing.append('zb_qdate(无来源标注)')
     # 口径版本: 旧档缺 caliber 按 legacy_pool_v0 处理, 一律跳过
     cal = sentiment_caliber(sent)
     if cal != CALIBER_V1:
@@ -203,9 +211,13 @@ def _print_archive_summary(archives, skipped):
     if not archives:
         return
     degraded = [os.path.basename(fp).replace('.json', '') for fp, d in archives if _archive_degraded(d)]
+    no_qdate = [os.path.basename(fp).replace('.json', '')
+                for fp, d in archives if not (d.get('sentiment') or {}).get('zb_qdate')]
     line = f"  📚 合格归档 {len(archives)} 份 (caliber={CALIBER_V1})"
     if degraded:
         line += f"; 其中降级口径 {len(degraded)} 份: {','.join(degraded)}"
+    if no_qdate:
+        line += f"; zb_qdate=None 但已标来源 {len(no_qdate)} 份: {','.join(no_qdate)}"
     print(line)
 
 
@@ -286,7 +298,14 @@ def archive_daily(sent=None, strategies=None, output_path=None):
     }
     if is_new:
         sentiment_payload['caliber'] = CALIBER_V1
-        sentiment_payload['zb_qdate'] = str(sent.get('zb_qdate') or '')
+        # zb_qdate 缺失写 None (不写空串, 也不拿滞后 qdate 冒充当日), 并标注来源
+        zb_qdate = str(sent.get('zb_qdate') or '')
+        zb_qdate_source = sent.get(ARCHIVE_QDATE_SOURCE_FIELD) or (
+            'zb_pool' if zb_qdate else 'unavailable')
+        sentiment_payload['zb_qdate'] = zb_qdate or None
+        sentiment_payload[ARCHIVE_QDATE_SOURCE_FIELD] = zb_qdate_source
+        if not zb_qdate:
+            print(f"  ⚠️ zb_qdate 缺失 → 归档写 None (来源: {zb_qdate_source}), 不跳过快照")
         for key in ('zb_pool_count', 'zb_new_count'):
             if sent.get(key) is not None:
                 sentiment_payload[key] = sent[key]
@@ -568,7 +587,7 @@ def rule_diff(history_path=None):
                     old_mv_pool += 1
 
         phase_changed = ''
-        ice_line = float(run_all.RULES['参数']['BLOW_UP_PAUSE'])
+        ice_line = float(RULES['参数']['BLOW_UP_PAUSE'])
         if ver != 'v2-fullmarket':
             phase_changed = f'⚠️ v1 归档 (口径 {sent.get("rate_caliber") or "main_board"}), 与新线 {ice_line:.0f}% 不可直接比较'
         elif new_blow >= ice_line and new_phase != '冰点/退潮':

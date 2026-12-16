@@ -133,9 +133,31 @@ class ZbPoolFetchTest(unittest.TestCase):
         with mock.patch.object(run_all, "http_get", return_value=fake):
             self.assertIsNone(run_all.fetch_zb_pool("20261216"))
 
+    def test_stale_meta_kept_when_not_strict(self):
+        """strict=False 保留滞后 qdate, 供归档写 None + 来源标注 (PR #10 复核 P0)."""
+        fake = json.dumps({"data": {"qdate": 20261215, "pool": []}})
+        with mock.patch.object(run_all, "http_get", return_value=fake):
+            meta = run_all.fetch_zb_pool("20261216", strict=False)
+        self.assertIsNotNone(meta)
+        self.assertEqual(meta["date"], "20261215")
+        self.assertFalse(meta["fresh"])
+
     def test_http_failure_returns_none(self):
         with mock.patch.object(run_all, "http_get", return_value=None):
             self.assertIsNone(run_all.fetch_zb_pool("20261216"))
+
+    def test_resolve_stale_qdate_records_source(self):
+        """盘前池 qdate 滞后: 拒绝按当日使用, 但 sentiment 必须留来源供归档."""
+        stale = {"date": "20261216", "requested": "20261217", "fresh": False,
+                 "pool": [], "raw_pool": [], "raw_count": 0, "count": 0}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(run_all, "fetch_zb_pool", return_value=stale), \
+                self.assertLogs("banban", level="WARNING"):
+            sent = run_all.resolve_sentiment(_zt(n=10, zbc=1, lbc=2), zbd_count=0,
+                                             history_path=tmp)
+        self.assertEqual(sent["zb_qdate"], "", "滞后 qdate 不得冒充当日")
+        self.assertEqual(sent["zb_qdate_source"], "zb_pool_stale:20261216")
+        self.assertTrue(sent["degraded"])
 
 
 class ArchiveCaliberTest(unittest.TestCase):
@@ -161,6 +183,19 @@ class ArchiveCaliberTest(unittest.TestCase):
         self.assertEqual(a["caliber"], "zb_pool_abcd_v1", "新档固定写口径版本号")
         self.assertFalse(a["degraded"])
         self.assertEqual(a["zbd_count"], 6, "zbd_count 是盘中跳水实测, 与 B 分开")
+
+    def test_archive_missing_qdate_writes_none_with_source(self):
+        """zb_qdate 缺失: 归档写 null + 来源, 且能进 --stats (不再静默跳过)."""
+        sent = {"phase": "冰点/退潮", "blow_up_true_rate": 79.07, "zbd_count": 4,
+                "zb_pool_count": 0, "zb_new_count": 21, "zb_qdate": "",
+                "zb_qdate_source": "zb_pool_stale:20261216",
+                "caliber": "zb_pool_abcd_v1", "degraded": True,
+                "blow_up_basis": "history", "strategies_on": False, "max_lianban": 3}
+        a = self._archive(sent)
+        self.assertIsNone(a["zb_qdate"], "缺失 qdate 必须写 None, 不写空串/错日期")
+        self.assertEqual(a["zb_qdate_source"], "zb_pool_stale:20261216")
+        self.assertEqual(backtest._archive_missing_fields({"sentiment": a}), [],
+                         "None + 来源标注的归档必须能进统计")
 
     def test_old_sentiment_no_zbd_fallback(self):
         """旧 JSON 重归档: 不写 zb_*/caliber, 原样保留 zbd_count/basis."""

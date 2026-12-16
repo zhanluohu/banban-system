@@ -3,6 +3,8 @@
 只校验「命令行能跑通 + 表头/数据行格式稳定」，不校验具体胜率数值
 （胜率随 history/ 归档与回填进度变化，写死数字必然误报）。
 """
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -99,6 +101,33 @@ class BacktestStatsTest(unittest.TestCase):
             self.skipTest("当前没有已回填样本，--stats 按设计不输出合计行")
         summary = next(ln for ln in self.stdout.splitlines() if "合计" in ln)
         self.assertRegex(summary, r"\d+(\.\d+)?%", f"合计行缺少总胜率: {summary!r}")
+
+
+class RuleDiffTest(unittest.TestCase):
+    """--rule-diff 回归: 旧实现引用未导入的 run_all.RULES → NameError (PR #10 复核 P0)."""
+
+    def test_rule_diff_runs_without_nameerror(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp)
+            payload = {
+                "sentiment": {
+                    "phase": "冰点/退潮", "blow_up_true_rate": 73.58,
+                    "blow_up_basis": "zb_pool", "zbd_count": 18, "zb_pool_count": 21,
+                    "zb_new_count": 21, "zb_qdate": "20261216", "degraded": False,
+                    "caliber": "zb_pool_abcd_v1", "phase_version": "v2-fullmarket",
+                    "rate_caliber": "full_market",
+                },
+                "s1": [{"code": "600000", "score": 80}],
+            }
+            (hist / "2026-12-16.json").write_text(
+                json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                backtest.rule_diff(history_path=str(hist))
+        out = buf.getvalue()
+        self.assertIn("Rule-Diff 回测", out)
+        self.assertIn("2026-12-16", out)
+        self.assertNotIn("Traceback", out)
 
 
 class ArchiveOverwriteTest(unittest.TestCase):

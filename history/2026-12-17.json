@@ -1,6 +1,6 @@
 {
   "date": "2026-12-17",
-  "timestamp": "2026-12-17 00:56:03",
+  "timestamp": "2026-12-17 02:34:10",
   "sentiment": {
     "phase": "冰点/退潮",
     "blow_up_rate": 59.09,
@@ -13,7 +13,8 @@
     "phase_version": "v2-fullmarket",
     "rate_caliber": "full_market",
     "caliber": "zb_pool_abcd_v1",
-    "zb_qdate": "",
+    "zb_qdate": null,
+    "zb_qdate_source": "zb_pool_stale:20261216",
     "zb_pool_count": 0,
     "zb_new_count": 21
   },
