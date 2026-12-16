@@ -6,16 +6,19 @@
 ## 怎么跑
 
 ```bash
-# 默认套件（离线，约 0.1 秒；集成用例自动跳过）
+# 默认套件（离线，约 0.2 秒；集成用例自动跳过）
 python3 -m unittest discover -s tests -v
 
 # 只跑某一类
 python3 -m unittest tests.test_start_gates -v
 python3 -m unittest tests.test_backtest_stats -v
 python3 -m unittest tests.test_lessons_regressions -v
+python3 -m unittest tests.test_doc_index -v
+python3 -m unittest tests.test_release_checklist -v
 ```
 
-预期退出码为 0；`OK (skipped=3)` 是默认跳过 `/api/dashboard` 集成用例的正常结果。
+当前基线有 6 个已知失败（见「失败项与转绿条件」），退出码为 1；
+6 项全部落地后应恢复 `OK (skipped=3)`。
 
 ### 手动跑 /api/dashboard 集成用例（默认跳过）
 
@@ -44,24 +47,41 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_backtest_stats.py` | `backtest.py --stats` 退出码、无异常栈、表头九列（策略/score/phase/样本/已回填/胜率/均盈%/均亏%/盈亏比）、数据行可解析、合计行 | 4 |
 | `test_lessons_regressions.py` | #36 D-1 候选池（功能 + run() 接线 + 产物涨幅区间）、#43 gap 字段契约、#56 reasons 一律 list + 前端 `Array.isArray` 防御 | 14 |
 | `test_dashboard_api.py` | `/api/dashboard` 顶层 `phase` 与 `run_all_result.json` 的 `sentiment.phase` 一致；嵌套 `result.sentiment.phase` 一致 | 3（默认跳过） |
+| `test_doc_index.py` | lessons `## #N` 编号唯一；INDEX 的 `#N 条` 与 lessons 实际标题数一致；PROMPT 与 INDEX 版本一致；INDEX 的 skills 清单（数量/名称/版本）与 `skills/` 目录及 `.metadata.json` 吻合 | 4 |
+| `test_release_checklist.py` | start.sh 是否执行 `backtest.py --weight`（或 `--all`）；`flask.pid` 是否已脱离 git 跟踪；`flask.pid` 是否被 `.gitignore` 命中 | 3 |
 
 离线保证：lessons 用例把 `run_all.fetch_realtime` 替换为「一调用就失败」的桩；
-`backtest.py --stats` 只做本地归档统计，不发网络请求。
+`backtest.py --stats` 只做本地归档统计，不发网络请求；文档/清单用例只读文件与本地 git 索引。
 
 ## 当前基线（2026-12-16）
 
 默认套件：
 
 ```text
-Ran 25 tests in 0.120s
-OK (skipped=3)
+Ran 32 tests in 0.151s
+FAILED (failures=6, skipped=3)
 ```
 
-- 通过 22，跳过 3（集成用例），失败 0。
+- 通过 23，失败 6，跳过 3（`/api/dashboard` 集成用例）。
+- 失败 6 项全部是「文档/清单尚未落地」的事实差异，不是断言写错；明细见下节。
 - 集成用例手动结果（Flask 3.1.3 临时 venv）：`Ran 3 tests in 14.079s / OK`。
   - 该次运行 `run_all_result.json` 被 run_all.py 重写为 `date=20261216,
     blow_up_rate=59.1, blow_up_true_rate=67.9, phase=冰点/退潮`，已还原为原快照。
   - 两个炸板率都 ≥50，所以顶层 phase 恰好一致；这是数据相关结果，不是稳定保证（见下）。
+
+## 失败项与转绿条件（不放宽断言）
+
+| 用例 | 当前事实 | 转绿条件 |
+| --- | --- | --- |
+| `test_lessons_numbers_are_unique` | lessons.md 的 `#52` 重复：行 694 与行 713 | 把后一条重新编号（并同步 INDEX/PROMPT 引用） |
+| `test_index_lessons_count_matches_file` | INDEX 写 `#55 条`（2 处），实际 52 个 `## #N` 标题（唯一编号 51） | 先修重复编号/补条目，再把 INDEX 条数改为实际值 |
+| `test_prompt_version_matches_index` | INDEX 是 `v3.3`，PROMPT 抬头仍是 `v3.1` | PROMPT 抬头同步到 v3.3 |
+| `test_start_sh_contains_weight_step` | start.sh 只有 `--archive / --backfill / --stats` | 在 `--stats` 后补 `backtest.py --weight`（或 `--all`） |
+| `test_flask_pid_not_tracked_by_git` | `git ls-files flask.pid` 仍有输出 | 执行 `git rm --cached flask.pid`（本任务不 commit） |
+| `test_flask_pid_is_gitignored` | `git check-ignore flask.pid` 返回 1 | `.gitignore` 增加 `flask.pid` 或 `*.pid` |
+
+相邻漂移（未纳入断言，供文档维护参考）：PROMPT 第 84 行仍写「lessons.md 已 50 条」；
+INDEX 抬头 `lessons #55` 与 lessons.md 实际最大编号 `#56` 不一致。
 
 ## 已知环境限制 / 残余差异（不通过放宽断言规避）
 
