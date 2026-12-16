@@ -9,6 +9,10 @@ from functools import wraps
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('banban-server')
 
+# 启动预载标记: 冷启动时 _MEM.result 来自上次 JSON, 与"本轮 full_refresh 跑出来的"区分开
+# (EXPOSED 到 /api/dashboard: preloaded / preloaded_date / preloaded_at)
+_PRELOAD = {'preloaded': False, 'date': None, 'at': None}
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
@@ -257,11 +261,21 @@ def preload_result():
     except Exception as e:
         log.error(f'📦 启动预载失败: {fp} 解析异常 {type(e).__name__}: {e} → _MEM.result 保持空缓存')
         return
+    gen_at = 0
+    try:
+        gen_at = int(time.mktime(time.strptime(d.get('time'), '%Y-%m-%d %H:%M:%S')))
+    except (TypeError, ValueError) as e:
+        gen_at = int(os.path.getmtime(fp))
+        log.warning(f'📦 预载生成时间解析失败: {d.get("time")!r} ({e}) → full_refreshed_at 回退文件 mtime={gen_at}')
     with _LOCK:
         _MEM['result'] = d
+        _MEM['full_refreshed_at'] = gen_at      # 用 JSON 生成时间, 不把旧数据当成刚刷新
+        _PRELOAD['preloaded'] = True
+        _PRELOAD['date'] = d.get('date')
+        _PRELOAD['at'] = d.get('time')
     sent = d.get('sentiment') or {}
-    log.info(f'📦 启动预载 OK: 数据日期={d.get("date")} 生成时间={d.get("time")} '
-             f'情绪={sent.get("phase")} 炸板={sent.get("blow_up_rate")}% 最高板={sent.get("max_lianban")}')
+    log.info(f'📦 启动预载 OK: 数据日期={d.get("date")} 生成时间={d.get("time")} full_refreshed_at={gen_at} '
+             f'情绪={sent.get("phase")} 炸板={sent.get("blow_up_rate")}% 最高板={sent.get("max_lianban")} (preloaded=true)')
     today = time.strftime('%Y%m%d')
     if str(d.get('date')) != today:
         log.warning(f'📦 预载数据日期 {d.get("date")} != 今天 {today} → 可能是过期数据, 等 full_refresh 覆盖')
@@ -340,6 +354,7 @@ def full_refresh():
             _MEM['full_errors'] = []
             _MEM['degraded'] = False
             _MEM['degraded_reason'] = None
+            _PRELOAD.update({'preloaded': False, 'date': None, 'at': None})  # 本轮已是新数据
         _LAST_FULL_DATE = datetime.date.today()
         log.info(f'🧠 完整刷新 OK | 日期:{d.get("date")} 情绪:{d.get("sentiment",{}).get("phase")}')
     except Exception as e:
@@ -506,6 +521,10 @@ def api_dashboard():
             'degraded_reason': degraded_reason,
             'light_refreshed_at': _MEM['light_refreshed_at'],
             'full_refreshed_at': _MEM['full_refreshed_at'],
+            # 冷启动预载: result 来自上次 JSON 时 preloaded=true, 完整刷新后置 false
+            'preloaded': _PRELOAD['preloaded'],
+            'preloaded_date': _PRELOAD['date'],
+            'preloaded_at': _PRELOAD['at'],
             'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
         }
     return jsonify(out)
