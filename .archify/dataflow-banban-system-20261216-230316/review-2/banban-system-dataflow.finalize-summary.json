@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "dataflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+    "sha256": "974d9ae0d5a45b17e5b55350df421a1d59a58918c18c0c50200f97944886984b",
+    "bytes": 7711
+  },
+  "artifact": {
+    "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+    "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+    "bytes": 827893
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/review-2/banban-system-dataflow.finalize.json",
+    "summaryReceipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/review-2/banban-system-dataflow.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/review-2/banban-system-dataflow.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4107,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "routesOverSuggestedBends": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [],
+      "detours": [
+        {
+          "relationship": {
+            "id": "json-page",
+            "from": "result_json",
+            "to": "page",
+            "label": "静态回退",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "bends": 4,
+          "stretch": 1.098
+        }
+      ],
+      "truncated": false
+    },
+    "repair": "Advisory only: this mode places or routes these relationships itself. Report them; do not remove relationships or meaning to reduce crossings."
+  }
+}

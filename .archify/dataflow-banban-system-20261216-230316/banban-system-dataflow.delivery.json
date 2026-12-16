@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "20d6fd9e-dd40-4434-8b03-57cb96a90c58",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+  "output": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+  "specification": {
+    "sha256": "974d9ae0d5a45b17e5b55350df421a1d59a58918c18c0c50200f97944886984b",
+    "bytes": 7711
+  },
+  "artifact": {
+    "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+    "bytes": 827893
+  }
+}

@@ -1,0 +1,387 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "dataflow",
+  "quality": "showcase",
+  "startedAt": "2026-12-16T15:03:29.853Z",
+  "specification": {
+    "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+    "sha256": "974d9ae0d5a45b17e5b55350df421a1d59a58918c18c0c50200f97944886984b",
+    "bytes": 7711
+  },
+  "artifact": {
+    "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+    "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+    "bytes": 827893
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/usr/local/bin/node",
+        "/data/user/skills/archify/bin/archify.mjs",
+        "deliver",
+        "dataflow",
+        "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+        "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/workspace/banban-system-wdqizh70",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "974d9ae0d5a45b17e5b55350df421a1d59a58918c18c0c50200f97944886984b",
+          "bytes": 7711
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 628,
+      "command": [
+        "/usr/local/bin/node",
+        "/data/user/skills/archify/bin/archify.mjs",
+        "deliver",
+        "dataflow",
+        "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+        "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/workspace/banban-system-wdqizh70",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "86be4edb-8fdf-459e-8602-694616828631",
+        "ok": true,
+        "command": "deliver",
+        "type": "dataflow",
+        "input": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+        "output": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+        "specification": {
+          "sha256": "974d9ae0d5a45b17e5b55350df421a1d59a58918c18c0c50200f97944886984b",
+          "bytes": 7711
+        },
+        "artifact": {
+          "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+          "bytes": 827893
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/zhanluohu/banban-system",
+          "revision": "a7d64b6f3032efbc6f04b2c31675eb034ec0c743",
+          "references": 18
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 267,
+      "command": [
+        "/usr/local/bin/node",
+        "/data/user/skills/archify/bin/archify.mjs",
+        "check",
+        "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+        "artifact": {
+          "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+          "bytes": 827893
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 23,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 6.095505617977528,
+            "maxBends": 4,
+            "routesOverSuggestedBends": 1,
+            "maxStretch": 1.098,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 16,
+            "minInteriorSegmentPx": 16,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": [
+              {
+                "relationship": {
+                  "id": "json-page",
+                  "from": "result_json",
+                  "to": "page",
+                  "label": "静态回退",
+                  "collectionIndex": 7,
+                  "artifactIndex": 8
+                },
+                "bends": 4,
+                "stretch": 1.098
+              }
+            ]
+          },
+          "leadingSpace": {
+            "measured": false,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": null,
+            "requestedTargetMet": null,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "node",
+              "id": "sina"
+            },
+            "minimumSourceTextPx": 7,
+            "minimumProjectedTextPx": 6.095505617977528,
+            "semanticTextCount": 30
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "86be4edb-8fdf-459e-8602-694616828631"
+      }
+    },
+    "browser-check": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": 544,
+      "command": [
+        "/usr/local/bin/node",
+        "/data/user/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "fail",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "86be4edb-8fdf-459e-8602-694616828631",
+        "artifact": {
+          "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+          "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+          "bytes": 827893
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/usr/local/bin/google-chrome"
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/browser-check-runtime",
+            "severity": "error",
+            "message": "browser-check could not complete its Chrome inspection.",
+            "subject": {
+              "artifact": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html"
+            },
+            "evidence": {
+              "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome stderr:\nCannot open managed browser: Browser entrypoint accepts URLs/files, not Chrome launch flags\nChrome transport: Node v22.23.4, libuv 1.51.0, linux; pid=16572, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+            },
+            "supportedFixes": [
+              "resolve the reported Chrome inspection error, then rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "fail",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "fail",
+          "viewports": []
+        },
+        "readability": {
+          "status": "fail",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "fail",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "banban-system-dataflow.browser-check.json",
+          "files": []
+        },
+        "error": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome stderr:\nCannot open managed browser: Browser entrypoint accepts URLs/files, not Chrome launch flags\nChrome transport: Node v22.23.4, libuv 1.51.0, linux; pid=16572, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome stderr:\nCannot open managed browser: Browser entrypoint accepts URLs/files, not Chrome launch flags\nChrome transport: Node v22.23.4, libuv 1.51.0, linux; pid=16572, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.finalize.json",
+    "summaryReceipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-12-16T15:03:31.406Z",
+  "durationMs": 1553,
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "check-failed"
+  }
+}

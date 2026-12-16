@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "banban-system 选股与回测数据流",
+    "subtitle": "run_all.py 抓取 / 选股 → JSON → 看板 → Flask API → backtest.py 归档回测",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/zhanluohu/banban-system.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "a7d64b6f3032efbc6f04b2c31675eb034ec0c743"
+    }
+  },
+  "stages": [
+    { "label": "数据源" },
+    { "label": "选股引擎" },
+    { "label": "结果产物" },
+    { "label": "服务 / 回测" },
+    { "label": "展示 / 归档" }
+  ],
+  "nodes": [
+    {
+      "id": "sina",
+      "type": "external",
+      "label": "新浪财经",
+      "sublabel": "日K / 指数",
+      "tag": "HTTP",
+      "stage": 0,
+      "row": 0,
+      "sources": [
+        { "path": "backtest.py", "line": 58, "label": "fetch_sina_kline" },
+        { "path": "server.py", "line": 98, "label": "fetch_sina" }
+      ]
+    },
+    {
+      "id": "eastmoney",
+      "type": "external",
+      "label": "东财 push2ex",
+      "sublabel": "涨停 / 强势 / 炸板池",
+      "tag": "翻页",
+      "stage": 0,
+      "row": 1,
+      "sources": [
+        { "path": "run_all.py", "line": 239, "end_line": 282, "label": "fetch_push2ex_pool" },
+        { "path": "server.py", "line": 36, "end_line": 54, "label": "fetch_eastmoney_pool" }
+      ]
+    },
+    {
+      "id": "tencent",
+      "type": "external",
+      "label": "腾讯 gtimg",
+      "sublabel": "实时批量行情",
+      "tag": "GBK",
+      "stage": 0,
+      "row": 2,
+      "sources": [
+        { "path": "run_all.py", "line": 502, "end_line": 567, "label": "fetch_realtime" },
+        { "path": "server.py", "line": 54, "end_line": 98, "label": "fetch_tencent_realtime" }
+      ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "run_all.py run()",
+      "sublabel": "10 策略 · 情绪闸门 · 仓位",
+      "tag": "Python",
+      "stage": 1,
+      "row": 1,
+      "sources": [
+        { "path": "run_all.py", "line": 1674, "end_line": 1888, "label": "run() 主流程与 JSON 落盘" },
+        { "path": "run_all.py", "line": 808, "end_line": 905, "label": "analyze_sentiment" }
+      ]
+    },
+    {
+      "id": "weak_turn",
+      "type": "backend",
+      "label": "weak_turn.py",
+      "sublabel": "s9 弱转强精选",
+      "tag": "独立模块",
+      "stage": 1,
+      "row": 3,
+      "sources": [
+        { "path": "weak_turn.py", "line": 15, "end_line": 40, "label": "scan_weak_turn" },
+        { "path": "run_all.py", "line": 1780, "end_line": 1784, "label": "run() 内调用" }
+      ]
+    },
+    {
+      "id": "result_json",
+      "type": "database",
+      "label": "run_all_result.json",
+      "sublabel": "候选 + 情绪 + 健康度",
+      "tag": "单文件",
+      "stage": 2,
+      "row": 1,
+      "sources": [
+        { "path": "run_all.py", "line": 1866, "end_line": 1888, "label": "json.dump 输出" }
+      ]
+    },
+    {
+      "id": "backtest",
+      "type": "backend",
+      "label": "backtest.py",
+      "sublabel": "归档 · D+1 回填 · 统计",
+      "tag": "CLI",
+      "stage": 3,
+      "row": 0,
+      "sources": [
+        { "path": "backtest.py", "line": 213, "end_line": 322, "label": "archive_daily" },
+        { "path": "backtest.py", "line": 325, "end_line": 443, "label": "backfill_results" }
+      ]
+    },
+    {
+      "id": "flask",
+      "type": "backend",
+      "label": "server.py Flask :5055",
+      "sublabel": "/api/dashboard 聚合 · 定时刷新",
+      "tag": "内存态 _MEM",
+      "stage": 3,
+      "row": 2,
+      "sources": [
+        { "path": "server.py", "line": 492, "end_line": 553, "label": "api_dashboard" },
+        { "path": "server.py", "line": 372, "end_line": 400, "label": "refresh_loop" }
+      ]
+    },
+    {
+      "id": "history",
+      "type": "database",
+      "label": "history/*.json",
+      "sublabel": "每日快照 + D+1 表现",
+      "tag": "只追加",
+      "stage": 4,
+      "row": 0,
+      "sources": [
+        { "path": "backtest.py", "line": 300, "end_line": 322, "label": "写入 history" }
+      ]
+    },
+    {
+      "id": "page",
+      "type": "frontend",
+      "label": "pages/index.html",
+      "sublabel": "单页看板 · 60s JSONP",
+      "tag": "无框架",
+      "stage": 4,
+      "row": 1,
+      "sources": [
+        { "path": "pages/index.html", "line": 418, "end_line": 460, "label": "loadStatic 双通道加载" },
+        { "path": "pages/index.html", "line": 358, "end_line": 370, "label": "fetchLive7 JSONP" }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "em-pool",
+      "from": "eastmoney",
+      "to": "engine",
+      "label": "涨停池",
+      "classification": "主板 ≤100 亿",
+      "variant": "emphasis"
+    },
+    {
+      "id": "tencent-quote",
+      "from": "tencent",
+      "to": "engine",
+      "label": "实时行情",
+      "classification": "批量快照"
+    },
+    {
+      "id": "sina-kline",
+      "from": "sina",
+      "to": "backtest",
+      "label": "日K 回填",
+      "classification": "D+1/3/5 收盘价"
+    },
+    {
+      "id": "weak-s9",
+      "from": "weak_turn",
+      "to": "engine",
+      "label": "s9 候选",
+      "classification": "弱转强"
+    },
+    {
+      "id": "engine-out",
+      "from": "engine",
+      "to": "result_json",
+      "label": "策略结果",
+      "classification": "10 策略 + 情绪 + 健康度",
+      "variant": "emphasis"
+    },
+    {
+      "id": "json-flask",
+      "from": "result_json",
+      "to": "flask",
+      "label": "读取 JSON",
+      "classification": "full_refresh"
+    },
+    {
+      "id": "flask-page",
+      "from": "flask",
+      "to": "page",
+      "label": "dashboard",
+      "classification": "5 分钟轮询",
+      "variant": "emphasis"
+    },
+    {
+      "id": "json-page",
+      "from": "result_json",
+      "to": "page",
+      "label": "静态回退",
+      "classification": "traesite 线上"
+    },
+    {
+      "id": "json-archive",
+      "from": "result_json",
+      "to": "backtest",
+      "label": "归档读取",
+      "classification": "start.sh 批量",
+      "variant": "dashed"
+    },
+    {
+      "id": "archive-write",
+      "from": "backtest",
+      "to": "history",
+      "label": "每日快照",
+      "classification": "逐日追加",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "主链路",
+      "items": [
+        "run_all.py 拉东财涨停/强势池 + 腾讯实时行情，10 个策略共用 RULES 硬门槛",
+        "情绪闸门按炸板率分 5 档，phase 与 blow_up 明细随结果写入 JSON",
+        "start.sh 串起 run_all → --archive → --backfill → --stats → --weight → 两道闸门 → 部署"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "边界与回退",
+      "items": [
+        "server.py 只在本地生效：前端先试 /api/dashboard，超时 3 秒回退 ./run_all_result.json",
+        "⑦冲板预警由浏览器 JSONP 直连东财，每 60 秒刷新，绕过 Flask",
+        "start.sh 写死 cd /workspace/banban-system，换检出目录会直接失败"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "回测闭环与缺口",
+      "items": [
+        "history/ 归档带口径闸门 zb_pool_abcd_v1，缺字段的快照不进 --stats/--weight",
+        "backtest.py --weight 产出 strategy_weights.json，run_all.py 启动时加载（三层记忆）",
+        "仓库无数据库、无消息队列、唯一第三方依赖 Flask；无 CI 与自动化测试"
+      ]
+    }
+  ]
+}

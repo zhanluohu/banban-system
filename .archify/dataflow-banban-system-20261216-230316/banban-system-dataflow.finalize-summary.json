@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "dataflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/candidate.json",
+    "sha256": "974d9ae0d5a45b17e5b55350df421a1d59a58918c18c0c50200f97944886984b",
+    "bytes": 7711
+  },
+  "artifact": {
+    "path": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html",
+    "sha256": "b1274c60b50169ee7b8f49a7761805104a7e2a1769baf155d35a63aa1a2c3343",
+    "bytes": 827893
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.html"
+      },
+      "evidence": {
+        "reason": "Chrome DevTools read pipe failed: stream ended\nChrome process: still running.\nChrome stderr:\nCannot open managed browser: Browser entrypoint accepts URLs/files, not Chrome launch flags\nChrome transport: Node v22.23.4, libuv 1.51.0, linux; pid=16572, exitCode=null, signalCode=null.\nChrome read pipe: readable=false, ended=true, destroyed=false, receivedBytes=0, messages=0, bufferedBytes=0.\nChrome write pipe: writable=true, ended=false, destroyed=false, completedWrites=1, writtenBytes=50, bufferedBytes=0."
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.finalize.json",
+    "summaryReceipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.finalize-summary.json",
+    "browserCheckReceipt": "/workspace/banban-system-wdqizh70/.archify/dataflow-banban-system-20261216-230316/banban-system-dataflow.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1553,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}
