@@ -1,15 +1,15 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 19:33:53",
+  "time": "2026-12-16 19:34:50",
   "sentiment": {
     "phase": "冰点/退潮",
-    "advice": "真实炸板71.0%(涨停22炸13+跳水9)或最高板≤1 → 追板全面暂停!",
+    "advice": "真实炸板67.9%(涨停22炸13+跳水6)或最高板≤1 → 追板全面暂停!",
     "strategies_on": false,
     "limit_up_count": 22,
     "blow_up_count": 13,
     "blow_up_rate": 59.1,
-    "blow_up_true_rate": 71.0,
-    "zbd_count": 9,
+    "blow_up_true_rate": 67.9,
+    "zbd_count": 6,
     "blow_up_basis": "true",
     "max_lianban": 3,
     "lianban_count": 3
@@ -410,7 +410,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 19:34:01",
+    "generated_at": "20261216 19:34:57",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -432,14 +432,14 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 66,
+        "count": 62,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
       {
         "name": "盘中炸板跳水监测",
         "source": "fetch_realtime 批量扫描",
-        "count": 9,
+        "count": 6,
         "pct": "-",
         "field_coverage": "touched_high+sealed 逻辑判定"
       },
@@ -500,13 +500,13 @@
     },
     {
       "rank": 2,
-      "code": "600903",
-      "name": "贵州燃气",
-      "pct": 1.63,
-      "buy_power": 1.13,
-      "gap_up": 3.9,
-      "vol_yi": 8.22,
-      "total_mv": 72.75,
+      "code": "002077",
+      "name": "大港股份",
+      "pct": 0.71,
+      "buy_power": 1.04,
+      "gap_up": 0.92,
+      "vol_yi": 14.1,
+      "total_mv": 82.24,
       "hit6": 5,
       "weak": {
         "W1": true,
@@ -685,34 +685,34 @@
   ],
   "s10_dragon_tiger": [
     {
-      "code": "002009",
-      "name": "天奇股份",
+      "code": "002133",
+      "name": "广宇集团",
       "score": 60,
-      "pct": 9.97,
-      "mv": 61.71,
+      "pct": 9.92,
+      "mv": 21.33,
       "reasons": [
         "龙虎榜上榜",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "2家机构买入，成功率39.09%",
+      "lhb_explain": "主力做T，成功率11.73%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     },
     {
-      "code": "600376",
-      "name": "首开股份",
+      "code": "603098",
+      "name": "森特股份",
       "score": 60,
-      "pct": 10.07,
-      "mv": 81.77,
+      "pct": 10.04,
+      "mv": 64.39,
       "reasons": [
         "龙虎榜上榜",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率69.43%",
+      "lhb_explain": "买一主买，成功率43.94%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     }

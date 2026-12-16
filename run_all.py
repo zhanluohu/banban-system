@@ -1099,7 +1099,9 @@ def print_header(trade_date, now):
 def print_sent(sent):
     print(f"\n{'─'*60}")
     emoji = {'主升期':'🔥','回暖期':'🌱','分歧期':'⚡','冰点/退潮':'❄️','震荡期':'📊'}.get(sent['phase'],'📊')
-    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{sent['blow_up_rate']}% | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
+    _true_rate = sent.get('blow_up_true_rate')
+    _legacy_txt = f"（池内旧值 {sent.get('blow_up_rate')}%）" if sent.get('blow_up_rate') is not None else ''
+    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{_true_rate}%{_legacy_txt} | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
     print(f"  💡 {sent['advice']}")
     print(f"{'─'*60}")
 
@@ -1499,8 +1501,10 @@ def push_notify(out, sent, sb):
         phase = sent['phase']
         advice = sent['advice']
         on = sent['strategies_on']
-        # 构建 markdown
-        lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {sent['blow_up_rate']}% | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
+        # 构建 markdown (炸板率主用真实值, 池内旧值括号参考)
+        _true_rate = sent.get('blow_up_true_rate')
+        _pool_txt = f"（池内 {sent.get('blow_up_rate')}%）" if sent.get('blow_up_rate') is not None else ''
+        lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {_true_rate}%{_pool_txt} | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
         # 策略结果: 只推 manifest 里 push=true 的 (仍 5 个), 推送文案沿用原文本
         _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘买入', 's5': '⑤ 2板接力',
                         's7': '⑦ 冲板预警', 's8': '⑧ T-1埋伏'}
