@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """banban-system Flask 后端 — 统一多数据源网关
-前端 → server.py → 东财 push2ex / 腾讯 qt / 新浪 hq / 通达信 / GitHub history
+前端 → server.py → 东财 push2ex / 腾讯 qt / 新浪 hq / GitHub history
 端口: 5055  |  启动: python3 server.py
 """
 import os, sys, json, time, urllib.request, ssl, logging, re, traceback, threading, datetime
@@ -15,12 +15,8 @@ sys.path.insert(0, ROOT)
 # 情绪判定单一来源: 复用 run_all 的主板过滤 + 情绪闸门 + 实时封板判定 (不在此文件维护副本)
 from run_all import analyze_sentiment, is_mainboard, is_st_or_delist, fetch_realtime
 
-# 可选: Flask 没装就用内置 http.server
-try:
-    from flask import Flask, jsonify, request, send_from_directory, abort
-    HAS_FLASK = True
-except ImportError:
-    HAS_FLASK = False
+# Flask 是唯一第三方依赖 (start_flask.sh 负责安装), 缺依赖直接 ImportError 退出
+from flask import Flask, jsonify, request, send_from_directory, abort
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'pages'), static_url_path='/static')
 
@@ -139,30 +135,7 @@ def fetch_sina(codes):
     return results
 
 # ───────────────────────────────────────────────
-# 数据源 4: 通达信（走独立 HTTP 接口，uv 可封装）
-# ───────────────────────────────────────────────
-def fetch_tdx(codes):
-    """通达信独立 HTTP（非 MCP，靠 uv run 本地 Python 脚本）。
-    如果 tdx_scripts/tdx_fetch.py 存在则调用，否则返回 {available:false}"""
-    tdx_script = os.path.join(ROOT, 'tdx_scripts', 'tdx_fetch.py')
-    if not os.path.exists(tdx_script):
-        return {'available': False, 'reason': f'{tdx_script} 不存在'}
-    try:
-        import subprocess
-        codes_str = ','.join(codes)
-        out = subprocess.run(
-            ['uv','run',tdx_script,codes_str],
-            capture_output=True, text=True, timeout=30,
-            cwd=ROOT
-        )
-        if out.returncode == 0:
-            return json.loads(out.stdout)
-        return {'available': True, 'error': out.stderr[:200]}
-    except Exception as e:
-        return {'available': False, 'reason': str(e)}
-
-# ───────────────────────────────────────────────
-# 数据源 5: GitHub 历史数据
+# 数据源 4: GitHub 历史数据
 # ───────────────────────────────────────────────
 def fetch_github_history(date):
     """拉 GitHub 上 history/YYYY-MM-DD.json 或 _reN.json"""
@@ -173,7 +146,7 @@ def fetch_github_history(date):
     except Exception: return None
 
 # ───────────────────────────────────────────────
-# 数据源 6: 东财龙虎榜 datacenter (s10 用, lessons #52/#53)
+# 数据源 5: 东财龙虎榜 datacenter (s10 用, lessons #52/#53)
 # ───────────────────────────────────────────────
 def fetch_dragon_tiger(date_str=None):
     """东财龙虎榜上榜数据 (健康检查 + s10 实时). 盘中自动回退 D-1 (今日 ~15:30 才出).
@@ -221,11 +194,6 @@ def check_data_sources():
         'sina_hq': {
             'status': 'ok' if fetch_sina(['sh000001','sz399006']) else 'down',
             'note': '大盘指数 + 个股实时（东财 push2 不通时的唯一指数源）',
-            'lessons': '新接',
-        },
-        'tdx': {
-            'status': 'ok' if fetch_tdx(['600519']).get('available') else 'unconfigured',
-            'note': '通达信（需 tdx_scripts/tdx_fetch.py）',
             'lessons': '新接',
         },
         'github_history': {
@@ -482,8 +450,6 @@ def api_result():
     """最新 result（内存态 + 数据源健康 + 时间戳）"""
     with _LOCK:
         d = dict(_MEM['result']) if _MEM['result'] else {}
-        d['_light_refreshed_at'] = _MEM['light_refreshed_at']
-        d['_full_refreshed_at'] = _MEM['full_refreshed_at']
         d['_datasources'] = _MEM['datasources']
         d['_served_at'] = time.strftime('%Y-%m-%d %H:%M:%S')
     return jsonify(d)

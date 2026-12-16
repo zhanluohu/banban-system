@@ -1,4 +1,4 @@
-# 🛡️ 打板系统 v3.1 — 行为准则手册
+# 🛡️ 打板系统 v3.3 — 行为准则手册
 
 > **Agent 每次执行前必读**。位置: `/workspace/banban-system/agents/PROMPT.md`
 > **唯一权威入口**: `/workspace/SKILL.md`（触发词、铁律完整版本、Skill 索引、自检 Checklist）

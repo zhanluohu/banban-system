@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-🔴 极简打板决策系统 v3.1
+🔴 极简打板决策系统 v3.3
 9 策略(6静态+1实时+1T-1埋伏+1弱转强) + 实时涨停池 + 情绪闸门 + 硬门槛优先
 数据源: 东方财富 push2ex (ZT/QSPool + JSONP前端) + 腾讯 gtimg (实时批量, GBK)
 依赖: 仅 urllib, 无 pandas/akshare (s9 弱转强在独立文件 weak_turn.py)
@@ -64,7 +64,7 @@ def print_rules_banner():
     """启动第一秒必打. 任何改动前先看懂规则. 不满足就 exit."""
     print()
     print('╔══════════════════════════════════════════════════════════╗')
-    print('║ 🛡️ 打板系统 v3.1 — 开工前必读规则 (不满足就 exit)          ║')
+    print('║ 🛡️ 打板系统 v3.3 — 开工前必读规则 (不满足就 exit)          ║')
     print('╚══════════════════════════════════════════════════════════╝')
     print()
     print('📜 铁律 10 条 (违反其中任意一条 = 禁止实盘):')
@@ -1054,7 +1054,7 @@ def strategy6_龙回头(rt_d1, d1_zt):
 # 🖨️ 输出
 def print_header(trade_date, now):
     print(f"\n{'═'*60}")
-    print(f"🔴 打板系统 v3.1  {trade_date}  {now}")
+    print(f"🔴 打板系统 v3.3  {trade_date}  {now}")
     print(f"{'═'*60}")
     print("  9策略: ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警⚡ ⑧T-1埋伏💡 ⑨弱转强💪")
     print("  只做主板(600/000), 市值≤100亿, 硬门槛优先, 情绪闸门前置")
@@ -1325,8 +1325,6 @@ def run():
     # touched_high=True 且 sealed=False = 盘中封过板然后炸开 → 真实炸板样本
     zbd_count = 0
     try:
-        # 从 weak_turn.py 复用 QSPool 扫描, 避免重复建池
-        from weak_turn import scan_weak_turn as _unused  # noqa
         ts = int(time.time()*1000)
         all_codes = set(zt_codes + d1_codes)
         u_q = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
