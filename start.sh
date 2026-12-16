@@ -32,6 +32,10 @@ echo ""
 echo "📊 Step 1.3/4: 信号健康度..."
 python3 backtest.py --stats 2>&1 | tail -10
 echo ""
+
+# 1.4 策略权重刷新 (strategy_weights.json 随闸门一起更新)
+echo "📊 Step 1.4/4: 策略权重刷新..."
+python3 backtest.py --weight 2>&1 | tail -3
 echo ""
 
 # 1.5 数据新鲜度闸门 — 不是今天的就直接报错, 不允许上线旧数据

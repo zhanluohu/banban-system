@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-🔴 极简打板决策系统 v3.1
-9 策略(6静态+1实时+1T-1埋伏+1弱转强) + 实时涨停池 + 情绪闸门 + 硬门槛优先
+🔴 极简打板决策系统 v3.3
+10 策略(7静态+1实时+1T-1埋伏+1弱转强) + 实时涨停池 + 情绪闸门 + 硬门槛优先
 数据源: 东方财富 push2ex (ZT/QSPool + JSONP前端) + 腾讯 gtimg (实时批量, GBK)
 依赖: 仅 urllib, 无 pandas/akshare (s9 弱转强在独立文件 weak_turn.py)
 
@@ -85,7 +85,7 @@ def print_rules_banner():
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #54)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #56)')
     print()
 
 def assert_rules_ready():
