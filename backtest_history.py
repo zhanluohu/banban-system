@@ -1,40 +1,46 @@
 #!/usr/bin/env python3
 """
-📊 历史回测 S1+S2 (独立脚本, 不改每日流程)
+📊 历史回测 (S1 数据层 + S2/S3 replay) — 独立脚本, 不改每日流程
 
-S1 数据层: 按交易日抓 ZTPool/ZBPool/QSPool/龙虎榜 → .cache/hist/YYYYMMDD/
-           交易日历 = ZTPool 非空 (不做工作日推算)
-S2 replay: s3 (D 日收盘入场) / s5 (D+1 开盘入场), 出场 D+1/D+3/D+5 收盘
+策略 replay: s1 s3 s5 s6 s8 s9 s10 (②④⑦ 是盘中/实时策略, 不进统计)
+  s3 / s6        入场 = D 收盘
+  s1/s5/s8/s9/s10 入场 = D+1 开盘
+  出场 = D+1 / D+3 / D+5 收盘
 
 用法:
-  python3 backtest_history.py --probe-range                 # 报最远可回溯日期
-  python3 backtest_history.py --days 20 --strategies s3,s5   # 20 交易日冒烟
+  python3 backtest_history.py --probe-range
+  python3 backtest_history.py --days 20 --strategies s1,s3,s5,s6,s8,s9,s10
   python3 backtest_history.py --start 20261126 --end 20261216
-  python3 backtest_history.py --days 20 --report-only        # 只用缓存重出报告
+  python3 backtest_history.py --days 20 --report-only
 
 数据契约:
-  - 池请求: 每次间隔 150~250ms, 失败重试 3 次并 warning
-  - 必须校验 data.qdate == 请求日期 (不符视为失败, 该日跳过并记录, 不用 0/前值填充)
-  - 取不到/字段缺失的日子写入 missing 列表, 不做任何填充
+  - 池 pagesize=500, 按 data.tc 翻页拉全, 同码去重
+  - qdate: 等于请求日=正常; 不等但池非空、tc 与已拉条数一致、且与 qdate 当日池代码不同
+    → 接受并标 qdate_stale; 池空或与 qdate 池同一批代码 → 失败跳过
+  - --strict-qdate 恢复"必须 qdate==请求日"的严格复核
+  - 请求间隔 150~250ms, 失败重试 3 次; 取不到的日子跳过并记录, 绝不填充
 """
 import argparse
+import contextlib
 import json
+import logging
 import os
 import random
+import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import logging
-log = logging.getLogger('hb')
-
-from run_all import (http_get, is_mainboard, is_st_or_delist, MAX_MV,  # noqa: E402
-                     strategy3_尾盘买入, strategy5_2板接力)
+import run_all as R  # noqa: E402
+import weak_turn as W  # noqa: E402
 from backtest import fetch_sina_kline  # noqa: E402
+
+log = logging.getLogger('hb')
 
 PUSH2EX = 'https://push2ex.eastmoney.com/getTopic{}Pool'
 LHB_URL = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
@@ -42,17 +48,33 @@ LHB_URL = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
            '&reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL'
            '&filter=(TRADE_DATE%3D%27{}%27)')
 UT = '7eea3edcaed734bea9cbfc24409ed989'
-RETRIES = 3          # 失败后重试次数 (首次 + 3 次重试)
-HOLDS = (1, 3, 5)    # 出场: D+1/D+3/D+5 收盘
-STRATEGY_NAMES = {'s3': 's3 尾盘买入', 's5': 's5 2板接力'}
-ONLINE_KEYS = {'s3': 's3_eod_buy', 's5': 's5_two_board_relay'}
+PAGESIZE = 500
+MAX_PAGES = 6
+RETRIES = 3
+HOLDS = (1, 3, 5)
+
+SUPPORTED = ['s1', 's3', 's5', 's6', 's8', 's9', 's10']
+EXCLUDED = {'s2': '盘中弱转强 (需要盘中快照)', 's4': '尾盘预判 (需要盘中快照)',
+            's7': '冲板预警 (实时 JSONP)'}
+STRATEGY_NAMES = {
+    's1': 's1 竞价追板', 's3': 's3 尾盘买入', 's5': 's5 2板接力',
+    's6': 's6 龙回头', 's8': 's8 T-1埋伏', 's9': 's9 弱转强', 's10': 's10 龙虎榜',
+}
+ONLINE_KEYS = {
+    's1': 's1_chase_next_day', 's3': 's3_eod_buy', 's5': 's5_two_board_relay',
+    's6': 's6_dragon_pullback', 's8': 's8_prev_day_setup', 's9': 's_weak_turn',
+    's10': 's10_dragon_tiger',
+}
+# 入场价定义 (规格): D 收盘 或 D+1 开盘
+ENTRY_KIND = {'s1': 'open', 's3': 'close', 's5': 'open', 's6': 'close',
+              's8': 'open', 's9': 'open', 's10': 'open'}
+ENTRY_DESC = {'close': 'D 日收盘', 'open': 'D+1 开盘'}
 
 
 # ============================================================
-# 0. 日期/IO 工具
+# 0. 工具
 # ============================================================
 def _norm_date(s):
-    """20261216 / 2026-12-16 → date"""
     s = str(s).strip()
     for fmt in ('%Y%m%d', '%Y-%m-%d'):
         try:
@@ -70,8 +92,7 @@ def _iso(d):
     return d.strftime('%Y-%m-%d')
 
 
-def _sleep_gap():
-    """池请求间隔 150~250ms (规格)"""
+def _gap():
     time.sleep(random.uniform(0.15, 0.25))
 
 
@@ -90,165 +111,226 @@ def _read_json(path):
 
 
 # ============================================================
-# 1. 数据层: 池抓取 + 缓存 + qdate 校验
+# 1. 数据层: 池翻页拉全 + 缓存 + qdate 内容判定
 # ============================================================
-def _pool_url(kind, ymd):
+def _pool_url(kind, ymd, page=0):
     sort = 'zdp%3Adesc' if kind == 'QS' else 'fbt%3Aasc'
-    return (f'{PUSH2EX.format(kind)}?ut={UT}&dpt=wz.ztzt&Pageindex=0&pagesize=200'
-            f'&sort={sort}&date={ymd}&_={int(time.time() * 1000)}')
+    return (f'{PUSH2EX.format(kind)}?ut={UT}&dpt=wz.ztzt&Pageindex={page}'
+            f'&pagesize={PAGESIZE}&sort={sort}&date={ymd}&_={int(time.time() * 1000)}')
 
 
-def _fetch_push2ex(kind, ymd):
-    """单次抓取 → (raw_str|None, err)"""
-    _sleep_gap()
-    raw = http_get(_pool_url(kind, ymd), max_retries=0)
-    if not raw:
-        return None, 'http_fail'
-    return raw, None
+def _request(url, headers=None):
+    """单次 HTTP (带间隔 + 外层重试), 返回 (raw|None, err)"""
+    last = None
+    for attempt in range(RETRIES + 1):
+        _gap()
+        raw = R.http_get(url, headers=headers, max_retries=0)
+        if raw:
+            return raw, None
+        last = 'http_fail'
+        if attempt < RETRIES:
+            log.warning(f'  ⚠️ 请求失败 第 {attempt + 1} 次, 重试: {url[:70]}')
+    return None, f'http_fail_x{RETRIES + 1}:{last}'
 
 
-def fetch_day_pool(kind, day, cache_dir, allow_stale_qdate=False, use_cache=True,
-                   offline=False):
-    """
-    抓某日某池 (ZT/ZB/QS) 并落缓存.
-    返回 {'ok':bool,'reason':str,'qdate':str,'date':str,'count':int,'tc':int,
-          'pool':list,'stale_qdate':bool,'cached':bool}
-    qdate != 请求日 → 规格要求视为失败 (allow_stale_qdate=True 时仅降级标记)
-    offline=True (--report-only): 只读缓存, 缺失即记 not_cached, 不联网
-    """
+def _fetch_pool_paged(kind, ymd):
+    """按 data.tc 翻页拉全 → {'qdate','tc','pool','raw_rows','pages'}"""
+    pool, seen, tc, qdate, raw_rows = [], set(), 0, '', 0
+    for page in range(MAX_PAGES):
+        raw, err = _request(_pool_url(kind, ymd, page))
+        if not raw:
+            return None, err
+        try:
+            data = json.loads(raw).get('data') or {}
+        except Exception as e:
+            return None, f'parse_fail:{type(e).__name__}'
+        q = str(data.get('qdate') or '')
+        if qdate and q and q != qdate:
+            return None, f'qdate_inconsistent:{qdate}!={q}'
+        qdate = qdate or q
+        if isinstance(data.get('tc'), (int, float)):
+            tc = max(tc, int(data['tc']))
+        rows = data.get('pool') or []
+        raw_rows += len(rows)
+        new = 0
+        for row in rows:
+            c = str(row.get('c') or '')
+            if c and c in seen:
+                continue
+            if c:
+                seen.add(c)
+            pool.append(row)
+            new += 1
+        done = len(rows) < PAGESIZE or (tc and raw_rows >= tc) or new == 0
+        if done:
+            break
+    if not pool and not tc:
+        # 该日无池 (周末/节假日/超出可回溯范围): 返回"有效空池", 由 evaluate 判为非交易日
+        return {'qdate': qdate, 'tc': 0, 'pool': [], 'raw_rows': 0}, None
+    return {'qdate': qdate, 'tc': tc or raw_rows, 'pool': pool,
+            'raw_rows': raw_rows}, None
+
+
+def _pool_cache_path(cache_dir, ymd, kind):
+    return os.path.join(cache_dir, ymd, f'{kind.lower()}.json')
+
+
+def fetch_day_pool(kind, day, cache_dir, use_cache=True, offline=False):
+    """抓某日某池 (ZT/ZB/QS) 并落缓存. 只存原始数据, qdate 判定在 evaluate 里做."""
     ymd = _ymd(day)
-    cpath = os.path.join(cache_dir, ymd, f'{kind.lower()}.json')
+    cpath = _pool_cache_path(cache_dir, ymd, kind)
     if use_cache:
         cached = _read_json(cpath)
         if cached is not None:
             cached['cached'] = True
-            # 缓存也要按当前 qdate 策略复核, 不能绕过硬校验
-            if cached.get('ok') and cached.get('qdate') and cached['qdate'] != ymd:
-                if allow_stale_qdate:
-                    cached['stale_qdate'] = True
-                else:
-                    cached.update({'ok': False, 'pool': [], 'count': 0,
-                                   'reason': f'qdate_mismatch:{cached["qdate"]}!={ymd}'})
             return cached
     if offline:
         return {'date': ymd, 'kind': kind, 'ok': False, 'reason': 'not_cached',
-                'qdate': '', 'count': 0, 'tc': 0, 'pool': [],
-                'stale_qdate': False, 'cached': False}
-
-    last_err = None
-    raw = None
-    for attempt in range(RETRIES + 1):
-        raw, err = _fetch_push2ex(kind, ymd)
-        if raw:
-            break
-        last_err = err
-        if attempt < RETRIES:
-            log.warning(f'  ⚠️ {kind}Pool {ymd} 第 {attempt + 1} 次失败({err}), 重试')
-    res = {'date': ymd, 'kind': kind, 'ok': False, 'reason': '', 'qdate': '',
-           'count': 0, 'tc': 0, 'pool': [], 'stale_qdate': False, 'cached': False}
-    if not raw:
-        res['reason'] = f'http_fail_x{RETRIES + 1}:{last_err}'
-        return res
-    try:
-        data = (json.loads(raw).get('data') or {})
-    except Exception as e:
-        res['reason'] = f'parse_fail:{type(e).__name__}'
-        return res
-    qdate = str(data.get('qdate') or '')
-    pool = data.get('pool') or []
-    tc = data.get('tc')
-    res.update({'qdate': qdate,
-                'tc': int(tc) if isinstance(tc, (int, float)) else 0,
-                'pool': pool, 'count': len(pool)})
-    if qdate != ymd and not allow_stale_qdate:
-        # 规格: qdate 不符 = 失败, 不采用该日数据
-        res['reason'] = f'qdate_mismatch:{qdate}!={ymd}'
-        return res
-    if qdate != ymd:
-        res['stale_qdate'] = True
-    res['ok'] = True
+                'qdate': '', 'tc': 0, 'raw_rows': 0, 'pool': [], 'cached': False}
+    got, err = _fetch_pool_paged(kind, ymd)
+    if not got:
+        return {'date': ymd, 'kind': kind, 'ok': False, 'reason': err or 'fetch_fail',
+                'qdate': '', 'tc': 0, 'raw_rows': 0, 'pool': [], 'cached': False}
+    res = {'date': ymd, 'kind': kind, 'ok': True, 'reason': '',
+           'qdate': got['qdate'], 'tc': got['tc'], 'raw_rows': got['raw_rows'],
+           'pool': got['pool'], 'cached': False}
     _write_json(cpath, res)
     return res
 
 
 def fetch_day_lhb(day, cache_dir, use_cache=True, offline=False):
-    """东财龙虎榜 (datacenter). 返回 {'ok','reason','count','codes','cached'}"""
     ymd = _ymd(day)
     cpath = os.path.join(cache_dir, ymd, 'lhb.json')
     if use_cache:
         cached = _read_json(cpath)
-        if cached is not None:
+        if cached is not None and 'items' in cached:
             cached['cached'] = True
             return cached
     if offline:
         return {'date': ymd, 'kind': 'LHB', 'ok': False, 'reason': 'not_cached',
-                'count': 0, 'codes': [], 'cached': False}
+                'count': 0, 'codes': [], 'items': [], 'cached': False}
     iso = _iso(day)
-    url = LHB_URL.format(iso)
-    last_err = None
-    raw = None
-    for attempt in range(RETRIES + 1):
-        _sleep_gap()
-        raw = http_get(url, headers={'Referer': 'https://data.eastmoney.com/'}, max_retries=0)
-        if raw:
-            break
-        last_err = 'http_fail'
-        if attempt < RETRIES:
-            log.warning(f'  ⚠️ 龙虎榜 {iso} 第 {attempt + 1} 次失败, 重试')
+    raw, err = _request(LHB_URL.format(iso), headers={'Referer': 'https://data.eastmoney.com/'})
     res = {'date': ymd, 'kind': 'LHB', 'ok': False, 'reason': '',
-           'count': 0, 'codes': [], 'cached': False}
+           'count': 0, 'codes': [], 'items': [], 'cached': False}
     if not raw:
-        res['reason'] = f'http_fail_x{RETRIES + 1}'
+        res['reason'] = err or 'http_fail'
         return res
     try:
         items = ((json.loads(raw).get('result') or {}).get('data') or [])
     except Exception as e:
         res['reason'] = f'parse_fail:{type(e).__name__}'
         return res
-    bad = [it for it in items
-           if not str(it.get('TRADE_DATE', '')).startswith(iso)]
+    bad = [it for it in items if not str(it.get('TRADE_DATE', '')).startswith(iso)]
     if bad:
-        # 日期不符 = 失败 (同样不填充)
         res['reason'] = f'trade_date_mismatch:{str(bad[0].get("TRADE_DATE"))[:10]}'
         return res
-    codes = sorted({str(it.get('SECURITY_CODE', '') or '') for it in items} - {''})
-    res.update({'ok': True, 'count': len(codes), 'codes': codes})
+    keep = ('SECURITY_CODE', 'SECURITY_NAME_ABBR', 'TRADE_DATE', 'EXPLAIN',
+            'BILLBOARD_BUY_AMT', 'BILLBOARD_SELL_AMT', 'BUY_AMT', 'SELL_AMT',
+            'CHANGE_RATE', 'FREE_MARKET_CAP', 'TURNOVERRATE', 'ACCUM_AMOUNT',
+            'CLOSE_PRICE', 'TRADE_MARKET')
+    items = [{k: it.get(k) for k in keep} for it in items]
+    codes = sorted({str(it.get('SECURITY_CODE') or '') for it in items} - {''})
+    res.update({'ok': True, 'count': len(codes), 'codes': codes, 'items': items})
     _write_json(cpath, res)
     return res
 
 
-def load_day(day, cache_dir, allow_stale_qdate=False, use_cache=True):
-    """一天四池: zt/zb/qs/lhb"""
-    return {
-        'zt': fetch_day_pool('ZT', day, cache_dir, allow_stale_qdate, use_cache),
-        'zb': fetch_day_pool('ZB', day, cache_dir, allow_stale_qdate, use_cache),
-        'qs': fetch_day_pool('QS', day, cache_dir, allow_stale_qdate, use_cache),
-        'lhb': fetch_day_lhb(day, cache_dir, use_cache),
-    }
+def evaluate_pool(res, day, get_qdate_codes, strict, allow_empty=False):
+    """按内容判定 qdate 是否可接受 → 在 res 上补 ok/stale/reason"""
+    ymd = _ymd(day)
+    out = dict(res)
+    out['stale'] = False
+    if not res.get('ok'):
+        out['ok'] = False
+        return out
+    pool = res.get('pool') or []
+    qdate = str(res.get('qdate') or '')
+    codes = {str(p.get('c') or '') for p in pool}
+    if not pool:
+        out['ok'] = bool(allow_empty)
+        out['reason'] = '' if allow_empty else 'pool_empty'
+        return out
+    if qdate == ymd:
+        out['ok'] = True
+        out['reason'] = 'qdate_ok'
+        return out
+    if strict:
+        out.update({'ok': False, 'reason': f'qdate_mismatch:{qdate}!={ymd}'})
+        return out
+    if res.get('tc') and res.get('raw_rows') != res.get('tc'):
+        out.update({'ok': False, 'reason': f'incomplete:{res.get("raw_rows")}/{res.get("tc")}'})
+        return out
+    other = get_qdate_codes(qdate) if qdate else None
+    if other and codes == other:
+        out.update({'ok': False, 'reason': f'same_as_qdate_pool:{qdate}'})
+        return out
+    out.update({'ok': True, 'stale': True,
+                'reason': f'qdate_stale:{qdate}' + ('' if other else '(unverified)')})
+    return out
 
 
 # ============================================================
-# 2. 交易日历: ZTPool 非空即为交易日
+# 2. 交易日历 (ZTPool 非空)
 # ============================================================
-def build_calendar(end_day, need_days, cache_dir, limit_days,
-                   allow_stale_qdate=False, use_cache=True, max_gap=5, offline=False):
-    """
-    从 end_day 往前逐日扫, ZT 池非空 = 交易日.
-    连续 max_gap 个空日即停 (可回溯边界).
-    返回 (days 升序, missing [(date, reason)], scanned)
-    """
+class DataStore:
+    """一天四池 + qdate 内容判定 + 供 replay 复用的内存映射."""
+
+    def __init__(self, cache_dir, strict=False, use_cache=True, offline=False):
+        self.cache_dir = cache_dir
+        self.strict = strict
+        self.use_cache = use_cache
+        self.offline = offline
+        self.raw = {}            # (kind, ymd) → 原始 fetch 结果
+        self.evaluated = {}      # (kind, ymd) → 判定后结果
+        self.lhb = {}            # ymd → lhb
+
+    def pool(self, kind, day):
+        ymd = _ymd(day)
+        key = (kind, ymd)
+        if key not in self.raw:
+            self.raw[key] = fetch_day_pool(kind, day, self.cache_dir,
+                                           self.use_cache, self.offline)
+        if key not in self.evaluated:
+            self.evaluated[key] = evaluate_pool(
+                self.raw[key], day, lambda q: self.pool_codes(kind, q),
+                self.strict, allow_empty=(kind == 'QS'))
+        return self.evaluated[key]
+
+    def pool_codes(self, kind, qdate_ymd):
+        try:
+            day = _norm_date(qdate_ymd)
+        except ValueError:
+            return None
+        key = (kind, qdate_ymd)
+        if key not in self.raw:
+            self.raw[key] = fetch_day_pool(kind, day, self.cache_dir,
+                                           self.use_cache, self.offline)
+        res = self.raw.get(key) or {}
+        pool = res.get('pool') or []
+        if not pool:
+            return None
+        return {str(p.get('c') or '') for p in pool}
+
+    def day_lhb(self, day):
+        ymd = _ymd(day)
+        if ymd not in self.lhb:
+            self.lhb[ymd] = fetch_day_lhb(day, self.cache_dir, self.use_cache, self.offline)
+        return self.lhb[ymd]
+
+
+def build_calendar(store, end_day, need_days, limit_days, max_gap=5):
+    """从 end 往前扫, ZT 池可接受且非空 = 交易日. 连续 max_gap 空日停."""
     days, missing = [], []
-    gap = 0
-    d = end_day
-    scanned = 0
+    gap, scanned, d = 0, 0, end_day
     while len(days) < need_days and scanned < limit_days:
-        res = fetch_day_pool('ZT', d, cache_dir, allow_stale_qdate, use_cache, offline)
-        if res['ok'] and res['count'] > 0:
+        res = store.pool('ZT', d)
+        if res.get('ok') and res.get('pool'):
             days.append(d)
             gap = 0
         else:
-            reason = res['reason'] or ('zt_pool_empty' if res['ok'] else 'unknown')
-            missing.append({'date': _ymd(d), 'reason': reason})
+            missing.append({'date': _ymd(d),
+                            'reason': res.get('reason') or ('zt_pool_empty' if res.get('ok') else 'unknown')})
             gap += 1
             if gap >= max_gap:
                 break
@@ -259,7 +341,7 @@ def build_calendar(end_day, need_days, cache_dir, limit_days,
 
 
 # ============================================================
-# 3. ZT 池 → s3/s5 入参 (与 run_all scan_today_limit_up + run() ST 过滤一致)
+# 3. 池 → 策略入参
 # ============================================================
 def _fbt_str(v):
     return (lambda x: f'{x[:2]}:{x[2:4]}:{x[4:6]}' if x else '')(
@@ -267,15 +349,16 @@ def _fbt_str(v):
 
 
 def to_strategy_rows(pool):
-    """原始 ZT 池 → scan_today_limit_up 同构行 (主板/≤100亿/非 ST)
-    历史池存在同码重复行 (东财分页/镜像副作用), 按 code 去重保留首行, 避免同一票算两笔."""
+    """原始 ZT 池 → scan_today_limit_up 同构行 (主板/≤100亿/非 ST), 同码去重."""
     rows, seen = [], set()
     for p in pool or []:
         code = str(p.get('c', ''))
-        if not is_mainboard(code) or code in seen:
+        if not code or code in seen:
+            continue
+        if not R.is_mainboard(code):
             continue
         mv = p.get('ltsz') or 0
-        if mv <= 0 or mv > MAX_MV * 1e8:
+        if mv <= 0 or mv > R.MAX_MV * 1e8:
             continue
         seen.add(code)
         rows.append({
@@ -292,71 +375,264 @@ def to_strategy_rows(pool):
             '今日封单': p.get('fund', 0),
             '行业': p.get('hybk', ''),
         })
-    return [z for z in rows if not is_st_or_delist(z['名称'])]
+    return [z for z in rows if not R.is_st_or_delist(z['名称'])]
 
 
-def run_strategies(day, zt_pool):
-    """在历史 D 日跑 s3/s5, 阈值一律沿用 run_all 实现 (不改)"""
-    rows = to_strategy_rows(zt_pool)
-    return {'s3': strategy3_尾盘买入(rows), 's5': strategy5_2板接力(rows)}
+def pool_info_map(*pools):
+    """池 → {code: {name, amount, hs, ltsz, zdp, hybk}} (取首个出现的行)"""
+    info = {}
+    for pool in pools:
+        for p in pool or []:
+            code = str(p.get('c') or '')
+            if not code or code in info:
+                continue
+            info[code] = {
+                'name': p.get('n', '') or '',
+                'amount': p.get('amount') or 0,
+                'hs': p.get('hs') or 0,
+                'ltsz': p.get('ltsz') or 0,
+                'zdp': p.get('zdp'),
+                'hybk': p.get('hybk', '') or '',
+            }
+    return info
 
 
 # ============================================================
-# 4. K 线 + replay
+# 4. K 线 + 模拟行情 (替代 fetch_realtime)
 # ============================================================
-def get_kline(code, kline_dir, days=120, use_cache=True):
-    """新浪日K; 缓存 .cache/kline/_kline_{code}.json (与 backtest.py 同格式)"""
-    os.makedirs(kline_dir, exist_ok=True)
-    cp = os.path.join(kline_dir, f'_kline_{code}.json')
+def _kline_path(kline_dir, code):
+    return os.path.join(kline_dir, f'_kline_{code}.json')
+
+
+def get_kline(code, kline_dir, days=120, use_cache=True, offline=False):
+    cp = _kline_path(kline_dir, code)
     if use_cache and os.path.exists(cp):
-        try:
-            with open(cp) as f:
-                cached = json.load(f)
-            if cached.get('ts', 0) + 3600 > datetime.now().timestamp():
-                return cached.get('data', [])
-        except Exception:
-            pass
+        cached = _read_json(cp)
+        if cached and (offline or cached.get('ts', 0) + 3600 > time.time()):
+            return cached.get('data') or []
+    if offline:
+        return []
     data = fetch_sina_kline(code, days=days, use_cache=False)
     if data:
         try:
-            _write_json(cp, {'ts': int(datetime.now().timestamp()), 'data': data})
+            _write_json(cp, {'ts': int(time.time()), 'data': data})
         except Exception:
             pass
     return data
 
 
-def _idx(klines):
-    return {k['day']: i for i, k in enumerate(klines)}
+def prefetch_klines(codes, kline_dir, workers=6, use_cache=True, offline=False):
+    """并发预热 K 线缓存, 返回 {code: [bars]}"""
+    out = {}
+    todo = []
+    for c in codes:
+        cp = _kline_path(kline_dir, c)
+        cached = _read_json(cp) if (use_cache and os.path.exists(cp)) else None
+        if cached and (offline or cached.get('ts', 0) + 3600 > time.time()):
+            out[c] = cached.get('data') or []
+        elif offline:
+            out[c] = []
+        else:
+            todo.append(c)
+    if todo:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for c, data in zip(todo, ex.map(lambda x: fetch_sina_kline(x, days=120, use_cache=False), todo)):
+                out[c] = data or []
+                if data:
+                    try:
+                        _write_json(_kline_path(kline_dir, c), {'ts': int(time.time()), 'data': data})
+                    except Exception:
+                        pass
+    return out
 
 
+def make_quotes(day, klines, kidx, info, lhb_info, zt_codes, zb_codes):
+    """
+    用历史 K 线 + 当日池字段模拟 fetch_realtime 的返回.
+    pct/成交额/市值 优先取池字段 (精确), 其次龙虎榜字段, 最后 K 线;
+    封板/触板用当日涨停池/炸板池成员判定 (精确), 没有 K 线时退回池/龙虎榜字段
+    (amp/gap_up 仅 K 线可得, 缺失记 0 并在统计里标注 derived 数量).
+    """
+    iso = _iso(day)
+
+    def _get(codes):
+        out = {}
+        for c in sorted(set(codes)):        # 排序保证回放可复现 (set 顺序受 hash 随机化影响)
+            inf = info.get(c) or {}
+            lh = lhb_info.get(c) or {}
+            bars = klines.get(c) or []
+            i = (kidx.get(c) or {}).get(iso)
+            derived = not (i is not None and i >= 1)
+            prev_close = close = high = low = open_p = 0.0
+            if not derived:
+                bar, prev = bars[i], bars[i - 1]
+                try:
+                    prev_close = float(prev['close'])
+                    close = float(bar['close'])
+                    high = float(bar['high'])
+                    low = float(bar['low'])
+                    open_p = float(bar['open'])
+                except Exception:
+                    derived = True
+            if derived:
+                close = float(lh.get('close') or 0)
+                if not (close or inf or lh):
+                    continue
+                high = low = open_p = close
+                prev_close = close
+            pct = inf.get('zdp')
+            if pct is None:
+                pct = lh.get('chg')
+            if pct is None:
+                pct = (close / prev_close - 1) * 100 if prev_close > 0 else 0
+            amount = inf.get('amount') or lh.get('amount') or 0
+            if not amount and not derived:
+                amount = float(bar.get('volume') or 0) * close          # 近似 = 量×收盘
+            ltsz = inf.get('ltsz') or lh.get('mcap') or 0
+            if derived and R.is_mainboard(c):
+                _get.derived += 1
+            out[c] = {
+                'name': inf.get('name') or lh.get('name', ''),
+                'code': c, 'price': close, 'prev': prev_close, 'open': open_p,
+                'high': high, 'low': low, 'pct': round(float(pct), 2),
+                'buy_power': 1.0,                                   # K 线无内外盘, 仅 s2 用
+                'gap_up': round((open_p / prev_close - 1) * 100, 2) if prev_close > 0 else 0,
+                'amp': round((high - low) / prev_close * 100, 2) if prev_close > 0 else 0,
+                'vol_yi': round(amount / 1e8, 2),
+                'turnover_wan': round(amount / 1e4, 2),
+                'total_mv': round(ltsz / 1e8, 2) if ltsz else 0.0,
+                'sealed': c in zt_codes,
+                'touched_high': c in zt_codes or c in zb_codes,
+                'derived': derived,
+            }
+        return out
+    _get.derived = 0
+    return _get
+
+
+# ============================================================
+# 5. 回放环境: 用缓存池/模拟行情替换 run_all 的联网函数
+# ============================================================
+def _decode_sort(url):
+    m = re.search(r'sort=([^&]+)', url)
+    if not m:
+        return None
+    s = m.group(1).replace('%3A', ':').replace('%3a', ':')
+    field, _, order = s.partition(':')
+    return field, order or 'asc'
+
+
+def _sort_pool(pool, sort):
+    if not sort:
+        return pool
+    field, order = sort
+    rows = [p for p in pool if isinstance(p.get(field), (int, float))]
+    rest = [p for p in pool if not isinstance(p.get(field), (int, float))]
+    rows.sort(key=lambda p: p.get(field), reverse=(order == 'desc'))
+    return rows + rest
+
+
+def make_cached_http(store, day_pools):
+    """replay 期间替代 http_get: 命中缓存回放, 未命中的池查询返回空 (不联网污染)."""
+    def _http(url, headers=None, timeout=15, max_retries=2):
+        m = re.search(r'getTopic(ZT|ZB|QS)Pool', url)
+        if m:
+            kind = m.group(1)
+            d = re.search(r'date=(\d{8})', url)
+            ymd = d.group(1) if d else ''
+            if ymd in day_pools and kind in day_pools[ymd].get('pools', {}):
+                rec = day_pools[ymd]['pools'][kind]
+                return json.dumps({'rc': 0, 'data': {
+                    'qdate': rec.get('qdate', ''),
+                    'tc': rec.get('tc', len(rec.get('pool') or [])),
+                    'pool': _sort_pool(rec.get('pool') or [], _decode_sort(url)),
+                }})
+            if ymd in day_pools:      # 该日已知无池
+                return json.dumps({'rc': 0, 'data': {'qdate': ymd, 'tc': 0, 'pool': []}})
+            return json.dumps({'rc': 0, 'data': {'qdate': ymd, 'tc': 0, 'pool': []}})
+        if 'RPT_DAILYBILLBOARD' in url:
+            d = re.search(r'TRADE_DATE%3D%27(\d{4})-(\d{2})-(\d{2})%27', url)
+            if d:
+                ymd = ''.join(d.groups())
+                rec = day_pools.get(ymd, {}).get('lhb') or store.day_lhb(_norm_date(ymd))
+                if rec:
+                    return json.dumps({'result': {'data': rec.get('items') or []}})
+            return '{}'
+        return R.http_get(url, headers=headers, timeout=timeout, max_retries=max_retries)
+    return _http
+
+
+@contextlib.contextmanager
+def replay_env(quotes, cached_http):
+    saved = (R.fetch_realtime, W.fetch_realtime, R.http_get, W.http_get)
+    R.fetch_realtime = W.fetch_realtime = quotes
+    R.http_get = W.http_get = cached_http
+    try:
+        yield
+    finally:
+        (R.fetch_realtime, W.fetch_realtime, R.http_get, W.http_get) = saved
+
+
+def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies):
+    """在 D 日跑已实现的策略, 返回 {short: [signal dict]}"""
+    ymd = _ymd(day)
+    zt_rows = to_strategy_rows(store.pool('ZT', day)['pool'])
+    out = {s: [] for s in strategies}
+
+    # s1/s3/s5: 纯 ZT 池函数
+    if 's1' in strategies:
+        raw = R.strategy1_竞价追板(zt_rows)
+        if raw:
+            q = quotes([r['code'] for r in raw])
+            # run() 的竞价纪律二次过滤 (铁律 5/6/7), 阈值不变
+            out['s1'] = [dict(r) for r in raw
+                         if 2 <= q.get(r['code'], {}).get('gap_up', 0) <= 7]
+    if 's3' in strategies:
+        out['s3'] = [dict(r) for r in R.strategy3_尾盘买入(zt_rows)]
+    if 's5' in strategies:
+        out['s5'] = [dict(r) for r in R.strategy5_2板接力(zt_rows)]
+
+    with replay_env(quotes, cached_http):
+        if 's6' in strategies:
+            d1_rows = to_strategy_rows(store.pool('ZT', prev_day)['pool']) if prev_day else []
+            d1_codes = [z['代码'] for z in d1_rows]
+            out['s6'] = [dict(r) for r in R.strategy6_龙回头(quotes(d1_codes) if d1_codes else {}, d1_rows)]
+        if 's8' in strategies:
+            out['s8'] = [dict(r) for r in R.scan_prev_day_setup(d0=ymd)]
+        if 's9' in strategies:
+            out['s9'] = [dict(r) for r in W.scan_weak_turn(d0=ymd, d1=_ymd(prev_day) if prev_day else None)]
+        if 's10' in strategies:
+            out['s10'] = [dict(r) for r in R.scan_dragon_tiger(date_str=ymd, force_date=True)]
+    return out
+
+
+# ============================================================
+# 6. replay / 统计
+# ============================================================
 def replay_one(strategy, sig, day, klines):
-    """单票 replay: s3 入场=D收盘, s5 入场=D+1开盘; 出场 D+1/D+3/D+5 收盘"""
-    t = {'date': _iso(day), 'code': sig['code'], 'name': sig.get('name', ''),
-         'score': sig.get('score'), 'entry_kind': 'close' if strategy == 's3' else 'open',
+    """入场: s3/s6 = D 收盘, 其余 = D+1 开盘; 出场 D+1/D+3/D+5 收盘"""
+    kind = ENTRY_KIND[strategy]
+    t = {'date': _iso(day), 'code': sig.get('code'), 'name': sig.get('name', ''),
+         'score': sig.get('score'), 'entry_kind': kind,
          'entry_date': None, 'entry_price': None, 'exits': {}, 'status': 'ok'}
     if not klines:
         t['status'] = 'no_kline'
         return t
-    m = _idx(klines)
-    i = m.get(_iso(day))
-    if i is None:
+    days = [k['day'] for k in klines]
+    if _iso(day) not in days:
         t['status'] = 'no_bar_D'
         return t
-    if strategy == 's3':
-        j = i
-    else:
-        j = i + 1
-        if j >= len(klines):
-            t['status'] = 'no_bar_D1'
-            return t
-    bar = klines[j]
-    entry_key = 'close' if strategy == 's3' else 'open'
+    i = days.index(_iso(day))
+    j = i if kind == 'close' else i + 1
+    if j >= len(klines):
+        t['status'] = 'pending_entry'      # 最后一天, D+1 还没开盘
+        return t
     try:
-        t['entry_price'] = float(bar[entry_key])
+        t['entry_price'] = float(klines[j][kind])
     except Exception:
         t['status'] = 'bad_entry'
         return t
-    t['entry_date'] = bar['day']
+    t['entry_date'] = klines[j]['day']
     for h in HOLDS:
         k = i + h
         if k >= len(klines):
@@ -367,20 +643,18 @@ def replay_one(strategy, sig, day, klines):
         except Exception:
             t['exits'][f'd{h}'] = {'status': 'bad_exit'}
             continue
-        t['exits'][f'd{h}'] = {
-            'status': 'ok', 'date': klines[k]['day'], 'price': px,
-            'ret': round((px / t['entry_price'] - 1) * 100, 2),
-        }
+        t['exits'][f'd{h}'] = {'status': 'ok', 'date': klines[k]['day'], 'price': px,
+                               'ret': round((px / t['entry_price'] - 1) * 100, 2) if t['entry_price'] else None}
     return t
 
 
 def stats_for(trades, hold):
-    """按持有期统计. n<10 按规格只给胜率 (不输出均盈/均亏/盈亏比)"""
     rets = [tr['exits'][f'd{hold}']['ret'] for tr in trades
-            if tr['exits'].get(f'd{hold}', {}).get('status') == 'ok']
+            if tr['exits'].get(f'd{hold}', {}).get('status') == 'ok'
+            and tr['exits'][f'd{hold}'].get('ret') is not None]
     n = len(rets)
     out = {'n': n}
-    if n == 0:
+    if not n:
         return out
     wins = [r for r in rets if r > 0]
     losses = [r for r in rets if r <= 0]
@@ -388,43 +662,41 @@ def stats_for(trades, hold):
     if n >= 10:
         out['avg_win'] = round(sum(wins) / len(wins), 2) if wins else None
         out['avg_loss'] = round(sum(losses) / len(losses), 2) if losses else None
-        gross_win, gross_loss = sum(wins), abs(sum(losses))
-        out['pf'] = round(gross_win / gross_loss, 2) if gross_loss > 0 else None
+        gross_loss = abs(sum(losses))
+        out['pf'] = round(sum(wins) / gross_loss, 2) if gross_loss > 0 else None
     return out
 
 
 # ============================================================
-# 5. probe-range: 报最远可回溯日期
+# 7. probe-range
 # ============================================================
-def probe_range(cache_dir, limit_days, allow_stale_qdate):
+def probe_range(store, limit_days):
     today = datetime.now().date()
-    print(f'\n🔎 probe-range: 从 {_iso(today)} 往前最多 {limit_days} 个日历日 (ZTPool 非空=交易日)\n')
-    print(f'{"日期":<12}{"ZT条数":>7}{"tc":>6}  {"qdate":<10}{"状态"}')
-    rows, earliest, earliest_strict = [], None, None
+    print(f'\n🔎 probe-range: 从 {_iso(today)} 往前 {limit_days} 个日历日 (ZTPool 非空=交易日)')
+    print(f'{"日期":<12}{"条数":>5}{"tc":>5}  {"qdate":<10}{"状态"}')
+    earliest = earliest_strict = None
     d = today
     for _ in range(limit_days):
-        res = fetch_day_pool('ZT', d, cache_dir, allow_stale_qdate, use_cache=True)
-        if res['ok'] and res['count'] > 0:
-            status = '✅ 交易日'
-            earliest = _ymd(d)          # 倒序扫描, 最后一次覆盖 = 最远
-            if res['qdate'] == _ymd(d):
+        res = store.pool('ZT', d)
+        if res.get('ok') and res.get('pool'):
+            status = '✅ 交易日' + (f' (qdate_stale {res["qdate"]})' if res.get('stale') else '')
+            earliest = _ymd(d)
+            if res.get('qdate') == _ymd(d):
                 earliest_strict = _ymd(d)
-        elif res['ok']:
+        elif res.get('ok'):
             status = '⬜ 空池'
         else:
-            status = f'❌ {res["reason"]}'
-        print(f'{_iso(d):<12}{res["count"]:>7}{res["tc"]:>6}  {(res["qdate"] or "-"):<10}{status}')
-        rows.append({'date': _ymd(d), 'count': res['count'], 'tc': res['tc'],
-                     'qdate': res['qdate'], 'ok': res['ok'], 'reason': res['reason']})
+            status = f'❌ {res.get("reason")}'
+        print(f'{_iso(d):<12}{len(res.get("pool") or []):>5}{res.get("tc", 0):>5}  '
+              f'{(res.get("qdate") or "-"):<10}{status}')
         d -= timedelta(days=1)
-    print(f'\n📌 最远可回溯交易日 (池非空): {earliest or "无"}')
-    print(f'📌 通过 qdate==请求日 严格校验的最远交易日: {earliest_strict or "无"}')
+    print(f'\n📌 最远可回溯交易日: {earliest or "无"}')
+    print(f'📌 qdate==请求日 的最远交易日: {earliest_strict or "无"}')
     print(f'📌 探测范围: {_iso(today - timedelta(days=limit_days - 1))} ~ {_iso(today)}')
-    return rows
 
 
 # ============================================================
-# 6. 主流程
+# 8. 主流程
 # ============================================================
 def run(args):
     t0 = time.time()
@@ -434,13 +706,12 @@ def run(args):
     os.makedirs(cache_dir, exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
     strategies = [s.strip() for s in args.strategies.split(',') if s.strip()]
-    bad = [s for s in strategies if s not in STRATEGY_NAMES]
+    bad = [s for s in strategies if s not in SUPPORTED]
     if bad:
-        raise SystemExit(f'❌ 未实现的策略: {bad} (当前仅 s3/s5)')
-    use_cache = not args.refresh
-    offline = args.report_only
+        raise SystemExit(f'❌ 不支持: {bad}; 支持 {SUPPORTED} (②④⑦ 盘中策略不进统计)')
+    store = DataStore(cache_dir, strict=args.strict_qdate,
+                      use_cache=not args.refresh, offline=args.report_only)
 
-    # --- 区间 ---
     if args.start or args.end:
         if not (args.start and args.end):
             raise SystemExit('❌ --start/--end 必须成对出现')
@@ -448,95 +719,124 @@ def run(args):
         if start_day > end_day:
             raise SystemExit('❌ --start 不能晚于 --end')
         print(f'\n📅 显式区间 {_iso(start_day)} ~ {_iso(end_day)}')
-    else:
-        end_day = _norm_date(args.end) if args.end else datetime.now().date()
-        start_day = None
-        print(f'\n📅 最近 {args.days} 个交易日 (截止 {_iso(end_day)})')
-
-    # --- 交易日历 (ZTPool 非空 = 交易日) ---
-    if start_day is not None:
         days, missing = [], []
         d = start_day
         while d <= end_day:
-            res = fetch_day_pool('ZT', d, cache_dir, args.allow_stale_qdate,
-                                 use_cache, offline)
-            if res['ok'] and res['count'] > 0:
+            res = store.pool('ZT', d)
+            if res.get('ok') and res.get('pool'):
                 days.append(d)
             else:
                 missing.append({'date': _ymd(d),
-                                'reason': res['reason'] or ('zt_pool_empty' if res['ok'] else 'unknown')})
+                                'reason': res.get('reason') or ('zt_pool_empty' if res.get('ok') else 'unknown')})
             d += timedelta(days=1)
         scanned = len(days) + len(missing)
     else:
-        days, missing, scanned = build_calendar(
-            end_day, args.days, cache_dir, args.limit,
-            args.allow_stale_qdate, use_cache, offline=offline)
+        end_day = _norm_date(args.end) if args.end else datetime.now().date()
+        print(f'\n📅 最近 {args.days} 个交易日 (截止 {_iso(end_day)})')
+        days, missing, scanned = build_calendar(store, end_day, args.days, args.limit)
     if not days:
-        raise SystemExit('❌ 区间内没有可用交易日 (ZTPool 全空或全部校验失败)')
+        raise SystemExit('❌ 区间内没有可用交易日')
     print(f'  ✅ 交易日 {len(days)} 个: {_iso(days[0])} ~ {_iso(days[-1])} '
           f'(扫描 {scanned} 日历日, 缺 {len(missing)} 日)')
 
-    # --- 每日四池 ---
-    day_records, zt_pools = [], {}
-    for i, d in enumerate(days, 1):
-        rec = {'date': _ymd(d)}
-        zt = fetch_day_pool('ZT', d, cache_dir, args.allow_stale_qdate, use_cache, offline)
-        others = {k: fetch_day_pool(k.upper(), d, cache_dir, args.allow_stale_qdate,
-                                    use_cache, offline) for k in ('zb', 'qs')}
-        lhb = fetch_day_lhb(d, cache_dir, use_cache, offline)
-        pools = {'zt': zt, 'zb': others['zb'], 'qs': others['qs'], 'lhb': lhb}
-        for k, v in pools.items():
-            rec[k] = v['count']
-            rec[f'{k}_ok'] = v['ok']
-            rec[f'{k}_reason'] = v['reason']
-            rec[f'{k}_qdate'] = v.get('qdate', '')
-            rec[f'{k}_stale'] = v.get('stale_qdate', False)
-            if k == 'zt':
-                rec['zt_tc'] = v['tc']
-            if k == 'lhb':
-                rec['lhb_qdate'] = _iso(d) if v['ok'] else ''
-        rec['zt_truncated'] = bool(rec.get('zt_tc') and rec['zt_tc'] > rec['zt'])
-        zt_codes_raw = [str(p.get('c', '')) for p in zt['pool']]
-        rec['zt_unique'] = len(set(zt_codes_raw))
-        rec['zt_dup_rows'] = len(zt_codes_raw) - rec['zt_unique']
-        day_records.append(rec)
-        zt_pools[d] = zt
-        print(f'  [{i}/{len(days)}] {_iso(d)}  zt={zt["count"]:>3} zb={others["zb"]["count"]:>3} '
-              f'qs={others["qs"]["count"]:>3} lhb={lhb["count"]:>3}'
-              + ('' if zt['ok'] else f'  ⚠️ zt {zt["reason"]}'))
-
-    # --- 出票 ---
-    signals = {s: [] for s in strategies}
+    # --- 非交易日也要能被 replay 里的"往前找 D-1/D-2"命中 (返回空池) ---
+    day_pools = {_ymd(d): {'pools': {}} for d in days}
     for d in days:
-        got = run_strategies(d, zt_pools[d]['pool'])
+        for kind in ('ZT', 'ZB', 'QS'):
+            res = store.pool(kind, d)
+            day_pools[_ymd(d)]['pools'][kind] = res
+    for m in missing:
+        day_pools.setdefault(m['date'], {'pools': {}})
+
+    day_records = []
+    for i, d in enumerate(days, 1):
+        zt, zb, qs = (store.pool(k, d) for k in ('ZT', 'ZB', 'QS'))
+        lhb = store.day_lhb(d)
+        day_pools[_ymd(d)]['lhb'] = lhb
+        rec = {'date': _ymd(d),
+               'zt': len(zt.get('pool') or []), 'zb': len(zb.get('pool') or []),
+               'qs': len(qs.get('pool') or []), 'lhb': lhb.get('count', 0),
+               'zt_tc': zt.get('tc', 0), 'zb_tc': zb.get('tc', 0), 'qs_tc': qs.get('tc', 0),
+               'zt_raw': zt.get('raw_rows', 0), 'zb_raw': zb.get('raw_rows', 0),
+               'qs_raw': qs.get('raw_rows', 0),
+               'zt_qdate': zt.get('qdate', ''), 'zb_qdate': zb.get('qdate', ''),
+               'qs_qdate': qs.get('qdate', ''),
+               'zt_stale': zt.get('stale', False), 'zb_stale': zb.get('stale', False),
+               'qs_stale': qs.get('stale', False),
+               'zt_ok': zt.get('ok', False), 'zb_ok': zb.get('ok', False),
+               'qs_ok': qs.get('ok', False), 'lhb_ok': lhb.get('ok', False),
+               'zt_reason': zt.get('reason', ''), 'zb_reason': zb.get('reason', ''),
+               'qs_reason': qs.get('reason', ''), 'lhb_reason': lhb.get('reason', '')}
+        rec['zt_dup_rows'] = rec['zt_raw'] - rec['zt'] if rec['zt_raw'] > rec['zt'] else 0
+        day_records.append(rec)
+        flags = []
+        if rec['zt_stale']:
+            flags.append(f"qdate_stale({rec['zt_qdate']})")
+        if not rec['lhb_ok']:
+            flags.append(f"lhb {rec['lhb_reason']}")
+        print(f'  [{i}/{len(days)}] {_iso(d)}  zt={rec["zt"]:>3}/{rec["zt_tc"]:<3} '
+              f'zb={rec["zb"]:>3}/{rec["zb_tc"]:<3} qs={rec["qs"]:>3}/{rec["qs_tc"]:<3} '
+              f'lhb={rec["lhb"]:>3}' + ('  ' + '; '.join(flags) if flags else ''))
+
+    # --- K 线预热: 池内主板 ≤100亿 票 + 龙虎榜主板票 ---
+    info_by_day, lhb_info_by_day, need = {}, {}, set()
+    for d in days:
+        ymd = _ymd(d)
+        pools = day_pools[ymd]['pools']
+        info = pool_info_map(*[pools[k].get('pool') for k in ('ZT', 'ZB', 'QS')])
+        info_by_day[ymd] = info
+        lhb_info = {}
+        for it in (day_pools[ymd].get('lhb') or {}).get('items') or []:
+            code = str(it.get('SECURITY_CODE') or '')
+            if not code:
+                continue
+            lhb_info[code] = {'name': it.get('SECURITY_NAME_ABBR') or '',
+                              'mcap': it.get('FREE_MARKET_CAP') or 0,
+                              'chg': it.get('CHANGE_RATE'),
+                              'amount': it.get('ACCUM_AMOUNT') or 0,
+                              'close': it.get('CLOSE_PRICE') or 0}
+        lhb_info_by_day[ymd] = lhb_info
+        # 全量主板池票都预热 K 线 (策略会对未过市值门槛的候选也请求行情)
+        for code in list(info.keys()) + list(lhb_info.keys()):
+            if R.is_mainboard(code):
+                need.add(code)
+    print(f'  📡 K 线预热 {len(need)} 只...')
+    klines = prefetch_klines(sorted(need), kline_dir,
+                             use_cache=not args.refresh, offline=args.report_only)
+    no_kline = [c for c in sorted(need) if not klines.get(c)]
+    kidx = {c: {b['day']: i for i, b in enumerate(bars)} for c, bars in klines.items()}
+
+    # --- 逐日 replay ---
+    signals = {s: [] for s in strategies}
+    for idx, d in enumerate(days):
+        ymd = _ymd(d)
+        prev_day = days[idx - 1] if idx > 0 else (d - timedelta(days=1))
+        zt_codes = {str(p.get('c') or '') for p in day_pools[ymd]['pools']['ZT'].get('pool') or []}
+        zb_codes = {str(p.get('c') or '') for p in day_pools[ymd]['pools']['ZB'].get('pool') or []}
+        quotes = make_quotes(d, klines, kidx, info_by_day[ymd], lhb_info_by_day[ymd],
+                             zt_codes, zb_codes)
+        cached_http = make_cached_http(store, day_pools)
+        got = run_day_strategies(d, store, quotes, cached_http, prev_day, strategies)
+        day_records[idx]['quote_derived'] = quotes.derived
         for s in strategies:
             for r in got[s]:
-                signals[s].append({'date': _iso(d), 'code': r['code'], 'name': r.get('name', ''),
-                                   'score': r.get('score'), 'seal_min': r.get('seal_min'),
-                                   'zb': r.get('zb'), 'lb': r.get('lb')})
-    for s in strategies:
-        print(f'  🎯 {STRATEGY_NAMES[s]}: {len(signals[s])} 个信号')
+                signals[s].append({'date': _iso(d), 'code': r.get('code'),
+                                   'name': r.get('name', ''), 'score': r.get('score'),
+                                   'flag': r.get('flag'), 'reasons': r.get('reasons') or []})
 
-    # --- K 线 ---
-    codes = sorted({x['code'] for s in strategies for x in signals[s]})
-    klines = {}
-    if codes:
-        print(f'  📡 拉新浪日K {len(codes)} 只...')
-        for c in codes:
-            klines[c] = get_kline(c, kline_dir, use_cache=not args.refresh)
-    no_k = [c for c in codes if not klines.get(c)]
-
-    # --- replay ---
+    # --- replay 成交 ---
     trades = {s: [] for s in strategies}
     for s in strategies:
         for sig in signals[s]:
-            d = _norm_date(sig['date'].replace('-', ''))
-            trades[s].append(replay_one(s, sig, d, klines.get(sig['code']) or []))
+            trades[s].append(replay_one(s, sig, _norm_date(sig['date']), klines.get(sig['code']) or []))
     stats = {s: {f'd{h}': stats_for(trades[s], h) for h in HOLDS} for s in strategies}
 
-    # --- 12-16 线上一致性 ---
-    # 线上 JSON 已经被三层记忆权重截断 (w<0.3 → top2), replay 是未截断原信号,
-    # 因此判定 = "线上 == replay 前 N 只" (subset + 顺序一致), 而不是集合完全相等.
+    for s in strategies:
+        print(f'  🎯 {STRATEGY_NAMES[s]}: {len(signals[s])} 信号, '
+              f'D+1 n={stats[s]["d1"]["n"]} ' +
+              (f'胜率={stats[s]["d1"].get("win_rate", "-")}%' if stats[s]['d1'].get('n') else ''))
+
+    # --- 线上一致性 ---
     online = _read_json(os.path.join(_HERE, 'run_all_result.json')) or {}
     online_check = {'date': online.get('date'), 'items': {}, 'matched': None}
     if online.get('date'):
@@ -546,19 +846,21 @@ def run(args):
                 mine = [x['code'] for x in signals[s] if x['date'] == _iso(od)]
                 theirs = [str(r.get('code')) for r in (online.get(ONLINE_KEYS[s]) or [])]
                 topk = (theirs == mine[:len(theirs)]) and (bool(theirs) or not mine)
-                online_check['items'][s] = {
-                    'replay': mine, 'online': theirs, 'topk': topk,
-                    'same': mine == theirs}
-            online_check['matched'] = all(v['topk'] for v in online_check['items'].values())
+                online_check['items'][s] = {'replay': mine, 'online': theirs,
+                                            'topk': topk, 'same': mine == theirs}
+            # s10 的市值门槛线上用腾讯"总市值", replay 只有流通市值 (龙虎榜/池字段),
+            # 候选集天然不同, 不参与整体判定, 单独在 selfcheck 里说明
+            online_check['matched'] = all(v['topk'] for s, v in online_check['items'].items()
+                                          if s != 's10')
 
     elapsed = round(time.time() - t0, 1)
-    start_ymd, end_ymd = _ymd(days[0]), _ymd(days[-1])
     payload = {
         'meta': {
             'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'start': start_ymd, 'end': end_ymd, 'trading_days': len(days),
-            'strategies': strategies, 'holds': list(HOLDS),
-            'qdate_policy': 'allow_stale' if args.allow_stale_qdate else 'strict',
+            'start': _ymd(days[0]), 'end': _ymd(days[-1]),
+            'trading_days': len(days), 'strategies': strategies,
+            'holds': list(HOLDS), 'entry': {s: ENTRY_KIND[s] for s in strategies},
+            'qdate_policy': 'strict' if args.strict_qdate else 'content',
             'cache_dir': cache_dir, 'kline_cache_dir': kline_dir,
             'elapsed_sec': elapsed,
         },
@@ -568,34 +870,29 @@ def run(args):
         'trades': trades,
         'stats': stats,
         'online_check': online_check,
-        'no_kline_codes': no_k,
+        'no_kline_codes': no_kline,
     }
-    json_path = os.path.join(out_dir, f'hb_{start_ymd}_{end_ymd}.json')
-    md_path = os.path.join(out_dir, f'hb_{start_ymd}_{end_ymd}.md')
-    sc_path = os.path.join(out_dir, f'selfcheck_{start_ymd}_{end_ymd}.md')
+    base = f'{"_".join([_ymd(days[0]), _ymd(days[-1])])}'
+    json_path = os.path.join(out_dir, f'hb_{base}.json')
+    md_path = os.path.join(out_dir, f'hb_{base}.md')
+    sc_path = os.path.join(out_dir, f'selfcheck_{base}.md')
     _write_json(json_path, payload)
     write_markdown(md_path, payload)
     write_selfcheck(sc_path, payload)
-
-    print(f'\n  📄 {json_path}')
-    print(f'  📄 {md_path}')
-    print(f'  📄 {sc_path}')
-    print(f'  ⏱️ 耗时 {elapsed}s')
+    print(f'\n  📄 {json_path}\n  📄 {md_path}\n  📄 {sc_path}\n  ⏱️ 耗时 {elapsed}s')
     return payload
 
 
 # ============================================================
-# 7. 报告
+# 9. 报告
 # ============================================================
 def _sig_desc(x):
     parts = []
     if x.get('score') is not None:
         parts.append(f"score {x['score']}")
-    if x.get('seal_min') is not None:
-        parts.append(f"封{x['seal_min']}")
-    if x.get('lb') is not None:
-        parts.append(f"{x['lb']}板")
-    return f"{x['code']} {x['name']}({', '.join(parts)})"
+    if x.get('flag'):
+        parts.append(str(x['flag']))
+    return f"{x['code']} {x['name']}({', '.join(parts)})" if parts else f"{x['code']} {x['name']}"
 
 
 def _stats_line(st):
@@ -613,26 +910,32 @@ def _stats_line(st):
 
 def write_markdown(path, p):
     m = p['meta']
-    lines = [f"# 历史回测 S1+S2 — s3/s5 ({m['start']} ~ {m['end']})", '',
+    lines = [f"# 历史回测 — {' / '.join(m['strategies'])} ({m['start']} ~ {m['end']})", '',
              f"- 交易日 {m['trading_days']} 个, 缺数 {len(p['missing_days'])} 日",
-             f"- qdate 策略: `{m['qdate_policy']}` (strict = 必须 qdate==请求日)",
-             f"- 缓存: `{m['cache_dir']}` / K线 `{m['kline_cache_dir']}`",
+             f"- qdate 策略: `{m['qdate_policy']}` (content = 内容为准 + 逐日标注 stale)",
+             f"- 入场价: " + ', '.join(f"{s}={ENTRY_DESC[m['entry'][s]]}" for s in m['strategies']),
+             f"- 出场价: D+1 / D+3 / D+5 收盘",
              f"- 生成: {m['generated_at']}, 耗时 {m['elapsed_sec']}s", '',
-             '## 1. 每日四池条数', '',
+             '## 1. 每日四池条数 (拉到 tc 为止)', '',
              '| 日期 | ZT | ZB | QS | 龙虎榜 | 备注 |', '|---|---|---|---|---|---|']
     for r in p['days']:
         note = []
-        if not r['zt_ok']:
-            note.append(f"zt {r['zt_reason']}")
-        if not r['zb_ok']:
-            note.append(f"zb {r['zb_reason']}")
         if r['zt_stale'] or r['zb_stale']:
-            note.append('qdate 非当日')
-        if r.get('zt_tc') and r['zt_tc'] > r['zt']:
-            note.append(f"池截断 tc={r['zt_tc']}")
-        if r.get('zt_dup_rows'):
+            note.append(f"qdate_stale→{r['zt_qdate'] or r['zb_qdate']}")
+        trunc = []
+        for k in ('zt', 'zb', 'qs'):
+            if r.get(f'{k}_raw', 0) < r.get(f'{k}_tc', 0):
+                trunc.append(f'{k.upper()} {r[f"{k}_raw"]}/{r[f"{k}_tc"]}')
+        if trunc:
+            note.append('未拉满 ' + ','.join(trunc))
+        if r['zt_dup_rows']:
             note.append(f"重复行{r['zt_dup_rows']}已去重")
-        lines.append(f"| {r['date']} | {r['zt']} | {r['zb']} | {r['qs']} | {r['lhb']} | {'; '.join(note)} |")
+        if r.get('quote_derived'):
+            note.append(f"派生行情{r['quote_derived']}只")
+        if not r['lhb_ok']:
+            note.append(f"lhb {r['lhb_reason']}")
+        lines.append(f"| {r['date']} | {r['zt']} | {r['zb']} | {r['qs']} | {r['lhb']} | "
+                     f"{'; '.join(note)} |")
     if p['missing_days']:
         lines += ['', '### 缺数日 (不填充, 直接跳过)', '',
                   '(含周末/节假日空池, 以及超出数据源可回溯范围的交易日)', '',
@@ -649,19 +952,18 @@ def write_markdown(path, p):
         if not by_day:
             lines.append('- 无信号')
         for d in sorted(by_day):
-            items = ', '.join(_sig_desc(x) for x in by_day[d])
-            lines.append(f'- {d}: {items}')
+            lines.append(f'- {d}: ' + ', '.join(_sig_desc(x) for x in by_day[d]))
         lines.append('')
 
     lines += ['## 3. 结果统计', '',
-              '出场价 = D+1/D+3/D+5 收盘; s3 入场 = D 收盘, s5 入场 = D+1 开盘.', '',
+              's3/s6 入场 = D 收盘; s1/s5/s8/s9/s10 入场 = D+1 开盘; 出场 = D+1/D+3/D+5 收盘.', '',
               '| 策略 | 持有期 | 统计 |', '|---|---|---|']
     for s in m['strategies']:
         for h in HOLDS:
             lines.append(f'| {s} | D+{h} | {_stats_line(p["stats"][s][f"d{h}"])} |')
 
     oc = p.get('online_check') or {}
-    lines += ['', '## 4. 线上一致性', '']
+    lines += ['', '## 4. 线上一致性 (run_all_result.json)', '']
     if oc.get('items'):
         for s, v in oc['items'].items():
             verdict = ('线上 = replay 前 N 只 (三层记忆权重截断)' if v.get('topk')
@@ -670,25 +972,25 @@ def write_markdown(path, p):
     else:
         lines.append(f"- 线上 JSON 日期 {oc.get('date')} 不在本次区间, 跳过对比")
 
-    lines += ['', '## 5. 说明', '',
-              '- 阈值/门槛全部沿用 run_all 的 s3/s5 实现, 未改任何参数; 未叠加情绪闸门/三层记忆截断.',
-              '- 历史 ZT 池字段 (ltsz/amount/hs/fbt/zbc/lbc) 直接来自东财, 未做任何填充.',
-              '- QSPool 是盘中池, 收盘后查询条数波动属数据源特性, 本脚本只记录不参与信号.',
-              '- 11-27 / 11-30 涨停池被 pagesize=200 截断 (tc=417 / 226), 这两日信号不完整.']
-
-    stale = [r for r in p['days'] if r.get('zt_stale') or r.get('zb_stale')]
+    lines += ['', '## 5. 说明与已知偏差', '',
+              '- 阈值/门槛全部复用 run_all / weak_turn 的实现, 未改任何参数; 未叠加情绪闸门与三层记忆截断.',
+              '- 历史 ZT/ZB/QS 池字段 (ltsz/amount/hs/fbt/zbc/lbc) 直接来自东财, 去重后使用, 未做填充.',
+              '- replay 用 D 日 K 线模拟 fetch_realtime: pct/换手/成交额优先取池字段, 振幅/开盘/封板由 K 线算;',
+              '  成交额缺失时用"成交量×收盘价"近似 (仅影响量比类加分项), buy_power 无历史数据按 1.0.',
+              '- s8/s9/s10 的"今日"字段全部来自历史池与 K 线, 不读取实时行情.',
+              '- 11-26 是数据源最远日, 该日的 D-1/D-2 不在缓存内, s6/s8/s9 首日信号会偏少 (边界效应).',
+              '- data.tc 是接口返回行数; 个别日子源里同码重复 (如 12-10: 59 行/48 只), '
+              'qdate 判定用"已拉行数==tc + 代码集与 qdate 当日不同", 同码重复单独记录并去重.',
+              '- 主板边界 = 白名单 600/601/603/605 + 000/001/002/003; '
+              '920(北交所)/900/200(B股)/可转债(11x,12x)/基金(5xx) 全部排除.']
+    stale = [r for r in p['days'] if r['zt_stale'] or r['zb_stale']]
     if stale:
-        lines += ['', '## 6. 规格冲突 (待决策)', '',
-                  f'- 规格要求 `data.qdate == 请求日期`, 但本环境东财 push2ex 对任何历史日'
-                  f'都返回最新交易日 ({stale[0].get("zt_qdate") or stale[0].get("zb_qdate")}) 作为 qdate: '
-                  f'{len(stale)}/{len(p["days"])} 日不符.',
-                  '- 证据: 请求 20261215 返回 40 只, 与当日归档 history/2026-12-15.json 的 s3 候选 '
-                  '(603316/600854) 全部命中; 请求 20261216 返回 32 只且不含这两只 → '
-                  '池内容确实按请求日返回, 只有 qdate 字段陈旧.',
-                  '- 影响: 严格模式下 20 日冒烟只剩 12-16 一天 (且无到期样本); '
-                  '本报告用 `--allow-stale-qdate` 生成, 陈旧日已在第 1 节逐日标注.',
-                  '- 待决: A) 放宽为 `qdate >= 请求日 且池非空`; B) 换历史源; '
-                  'C) 保持严格 (则 S2 统计暂不可用).']
+        lines += ['', '## 6. qdate 说明', '',
+                  f'- {len(stale)}/{len(p["days"])} 日数据源返回的 qdate 为最新交易日 '
+                  f'({stale[0]["zt_qdate"] or stale[0]["zb_qdate"]}), 与请求日不同.',
+                  '- 按"内容为准"接受: 池非空 + 已拉条数 == data.tc + 与 qdate 当日池代码不同, '
+                  '该日标 qdate_stale; 池空或与 qdate 同一批代码才判失败.',
+                  '- 复核可加 `--strict-qdate` (要求 qdate 严格等于请求日).']
     with open(path, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines) + '\n')
 
@@ -696,69 +998,73 @@ def write_markdown(path, p):
 def write_selfcheck(path, p):
     m = p['meta']
     days = p['days']
-    checks = []   # (名称, 'PASS'|'FAIL'|'WARN', 明细)
+    checks = []
 
-    def qdate_check(kind):
-        exact = [r for r in days if r.get(f'{kind}_qdate') == r['date']]
-        stale = [r for r in days if r.get(f'{kind}_stale')]
-        bad = [r for r in days if not r.get(f'{kind}_ok')]
-        if bad:
-            return 'FAIL', (f'{len(exact)}/{len(days)} 日 qdate==请求日; '
-                            f'{len(bad)} 日校验失败: ' +
-                            ', '.join(f"{r['date']}={r.get(f'{kind}_qdate') or r.get(f'{kind}_reason')}"
-                                      for r in bad[:5]))
-        if stale:
-            return 'WARN', (f'{len(exact)}/{len(days)} 日 qdate==请求日; '
-                            f'{len(stale)} 日 qdate 陈旧 (数据源恒返回最新交易日) 被降级采用: '
-                            + ', '.join(f"{r['date']}→{r[f'{kind}_qdate']}" for r in stale[:3]) + ' ...')
-        return 'PASS', f'{len(days)}/{len(days)} 日 qdate==请求日'
-
-    checks.append(('qdate 校验 (ZT)', *qdate_check('zt')))
-    checks.append(('qdate 校验 (ZB)', *qdate_check('zb')))
-    trunc = [r for r in days if r.get('zt_truncated')]
-    checks.append(('涨停池未截断 (pagesize=200)', 'FAIL' if trunc else 'PASS',
-                   '无截断' if not trunc else f'{len(trunc)} 日截断 (信号不完整): ' +
-                   ', '.join(f"{r['date']}({r['zt']}/{r['zt_tc']})" for r in trunc)))
-    dup = [r for r in days if r.get('zt_dup_rows')]
-    checks.append(('涨停池无重复行', 'WARN' if dup else 'PASS',
-                   '无重复' if not dup else f'{len(dup)} 日有重复行 (已按 code 去重): ' +
-                   ', '.join(f"{r['date']}({r['zt_dup_rows']})" for r in dup)))
+    stale = [r for r in days if r['zt_stale'] or r['zb_stale']]
+    checks.append(('qdate 逐日标注', 'WARN' if stale else 'PASS',
+                   f"{len(days) - len(stale)}/{len(days)} 日 qdate==请求日; "
+                   + (f"{len(stale)} 日 qdate_stale 已标注: "
+                      + ', '.join(f"{r['date']}→{r['zt_qdate']}" for r in stale[:5]) + ' ...'
+                      if stale else '全部一致')))
+    not_full = [r for r in days if any(r.get(f'{k}_raw', 0) < r.get(f'{k}_tc', 0)
+                                       for k in ('zt', 'zb', 'qs'))]
+    checks.append(('池按 tc 拉满', 'FAIL' if not_full else 'PASS',
+                   '全部拉满' if not not_full else
+                   '未拉满: ' + ', '.join(f"{r['date']}" for r in not_full)))
+    dup = [r for r in days if r['zt_dup_rows']]
+    checks.append(('池同码去重', 'WARN' if dup else 'PASS',
+                   f"{len(dup)} 日有重复行, 已去重: "
+                   + ', '.join(f"{r['date']}({r['zt_dup_rows']})" for r in dup) if dup else '无重复'))
+    bse = sorted({x['code'] for s in m['strategies'] for x in p['signals'][s]
+                  if not str(x['code']).startswith(('600', '601', '603', '605',
+                                                    '000', '001', '002', '003'))})
+    checks.append(('信号全为沪深主板', 'FAIL' if bse else 'PASS',
+                   '全部主板' if not bse else f'非主板混入: {bse}'))
     no_k = p.get('no_kline_codes') or []
-    checks.append(('信号票 K 线覆盖', 'FAIL' if no_k else 'PASS',
-                   '全部有 K 线' if not no_k else f'缺: {no_k} (新浪无此代码)'))
-    odd = [c for c in no_k if c.startswith(('920', '8', '4'))]
-    checks.append(('非主板代码混入 920/8x/4x', 'WARN' if odd else 'PASS',
-                   f'{odd} 通过 is_mainboard (920 段未拦), 已记 no_kline, 未改硬门槛'
-                   if odd else '无'))
-    total_sig = sum(len(v) for v in p['signals'].values())
+    checks.append(('K 线覆盖', 'WARN' if no_k else 'PASS',
+                   f'{len(no_k)} 只无 K 线, 已用池/龙虎榜字段派生行情 (amp/gap 记 0): '
+                   f'{no_k[:8]}' if no_k else '全部有 K 线'))
     bad_entry = [t for s in m['strategies'] for t in p['trades'][s]
-                 if t['status'] != 'ok']
+                 if t['status'] not in ('ok', 'pending_entry')]
+    pending_entry = sum(1 for s in m['strategies'] for t in p['trades'][s]
+                        if t['status'] == 'pending_entry')
     checks.append(('replay 入场可算', 'FAIL' if bad_entry else 'PASS',
-                   f'{total_sig} 个信号全部算出入场价' if not bad_entry
-                   else f'{len(bad_entry)} 笔无法入场: ' +
-                   ', '.join(f"{t['date']}/{t['code']}={t['status']}" for t in bad_entry[:10])))
-    pending = {s: sum(1 for t in p['trades'][s]
-                      for h in HOLDS if t['exits'].get(f'd{h}', {}).get('status') == 'pending')
+                   f'{len(bad_entry)} 笔无法入场: '
+                   + ', '.join(f"{t['date']}/{t['code']}={t['status']}" for t in bad_entry[:8])
+                   if bad_entry else f'全部可入场 (另有 {pending_entry} 笔 D+1 未到期)'))
+    pending = {s: sum(1 for t in p['trades'][s] for h in HOLDS
+                      if t['exits'].get(f'd{h}', {}).get('status') == 'pending')
                for s in m['strategies']}
     checks.append(('样本到期情况', 'PASS',
                    '未到期(待补): ' + ', '.join(f'{s}={n}' for s, n in pending.items())))
     oc = p.get('online_check') or {}
     checks.append(('12-16 线上一致', 'PASS' if oc.get('matched') else 'FAIL',
                    '线上 == replay 前 N (权重截断)' if oc.get('matched')
-                   else f'对比: {oc.get("items") or "无同日线上数据"}'))
+                   else f'{oc.get("items") or "无同日线上数据"}'))
+    s10 = (oc.get('items') or {}).get('s10')
+    if s10:
+        checks.append(('s10 候选口径', 'PASS' if s10.get('topk') else 'WARN',
+                       '一致' if s10.get('topk') else
+                       '线上用腾讯总市值(元), replay 用流通市值 → 候选集不可比: '
+                       f"replay={s10['replay']} 线上={s10['online']}"))
     checks.append(('缺数日不填充', 'PASS',
-                   f'{len(p["missing_days"])} 日跳过, 未用 0/前值填充'))
+                   f"{len(p['missing_days'])} 日跳过, 未用 0/前值填充"))
 
     passed = sum(1 for _, st, _ in checks if st == 'PASS')
     warned = sum(1 for _, st, _ in checks if st == 'WARN')
     icon = {'PASS': '✅ PASS', 'FAIL': '❌ FAIL', 'WARN': '⚠️ WARN'}
     lines = [f"# selfcheck {m['start']} ~ {m['end']}", '',
-             f'- qdate 策略: `{m["qdate_policy"]}`',
-             f'- 交易日 {m["trading_days"]} 个 / 缺数 {len(p["missing_days"])} 日',
-             f'- 结论: {passed} PASS / {warned} WARN / {len(checks) - passed - warned} FAIL', '',
+             f"- qdate 策略: `{m['qdate_policy']}`",
+             f"- 策略: {', '.join(m['strategies'])}",
+             f"- 交易日 {m['trading_days']} 个 / 缺数 {len(p['missing_days'])} 日",
+             f"- 结论: {passed} PASS / {warned} WARN / {len(checks) - passed - warned} FAIL", '',
              '| 检查 | 结果 | 明细 |', '|---|---|---|']
     for name, st, detail in checks:
         lines.append(f'| {name} | {icon[st]} | {detail} |')
+    if stale:
+        lines += ['', '## qdate_stale 明细', '', '| 日期 | qdate | 判定 |', '|---|---|---|']
+        for r in stale:
+            lines.append(f"| {r['date']} | {r['zt_qdate'] or r['zb_qdate']} | {r['zt_reason']} |")
     if p['missing_days']:
         lines += ['', '## 缺数日明细', '', '| 日期 | 原因 |', '|---|---|']
         for x in p['missing_days']:
@@ -768,31 +1074,31 @@ def write_selfcheck(path, p):
 
 
 # ============================================================
-# 8. CLI
+# 10. CLI
 # ============================================================
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='历史回测 S1+S2 (s3/s5)')
-    ap.add_argument('--days', type=int, default=20, help='最近 N 个交易日 (ZTPool 非空判定)')
+    ap = argparse.ArgumentParser(description='历史回测: 数据层 + s1/s3/s5/s6/s8/s9/s10 replay')
+    ap.add_argument('--days', type=int, default=20, help='最近 N 个交易日 (ZTPool 非空)')
     ap.add_argument('--start', help='起始日 YYYYMMDD 或 YYYY-MM-DD')
     ap.add_argument('--end', help='结束日 YYYYMMDD 或 YYYY-MM-DD')
-    ap.add_argument('--limit', type=int, default=60, help='最大回溯日历日 (默认 60)')
-    ap.add_argument('--strategies', default='s3,s5', help='逗号分隔, 当前支持 s3,s5')
+    ap.add_argument('--limit', type=int, default=60, help='最大回溯日历日')
+    ap.add_argument('--strategies', default=','.join(SUPPORTED))
     ap.add_argument('--cache-dir', default=os.path.join(_HERE, '.cache', 'hist'))
     ap.add_argument('--kline-cache-dir', default=os.path.join(_HERE, '.cache', 'kline'))
     ap.add_argument('--out', default=os.path.join(_HERE, 'backtest_out'))
     ap.add_argument('--report-only', action='store_true', help='只用缓存重出报告 (不联网)')
     ap.add_argument('--probe-range', action='store_true', help='探测最远可回溯日期')
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
-    ap.add_argument('--allow-stale-qdate', action='store_true',
-                    help='[降级] qdate!=请求日 也采用 (默认严格按规格拒绝)')
+    ap.add_argument('--strict-qdate', action='store_true',
+                    help='严格复核: qdate 必须等于请求日, 否则该日失败')
     args = ap.parse_args(argv)
-
     logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
+
     if args.probe_range:
-        probe_range(os.path.abspath(args.cache_dir), args.limit, args.allow_stale_qdate)
+        store = DataStore(os.path.abspath(args.cache_dir), strict=args.strict_qdate,
+                          use_cache=not args.refresh)
+        probe_range(store, args.limit)
         return 0
-    if args.report_only:
-        args.refresh = False
     run(args)
     return 0
 

@@ -50,7 +50,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | `run_all.py` | 70K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
-| `backtest_history.py` | 35K / 801 行 | 历史回测 S1+S2（每日 ZT/ZB/QS/龙虎榜缓存 + s3/s5 replay，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI: `--probe-range/--days/--start/--end/--report-only` |
+| `backtest_history.py` | 44K / 1107 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + s1/s3/s5/s6/s8/s9/s10 replay，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI: `--probe-range/--days/--start/--end/--report-only/--strict-qdate` |
 | `start.sh` | 4.4K / 97 行 | 一键启动（跑引擎→归档/回填/统计→新鲜度闸门→自检闸门→部署；**未跑 `--weight`**） | 先看闸门条件 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（改用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 24.6K / 512 行 | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
@@ -168,15 +168,18 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 
 ```bash
 python3 backtest_history.py --probe-range                      # 报最远可回溯日期
-python3 backtest_history.py --days 20 --strategies s3,s5        # 20 交易日冒烟
+python3 backtest_history.py --days 20                           # 7 策略（②④⑦ 盘中策略不进统计）
 python3 backtest_history.py --start 20261126 --end 20261216
 python3 backtest_history.py --days 20 --report-only             # 只用缓存重出报告
+python3 backtest_history.py --days 20 --strict-qdate            # 复核：qdate 必须等于请求日
 ```
 
 - 交易日历 = ZTPool 非空（不做工作日推算）；缓存 `.cache/hist/YYYYMMDD/` 与 `.cache/kline/`（均已 gitignore）。
-- 池请求间隔 150~250ms，失败重试 3 次并 warning；`data.qdate != 请求日` 按规格视为失败并跳过（`--allow-stale-qdate` 为降级开关，默认关闭）。
+- 池请求 pagesize=500 并按 `data.tc` 翻页拉全，150~250ms 间隔、失败重试 3 次；同码重复行去重后使用。
+- qdate 以内容为准：等于请求日=正常；不等但池非空 + 已拉行数==tc + 与 qdate 当日池代码不同 → 接受并标 `qdate_stale`（逐日写入 selfcheck）；池空或与 qdate 池同一批代码 → 失败跳过。`--strict-qdate` 可恢复严格复核。
 - 产物：`backtest_out/hb_{start}_{end}.{json,md}` + `selfcheck_{start}_{end}.md`（JSON 不入库）。
-- 当前只实现 s3（D 收盘入场）/ s5（D+1 开盘入场），出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all。
+- replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。
+- 行情用历史 K 线 + 当日池字段模拟 `fetch_realtime`（pct/成交额/换手取池，振幅/开盘/封板由 K 线或池成员判定），缺失记 `派生行情` 并写入报告。
 
 ## 📐 竞价纪律 + 仓位模块 (run() 自动生效)
 

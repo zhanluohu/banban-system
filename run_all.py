@@ -171,9 +171,12 @@ def seal_to_min(s):
     except: return 9999
 
 def is_mainboard(code):
-    if code.startswith(('300','301','688')): return False
-    if code.startswith(('8','4')): return False
-    return True
+    """只做沪深主板: 沪 600/601/603/605 + 深 000/001/002/003.
+    其余一律拒绝: 创业板 300/301, 科创板 688/689, 北交所 8xx/4xx/920,
+    沪B 900 / 深B 200, 以及可转债 11x/12x、基金 5xx 等非股票代码.
+    白名单比黑名单稳: 新增代码段默认不放行, 需要时显式加前缀."""
+    c = str(code or '')
+    return c.startswith(('600', '601', '603', '605', '000', '001', '002', '003'))
 
 def is_st_or_delist(name):
     n = str(name or '').upper()
@@ -276,7 +279,7 @@ def scan_charge_watch():
 #   数据源: 东财 ZTPool+QSPool 历史日期 (候选池) + 腾讯 klines (涨%/量比)
 #   三种形态: A 弱转强/龙回头 | B 温和堆量2连阳 | C T-1炸板回封
 # ============================================================
-def scan_prev_day_setup():
+def scan_prev_day_setup(d0=None):
     """
     T-1 埋伏 — 收盘后挖形态, 次日竞价关注
     重写版: 不依赖 ifzq K 线 (被 WAF 封), 只用 D-1 ZTPool + fetch_realtime
@@ -286,7 +289,7 @@ def scan_prev_day_setup():
       C: D-1 炸≥2次回封 + 换手≥5% → 强分歧
       D: D-1 跌 -1~-6% 温和回调 + 缩量 → 次日常见弱转强 (新增!)
     """
-    today = time.strftime('%Y%m%d')
+    today = d0 or time.strftime('%Y%m%d')   # d0 供历史回测指定日期, 默认今天
     
     def find_prev_trade_day(d, back=1):
         """往前找 N 个交易日 (QS/ZTPool 非空即交易日)"""
@@ -489,14 +492,14 @@ def fetch_realtime(codes):
 # 东财龙虎榜 datacenter 接口. 放宽条件: 龙虎榜上榜=强信号, 不强制 ∩ ZT/QSPool.
 # 盘中回退 D-1 (今日龙虎榜收盘后 ~15:30 才出). lessons #52: score≥40 → 只要上榜就进
 # ============================================================
-def scan_dragon_tiger(date_str=None, top_n=5):
+def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
     if date_str is None:
         date_str = datetime.now().strftime('%Y%m%d')
     results = []
     query_date = date_str
     import datetime as _dt
     now_hour = _dt.datetime.now().hour
-    if now_hour < 16:
+    if now_hour < 16 and not force_date:
         query_date = (_dt.datetime.strptime(date_str, '%Y%m%d') - _dt.timedelta(days=1)).strftime('%Y%m%d')
 
     url = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
