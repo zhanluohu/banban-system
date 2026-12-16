@@ -1594,26 +1594,39 @@ def classify_phase(rate, max_board, max_board_ok=True):
 
 def _fetch_push2ex_pool(kind, date=None):
     """东财 push2ex ZT/ZB 原始池 (pagesize=500 按 tc 翻页拉全).
-    校验 data.qdate == 请求日期; 失败返回 None (不返回空列表)."""
+
+    返回 dict 含 `fresh` (= data.qdate 是否等于请求日) 与 `date`(实际 qdate);
+    请求失败返回 None (不返回空列表). 是否接受滞后 qdate 由调用方决定 —
+    盘前/当日池未更新时 push2ex 会返回上一交易日池 (lessons #57/#58).
+    """
     date_str = date or time.strftime('%Y%m%d')
     pool, qdate = fetch_push2ex_pool(kind, date_str)
-    if pool is None or qdate != date_str:
+    if pool is None:
         return None
     rows = _mainboard_rows(pool)
-    return {'date': qdate, 'pool': rows, 'raw_pool': list(pool or []),
+    return {'date': qdate, 'requested': date_str, 'fresh': qdate == date_str,
+            'pool': rows, 'raw_pool': list(pool or []),
             'raw_count': len(pool), 'count': len(rows)}
 
 def fetch_zt_pool(date=None):
-    """东财涨停池 (原始口径, 主板非 ST). 失败返回 None."""
-    return _fetch_push2ex_pool('ZT', date)
+    """东财涨停池 (原始口径, 主板非 ST). qdate 滞后视为不可用, 返回 None."""
+    meta = _fetch_push2ex_pool('ZT', date)
+    return meta if (meta and meta['fresh']) else None
 
-def fetch_zb_pool(date=None):
-    """东财炸板池 (原始口径, 主板非 ST). 失败返回 None."""
-    return _fetch_push2ex_pool('ZB', date)
+def fetch_zb_pool(date=None, strict=True):
+    """东财炸板池 (原始口径, 主板非 ST).
+
+    strict=True (默认, server 健康检查/历史严格口径): qdate 滞后返回 None.
+    strict=False: 返回原始 meta (含 fresh/date), 供 resolve_sentiment 记录来源但拒绝按当日使用.
+    """
+    meta = _fetch_push2ex_pool('ZB', date)
+    if meta is None:
+        return None
+    return meta if (meta['fresh'] or not strict) else None
 
 def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
                       degraded_reason=None, zb_new_override=None, rate_floor=0.0,
-                      zb_qdate=''):
+                      zb_qdate='', zb_qdate_source=''):
     """
     情绪闸门 (架构规格口径):
       炸板率 = (A + B) / (C + D)
@@ -1623,7 +1636,11 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
       zb 缺失时 B 退化: zb_new_override (L1 旧归档只数) 或 zbd_count (L2 盘中跳水)
       zbd_count: 盘中炸板跳水实测数, 与 B (zb_new_count) 语义分开, 仅 L2 时充当 B
       rate_floor: 降级路径的保守下限 (L2=50, 且不得低于上次)
+      zb_qdate_source: zb_qdate 的来源/缺失原因 (zb_pool / zb_pool_stale:YYYYMMDD /
+                       zb_pool_unavailable_history / zb_pool_unavailable_touched_high);
+                       归档侧据此在 qdate 缺失时写 None 而不是静默丢快照
     """
+    qdate_source = zb_qdate_source or ('zb_pool' if zb_qdate else '')
     rows = _all_rows(zt_pool)
     if not rows:
         return {'phase': '未知', 'blow_up_rate': 0, 'limit_up_count': 0, 'jinji_rate': 0,
@@ -1633,6 +1650,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
                 'blow_up_basis': 'none', 'caliber': CALIBER_V1, 'zb_pool_count': 0, 'zb_new_count': 0,
                 'blow_up_rate_old': 0, 'degraded': True,
                 'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate,
+                'zb_qdate_source': qdate_source,
                 'rate_caliber': RATE_CALIBER, 'phase_version': PHASE_VERSION,
                 'limit_up_mainboard_count': 0, 'max_board': 0, 'max_board_ok': False}
     zbc_missing, lbc_missing = _pool_missing(zt_pool)
@@ -1702,6 +1720,7 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         'zbd_count': int(zbd_count or 0),  # 盘中跳水实测数, 与 B (zb_new_count) 分开
         'zb_pool_count': zb_count, 'zb_new_count': zb_new,
         'blow_up_basis': source, 'caliber': CALIBER_V1, 'zb_qdate': zb_qdate,
+        'zb_qdate_source': qdate_source,
         'degraded': bool(degraded), 'degraded_reason': degraded_reason,
         'max_lianban': max_lb, 'lianban_count': lb2plus, 'lianban3_count': lb3plus,
         'max_board': max_lb, 'max_board_ok': max_board_ok,
@@ -1738,16 +1757,26 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
     prev = next((s for s in hist if sentiment_caliber(s) == CALIBER_V1), {})
     prev_rate = float(prev.get('blow_up_true_rate') or prev.get('blow_up_rate') or 0)
     zbc_missing, _ = _pool_missing(zt_pool)
-    zb = fetch_zb_pool(date)
+    # strict=False: 保留 data.qdate 以便记录「滞后」来源; 滞后池不按当日口径使用
+    zb = fetch_zb_pool(date, strict=False)
+    stale_qdate = ''
+    if zb is not None and not zb.get('fresh', True):
+        stale_qdate = str(zb.get('date') or '')
+        log.warning(f"  ⚠️ 炸板池 qdate={stale_qdate or '空'} != 请求日 "
+                    f"{date or time.strftime('%Y%m%d')}, 拒绝按当日口径使用; "
+                    f"归档写 zb_qdate=None + 来源标注")
+        zb = None
+    zb_stale_src = f'zb_pool_stale:{stale_qdate}' if stale_qdate else ''
     if zbc_missing:
         # zbc 缺失 → A 不可信, 跳过主路径与 L1, 直接 L2 touched_high (兜底下限 72)
         sent = analyze_sentiment(zt_pool, zbd_count=zbd_count, degraded=True,
                                  degraded_reason='zt_pool_zbc_missing',
-                                 rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate))
+                                 rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate),
+                                 zb_qdate_source=zb_stale_src or 'zt_pool_zbc_missing')
     elif zb is not None:
         # 全市场口径: 用原始炸板池 (含创业板/科创板/北交所), 不再用主板过滤后的 pool
         sent = analyze_sentiment(zt_pool, zb_pool=zb.get('raw_pool') or zb['pool'],
-                                 zb_qdate=zb['date'])
+                                 zb_qdate=zb['date'], zb_qdate_source='zb_pool')
     else:
         # L1: B 优先新口径 zb_new_count; 旧归档只有 zb_pool_count 时回退
         # 按键存在判断 (0 是合法 B); 两个字段都缺的旧档不回退 zbd_count, 一律 L2
@@ -1756,11 +1785,13 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
             cnt = _archive_b(zb_hist)
             sent = analyze_sentiment(zt_pool, zb_new_override=cnt, degraded=True,
                                      degraded_reason='zb_pool_unavailable_history',
-                                     rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate))
+                                     rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate),
+                                     zb_qdate_source=zb_stale_src or 'zb_pool_unavailable_history')
         else:
             sent = analyze_sentiment(zt_pool, zbd_count=zbd_count, degraded=True,
                                      degraded_reason='zb_pool_unavailable_touched_high',
-                                     rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate))
+                                     rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate),
+                                     zb_qdate_source=zb_stale_src or 'zb_pool_unavailable_touched_high')
     if sent.get('degraded') and prev:
         # 收敛而不是崩: 强制取更保守的 phase / 保持 strategies_on, 并留痕
         tighter = False

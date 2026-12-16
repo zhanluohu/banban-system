@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 00:55:53",
+  "time": "2026-12-17 02:34:01",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板79.07% ≥72%(涨停22炸13+旧归档炸板21) → 追板全面暂停!",
@@ -17,6 +17,7 @@
     "blow_up_basis": "history",
     "caliber": "zb_pool_abcd_v1",
     "zb_qdate": "",
+    "zb_qdate_source": "zb_pool_stale:20261216",
     "degraded": true,
     "degraded_reason": "zb_pool_unavailable_history",
     "max_lianban": 3,
@@ -440,7 +441,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261217 00:56:02",
+    "generated_at": "20261217 02:34:09",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -499,7 +500,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 00:56:02",
+    "asof": "2026-12-17 02:34:09",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1198,7 +1199,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-16",
-      "elapsed_ms": 1045
+      "elapsed_ms": 984
     }
   },
   "s1_chase_next_day": [

@@ -49,9 +49,9 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 146K / 3035 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
+| `run_all.py` | 147K / 3066 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 29K / 682 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
+| `backtest.py` | 29K / 701 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1639 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
 | `start.sh` | 7.3K / 169 行 | 一键启动（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→部署） | 先看闸门条件；`start.sh:8` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
@@ -65,7 +65,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `tests/` | 17 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性） | CI: `.github/workflows/tests.yml` |
 | `.github/workflows/tests.yml` | 518B | push/PR 跑 `pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
-| `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，`_reN` 防覆盖；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`zb_qdate`/`degraded`(bool) 齐全才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
+| `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 同日重跑覆盖主档，旧版转 `_reN` 备份（备份不参与统计）；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`degraded`(bool) 齐全，另需 `zb_qdate` 或 `zb_qdate_source`（池 qdate 滞后/缺失时写 `zb_qdate=null` + 来源标注，不静默跳过）才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
 | `backtest_out/` | 自动创建 | 历史回测报告 `hb_*.md` + 自检 `selfcheck_*.md`（JSON 不入库） | 只读产物，可重跑覆盖 |
 | `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论参考；依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx），**实际跑不通** |
 | `INDEX_MAP_V2.md` | 本文件配套 | 仓库索引地图 v2：入口/代码/数据源/策略/技能/测试部署/lessons 主题索引 | 速查入口，细节仍以 INDEX.md 为准 |
@@ -116,7 +116,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 |------|------|---------|------|---------|
 | `http_get()` 封装层 | 可用 | — | 所有 HTTP 统一入口 | **max_retries=2, 指数退避**（#51）；bare except 已修；每个失败 `logging.warning` |
 | `push2ex.eastmoney.com/getTopicZTPool` | **可用** | **仅最近约 15 个交易日**（实测 20261201 可回溯、20261116 起空池） | 涨停池、情绪分母 C、今日妖股榜并集池 | 流通市值=`ltsz`、总市值=`tshare`（均为元）、成交=`amount`、换手=`hs`（**不是** lc/cje/hsl）；封板 `fbt` 是 HHmmss 整数（#47） |
-| `push2ex.eastmoney.com/getTopicZBPool` | **可用** | **仅最近约 15 个交易日** | 炸板池、情绪分子 B（与涨停池去重） | 同日重复行需去重；`qdate` 可能滞后需校验 |
+| `push2ex.eastmoney.com/getTopicZBPool` | **可用** | **仅最近约 15 个交易日** | 炸板池、情绪分子 B（与涨停池去重） | 同日重复行需去重；`qdate` 可能滞后（盘前返回上一交易日池）：滞后时拒绝按当日口径使用，归档写 `zb_qdate=null` + `zb_qdate_source`，不用错日期 |
 | `push2ex.eastmoney.com/getTopicQSPool` | **可用** | **仅最近约 15 个交易日** | 强势股池、s7/s9/s11/D-1 强候选、今日妖股榜并集池 | 字段同 ZTPool + `lb`(量比) + `zttj{days,ct}`(涨停统计，`ct`=窗口内涨停次数，见 #60)；2026-12 实测覆盖 -10%~+20%（#48）；zbc/lbc 不存在；**不是涨停池超集**（ZT 32 只里 19 只不在 QS，妖股榜必须 `ZT∪QS`） |
 | `qt.gtimg.cn/q=` | **可用** | **仅当日实时** | s1 竞价 gap_up、s2/s4/s6/s8 实时状态、炸板跳水 | **GBK** `.decode('gbk')`；**无换手/量比**（#49）；市值 `f[44]`=流通、`f[45]`=总（亿元，#60）；批次 ≤80 稳妥、≤200 也通 |
 | `ifzq.gtimg.cn/appstock/app/fqkline/get` | **不可用** | — | 腾讯 K 线（旧方案） | **已被 WAF 封死返回 501，禁止再依赖**（#40） |
