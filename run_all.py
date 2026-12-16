@@ -9,6 +9,7 @@
    规则源 = RULES dict (本文件), PROMPT.md 从此引用.
 """
 import sys, os, json, time, re, datetime, ssl, logging, urllib.request, urllib.error
+from decimal import Decimal, ROUND_HALF_UP
 
 # 统一日志配置 (教训 #51: http_get 静默吞异常导致数据全空还 exit 0)
 logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
@@ -674,39 +675,84 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
 
 
 # ============================================================
-# 🕳️ 策略⑪ 提前埋伏 (影子版, lessons #59)
+# 🕳️ 策略⑪ 提前埋伏 (影子版, lessons #59 / #61)
 #   D 日收盘筛池: 东财 QSPool(强势股池) → 主板 / 总市值≤100亿 / 当日未封板 /
 #   涨幅 +1%~+9.5% / 换手率≥5% / 成交额≥1亿 / 板块热榜共振 (同行业今日有涨停)
 #   影子语义: 只出名单+分数; 不占仓位、不推送、不进权重导出;
 #             与 s8/s9 同票时让位给 s8/s9; 情绪冰点期不做 top2 截断 (无仓位风险)
-#   止损/止盈 (D+1 起): 止损 = max(成本×0.93, 0.905P); 撤单 = 触板全撤 / 14:45 未成交全撤 /
-#     跌破 0.905P / 放量1.5倍下杀 / 板块-2% / 跌停封死; 止盈 = T+1 冲+8%未封则卖(封板等开板) /
-#     T+2 收盘低于成本清仓 / T+3 无条件清. 影子版只展示计划, 不下单.
-#   资金流软加分 (D-1 的 1/2/3/5/10 日净流入): 现有池/腾讯字段无此数据,
-#     东财 push2his fflow 在本环境 RemoteDisconnected (lessons #52-B) → 按规格跳过, 不造数据
+#   D+1 五档挂单 (spec docs/SPEC-s11-五档埋伏-v4.md):
+#     负档 L1/L2/L3 = 0.970P/0.950P/0.930P (低吸), 正档 M1/M2 = 1.035P/1.070P (追强确认);
+#     每档 1.2%, 五档满配 6% (= 铁律3 单票上限; 影子版不占仓位)
+#     止损: 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)
+#     止盈: 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖, T+1 收盘<成本当日清
+#     撤单: 触板全撤 / 14:45 未成交全撤 / 放量1.5倍下杀 / 板块-2% / 跌停封死;
+#           负档跌破 0.905P 撤, 正档跌破 P 撤 (强势被证伪)
+#     正档硬约束: 限价单, 开盘已跳过档位则不成交, 不追市价. 影子版只展示计划, 不下单.
+#   资金流软加分: 现有池/腾讯字段无此数据, 东财 push2his fflow 在本环境 RemoteDisconnected
+#     (lessons #52-B) → 按规格跳过, 不造数据
 # ============================================================
-S11_LEVELS = (('L1', 0.97), ('L2', 0.95), ('L3', 0.93))   # D+1 买点 = 相对 D 收盘价 P
-S11_STOP_FLOOR = 0.905        # 止损下限 = 0.905P (止损 = max(成本×0.93, 0.905P))
-S11_TRANCHE_PCT = 2           # 每档 2%, 三档全成合计 6% (影子版不占仓位)
-S11_GAP_ABANDON = -5          # 开盘 gap < -5% → 当日放弃
-S11_GAP_FULL = 3              # -5%~+3% → 三档都挂
-S11_GAP_L2L3 = 7              # +3%~+7% → 只挂 L2/L3; ≥+7% 不挂
+S11_LADDER_VERSION = 'v4-5tier'   # 写入 plan, 便于三档/五档对照与回滚识别
+S11_LEVELS = (('L1', 0.970), ('L2', 0.950), ('L3', 0.930),   # 负档: 低吸
+              ('M1', 1.035), ('M2', 1.070))                  # 正档: 追强 (高风险)
+S11_TRANCHE_PCT = 1.2         # 每档 1.2%, 五档满配 6% (影子版不占仓位)
+S11_MAX_TOTAL_PCT = 6.0       # 五档满配 = 铁律3 单票上限
+S11_GAP_ABANDON = -5.0        # 开盘 gap < -5% → 当日放弃 (承接崩)
+S11_GAP_POS_START = 3.0       # -5%~+3% 五档全挂; +3%~+7% 只挂正档 M1/M2
+S11_GAP_MAX = 7.0             # ≥+7% 不挂 (铁律6 竞价高开>7%放弃)
+S11_STOP_NEG_COST = 0.93      # 负档止损 = max(成本×0.93, 0.905P)
+S11_STOP_NEG_FLOOR = 0.905
+S11_STOP_POS_COST = 0.95      # 正档止损 = max(成本×0.95, 0.990P): 追高仓不许回吐到 P 下方 1%
+S11_STOP_POS_FLOOR = 0.99
+S11_TP_NEG = 8.0              # 负档止盈: T+1 冲 成本×1.08 未封则卖
+S11_TP_POS = 5.0              # 正档止盈: T+1 冲 成本×1.05 未封则卖 (追高仓目标必须更低)
 SCORE_W_S11 = {'base': 10, 'sector_hot': 15, 'sector_mid': 10, 'sector_one': 5,
                'low_pct': 10, 'hs_mid': 10, 'amt_big': 10,
                'lb_high': 10, 'lb_mid': 5, 'touched_penalty': -10}
 
 
+def s11_price(x):
+    """价格一律 ROUND_HALF_UP 到 0.01 (spec §2). Python round() 是银行家舍入, 10.165→10.16 会算错."""
+    return float(Decimal(str(x)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+
 def s11_buy_levels(gap_pct):
-    """D+1 开盘 gap → 挂单档位 (量化规格). 返回 [] = 当日不挂单."""
+    """D+1 开盘 gap → 挂单档位 (spec §4.2, 边界左闭右开). 返回 [] = 当日不挂单."""
     if gap_pct < S11_GAP_ABANDON: return []
-    if gap_pct < S11_GAP_FULL: return [name for name, _ in S11_LEVELS]
-    if gap_pct < S11_GAP_L2L3: return ['L2', 'L3']
+    if gap_pct < S11_GAP_POS_START: return [name for name, _ in S11_LEVELS]
+    if gap_pct < S11_GAP_MAX: return ['M1', 'M2']
     return []
 
 
-def s11_stop_price(cost, p):
-    """止损 = max(成本×0.93, 0.905P)."""
-    return round(max(cost * 0.93, p * S11_STOP_FLOOR), 2)
+def s11_stop_price(cost, p, tier='L2'):
+    """止损: 正档(M*) max(成本×0.95, 0.990P) / 负档(L*) max(成本×0.93, 0.905P)."""
+    if str(tier).startswith('M'):
+        return s11_price(max(cost * S11_STOP_POS_COST, p * S11_STOP_POS_FLOOR))
+    return s11_price(max(cost * S11_STOP_NEG_COST, p * S11_STOP_NEG_FLOOR))
+
+
+def s11_build_plan(p, limit_up=None, prev=None):
+    """D 日收盘生成 D+1 五档挂单计划 (spec §9.1): 只出档位表, gap 由 D+1 9:25 后现算.
+
+    档位价 ≥ 涨停价×0.995 或 ≤ 跌停价×1.005 的档位当日不挂, 原因记入 skipped.
+    """
+    p = s11_price(p)
+    limit_down = s11_price(prev * 0.90) if prev else None   # s11 只做主板非ST, 跌停 = -10%
+    levels, size_pct, stops, tp_pct, skipped = {}, {}, {}, {}, []
+    for tier, ratio in S11_LEVELS:
+        price = s11_price(p * ratio)
+        if limit_up and price >= limit_up * 0.995:
+            skipped.append({'tier': tier, 'reason': 'near_limit_up'})
+            continue
+        if limit_down and price <= limit_down * 1.005:
+            skipped.append({'tier': tier, 'reason': 'near_limit_down'})
+            continue
+        levels[tier] = price
+        size_pct[tier] = S11_TRANCHE_PCT
+        stops[tier] = s11_stop_price(price, p, tier)
+        tp_pct[tier] = S11_TP_POS if tier.startswith('M') else S11_TP_NEG
+    return {'p': p, 'ladder_version': S11_LADDER_VERSION, 'levels': levels,
+            'size_pct': size_pct, 'stops': stops, 'tp_pct': tp_pct, 'skipped': skipped}
+
 
 
 def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
@@ -729,6 +775,8 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
       `ct>=1` = 近几日涨停过 / 已连板 → 剔除; `zttj` 缺失按「未知」剔除并计数, 不猜.
     软加分: 板块涨停只数 / 低吸涨幅区间 / 换手适中 / 成交额 / 量比; 触板回落扣分
     让位: dedupe_codes (s8/s9 已选中的票) 直接跳过
+    D+1 计划: 五档 L1/L2/L3(低吸)+M1/M2(追强) 各 1.2%, 满配 6%; 正档独立止损/止盈/撤单
+      (详见 s11_build_plan 与 spec docs/SPEC-s11-五档埋伏-v4.md)
     """
     date_str = date_str or time.strftime('%Y%m%d')
     dedupe = set(dedupe_codes or ())
@@ -815,12 +863,8 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
             'pct': round(pct_rt, 2), 'hs': round(hs, 1),
             'amt': round(amount / 1e8, 2), 'mv': round(mv, 1), 'lb': round(it['lb'], 1),
             'score': max(score, 1), 'reasons': reasons[:3],   # reasons 一律 list (lessons #56)
-            # D+1 挂单计划 (以 D 收盘价 P 为基准; 影子版只展示不执行)
-            'plan': {'p': round(p, 2),
-                     'l1': round(p * S11_LEVELS[0][1], 2),
-                     'l2': round(p * S11_LEVELS[1][1], 2),
-                     'l3': round(p * S11_LEVELS[2][1], 2),
-                     'stop': s11_stop_price(p * S11_LEVELS[1][1], p)},
+            # D+1 五档挂单计划 (以 D 收盘价 P 为基准; 影子版只展示不执行)
+            'plan': s11_build_plan(p, limit_up=q.get('limit_up'), prev=q.get('prev')),
         })
 
     # 确定性排序: 分数 → 涨幅 → 代码
@@ -832,8 +876,11 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
           f'{f", 让位 s8/s9 {gave_way} 只" if gave_way else ""}'
           f' | 只观察, 不占仓位/不推送/不进权重')
     if out:
-        print(f'     D+1 挂单: -5~+3% 三档 L1/L2/L3 各{S11_TRANCHE_PCT}% | +3~+7% 只挂 L2/L3 |'
-              f' ≥+7% 不挂 | <-5% 放弃')
+        print(f'     D+1 挂单({S11_LADDER_VERSION}): -5~+3% 五档 L1/L2/L3/M1/M2 各{S11_TRANCHE_PCT}%'
+              f' (满配{S11_MAX_TOTAL_PCT}%) | +3~+7% 只挂 M1/M2 | ≥+7% 不挂 | <-5% 放弃')
+        print(f'     负档止损 max(成本×{S11_STOP_NEG_COST}, {S11_STOP_NEG_FLOOR}P) / '
+              f'正档止损 max(成本×{S11_STOP_POS_COST}, {S11_STOP_POS_FLOOR}P)'
+              f' | 正档限价不追市价, 跌破 P 撤未成交正档')
         print('     ℹ️ 资金流软加分未启用: 现有池/腾讯字段无 D-1 多日净流入 (不造数据, 见 lessons #58)')
     return out
 

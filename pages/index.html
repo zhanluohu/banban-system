@@ -109,7 +109,7 @@ const STRATS = [
   {key:'s4_eod_predict_next', name:'④ 尾盘预判',     tip:'0~5% 弱转强命中≥5 + 未封过 → 次日涨停'},
   {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'},
   {key:'s10_dragon_tiger',    name:'🐉 龙虎榜异动',   tip:'东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)'},
-  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重'}
+  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重; D+1 五档 L1/L2/L3+M1/M2 各1.2%(满配6%), 正档限价不追市价'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 
@@ -149,6 +149,24 @@ function ageMin(timeStr){
   return Math.max(0, Math.round((Date.now()-t)/60000));
 }
 
+// s11 五档计划: 负档 L1/L2/L3 (低吸) + 正档 M1/M2 (追强), 各 1.2%, 满配 6% (spec v4-5tier)
+// 后端可能给旧三档 JSON (l1/l2/l3/stop), 这里两种结构都容错, 缺档位显示「不挂」
+function renderLadder(pl){
+  const lv = (pl.levels && typeof pl.levels==='object') ? pl.levels : {};
+  const st = (pl.stops && typeof pl.stops==='object') ? pl.stops : {};
+  const sz = (pl.size_pct && typeof pl.size_pct==='object') ? pl.size_pct : {};
+  const cell = k => (asNum(lv[k])===null)
+    ? `${k} 不挂`
+    : `${k} ${lv[k]}${asNum(st[k])!==null?`(损${st[k]})`:''}`;
+  const neg = ['L1','L2','L3'].map(cell).join(' · ');
+  const pos = ['M1','M2'].map(cell).join(' · ');
+  const per = asNum(sz.L1);
+  const size = per!==null ? `仓位${per}%/档 满配6%` : '';
+  const skipped = Array.isArray(pl.skipped) && pl.skipped.length
+    ? ` · 跳档 ${pl.skipped.map(x=>x&&x.tier).filter(Boolean).join('/')}` : '';
+  return `<div class="meta">D+1 五档: 基准${pl.p} · 负档 ${neg} · 正档 ${pos}${size?` · ${size}`:''}${skipped}</div>`;
+}
+
 function renderRow(it, i, key){
   const code = it.code || '';
   const [cls, label] = boardTag(code);
@@ -163,11 +181,14 @@ function renderRow(it, i, key){
   // reasons 兼容 list 和字符串 (lessons #56: s10 曾输出字符串导致 .map 崩整页)
   const _rs = Array.isArray(it.reasons) ? it.reasons : (typeof it.reasons==='string' ? it.reasons.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []);
   const reasons = _rs.map(r=>`<span class="rs">${r}</span>`).join('');
-  // s11 的 D+1 三档挂单计划 (p/l1/l2/l3/stop), 只展示不执行
+  // s11 的 D+1 五档挂单计划 (p/levels/stops), 只展示不执行; 旧 JSON(l1/l2/l3) 也兼容
   const pl = it.plan;
-  const plan = (pl && pl.p!==undefined)
-    ? `<div class="meta">D+1 挂单: 基准${pl.p} · L1 ${pl.l1} · L2 ${pl.l2} · L3 ${pl.l3} · 止损${pl.stop}</div>`
-    : '';
+  let plan = '';
+  if(pl && pl.p!==undefined){
+    plan = (pl.levels && typeof pl.levels==='object')
+      ? renderLadder(pl)
+      : `<div class="meta">D+1 挂单: 基准${pl.p} · L1 ${pl.l1} · L2 ${pl.l2} · L3 ${pl.l3} · 止损${pl.stop}</div>`;
+  }
   // s7/s11 的 lb 是量比, 不是连板数 → 不套「N板」标签
   const lbHtml = ['s7_charge_alert','s11_pre_ambush'].includes(key) ? '' : lbTag(it.lb);
   return `<div class="row">

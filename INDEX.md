@@ -1,6 +1,6 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #60 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
+> **v3.3** | 入口: `bash start.sh` | lessons #61 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
@@ -58,7 +58,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 6.8K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 106 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 69K / 916 行 | 历史教训 **55 条**（编号 #1–#60；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 69K / 945 行 | 历史教训 **56 条**（编号 #1–#61；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 24K / 492 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 19K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
@@ -91,7 +91,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 > 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s9/s10 可 replay，s2/s4/s7 无收盘快照不参与）。s8 是 ⑧（形态埋伏），s9 是 ⑨（独立 `weak_turn.py`，D-1 强 ∩ 今日弱）；两者都产出“次日候选”，允许重叠，前端分卡展示。**s11 与 s8/s9 同票时让位给 s8/s9**（`run()` 用 dedupe_codes 剔除）。
 
 **s11 影子语义（lessons #59）**: `strategy_manifest.json` 里 `shadow:true` + `push:false`；`backtest.py --weight` 跳过 `SHADOW_KEYS`；`_calc_position` 只吃 s1/s3/s5，影子不占仓位也不占单日新开预算；冰点降级 top2 不截断（保留完整观察名单）。
-**s11 D+1 计划（量化规格，影子版只展示）**: L1/L2/L3 = 0.97P/0.95P/0.93P 各 2%（P=D 收盘价）；gap<-5% 放弃、-5~+3% 三档、+3~+7% 只挂 L2/L3、≥+7% 不挂；触板/14:45 未成交全撤；止损 = max(成本×0.93, 0.905P)；止盈 T+1 冲+8%未封则卖、T+2 收盘低于成本清、T+3 无条件清。
+**s11 D+1 计划（量化规格 v4-5tier，影子版只展示）**: 五档 = 负档 L1/L2/L3（0.970P/0.950P/0.930P，低吸）+ 正档 M1/M2（1.035P/1.070P，追强），每档 1.2%、满配 6%（= 铁律3 单票上限）；gap<-5% 放弃、-5~+3% 五档全挂、+3~+7% 只挂 M1/M2、≥+7% 不挂；止损 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)；止盈 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖、T+1 收盘<成本当日清；撤单 触板/14:45 未成交全撤、负档跌破 0.905P、**正档跌破 P**、放量1.5倍下杀、板块-2%、跌停封死；正档限价不追市价。规格原文：[docs/SPEC-s11-五档埋伏-v4.md](docs/SPEC-s11-五档埋伏-v4.md)。
 **s11 资金流软加分未接入**: 多日净流入待接东财 `emdatah5`（见 lessons #58 §2），本分支按规格跳过，不用代理数据。
 
 **评分口径**: ①~⑪ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；`score` 只用于看板展示/复盘解释/回测分桶，**不参与候选池、硬门槛与排序**。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量，s11 见 `SCORE_W_S11`。
@@ -168,12 +168,13 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **55 条**（编号 #1–#60；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **56 条**（编号 #1–#61；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
 | **60** | 腾讯 f44/f45 市值口径 / s11 首板前 | `grep -n "f\[44\]\|zttj\|首板前" lessons.md` |
 | **59** | s11 影子语义 / 影子隔离三条链路 | `grep -n "影子\|SHADOW_KEYS\|s11" lessons.md` |
+| **61** | s11 五档挂单 + 正档止损重锚 / ROUND_HALF_UP | `grep -n "五档\|S11_STOP_POS\|s11_price" lessons.md` |
 | **58** | 全市场口径原因 / emdatah5 资金流 / 东财 vs 新浪 | `grep -n "emdatah5\|全市场口径\|45%" lessons.md` |
 | **57** | 情绪口径 v2 / 阈值重标 | `grep -n "v2-fullmarket\|阈值\|全市场" lessons.md` |
 | **56** | 数据类型契约 / 文档漂移 | `grep -n "数据类型契约\|文档漂移\|Array.isArray" lessons.md` |
