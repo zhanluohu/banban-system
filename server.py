@@ -260,7 +260,8 @@ _MEM = {
     'phase': None, 'blow_up_rate': None, 'max_lb': None,
     'light_errors': [], 'full_errors': [],
 }
-_LOCK = threading.Lock()
+_LOCK = threading.Lock()       # 只保护 _MEM 读写（持锁时间极短，不跑网络/子进程）
+_JOB_LOCK = threading.Lock()   # 刷新任务互斥: 同一时刻只允许一个刷新任务
 _LIGHT_INTERVAL = 300   # 盘中轻量刷新间隔 5 分钟
 _FULL_TIME = (15, 5)     # 收盘完整刷新时间 15:05
 _LAST_FULL_DATE = None
@@ -280,8 +281,12 @@ def _calc_phase(blow_up_rate, max_lb):
     return '主升期' if blow_up_rate < 25 else '震荡期'
 
 def light_refresh():
-    """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康 → 更新情绪"""
-    global _MEM
+    """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康 → 更新情绪
+    入口持有 _JOB_LOCK（同一时刻只跑一个刷新任务）；写 _MEM 才用 _LOCK。
+    返回 True=本次已执行, False=已有刷新任务在跑, 本次跳过"""
+    if not _JOB_LOCK.acquire(blocking=False):
+        log.info('⏭️ 轻量刷新跳过: 已有刷新任务在跑')
+        return False
     try:
         zt = fetch_eastmoney_pool('zt')
         qs = fetch_eastmoney_pool('qs')
@@ -309,13 +314,23 @@ def light_refresh():
             _MEM['light_refreshed_at'] = int(time.time())
             _MEM['light_errors'] = []
         log.info(f'🔄 轻量刷新 OK | 情绪:{phase} 炸板:{blow_up_rate:.0f}% 最高板:{max_lb} ZT:{len(zt)} QS:{len(qs)}')
+        return True
     except Exception as e:
         log.error(f'🔄 轻量刷新失败: {e}')
-        _MEM['light_errors'] = _MEM.get('light_errors', [])[-4:] + [str(e)]
+        with _LOCK:
+            _MEM['light_errors'] = _MEM.get('light_errors', [])[-4:] + [str(e)]
+        return False
+    finally:
+        _JOB_LOCK.release()
 
 def full_refresh():
-    """完整刷新: 调 run_all.run() 生成新 JSON → 读入内存"""
-    global _MEM, _LAST_FULL_DATE
+    """完整刷新: 调 run_all.run() 生成新 JSON → 读入内存
+    入口持有 _JOB_LOCK（同一时刻只跑一个刷新任务）；subprocess 期间不持 _LOCK，
+    因此刷新中 /api/dashboard 仍能读缓存。返回 True=本次已执行, False=任务在跑跳过"""
+    global _LAST_FULL_DATE
+    if not _JOB_LOCK.acquire(blocking=False):
+        log.info('⏭️ 完整刷新跳过: 已有刷新任务在跑')
+        return False
     try:
         import subprocess
         log.info('🧠 完整刷新 run_all.py 开始...')
@@ -336,12 +351,18 @@ def full_refresh():
             _MEM['full_errors'] = []
         _LAST_FULL_DATE = datetime.date.today()
         log.info(f'🧠 完整刷新 OK | 日期:{d.get("date")} 情绪:{d.get("sentiment",{}).get("phase")}')
+        return True
     except Exception as e:
         log.error(f'🧠 完整刷新失败: {e}')
-        _MEM['full_errors'] = _MEM.get('full_errors', [])[-4:] + [str(e)]
+        with _LOCK:
+            _MEM['full_errors'] = _MEM.get('full_errors', [])[-4:] + [str(e)]
+        return False
+    finally:
+        _JOB_LOCK.release()
 
 def refresh_loop():
-    """后台线程: 启动时完整刷新一次 + 盘中轻量刷新 + 15:05 收盘完整刷新"""
+    """后台线程: 启动时完整刷新一次 + 盘中轻量刷新 + 15:05 收盘完整刷新
+    双重检查只读 _MEM 普通字段，不持锁调用刷新（刷新函数自己拿 _JOB_LOCK）"""
     log.info('🚦 定时刷新线程启动')
     # 1. 启动立即完整刷新（同步等一次）
     full_refresh()
@@ -355,18 +376,16 @@ def refresh_loop():
 
         # 轻量刷新（交易时段每 5 分钟）
         if _is_trading_now() and (now - last_light >= _LIGHT_INTERVAL):
-            with _LOCK:
-                if now - _MEM['light_refreshed_at'] >= _LIGHT_INTERVAL:
-                    light_refresh()
-                    last_light = now
+            if now - _MEM['light_refreshed_at'] >= _LIGHT_INTERVAL:
+                if light_refresh():
+                    last_light = _MEM['light_refreshed_at']
 
         # 收盘完整刷新（每天 15:05）
         if datetime.date.today() != _LAST_FULL_DATE:
             now_min = datetime.datetime.now()
             if (now_min.hour, now_min.minute) >= _FULL_TIME:
-                with _LOCK:
-                    full_refresh()
-                    last_light = int(time.time())
+                if full_refresh():
+                    last_light = _MEM['light_refreshed_at']
 
 # ═══════════════════════════════════════════════
 # Flask 路由（全部读内存态 _MEM，数据准 + 实时）
@@ -395,19 +414,27 @@ def api_result():
 @app.post('/api/run')
 @handle_err
 def api_run():
-    """手动触发完整刷新"""
+    """手动触发完整刷新（刷新任务互斥由 full_refresh 内的 _JOB_LOCK 负责）"""
+    started = full_refresh()
     with _LOCK:
-        full_refresh()
-    return jsonify({'ok': True, 'result': _MEM.get('result'),
-                    'full_refreshed_at': _MEM['full_refreshed_at']})
+        result = _MEM['result']
+        full_at = _MEM['full_refreshed_at']
+    body = {'ok': True, 'result': result, 'full_refreshed_at': full_at}
+    if not started:
+        body['skipped'] = 'job_busy'
+    return jsonify(body)
 
 @app.post('/api/refresh-light')
 @handle_err
 def api_refresh_light():
-    """手动触发轻量刷新（盘中）"""
+    """手动触发轻量刷新（刷新任务互斥由 light_refresh 内的 _JOB_LOCK 负责）"""
+    started = light_refresh()
     with _LOCK:
-        light_refresh()
-    return jsonify({'ok': True, 'light_refreshed_at': _MEM['light_refreshed_at']})
+        light_at = _MEM['light_refreshed_at']
+    body = {'ok': True, 'light_refreshed_at': light_at}
+    if not started:
+        body['skipped'] = 'job_busy'
+    return jsonify(body)
 
 @app.get('/api/realtime')
 @handle_err
@@ -468,10 +495,11 @@ def api_dashboard():
     内存态自动刷新，确保数据准 + 实时。"""
     now = int(time.time())
     with _LOCK:
-        stale = (now - _MEM['light_refreshed_at'] > 60)  # 超过 60 秒自动触发轻量刷新
+        last_light = _MEM['light_refreshed_at']
+    stale = (now - last_light > 60)  # 超过 60 秒自动触发轻量刷新
     if stale and not _is_trading_now():
         # 非交易时段超过 10 分钟也刷一次（盘前盘后准备）
-        if now - _MEM['light_refreshed_at'] > 600:
+        if now - last_light > 600:
             threading.Thread(target=light_refresh, daemon=True).start()
     elif stale and _is_trading_now():
         threading.Thread(target=light_refresh, daemon=True).start()
