@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    env:
+      # 新鲜度闸门是本地/部署语义: CI 检出的是历史快照, 关闭该条 (本地默认仍执行)
+      BANBAN_SKIP_FRESHNESS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dev deps
+        run: pip install -r requirements-dev.txt
+      - name: Run regression tests
+        run: python -m pytest -q

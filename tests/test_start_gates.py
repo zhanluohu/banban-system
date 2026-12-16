@@ -8,6 +8,7 @@
 而是按 start.sh 的同一判定逻辑直接校验产物。
 """
 import json
+import os
 import re
 import unittest
 from datetime import datetime
@@ -22,6 +23,11 @@ HARDCODED_CD_RE = re.compile(r'"cd">[0-9]{6}<')
 
 
 class StartGateTest(unittest.TestCase):
+    @unittest.skipIf(
+        os.environ.get("BANBAN_SKIP_FRESHNESS") == "1",
+        "CI 跑在历史快照上: 新鲜度是本地/部署闸门语义, 由 BANBAN_SKIP_FRESHNESS=1 关闭; "
+        "本地默认不设置该变量, 仍会执行",
+    )
     def test_result_json_date_is_today(self):
         """闸门 1: run_all_result.json 的 date 必须是系统当天."""
         self.assertTrue(RESULT_JSON.is_file(), f"缺少 {RESULT_JSON}")
