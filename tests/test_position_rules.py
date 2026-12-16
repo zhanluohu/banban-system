@@ -35,9 +35,10 @@ EXPECTED_POSITIONS = {
     "冰点/退潮": 0,
     "分歧期": 15,
     "震荡期": 20,
-    "回暖期": 25,
-    "主升期": 30,
+    "回暖期": 20,   # v2: 量化要求先按 20 封顶 (shadow 原目标 25), 观察 20 个交易日
+    "主升期": 20,   # v2: 同上 (shadow 原目标 30)
 }
+EXPECTED_SHADOW = {"回暖期": 25, "主升期": 30}
 
 
 def _canonical_phase(text):
@@ -183,6 +184,10 @@ class PhaseDrivenDecisionTest(unittest.TestCase):
             [],
             "待 _calc_position 改为按 sent['phase'] 查 RULES['情绪仓位']: " + "; ".join(issues),
         )
+        for phase, target in EXPECTED_SHADOW.items():
+            info = _calc(phase, candidate_count=3)
+            self.assertTrue(info.get("pos_shadow"), f"{phase} 必须标 shadow")
+            self.assertEqual(info.get("pos_target_shadow"), target, f"{phase} shadow 原目标")
 
     def test_calc_position_no_longer_reads_legacy_fields(self):
         src = inspect.getsource(run_all._calc_position)

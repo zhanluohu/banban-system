@@ -277,6 +277,9 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'blow_up_basis': blow_up_basis,
         'strategies_on': sent.get('strategies_on', True),
         'max_lianban':   sent.get('max_lianban', 0),
+        # 口径版本: v1=主板口径(旧) / v2-fullmarket=全市场口径 + 72/67/61/≥7 阈值
+        'phase_version': sent.get('phase_version') or 'v1',
+        'rate_caliber':  sent.get('rate_caliber') or 'main_board',
     }
     if is_new:
         sentiment_payload['caliber'] = CALIBER_V1
@@ -456,9 +459,15 @@ def print_signal_health(history_path=None):
 
     # key = (strategy_short, score_bucket, phase) → list of d1_gain (None 表示未回填)
     buckets = {}
+    skipped_v1 = 0
 
     for fp, data in archives:
-        phase = (data.get('sentiment') or {}).get('phase', '未知')
+        sent = data.get('sentiment') or {}
+        phase = sent.get('phase', '未知')
+        # 主板口径 v1 档的 phase 与全市场口径不可比 → 单独记"未分桶", 不污染五档
+        if (sent.get('phase_version') or 'v1') != 'v2-fullmarket':
+            skipped_v1 += 1
+            phase = 'v1-未分桶'
         for short in STRATEGY_KEYS:
             for row in data.get(short, []):
                 score = row.get('score', 0) or 0
@@ -469,6 +478,8 @@ def print_signal_health(history_path=None):
                 buckets.setdefault(key, []).append(row)
 
     # 输出 table
+    if skipped_v1:
+        print(f"  ℹ️ 已排除 {skipped_v1} 个 v1 归档出五档 (主板口径/旧阈值, 单独记为 v1-未分桶)")
     header = f"{'策略':<4} {'score':<7} {'phase':<10} {'样本':>5} {'已回填':>6} {'胜率':>7} {'均盈%':>7} {'均亏%':>7} {'盈亏比':>6}"
     print(header)
     print('-' * len(header))
@@ -534,6 +545,7 @@ def rule_diff(history_path=None):
         # 与 phase 判定同源: 优先真实炸板率 (含盘中跳水), 旧归档回退 pool 口径
         new_blow = sent.get('blow_up_true_rate', sent.get('blow_up_rate', 0)) or 0
         new_phase = sent.get('phase', '')
+        ver = sent.get('phase_version') or 'v1'
 
         # 旧规则模拟: 用归档里 ZT 池的 zbc 算 (归档没存完整 ZT, 用炸板数 / 25 估)
         # 简化: 对比 MAX_MV 过滤
@@ -549,10 +561,13 @@ def rule_diff(history_path=None):
                     old_mv_pool += 1
 
         phase_changed = ''
-        if new_blow >= 50 and new_phase != '冰点/退潮':
-            phase_changed = f'⚠️ 新炸板率 {new_blow:.0f}% 本应冰点但归档 phase={new_phase}'
+        ice_line = float(run_all.RULES['参数']['BLOW_UP_PAUSE'])
+        if ver != 'v2-fullmarket':
+            phase_changed = f'⚠️ v1 归档 (口径 {sent.get("rate_caliber") or "main_board"}), 与新线 {ice_line:.0f}% 不可直接比较'
+        elif new_blow >= ice_line and new_phase != '冰点/退潮':
+            phase_changed = f'⚠️ 新炸板率 {new_blow:.0f}% ≥{ice_line:.0f}% 本应冰点但归档 phase={new_phase}'
 
-        print(f"  {date}: phase={new_phase} | 真实炸板率={new_blow:.1f}% | 旧MAX_MV候选={old_mv_pool} 新MAX_MV候选={new_mv_pool} {phase_changed}")
+        print(f"  {date}: [{ver}] phase={new_phase} | 真实炸板率={new_blow:.2f}% | 旧MAX_MV候选={old_mv_pool} 新MAX_MV候选={new_mv_pool} {phase_changed}")
     print()
 
 
@@ -574,7 +589,12 @@ def export_weights(history_path=None, out_path=None):
     # (short, phase, hold) → [gain, ...]
     buckets = {}
     for fp, d in archives:
-        phase = (d.get('sentiment') or {}).get('phase', '未知')
+        sent = d.get('sentiment') or {}
+        phase = sent.get('phase', '未知')
+        # 主板口径 v1 档的 phase 与全市场口径不可比 → 单独记"未分桶", 不污染五档
+        if (sent.get('phase_version') or 'v1') != 'v2-fullmarket':
+            skipped_v1 += 1
+            phase = 'v1-未分桶'
         for short in STRATEGY_KEYS:
             full_key = STRATEGY_FULL.get(short, short)
             rows = d.get(full_key, d.get(short, []))
@@ -584,6 +604,8 @@ def export_weights(history_path=None, out_path=None):
                     if g is not None:
                         buckets.setdefault((short, phase, hold), []).append(g)
 
+    if skipped_v1:
+        print(f"  ℹ️ {skipped_v1} 个 v1 归档已放入「v1-未分桶」, 不与 v2 五档混算")
     weights = {}
     for (short, phase, hold), gains in sorted(buckets.items()):
         n = len(gains)

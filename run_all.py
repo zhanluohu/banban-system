@@ -53,23 +53,29 @@ RULES = {
   ],
   '参数': {
     'MAX_MV': 100,          # 流通市值上限 (亿)
-    'BLOW_UP_PAUSE': 50,    # 炸板率 >50% → 追板暂停
-    'BLOW_UP_REDUCE': 35,   # 炸板率 >35% → 追板减半
+    'BLOW_UP_PAUSE': 72,    # 全市场口径炸板率 ≥72% → 冰点, 追板暂停
+    'BLOW_UP_REDUCE': 67,   # ≥67% → 分歧, 追板减半
+    'BLOW_UP_MID': 61,      # ≥61% → 震荡
+    'MAIN_UP_BOARD': 7,     # 炸板率<61% 时, 最高连板 ≥7 → 主升, 否则回暖
     '单日新开上限': 18,      # 单日新开仓 = min(总仓, 18)
   },
   '情绪仓位': {
     '冰点/退潮': 0,         # 账户总持仓目标 (%)
     '分歧期': 15,
     '震荡期': 20,
-    '回暖期': 25,
+    '回暖期': 20,           # shadow: 量化要求先按 20 封顶观察 20 个交易日
+    '主升期': 20,           # shadow: 原目标 30, 同上
+  },
+  '情绪仓位影子': {
+    '回暖期': 25,           # 观察期结束后人工放开
     '主升期': 30,
   },
   '情绪闸门': [
-    ('❄️ 冰点/退潮','>50%','全部空仓','0%'),
-    ('⚡ 分歧期','35~50%','只做硬门槛全过','≤15%'),
-    ('📊 震荡期','25~35%','正常+严格纪律','≤20%'),
-    ('🌱 回暖期','<25% + 连板≥3','正常启动','≤25%'),
-    ('🔥 主升期','<25% + 高标≥3','全力出击','≤30%'),
+    ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
+    ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
+    ('📊 震荡期','61~67%','正常+严格纪律','≤20%'),
+    ('🌱 回暖期','<61% 且 最高板<7','正常启动','≤20% (目标25%)'),
+    ('🔥 主升期','<61% 且 最高板≥7','全力出击','≤20% (目标30%)'),
   ],
   '策略': [(s['tag'], s['key'], s['name'], s['desc']) for s in STRATS],
 }
@@ -77,9 +83,17 @@ RULES = {
 MAX_MV = RULES['参数']['MAX_MV']
 BLOW_UP_PAUSE = RULES['参数']['BLOW_UP_PAUSE']
 BLOW_UP_REDUCE = RULES['参数']['BLOW_UP_REDUCE']
+BLOW_UP_MID = RULES['参数']['BLOW_UP_MID']
+MAIN_UP_BOARD = RULES['参数']['MAIN_UP_BOARD']
 # 方案 C: phase 是仓位唯一真值, 总仓查「情绪仓位」表; 单日新开另设上限
 POS_BY_PHASE = RULES['情绪仓位']
+POS_SHADOW = RULES.get('情绪仓位影子') or {}
 MAX_NEW_POS_PCT = RULES['参数']['单日新开上限']
+# 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
+RATE_FLOOR_DEGRADED = 72.0
+# 口径版本: v2-fullmarket = 全市场口径 + 72/67/61 阈值; 旧归档 v1 不参与分桶比较
+PHASE_VERSION = 'v2-fullmarket'
+RATE_CALIBER = 'full_market'
 # 建议文案沿用规则表 action, 按 phase 查表 (不再按炸板率/最高板现算)
 PHASE_ACTION = {p.split(' ', 1)[-1]: action for p, _cond, action, _pos in RULES['情绪闸门']}
 
@@ -94,8 +108,9 @@ def print_rules_banner():
     for n, rule, reason in RULES['铁律']:
         print(f'  {n:>2}. {rule:<20} → {reason}')
     print()
-    print('⚙️ 参数: MAX_MV=%d亿  BLOW_UP_PAUSE=%d%%  BLOW_UP_REDUCE=%d%%  单日新开上限=%d%%' %
-          (MAX_MV, BLOW_UP_PAUSE, BLOW_UP_REDUCE, MAX_NEW_POS_PCT))
+    print('⚙️ 参数: MAX_MV=%d亿  冰点线≥%d%%  分歧线≥%d%%  震荡线≥%d%%  主升连板≥%d  单日新开上限=%d%%' %
+          (MAX_MV, BLOW_UP_PAUSE, BLOW_UP_REDUCE, BLOW_UP_MID, MAIN_UP_BOARD, MAX_NEW_POS_PCT))
+    print('🌡️ 炸板率口径: 全市场 (A+B)/(C+B), 不做主板/ST 过滤; 最高板只看主板, 缺失走 degraded')
     print()
     print('🌡️ 情绪闸门 (系统自动判定, 不依赖主观):')
     for phase, cond, action, pos in RULES['情绪闸门']:
@@ -103,7 +118,9 @@ def print_rules_banner():
     print()
     print('💰 情绪仓位 (phase 唯一真值, 总持仓目标):')
     for phase, pct in POS_BY_PHASE.items():
-        print(f'  {phase:<8} 总仓 {pct}%  (单日新开 min(总仓, {MAX_NEW_POS_PCT}%))')
+        shadow = POS_SHADOW.get(phase)
+        tail = f'  ⚠️ shadow: 原目标 {shadow}%, 观察 20 个交易日' if shadow else ''
+        print(f'  {phase:<8} 总仓 {pct}%{tail}  (单日新开 min(总仓, {MAX_NEW_POS_PCT}%))')
     print()
     print('🎯 10 策略全景:')
     for tag, key, name, desc in RULES['策略']:
@@ -120,8 +137,15 @@ def assert_rules_ready():
     assert len(RULES['铁律']) >= 10, '铁律 <10 条, 规则不完整'
     assert len(RULES['策略']) >= 10, '策略 <10 条, 功能不全 (s10 龙虎榜必须存在)'
     assert RULES['参数']['MAX_MV'] >= 50, 'MAX_MV 太小'
-    assert RULES['参数']['BLOW_UP_PAUSE'] >= 30, 'BLOW_UP_PAUSE 太小'
+    assert RULES['参数']['BLOW_UP_PAUSE'] == 72, '冰点线必须是 72 (全市场口径, 量化复核)'
+    assert RULES['参数']['BLOW_UP_REDUCE'] == 67, '分歧线必须是 67'
+    assert RULES['参数']['BLOW_UP_MID'] == 61, '震荡线必须是 61'
+    assert RULES['参数']['MAIN_UP_BOARD'] == 7, '主升连板线必须是 7'
     assert len(RULES['情绪仓位']) == 5, '情绪仓位表不完整 (需 5 档 phase)'
+    assert RULES['情绪仓位']['回暖期'] == 20 and RULES['情绪仓位']['主升期'] == 20, \
+        '回暖/主升必须 20% 封顶 (shadow 观察 20 个交易日)'
+    assert POS_SHADOW.get('回暖期') == 25 and POS_SHADOW.get('主升期') == 30, 'shadow 目标 25/30 必须保留'
+    assert RATE_FLOOR_DEGRADED == 72.0, '降级兜底下限必须是 72'
 
 # ============================================================
 # 🛠️ 工具
@@ -679,6 +703,22 @@ def _pool_row(p):
         'lbc_missing': lbc_val is None,
     }
 
+
+def check_pool_completeness(rows, total, field='open_num', min_cov=0.95):
+    """分页完整性 / 字段覆盖率校验 → (ok, reason).
+    取回条数必须等于 total (C), 关键字段非空覆盖率不得低于 95%;
+    不满足即按 degraded 处理, 不能把缺失字段当 0 (lessons #57)."""
+    n = len(rows or [])
+    if total and n != total:
+        return False, f'page_truncated(n={n}!=C={total})'
+    if n == 0:
+        return False, 'pool_empty'
+    filled = sum(1 for r in rows if r.get(field) is not None)
+    cov = filled / n
+    if cov < min_cov:
+        return False, f'{field}_coverage={cov * 100:.1f}%<{min_cov * 100:.0f}%'
+    return True, ''
+
 def _mainboard_rows(pool):
     """原始池/归一化行 → 主板非 ST 行"""
     return [r for r in (_pool_row(p) for p in (pool or []))
@@ -699,6 +739,25 @@ def _archive_b(sent):
             return int(sent[key])
     return None
 
+def _all_rows(pool):
+    """全市场口径 (v2): 只丢无代码行, 不做主板/ST 过滤 (口径切换原因见 lessons #57)"""
+    return [r for r in (_pool_row(p) for p in (pool or [])) if r['code']]
+
+def classify_phase(rate, max_board, max_board_ok=True):
+    """全市场炸板率 + 主板最高连板 → (phase, strategies_on, 依据文案).
+    冰点: rate≥72 或 最高板≤1 (最高板字段缺失时不触发后者); 分歧 67~72; 震荡 61~67;
+    回暖 <61 且 最高板<7; 主升 <61 且 最高板≥7."""
+    if rate >= BLOW_UP_PAUSE:
+        return '冰点/退潮', False, f'真实炸板{rate}% ≥{BLOW_UP_PAUSE}%'
+    if max_board_ok and max_board <= 1:
+        return '冰点/退潮', False, f'最高板≤1'
+    if rate >= BLOW_UP_REDUCE:
+        return '分歧期', True, f'真实炸板{rate}% ({BLOW_UP_REDUCE}~{BLOW_UP_PAUSE}%)'
+    if rate >= BLOW_UP_MID:
+        return '震荡期', True, f'真实炸板{rate}% ({BLOW_UP_MID}~{BLOW_UP_REDUCE}%)'
+    if max_board >= MAIN_UP_BOARD:
+        return '主升期', True, f'最高板{max_board}≥{MAIN_UP_BOARD} 且真实炸板{rate}%<{BLOW_UP_MID}%'
+    return '回暖期', True, f'最高板{max_board}<{MAIN_UP_BOARD} 且真实炸板{rate}%<{BLOW_UP_MID}%'
 
 def _fetch_push2ex_pool(kind, date=None):
     """东财 push2ex ZT/ZB 原始池 (pagesize=500 按 tc 翻页拉全).
@@ -708,7 +767,8 @@ def _fetch_push2ex_pool(kind, date=None):
     if pool is None or qdate != date_str:
         return None
     rows = _mainboard_rows(pool)
-    return {'date': qdate, 'pool': rows, 'raw_count': len(pool), 'count': len(rows)}
+    return {'date': qdate, 'pool': rows, 'raw_pool': list(pool or []),
+            'raw_count': len(pool), 'count': len(rows)}
 
 def fetch_zt_pool(date=None):
     """东财涨停池 (原始口径, 主板非 ST). 失败返回 None."""
@@ -731,32 +791,34 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
       zbd_count: 盘中炸板跳水实测数, 与 B (zb_new_count) 语义分开, 仅 L2 时充当 B
       rate_floor: 降级路径的保守下限 (L2=50, 且不得低于上次)
     """
-    zt_rows = _mainboard_rows(zt_pool)
-    if not zt_rows:
+    rows = _all_rows(zt_pool)
+    if not rows:
         return {'phase': '未知', 'blow_up_rate': 0, 'limit_up_count': 0, 'jinji_rate': 0,
                 'max_lianban': 0, 'lianban_count': 0, 'strategies_on': True,
                 'advice': '涨停池空, 无数据', 'blow_up_true_rate': 0,
                 'zbd_count': int(zbd_count or 0),
                 'blow_up_basis': 'none', 'caliber': CALIBER_V1, 'zb_pool_count': 0, 'zb_new_count': 0,
                 'blow_up_rate_old': 0, 'degraded': True,
-                'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate}
+                'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate,
+                'rate_caliber': RATE_CALIBER, 'phase_version': PHASE_VERSION,
+                'max_board': 0, 'max_board_ok': False}
     zbc_missing, lbc_missing = _pool_missing(zt_pool)
     if zbc_missing:
-        # zbc 缺失不能当 0 (未炸过) 处理: 该日 degraded + 保守下限, resolve 会优先走 L2
+        # zbc 缺失不能当 0 (未炸过) 处理: 该日 degraded + 兜底下限 (v2: 72)
         degraded = True
         degraded_reason = _merge_reason(degraded_reason, 'zt_pool_zbc_missing')
-        rate_floor = max(float(rate_floor or 0), 50.0)
-        log.warning("  ⚠️ 涨停池缺 zbc 字段: 炸板数不可信, 按保守下限 50% 且标 degraded")
+        rate_floor = max(float(rate_floor or 0), RATE_FLOOR_DEGRADED)
+        log.warning(f'  ⚠️ 涨停池缺 zbc 字段: 炸板数不可信, 按兜底下限 {RATE_FLOOR_DEGRADED:.0f}% 且标 degraded')
     if lbc_missing:
         # lbc 缺失不得静默按 1 连板默认: 显式 degraded + warning
         degraded = True
         degraded_reason = _merge_reason(degraded_reason, 'zt_pool_lbc_missing')
         log.warning("  ⚠️ 涨停池缺 lbc 字段: 连板数缺失, 已标 degraded (不静默默认)")
-    total = len(zt_rows)
-    zbc_count = sum(1 for r in zt_rows if (r['zbc'] or 0) > 0)
-    zt_codes = {r['code'] for r in zt_rows}
+    total = len(rows)
+    zbc_count = sum(1 for r in rows if (r['zbc'] or 0) > 0)
+    zt_codes = {r['code'] for r in rows}
     if zb_pool is not None:
-        zb_rows = _mainboard_rows(zb_pool)
+        zb_rows = _all_rows(zb_pool)
         zb_count = len(zb_rows)
         zb_new = sum(1 for r in zb_rows if r['code'] not in zt_codes)
         source = 'zb_pool'
@@ -764,12 +826,18 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         zb_count, zb_new, source = 0, int(zb_new_override), 'history'
     else:
         zb_count, zb_new, source = 0, int(zbd_count or 0), 'touched_high'
-    rate_old = round(zbc_count / total * 100, 1)
-    rate_new = round((zbc_count + zb_new) / (total + zb_new) * 100, 1) if (total + zb_new) else 0.0
+    rate_old = round(zbc_count / total * 100, 2)
+    rate_new = round((zbc_count + zb_new) / (total + zb_new) * 100, 2) if (total + zb_new) else 0.0
     if rate_floor:
         rate_new = max(rate_new, float(rate_floor))
-    lbst = [r['lbc'] for r in zt_rows if r['lbc'] is not None]
+    # 最高板只取主板非 ST 口径; 缺失/0 不得触发「≤1 即冰点」, 走 degraded
+    mb_rows = _mainboard_rows(zt_pool)
+    lbst = [r['lbc'] for r in mb_rows if r['lbc']]
     max_lb = max(lbst) if lbst else 0
+    max_board_ok = (not lbc_missing) and max_lb >= 1
+    if not max_board_ok:
+        degraded = True
+        degraded_reason = _merge_reason(degraded_reason, 'max_board_missing')
     lb2plus = sum(1 for x in lbst if x >= 2)
     lb3plus = sum(1 for x in lbst if x >= 3)
     if source == 'zb_pool':
@@ -779,16 +847,17 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
     else:
         detail = f'(涨停{total}炸{zbc_count}+跳水{zb_new})'
     use_rate = rate_new
-    if use_rate >= 50 or max_lb <= 1:
-        phase, advice, strategies_on = '冰点/退潮', f'真实炸板{use_rate}%{detail}或最高板≤1 → 追板全面暂停!', False
-    elif use_rate >= BLOW_UP_REDUCE:
-        phase, advice, strategies_on = '分歧期', f'真实炸板{use_rate}% → 追板减半, 只做最强龙头', True
-    elif lb3plus >= 3 and use_rate < 25:
-        phase, advice, strategies_on = '主升期', f'高标{lb3plus}只+真实炸板低 → 策略1/3/5全力出击!', True
-    elif lb2plus >= 3 and use_rate < 35:
-        phase, advice, strategies_on = '回暖期', f'连板{lb2plus}只+炸板可控 → 正常操作', True
+    phase, strategies_on, why = classify_phase(use_rate, max_lb, max_board_ok)
+    if not strategies_on:
+        advice = f'{why}{detail} → 追板全面暂停!'
+    elif phase == '主升期':
+        advice = f'{why} → 策略1/3/5全力出击!'
+    elif phase == '回暖期':
+        advice = f'{why} → 正常操作'
+    elif phase == '震荡期':
+        advice = f'{why}{detail} → 严格纪律, 炸板立即清'
     else:
-        phase, advice, strategies_on = '震荡期', f'真实炸板{use_rate}% → 严格纪律, 炸板立即清', True
+        advice = f'{why}{detail} → 追板减半, 只做最强龙头'
     return {
         'phase': phase, 'advice': advice, 'strategies_on': strategies_on,
         'limit_up_count': total, 'blow_up_count': zbc_count,
@@ -797,7 +866,9 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         'zb_pool_count': zb_count, 'zb_new_count': zb_new,
         'blow_up_basis': source, 'caliber': CALIBER_V1, 'zb_qdate': zb_qdate,
         'degraded': bool(degraded), 'degraded_reason': degraded_reason,
-        'max_lianban': max_lb, 'lianban_count': lb2plus,
+        'max_lianban': max_lb, 'lianban_count': lb2plus, 'lianban3_count': lb3plus,
+        'max_board': max_lb, 'max_board_ok': max_board_ok,
+        'rate_caliber': RATE_CALIBER, 'phase_version': PHASE_VERSION,
     }
 
 def _history_sentiments(history_path=None):
@@ -832,12 +903,14 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
     zbc_missing, _ = _pool_missing(zt_pool)
     zb = fetch_zb_pool(date)
     if zbc_missing:
-        # zbc 缺失 → A 不可信, 跳过主路径与 L1, 直接 L2 touched_high
+        # zbc 缺失 → A 不可信, 跳过主路径与 L1, 直接 L2 touched_high (兜底下限 72)
         sent = analyze_sentiment(zt_pool, zbd_count=zbd_count, degraded=True,
                                  degraded_reason='zt_pool_zbc_missing',
-                                 rate_floor=max(50.0, prev_rate))
+                                 rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate))
     elif zb is not None:
-        sent = analyze_sentiment(zt_pool, zb_pool=zb['pool'], zb_qdate=zb['date'])
+        # 全市场口径: 用原始炸板池 (含创业板/科创板/北交所), 不再用主板过滤后的 pool
+        sent = analyze_sentiment(zt_pool, zb_pool=zb.get('raw_pool') or zb['pool'],
+                                 zb_qdate=zb['date'])
     else:
         # L1: B 优先新口径 zb_new_count; 旧归档只有 zb_pool_count 时回退
         # 按键存在判断 (0 是合法 B); 两个字段都缺的旧档不回退 zbd_count, 一律 L2
@@ -846,11 +919,11 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
             cnt = _archive_b(zb_hist)
             sent = analyze_sentiment(zt_pool, zb_new_override=cnt, degraded=True,
                                      degraded_reason='zb_pool_unavailable_history',
-                                     rate_floor=prev_rate)
+                                     rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate))
         else:
             sent = analyze_sentiment(zt_pool, zbd_count=zbd_count, degraded=True,
                                      degraded_reason='zb_pool_unavailable_touched_high',
-                                     rate_floor=max(50.0, prev_rate))
+                                     rate_floor=max(RATE_FLOOR_DEGRADED, prev_rate))
     if sent.get('degraded') and prev:
         # 收敛而不是崩: 强制取更保守的 phase / 保持 strategies_on, 并留痕
         tighter = False
@@ -1398,7 +1471,9 @@ def print_summary(sent, counts, pos_info=None):
     pos = POS_BY_PHASE.get(phase, 0)
     reco = PHASE_ACTION.get(phase, '❓ 无数据 → 空仓')
     print(f"\n  🧠 建议: {reco}")
-    print(f"  💰 上限: {pos}%")
+    print(f"  💰 上限: {pos}%" + (
+        f"  ⚠️ shadow: 原目标 {int(POS_SHADOW.get(phase, 0))}%, 观察 20 个交易日后人工放开"
+        if phase in POS_SHADOW else ''))
     if pos_info:
         tp = pos_info.get('total_pos_pct', 0)
         mnp = pos_info.get('max_new_pos_pct', 0)
@@ -1422,8 +1497,10 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
       - 连亏熔断: history/ 里最近 2 天所有已回填的票 d1_gain 全负 → 总仓 0
     返回 dict: total_pos_pct, max_new_pos_pct(daily_new_pos_pct), per_stock_pct, max_stocks, active_strategies, fused
     """
-    # === 1. phase 查表 → 总仓目标 ===
-    total_pos_pct = float(POS_BY_PHASE.get(sent.get('phase'), 0))
+    # === 1. phase 查表 → 总仓目标 (回暖/主升 先按 20 封顶, shadow 记原目标 25/30) ===
+    phase = sent.get('phase')
+    total_pos_pct = float(POS_BY_PHASE.get(phase, 0))
+    shadow_target = float(POS_SHADOW.get(phase, 0) or 0)
 
     # === 2. 连亏熔断 ===
     fused = False
@@ -1458,6 +1535,8 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
         'max_stocks': 0,
         'active_strategies': [],
         'fused': fused,
+        'pos_shadow': bool(shadow_target),
+        'pos_target_shadow': shadow_target,
     }
     # 同义字段 (回测/验收用例按 daily_new_pos_pct 取值)
     pos_info['daily_new_pos_pct'] = pos_info['max_new_pos_pct']
@@ -1520,7 +1599,7 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
         {'name':'东财炸板池 (ZBPool)','source':'东财 push2ex',
          'count': zb_count if not zb_degraded else '降级',
          'pct': freshness if not zb_degraded else '降级',
-         'field_coverage': 'qdate 校验 + 主板非ST' if not zb_degraded else '旧归档/盘中跳水兜底'},
+         'field_coverage': 'qdate 校验 + 全市场口径 (v2)' if not zb_degraded else '旧归档/盘中跳水兜底 (下限 72%)'},
     ]
     if qs_all is not None:
         qc = len(qs_all)
@@ -1552,7 +1631,8 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
         'notes': [
             'QSPool 已覆盖 -10%~+20% (lessons #48, 旧教训 #24 已失效)',
             '腾讯实时无换手/量比 (lessons #49), 换手取东财 hs',
-            '真实炸板率 = ZTPool 内炸板 + 盘中跳水 (教训 #50)',
+            '真实炸板率 = 全市场口径 (A+B)/(C+B): A=涨停池炸过板, B=炸板池去重新增, C=涨停只数 (v2-fullmarket)',
+            '最高板只取主板非 ST; 该字段缺失时不触发「≤1 即冰点」, 走 degraded (lessons #57)',
             '板块 hybk_stats 含炸板率 (教训 #50, 电力/燃气等分歧板块不再误判)',
             'http_get/fetch_realtime 加重试+日志 (教训 #51, 旧版静默吞异常)',
         ],
@@ -1587,10 +1667,11 @@ def run():
             break
     if d1_date: print(f"  📡 D-1({d1_date}) 主板≤100亿涨停: {len(d1_zt)} 只 (策略2/4/6 候选池)")
     
-    # 2. 情绪 (口径: 炸板池 (A+B)/(C+D); 主路径失败走 history/touched_high 降级)
-    # 情绪用原始 ZT 池(全部主板非ST); zt 是 ≤100亿扫描结果, 只供策略/板块使用
+    # 2. 情绪 (口径 v2 全市场: (A+B)/(C+B), A=涨停池炸过板/B=炸板池新增/C=涨停只数)
+    # 情绪用原始 ZT 池(全市场); zt 是 ≤100亿扫描结果, 只供策略/板块使用
     zt_raw = fetch_zt_pool(date_str)
-    zt_sent_pool = zt_raw['pool'] if zt_raw else zt
+    # v2 全市场口径: 用原始池 (含创业板/科创板/北交所/ST), 不再用主板过滤后的 pool
+    zt_sent_pool = (zt_raw.get('raw_pool') or zt_raw['pool']) if zt_raw else zt
     sent = resolve_sentiment(zt_sent_pool, date=date_str)
     
     # 2.5 板块热榜延后到最终情绪确定后再算 (否则冰点期会沿用粗判的 🔥 推荐口径)
@@ -1759,6 +1840,10 @@ def run():
                'degraded_reason': sent.get('degraded_reason'),
                'source': sent.get('blow_up_basis'),
                'qdate': sent.get('zb_qdate'),
+               'rate_caliber': sent.get('rate_caliber'),
+               'phase_version': sent.get('phase_version'),
+               'max_board': sent.get('max_board'),
+               'max_board_ok': sent.get('max_board_ok'),
            },
            'sector': sb, 'data_freshness': freshness}
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):

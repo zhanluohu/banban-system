@@ -32,17 +32,28 @@ def _zt(n=10, zbc=0, lbc=2):
 
 class ZbPoolBaselineTest(unittest.TestCase):
     def test_1216_fixture(self):
+        """v2 全市场口径锚点: C=32, A=18, B=21 → 73.58% (12-16 实测)."""
         zt, zb = _pool("zt_20261216.json"), _pool("zb_20261216.json")
         sent = run_all.analyze_sentiment(zt, zb_pool=zb, zb_qdate="20261216")
-        self.assertEqual(sent["limit_up_count"], 29, "C = 涨停池主板非ST只数")
-        self.assertEqual(sent["blow_up_count"], 17, "A = 涨停池 zbc>0")
-        self.assertEqual(sent["zb_pool_count"], 19, "炸板池主板非ST只数")
-        self.assertEqual(sent["zb_new_count"], 19, "B = 与涨停池去重后的新增")
-        self.assertEqual(sent["blow_up_true_rate"], 75.0, "(A+B)/(C+D)")
+        self.assertEqual(sent["limit_up_count"], 32, "C = 涨停池全市场只数 (不过滤主板/ST)")
+        self.assertEqual(sent["blow_up_count"], 18, "A = 涨停池 zbc>0")
+        self.assertEqual(sent["zb_pool_count"], 21, "炸板池全市场只数")
+        self.assertEqual(sent["zb_new_count"], 21, "B = 与涨停池去重后的新增")
+        self.assertEqual(sent["blow_up_true_rate"], 73.58, "(A+B)/(C+B)")
+        self.assertEqual(sent["rate_caliber"], "full_market")
+        self.assertEqual(sent["phase_version"], "v2-fullmarket")
         self.assertEqual(sent["phase"], "冰点/退潮")
         self.assertFalse(sent["strategies_on"])
         self.assertFalse(sent["degraded"])
         self.assertEqual(sent["blow_up_basis"], "zb_pool")
+        self.assertEqual(sent["max_board"], 3, "最高板只取主板口径")
+
+    def test_1216_not_mainboard_filtered(self):
+        """确保口径切换没被回退: 主板口径会是 29/17/19=75.0, 全市场是 32/18/21=73.58."""
+        zt, zb = _pool("zt_20261216.json"), _pool("zb_20261216.json")
+        sent = run_all.analyze_sentiment(zt, zb_pool=zb)
+        self.assertNotEqual(sent["limit_up_count"], 29)
+        self.assertNotEqual(sent["blow_up_true_rate"], 75.0)
 
     def test_idempotent(self):
         zt, zb = _pool("zt_20261216.json"), _pool("zb_20261216.json")
@@ -52,7 +63,7 @@ class ZbPoolBaselineTest(unittest.TestCase):
 
 
 class DegradedPathTest(unittest.TestCase):
-    """炸板池不可用: L1 旧归档只数 / L2 touched_high(≥50), 且只能更保守."""
+    """炸板池不可用: L1 旧归档只数 / L2 touched_high, 兜底下限 72% 且与上次取 max."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -63,11 +74,11 @@ class DegradedPathTest(unittest.TestCase):
             return run_all.resolve_sentiment(zt, zbd_count=zbd, prev_sent=prev,
                                              history_path=self.tmp.name)
 
-    def test_a_l2_floor_50(self):
+    def test_a_l2_floor_72(self):
         sent = self._resolve(_zt(n=10, zbc=0), zbd=0)
         self.assertTrue(sent["degraded"])
         self.assertEqual(sent["degraded_reason"], "zb_pool_unavailable_touched_high")
-        self.assertEqual(sent["blow_up_true_rate"], 50.0, "L2 兜底下限 50%")
+        self.assertEqual(sent["blow_up_true_rate"], 72.0, "L2 兜底下限 72%")
         self.assertEqual(sent["phase"], "冰点/退潮")
         self.assertFalse(sent["strategies_on"])
 
@@ -86,16 +97,14 @@ class DegradedPathTest(unittest.TestCase):
         self.assertFalse(sent["strategies_on"], "不得从 False 翻 True (此处亦不得放宽)")
 
     def test_d_converges_instead_of_crashing(self):
-        """降级候选更宽松时: 强制收敛到上次 phase / strategies_on, 不抛异常."""
+        """降级路径一律不宽于冰点: 不抛异常, phase/strategies_on 保持最保守."""
         prev = {"phase": "冰点/退潮", "strategies_on": False,
                 "blow_up_true_rate": 10.0, "zb_pool_count": 1,
                 "caliber": "zb_pool_abcd_v1"}
-        with self.assertLogs("banban", level="WARNING") as cm:
-            sent = self._resolve(_zt(n=10, zbc=1, lbc=2), zbd=0, prev=prev)
-        self.assertEqual(sent["phase"], "冰点/退潮", "应收敛到更保守的 phase")
-        self.assertFalse(sent["strategies_on"], "应保持上次的 strategies_on")
-        self.assertIn("converged", sent["degraded_reason"] or "")
-        self.assertTrue(any("收敛" in m for m in cm.output), "应输出收敛 warning")
+        sent = self._resolve(_zt(n=10, zbc=1, lbc=2), zbd=0, prev=prev)
+        self.assertEqual(sent["phase"], "冰点/退潮", "兜底 72% → 冰点")
+        self.assertFalse(sent["strategies_on"])
+        self.assertGreaterEqual(sent["blow_up_true_rate"], 72.0)
 
     def test_l1_history_count_and_old_archive_skipped(self):
         hist = {"sentiment": {"caliber": "zb_pool_abcd_v1", "zb_pool_count": 5,
@@ -106,7 +115,7 @@ class DegradedPathTest(unittest.TestCase):
         sent = self._resolve(_zt(n=10, zbc=1), zbd=0)
         self.assertEqual(sent["blow_up_basis"], "history")
         self.assertEqual(sent["zb_new_count"], 5)
-        self.assertAlmostEqual(sent["blow_up_true_rate"], 40.0, places=1)
+        self.assertEqual(sent["blow_up_true_rate"], 72.0, "L1 同样受 72% 兜底下限")
         self.assertTrue(sent["degraded"])
 
         # 无 caliber 的旧档: 即使有 zb_pool_count 也不参与 L1
@@ -188,7 +197,7 @@ class ZbOverlapTest(unittest.TestCase):
         sent = run_all.analyze_sentiment(zt, zb_pool=overlap + fresh, zb_qdate="20261216")
         self.assertEqual(sent["zb_pool_count"], 4, "炸板池主板非ST只数")
         self.assertEqual(sent["zb_new_count"], 2, "B = 与涨停池去重后的新增")
-        self.assertEqual(sent["blow_up_true_rate"], 33.3, "(A+B)/(C+D) = (2+2)/(10+2)")
+        self.assertEqual(sent["blow_up_true_rate"], 33.33, "(A+B)/(C+B) = (2+2)/(10+2)")
         self.assertEqual(sent["blow_up_basis"], "zb_pool")
         self.assertEqual(sent["caliber"], "zb_pool_abcd_v1")
         self.assertEqual(sent["zbd_count"], 0, "主路径 zbd_count 不冒充 B")
@@ -213,7 +222,7 @@ class L1FieldPriorityTest(unittest.TestCase):
         sent = self._resolve(_zt(n=10, zbc=1, lbc=2), prev=prev)
         self.assertEqual(sent["blow_up_basis"], "history")
         self.assertEqual(sent["zb_new_count"], 3, "B 取 zb_new_count")
-        self.assertAlmostEqual(sent["blow_up_true_rate"], 30.8, places=1)
+        self.assertEqual(sent["blow_up_true_rate"], 72.0, "降级兜底下限 72%")
         self.assertTrue(sent["degraded"])
 
     def test_both_counts_present_prefers_zb_new(self):
@@ -221,7 +230,7 @@ class L1FieldPriorityTest(unittest.TestCase):
                 "caliber": "zb_pool_abcd_v1", "zb_pool_count": 9, "zb_new_count": 3}
         sent = self._resolve(_zt(n=10, zbc=1, lbc=2), prev=prev)
         self.assertEqual(sent["zb_new_count"], 3, "不得用 zb_pool_count 的 9")
-        self.assertAlmostEqual(sent["blow_up_true_rate"], 30.8, places=1)
+        self.assertEqual(sent["blow_up_true_rate"], 72.0, "降级兜底下限 72%")
 
     def test_legacy_without_caliber_goes_l2(self):
         """旧档无 caliber 即使有 zb_pool_count, 也不参与 L1, 一律 L2."""
@@ -245,7 +254,7 @@ class L1FieldPriorityTest(unittest.TestCase):
         sent = self._resolve(_zt(n=29, zbc=17, lbc=2), prev=prev)
         self.assertEqual(sent["blow_up_basis"], "history")
         self.assertEqual(sent["zb_new_count"], 0, "B=0 必须保留, 不能用 19")
-        self.assertAlmostEqual(sent["blow_up_true_rate"], 58.6, places=1)
+        self.assertEqual(sent["blow_up_true_rate"], 72.0, "降级兜底下限 72%")
 
     def test_both_missing_goes_l2(self):
         prev = {"phase": "主升期", "strategies_on": True, "blow_up_true_rate": 10.0}
@@ -316,7 +325,7 @@ class CaliberReadSideTest(unittest.TestCase):
                                                  history_path=tmp)
         self.assertEqual(sent["blow_up_basis"], "touched_high")
         self.assertEqual(sent["zb_new_count"], 5, "L2 只用本次盘中跳水")
-        self.assertAlmostEqual(sent["blow_up_true_rate"], 66.7, places=1)
+        self.assertEqual(sent["blow_up_true_rate"], 72.0, "降级兜底下限 72%")
 
 
 class MissingFieldTest(unittest.TestCase):
