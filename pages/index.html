@@ -149,27 +149,37 @@ function ageMin(timeStr){
   return Math.max(0, Math.round((Date.now()-t)/60000));
 }
 
-function renderRow(it, i){
+function renderRow(it, i, key){
   const code = it.code || '';
   const [cls, label] = boardTag(code);
   const meta = [];
   if(it.pct!==undefined) meta.push(`涨${it.pct}%`);
   if(it.gap!==undefined) meta.push(`距板${it.gap}%`);
   if(it.seal_min!==undefined) meta.push(fmtSeal(it.seal_min));
-  if(it.to!==undefined) meta.push(`换手${it.to}%`);
+  // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #58)
+  const to = it.to!==undefined ? it.to : it.hs;
+  if(to!==undefined) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
   // reasons 兼容 list 和字符串 (lessons #56: s10 曾输出字符串导致 .map 崩整页)
   const _rs = Array.isArray(it.reasons) ? it.reasons : (typeof it.reasons==='string' ? it.reasons.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []);
   const reasons = _rs.map(r=>`<span class="rs">${r}</span>`).join('');
+  // s11 的 D+1 三档挂单计划 (p/l1/l2/l3/stop), 只展示不执行
+  const pl = it.plan;
+  const plan = (pl && pl.p!==undefined)
+    ? `<div class="meta">D+1 挂单: 基准${pl.p} · L1 ${pl.l1} · L2 ${pl.l2} · L3 ${pl.l3} · 止损${pl.stop}</div>`
+    : '';
+  // s7/s11 的 lb 是量比, 不是连板数 → 不套「N板」标签
+  const lbHtml = ['s7_charge_alert','s11_pre_ambush'].includes(key) ? '' : lbTag(it.lb);
   return `<div class="row">
     <div class="idx">${i+1}</div>
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
-        <span class="tag ${cls}">${label}</span>${lbTag(it.lb)}${zbTag(it.zb)}
+        <span class="tag ${cls}">${label}</span>${lbHtml}${zbTag(it.zb)}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
       ${reasons?`<div class="reasons">${reasons}</div>`:''}
+      ${plan}
     </div>
     ${it.score!==undefined?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}
   </div>`;
@@ -239,7 +249,7 @@ function renderAll(){
       : (s.strategies_on ? '今日无符合条件的票' : '情绪不佳 · 暂停推票');
     return `<section>
       <h2 class="st-h"><span class="st-t">${st.name}${liveTag}</span><span class="cnt">${list.length} 只 · ${st.tip}</span></h2>
-      ${list.length ? list.map((it,i)=>renderRow(it,i)).join('') : `<div class="empty">${emptyHint}</div>`}
+      ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
     </section>`;
   }).join('');
   box.innerHTML = rows;
