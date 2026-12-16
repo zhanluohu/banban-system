@@ -78,20 +78,20 @@ def print_rules_banner():
     for phase, cond, action, pos in RULES['情绪闸门']:
         print(f'  {phase:<10} {cond:<18} → {action:<12} 仓位 {pos}')
     print()
-    print('🎯 9 策略全景:')
+    print('🎯 10 策略全景:')
     for tag, key, name, desc in RULES['策略']:
         live = '(实时)' if '实时' in desc else '(快照)'
         print(f'  {tag:<2} {name:<14} {live:<6} → {desc}')
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #50)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #54)')
     print()
 
 def assert_rules_ready():
     """规则源文件必须在, 否则禁止启动."""
     assert len(RULES['铁律']) >= 10, '铁律 <10 条, 规则不完整'
-    assert len(RULES['策略']) >= 7, '策略 <7 条, 功能不全'
+    assert len(RULES['策略']) >= 10, '策略 <10 条, 功能不全 (s10 龙虎榜必须存在)'
     assert RULES['参数']['MAX_MV'] >= 50, 'MAX_MV 太小'
     assert RULES['参数']['BLOW_UP_PAUSE'] >= 30, 'BLOW_UP_PAUSE 太小'
 

@@ -170,6 +170,32 @@ def fetch_github_history(date):
     except Exception: return None
 
 # ───────────────────────────────────────────────
+# 数据源 6: 东财龙虎榜 datacenter (s10 用, lessons #52/#53)
+# ───────────────────────────────────────────────
+def fetch_dragon_tiger(date_str=None):
+    """东财龙虎榜上榜数据 (健康检查 + s10 实时). 盘中自动回退 D-1 (今日 ~15:30 才出).
+    返回: {'date':..., 'count':上榜只数, 'data':[{code,name,net_buy,...}], 'ok':bool}"""
+    import datetime as _dt
+    date_str = date_str or datetime.date.today().strftime('%Y%m%d')
+    now_hour = _dt.datetime.now().hour
+    query_date = date_str
+    if now_hour < 16:
+        query_date = (_dt.datetime.strptime(date_str, '%Y%m%d') - _dt.timedelta(days=1)).strftime('%Y%m%d')
+    url = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
+           '?sortColumns=TRADE_DATE&sortTypes=-1&pageSize=80&pageNumber=1'
+           '&reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL'
+           '&filter=(TRADE_DATE%3D%27{}%27)').format(
+               query_date[:4]+'-'+query_date[4:6]+'-'+query_date[6:8])
+    raw = http_get(url, headers={'Referer':'https://data.eastmoney.com/'}, timeout=10)
+    if not raw: return {'date': query_date, 'count': 0, 'data': [], 'ok': False}
+    try:
+        j = json.loads(raw.decode('utf-8','ignore'))
+        items = ((j.get('result') or {}).get('data')) or []
+        return {'date': query_date, 'count': len(items), 'data': items, 'ok': True}
+    except Exception:
+        return {'date': query_date, 'count': 0, 'data': [], 'ok': False}
+
+# ───────────────────────────────────────────────
 # 数据源健康检查
 # ───────────────────────────────────────────────
 def check_data_sources():
@@ -203,6 +229,11 @@ def check_data_sources():
             'status': 'ok' if fetch_github_history('2026-12-15') else 'down',
             'note': 'GitHub raw 历史归档',
             'lessons': '新接',
+        },
+        'eastmoney_datacenter_lhb': {
+            'status': (lambda r: 'ok' if r['ok'] and r['count'] > 0 else ('empty' if r['ok'] else 'down'))(fetch_dragon_tiger()),
+            'note': '东财龙虎榜 datacenter（s10 龙虎榜异动，盘中回退 D-1）',
+            'lessons': '#52/#53 SECURITY_CODE纯code, BUY_AMT or 0, 盘中回退D-1',
         },
     }
 

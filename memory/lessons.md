@@ -780,3 +780,23 @@ push2.eastmoney ─────→ scan_sector_board()           → 板块概�
 **教训**:
 - **新策略上线 = 全链路 checklist**: 扫描逻辑 → JSON 输出 → print_strategy → counts → start.sh summary → INDEX.md → PROMPT.md → backtest STRATEGY_KEYS → weights.json — 每一环都要检查。缺一环就是"跑了等于没跑"。
 - **lessons #53 同类**: s10 刚修了核心逻辑（None 处理、纯 code、D-1 回退），但输出层同步这个最容易忘 — 改代码只改了一半。
+
+## #55 s10 全链路审计: 前端/server/banner 三处遗漏 + 静态页面缓存破解 (2026-12-16)
+
+**现象**: 用户问"还有哪些规则没加、还有漏洞补上"。用硬门禁脚本扫全链路，发现 s10 虽然扫描逻辑和 JSON 输出正确，但还有 3 处输出层遗漏 + 静态页面缓存问题。
+
+**漏洞清单 + 修**:
+1. **pages/index.html 缺 s10 渲染行** — STRATS 数组只有 9 个 key，JSON 里有 s10 数据但线上页面根本不显示。
+   - 修: STRATS 加 `{key:'s10_dragon_tiger', name:'🐉 龙虎榜异动', ...}`。
+2. **server.py check_data_sources() 缺龙虎榜数据源** — 后端健康报告 6 个数据源里没有龙虎榜，s10 挂了前端不知道。
+   - 修: 加 `fetch_dragon_tiger()` 函数 + check_data_sources 加 `eastmoney_datacenter_lhb` 条目（ok/empty/down 三态）。
+3. **run_all.py banner/assert 过时** — L81 还打印"9 策略全景"、L88"已到 #50"、L94 `assert 策略>=7`（起不到守护作用）。
+   - 修: 10 策略全景、#54、assert >=10（s10 龙虎榜必须存在）。
+4. **静态页面不更新（用户反馈）** — traesite CDN + 浏览器双重缓存。
+   - 修: index.html head 加 `<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">` + Pragma + Expires:0；fetch JSON 已带 `cache:'no-store'` + `?t=Date.now()`。
+
+**教训**:
+- **全链路审计必须用硬门禁脚本**（可机器判定），不能靠眼睛看 — 24 项检查里漏 1 个就是"跑了等于没跑"。经验 #1878823 同类。
+- **新策略上线 checklist**（每条都要 grep 验证）：RULES dict → scan 函数 → run() 调用 → print_strategy → counts → out JSON → backtest STRATEGY_KEYS → start.sh summary → INDEX.md → PROMPT.md → pages/index.html STRATS → server.py 数据源健康 → assert 守护。
+- **assert 阈值要跟当前策略数同步**，>=7 在 9 策略时就已经失效了，更别说 10 策略。
+- **静态部署页面缓存**: meta 三标签 + fetch cache:no-store + 时间戳 query = 三层破解。traesite CDN 缓存时间通常 1-5 分钟，部署后等一会或强刷。

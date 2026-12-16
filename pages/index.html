@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>打板系统 v3.1</title>
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>打板系统 v3.3</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#0b0e14;color:#e6edf3;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:12px 10px 40px;font-size:13px}
@@ -81,7 +84,8 @@ const STRATS = [
   {key:'s5_two_board_relay',  name:'⑤ 2板接力',      tip:'连板=2 + 炸≥1 + 10:30前封 + 换手≥8%'},
   {key:'s2_intraday_predict', name:'② 盘中预判',     tip:'0~5% 弱转强信号命中≥4 → 当日可能涨停'},
   {key:'s4_eod_predict_next', name:'④ 尾盘预判',     tip:'0~5% 弱转强命中≥5 + 未封过 → 次日涨停'},
-  {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'}
+  {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'},
+  {key:'s10_dragon_tiger',    name:'🐉 龙虎榜异动',   tip:'东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 
