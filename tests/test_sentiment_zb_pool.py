@@ -1,4 +1,6 @@
 """炸板率口径 (A+B)/(C+D) — 12-16 原始池基准 + 降级路径 (离线)."""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -11,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import backtest  # noqa: E402
 import run_all  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures"
@@ -118,6 +121,42 @@ class ZbPoolFetchTest(unittest.TestCase):
     def test_http_failure_returns_none(self):
         with mock.patch.object(run_all, "http_get", return_value=None):
             self.assertIsNone(run_all.fetch_zb_pool("20261216"))
+
+
+class ArchiveCaliberTest(unittest.TestCase):
+    """归档落 zb_pool_count/zb_new_count/zb_qdate/caliber/degraded, B 只认 zb_new_count."""
+
+    def _archive(self, sent):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "archive.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                backtest.archive_daily(sent=sent, strategies={}, output_path=str(out))
+            with out.open(encoding="utf-8") as f:
+                return json.load(f)["sentiment"]
+
+    def test_archive_new_fields(self):
+        sent = {"phase": "冰点/退潮", "blow_up_rate": 52.0, "blow_up_true_rate": 67.9,
+                "zbd_count": 6, "zb_pool_count": 19, "zb_new_count": 17,
+                "zb_qdate": "20261216", "caliber": "zb_pool", "degraded": False,
+                "blow_up_basis": "zb_pool", "strategies_on": False, "max_lianban": 3}
+        a = self._archive(sent)
+        self.assertEqual(a["zb_pool_count"], 19)
+        self.assertEqual(a["zb_new_count"], 17)
+        self.assertEqual(a["zb_qdate"], "20261216")
+        self.assertEqual(a["caliber"], "zb_pool")
+        self.assertFalse(a["degraded"])
+        self.assertEqual(a["zbd_count"], 6, "zbd_count 是盘中跳水实测, 与 B 分开")
+
+    def test_old_sentiment_uses_zbd_as_b_fallback(self):
+        """旧 run_all_result 无 zb_new_count: B 回退 zbd_count, 其余缺字段补默认值."""
+        sent = {"phase": "冰点/退潮", "blow_up_rate": 52.0, "blow_up_true_rate": 67.9,
+                "zbd_count": 6, "blow_up_basis": "true", "strategies_on": False}
+        a = self._archive(sent)
+        self.assertEqual(a["zb_new_count"], 6, "旧口径的 B 存在 zbd_count")
+        self.assertEqual(a["zb_pool_count"], 0)
+        self.assertEqual(a["zb_qdate"], "")
+        self.assertEqual(a["caliber"], "true")
+        self.assertFalse(a["degraded"])
 
 
 if __name__ == "__main__":
