@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-16",
+  "timestamp": "2026-12-16 19:30:17",
+  "sentiment": {
+    "phase": "冰点/退潮",
+    "blow_up_rate": 59.1,
+    "blow_up_true_rate": 71.0,
+    "zbd_count": 9,
+    "blow_up_basis": "ZTPool 炸板 13/22 + 盘中炸板跳水 9 → 22/31 = 71.0%",
+    "strategies_on": false,
+    "max_lianban": 3
+  },
+  "s1": [
+    {
+      "code": "603926",
+      "name": "铁流股份",
+      "score": 87,
+      "lb": 2,
+      "zb": 1,
+      "seal_min": 644
+    }
+  ],
+  "s2": [
+    {
+      "code": "002058",
+      "name": "紫竹高科",
+      "score": 0,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600903",
+      "name": "贵州燃气",
+      "score": 0,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s3": [
+    {
+      "code": "600592",
+      "name": "龙溪股份",
+      "score": 85,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 781
+    },
+    {
+      "code": "603399",
+      "name": "永杉锂业",
+      "score": 70,
+      "lb": 1,
+      "zb": 1,
+      "seal_min": 599
+    }
+  ],
+  "s4": [
+    {
+      "code": "605555",
+      "name": "德昌股份",
+      "score": 0,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "000593",
+      "name": "德龙汇能",
+      "score": 0,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s5": [],
+  "s6": [
+    {
+      "code": "000890",
+      "name": "法尔胜",
+      "score": 0,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600712",
+      "name": "南宁百货",
+      "score": 0,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s7": [],
+  "s8": [
+    {
+      "code": "600658",
+      "name": "电子城",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600712",
+      "name": "南宁百货",
+      "score": 80,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s9": [
+    {
+      "code": "603088",
+      "name": "宁波精达",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603080",
+      "name": "新疆火炬",
+      "score": 35,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s10": [
+    {
+      "code": "603098",
+      "name": "森特股份",
+      "score": 60,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002467",
+      "name": "二六三",
+      "score": 60,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ]
+}

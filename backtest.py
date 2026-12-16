@@ -156,10 +156,13 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'date': time.strftime('%Y-%m-%d'),
         'timestamp': time.strftime('%Y-%m-%d %H:%M:%S'),
         'sentiment': {
-            'phase':         sent.get('phase', '未知'),
-            'blow_up_rate':  sent.get('blow_up_rate', 0),
-            'strategies_on': sent.get('strategies_on', True),
-            'max_lianban':   sent.get('max_lianban', 0),
+            'phase':             sent.get('phase', '未知'),
+            'blow_up_rate':      sent.get('blow_up_rate', 0),
+            'blow_up_true_rate': sent.get('blow_up_true_rate', 0),
+            'zbd_count':         sent.get('zbd_count', 0),
+            'blow_up_basis':     sent.get('blow_up_basis', ''),
+            'strategies_on':     sent.get('strategies_on', True),
+            'max_lianban':       sent.get('max_lianban', 0),
         },
         **slim,
     }
