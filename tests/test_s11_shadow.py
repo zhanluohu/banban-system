@@ -147,6 +147,27 @@ class ScanPreAmbushTest(unittest.TestCase):
             rt[code] = _rt_row(code=code)
         self.assertEqual(len(self._scan(rows, rt, top_n=6)), 6, "影子名单上限 6 只")
 
+    def test_plan_uses_next_day_limit_not_d_day_limit(self):
+        """边界保护必须用 D+1 涨跌停 (P0×1.10), 不能用腾讯 f47 的 D 日涨停价."""
+        rt = _rt_row(price=10.0)
+        rt['limit_up'] = 10.70          # D 日涨停价 = 10.70; 旧实现会据此误跳 M2=10.70
+        out = self._scan([_qs_row(price=10.0, ztp=11.0)], {'600001': rt})
+        self.assertEqual(len(out), 1)
+        self.assertIn('M2', out[0]['plan']['levels'], "D+1 涨停价=11.00, M2=10.70 不该被跳")
+        self.assertEqual(out[0]['plan']['p0_date'], '20261216')
+
+    def test_cross_day_p0_uses_pool_close_not_next_day_realtime(self):
+        """跨日请求今天但池 qdate 是昨天: P0 必须取池内 D 收盘, 不用次日盘中实时价."""
+        rt = {'600001': _rt_row(price=12.0, pct=9.0)}   # 次日盘中价 (错误基准)
+        with mock.patch.object(run_all, 'fetch_push2ex_pool',
+                               return_value=([_qs_row(price=10.0)], '20261216')), \
+                mock.patch.object(run_all, 'fetch_realtime', return_value=rt):
+            out = run_all.scan_pre_ambush('20261217', zt_list=ZT_LIST)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]['plan']['p'], 10.0, "P0 必须取 20261216 收盘, 不是次日 12.00")
+        self.assertEqual(out[0]['plan']['p0_date'], '20261216')
+        self.assertEqual(out[0]['pct'], 3.0, "跨日时涨幅口径也必须用池内 D 值")
+
 
 class FetchRealtimeMarketCapTest(unittest.TestCase):
     """腾讯 qt 字段口径: f44=流通市值, f45=总市值 (lessons #60)."""
