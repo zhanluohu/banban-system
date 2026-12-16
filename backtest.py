@@ -50,7 +50,9 @@ def _to_sina_symbol(secid_or_code):
 
 
 def _kline_cache_path(code):
-    return os.path.join(_HERE, 'history', f'_kline_{code}.json')
+    cache_dir = os.path.join(_HERE, '.cache', 'kline')
+    os.makedirs(cache_dir, exist_ok=True)
+    return os.path.join(cache_dir, f'_kline_{code}.json')
 
 def fetch_sina_kline(code, days=90, use_cache=True):
     """新浪日K. 本地缓存 _kline_{code}.json 避免重复拉 (lessons #53)."""
@@ -200,7 +202,7 @@ def backfill_results(history_path=None):
     max_hold = max(HOLDS)  # 5
     today = datetime.now().strftime('%Y-%m-%d')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f)]
+    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
     if not files:
         print(f"  ℹ️ history/ 里还没有归档文件, 跳过回填")
         return
@@ -321,7 +323,7 @@ def print_signal_health(history_path=None):
         return
 
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f)]  # 只看主版本
+    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]  # 只看主版本
     if not files:
         print(f"  ℹ️ history/ 里还没有归档文件, 无统计数据")
         return
@@ -397,7 +399,7 @@ def rule_diff(history_path=None):
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f)]
+    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
     if not files:
         print("  ℹ️ 无归档文件, 跳过 rule-diff")
         return
@@ -444,7 +446,7 @@ def export_weights(history_path=None, out_path=None):
     if out_path is None:
         out_path = os.path.join(_HERE, 'strategy_weights.json')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f)]
+    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
     if not files:
         print("  ℹ️ 无归档文件, 跳过 weights")
         return {}

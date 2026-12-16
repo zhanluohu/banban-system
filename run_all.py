@@ -1100,8 +1100,7 @@ def print_sent(sent):
     print(f"\n{'─'*60}")
     emoji = {'主升期':'🔥','回暖期':'🌱','分歧期':'⚡','冰点/退潮':'❄️','震荡期':'📊'}.get(sent['phase'],'📊')
     _true_rate = sent.get('blow_up_true_rate')
-    _legacy_txt = f"（池内旧值 {sent.get('blow_up_rate')}%）" if sent.get('blow_up_rate') is not None else ''
-    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{_true_rate}%{_legacy_txt} | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
+    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{_true_rate}% | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
     print(f"  💡 {sent['advice']}")
     print(f"{'─'*60}")
 
@@ -1121,13 +1120,11 @@ def print_strategy(n, icon, title, items, cols):
         print(line)
 
 def print_summary(sent, counts, pos_info=None):
-    # 展示口径: 真实炸板率(含盘中跳水)为主; 旧池内值仅括号诊断
+    # 展示口径: 真实炸板率(含盘中跳水), 与情绪行同源同值
     _true_rate = sent.get('blow_up_true_rate')
-    _legacy_rate = sent.get('blow_' + 'up_rate')   # 动态拼键, 避免旧口径被当决策来源
-    _legacy_txt = f"（池内旧值 {_legacy_rate}%）" if _legacy_rate is not None else ''
     _rate_txt = f"{_true_rate}%" if _true_rate is not None else '—'
     print(f"\n{'═'*60}")
-    print(f"📊 总结 | {sent['phase']} | 炸板{_rate_txt}{_legacy_txt}")
+    print(f"📊 总结 | {sent['phase']} | 炸板{_rate_txt}")
     print(f"{'═'*60}")
     labels = SUMMARY_LABELS   # 由 strategy_manifest.json 派生 (策略序 1..10)
     for label, cnt in zip(labels, counts):
@@ -1322,9 +1319,8 @@ def run():
     if d1_date: print(f"  📡 D-1({d1_date}) 主板≤100亿涨停: {len(d1_zt)} 只 (策略2/4/6 候选池)")
     
     # 2. 情绪
-    # 先粗判 (无 zbd_count) — 拉完实时行情后会用真实炸板率重算
+    # 先粗判 (无 zbd_count) — 仅用于板块热榜 observation_only; 情绪行等 zbd 算完后只打印一次
     sent = analyze_sentiment(zt, zbd_count=0)
-    print_sent(sent)
     
     # 2.5 板块热榜 (在情绪闸门之后, 策略之前 — 冰点期自动 observation_only)
     sb = scan_sector_board(zt, sent)
@@ -1381,10 +1377,10 @@ def run():
     except Exception as e:
         print(f"  ⚠️ 炸板跳水监测跳过: {e}")
     
-    # 4.2 用真实炸板率重算情绪闸门
+    # 4.2 用真实炸板率重算情绪闸门 (最终口径) — 情绪行只在这里打印一次
     if zbd_count != sent.get('zbd_count', 0):
         sent = analyze_sentiment(zt, zbd_count=zbd_count)
-        print(f"  🔄 真实炸板率修正: 旧 {sent.get('blow_up_rate',0)}% → 新 {sent.get('blow_up_true_rate',0)}% ({sent['phase']})")
+    print_sent(sent)
     
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
     s4 = strategy4_尾盘预判(rt_d1, d1_zt, rt)

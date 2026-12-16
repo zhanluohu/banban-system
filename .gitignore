@@ -14,3 +14,6 @@ flask.pid
 pages/run_all_result.json
 # backtest --archive 同名重复运行时生成的快照 (正式样本 = history/YYYY-MM-DD.json)
 history/*_re*.json
+# 回测 K 线缓存 (已迁出 history/, 旧文件防回流)
+.cache/
+history/_kline_*.json
