@@ -280,7 +280,8 @@ def preload_result():
         _PRELOAD['at'] = d.get('time')
     sent = d.get('sentiment') or {}
     log.info(f'📦 启动预载 OK: 数据日期={d.get("date")} 生成时间={d.get("time")} full_refreshed_at={gen_at} '
-             f'情绪={sent.get("phase")} 炸板={sent.get("blow_up_rate")}% 最高板={sent.get("max_lianban")} (preloaded=true)')
+             f'情绪={sent.get("phase")} 炸板(真值)={sent.get("blow_up_true_rate")}% '
+             f'炸板(池内)={sent.get("blow_up_rate")}% 最高板={sent.get("max_lianban")} (preloaded=true)')
     today = time.strftime('%Y%m%d')
     if str(d.get('date')) != today:
         log.warning(f'📦 预载数据日期 {d.get("date")} != 今天 {today} → 可能是过期数据, 等 full_refresh 覆盖')
@@ -520,7 +521,10 @@ def api_dashboard():
             'qspool_count': len(_MEM['qs_pool']),
             # 情绪唯一真值: 最近一次 full_refresh 读入的 run_all_result.json['sentiment']
             'phase': sent.get('phase'),
-            'blow_up_rate': sent.get('blow_up_rate'),
+            # 顶层炸板率与 phase 同口径 → 用全市场真值; 池内旧值保留给排障对比
+            'blow_up_rate': sent.get('blow_up_true_rate'),
+            'blow_up_rate_pool': sent.get('blow_up_rate'),
+            'rate_caliber': sent.get('rate_caliber'),
             'max_lb': sent.get('max_lianban'),
             'degraded': degraded,
             'degraded_reason': degraded_reason,
