@@ -130,18 +130,21 @@ then
     exit 1
 fi
 CLI="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
+# 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh
+SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
+echo "🔗 站点: $SITE_ID"
 echo '{}' > /tmp/exec_cfg.json
-if bash "$CLI" deployments create --site-id 37nnich32djjngil31j --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" 2>&1 | grep -q '"ok":true'; then
+if bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" 2>&1 | grep -q '"ok":true'; then
     echo "✅ 部署成功"
 else
-    echo "⚠️ 部署跳过 (CLI 不可用)"
+    echo "⚠️ 部署跳过 (CLI 不可用) — 站点可用环境变量覆盖: BANBAN_SITE_ID=<site-id> bash start.sh (当前 $SITE_ID)"
 fi
 
 # 4. 完成
 echo ""
 echo "════════════════════════════════════════════════════════════"
 echo " 🎉 完成!"
-echo " 📱 线上: https://37nnich32djjngil31j.traesite.cn/"
+echo " 📱 线上: https://$SITE_ID.traesite.cn/"
 echo " 📁 结果: /workspace/banban-system/run_all_result.json"
 echo " 📖 手册: /workspace/banban-system/agents/PROMPT.md"
 echo " 🧠 教训: /workspace/banban-system/memory/lessons.md"

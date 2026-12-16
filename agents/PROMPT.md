@@ -69,7 +69,7 @@ cd "$(git rev-parse --show-toplevel)" && bash start.sh
 1. python3 run_all.py        → 拉涨停池 → 情绪闸门 → 10策略 → 写 run_all_result.json
 2. 新鲜度闸门               → JSON['date'] 不是今天 → 拒绝部署
 3. 页面自检闸门             → index.html 里 grep 到硬编码股票代码 → 拒绝
-4. 部署 traesite            → https://37nnich32djjngil31j.traesite.cn/
+4. 部署 traesite            → https://37q43okmd7zywz20dm3.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
 ```
 
 **只跑不部署**（盘中快速看）：`python3 run_all.py`

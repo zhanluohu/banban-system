@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 21:28:44",
+  "time": "2026-12-16 21:39:08",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板73.58% ≥72%(涨停32炸18+炸板池新增21) → 追板全面暂停!",
@@ -438,7 +438,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 21:28:51",
+    "generated_at": "20261216 21:39:16",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -766,6 +766,24 @@
   ],
   "s10_dragon_tiger": [
     {
+      "code": "002009",
+      "name": "天奇股份",
+      "score": 90,
+      "pct": 9.97,
+      "mv": 61.71,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+0.6亿",
+        "买占比62%",
+        "今日封板"
+      ],
+      "lhb": true,
+      "lhb_date": "20261216",
+      "lhb_explain": "2家机构买入，成功率39.09%",
+      "lhb_net_buy": 0.65,
+      "downgraded": true
+    },
+    {
       "code": "603926",
       "name": "铁流股份",
       "score": 90,
@@ -781,24 +799,6 @@
       "lhb_date": "20261216",
       "lhb_explain": "2家机构买入，成功率39.68%",
       "lhb_net_buy": 0.72,
-      "downgraded": true
-    },
-    {
-      "code": "600103",
-      "name": "青山纸业",
-      "score": 90,
-      "pct": 10.06,
-      "mv": 77.43,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+2.2亿",
-        "买占比80%",
-        "今日封板"
-      ],
-      "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率39.50%",
-      "lhb_net_buy": 2.23,
       "downgraded": true
     }
   ],

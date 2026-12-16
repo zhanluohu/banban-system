@@ -1896,7 +1896,7 @@ def push_notify(out, sent, sb):
                 lines.append("**🔥 关注板块**: " + ' / '.join(
                     f"{h['name']}({h['zt_count']}只)" for h in watch_hybk[:4]))
         lines.append("")
-        lines.append(f"[查看线上完整结果](https://37nnich32djjngil31j.traesite.cn/)")
+        lines.append(f"[查看线上完整结果](https://37q43okmd7zywz20dm3.traesite.cn/)")
         markdown = '\n'.join(lines)
         # 企业微信格式
         payload = {'msgtype': 'markdown', 'markdown': {'content': markdown}}

@@ -41,7 +41,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | **10策略** | ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 ⑩龙虎榜 |
 | **后端** | Flask `server.py` port **5055**（启动完整刷新+盘中5min轻量+15:05收盘完整；内存态`_MEM`互斥锁） |
 | **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章+刷新时间 |
-| **线上** | https://37nnich32djjngil31j.traesite.cn/ |
+| **线上** | https://37q43okmd7zywz20dm3.traesite.cn/ （site id 可用 `BANBAN_SITE_ID` 覆盖） |
 
 --- 下面是详细参考（需要深挖时再看） ---
 
@@ -127,14 +127,14 @@ bash /workspace/banban-system/start.sh
 Step 1. python3 run_all.py      # assert_rules_ready → print_rules_banner → 拉东财 → 10策略 → 写 JSON
 Step 2. 🚧 新鲜度闸门          # JDATE (run_all_result.json['date']) != 今天 → exit 1
 Step 3. 🚧 页面自检闸门        # grep -E '"cd">[0-9]{6}<' pages/index.html 命中 → exit 1
-Step 4. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site 37nnich32djjngil31j
+Step 4. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37q43okmd7zywz20dm3, 可用 BANBAN_SITE_ID 覆盖)
 ```
 
 ---
 
 ## 🌐 部署 & 线上页面
 
-- **线上**: https://37nnich32djjngil31j.traesite.cn/
+- **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧）**: 手动刷新（`start.sh` 跑一次才更新一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新
@@ -230,9 +230,9 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 
 | 项 | 值 |
 |----|-----|
-| **线上** | `https://37nnich32djjngil31j.traesite.cn/` |
+| **线上** | `https://37q43okmd7zywz20dm3.traesite.cn/` |
 | **GitHub** | `https://github.com/zhanluohu/banban-system.git` |
-| **Site ID** | `37nnich32djjngil31j` |
+| **Site ID** | `37q43okmd7zywz20dm3`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
 | **推送** | `BANBAN_WEBHOOK` 环境变量（未设则静默跳过） |
 | **部署 CLI** | `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` |
 | **execution-config** | 必须先 `echo '{}' > /tmp/exec_cfg.json`（不能用进程替换） |
