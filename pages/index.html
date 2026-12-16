@@ -167,7 +167,7 @@ function renderAll(){
   document.getElementById('bStats').innerHTML =
     `<div>涨停 <b>${s.limit_up_count??'-'}</b></div>
      <div>炸板 <b>${s.blow_up_count??'-'}</b></div>
-     <div>炸板率 <b class="${(s.blow_up_rate||0)>50?'off':''}">${s.blow_up_rate??'-'}%</b></div>
+     <div>炸板率 <b class="${(s.blow_up_true_rate||0)>50?'off':''}">${s.blow_up_true_rate??'-'}%</b></div>
      <div>最高板 <b>${s.max_lianban??'-'}</b></div>
      <div>连板数 <b>${s.lianban_count??'-'}</b></div>`;
 

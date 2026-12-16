@@ -34,6 +34,7 @@ RULES = {
     'MAX_MV': 100,          # 流通市值上限 (亿)
     'BLOW_UP_PAUSE': 50,    # 炸板率 >50% → 追板暂停
     'BLOW_UP_REDUCE': 35,   # 炸板率 >35% → 追板减半
+    'DAILY_NEW_CAP': 18,    # 单日新开上限 (%), 实际取 min(总仓, 18)
   },
   '情绪闸门': [
     ('❄️ 冰点/退潮','>50%','全部空仓','0%'),
@@ -42,6 +43,14 @@ RULES = {
     ('🌱 回暖期','<25% + 连板≥3','正常启动','≤25%'),
     ('🔥 主升期','<25% + 高标≥3','全力出击','≤30%'),
   ],
+  # 情绪仓位表 (唯一权威源: phase → 总仓上限%). _calc_position 查此表, 不读炸板率/最高板
+  '情绪仓位': {
+    '冰点/退潮': 0,
+    '分歧期': 15,
+    '震荡期': 20,
+    '回暖期': 25,
+    '主升期': 30,
+  },
   '策略': [
     ('①','s1_chase_next_day','竞价追板','硬门槛H1~H8 + 红旗F1~F5 + 失败案例打分'),
     ('②','s2_intraday_predict','盘中0~5%预判','弱转强信号≥4'),
@@ -59,6 +68,20 @@ RULES = {
 MAX_MV = RULES['参数']['MAX_MV']
 BLOW_UP_PAUSE = RULES['参数']['BLOW_UP_PAUSE']
 BLOW_UP_REDUCE = RULES['参数']['BLOW_UP_REDUCE']
+DAILY_NEW_CAP = RULES['参数']['DAILY_NEW_CAP']
+
+# phase 别名容错: analyze_sentiment 返回不带 emoji 的 phase, 规则表/前端可能带 emoji
+def phase_total_pos(phase):
+    """情绪仓位查表: phase → 总仓上限%. 未知 phase 按震荡期 20% 处理"""
+    table = RULES['情绪仓位']
+    p = str(phase or '')
+    if p in table:
+        return float(table[p])
+    for k, v in table.items():
+        for alias in k.split('/'):
+            if alias and alias in p:
+                return float(v)
+    return float(table['震荡期'])
 
 def print_rules_banner():
     """启动第一秒必打. 任何改动前先看懂规则. 不满足就 exit."""
@@ -77,6 +100,8 @@ def print_rules_banner():
     print('🌡️ 情绪闸门 (系统自动判定, 不依赖主观):')
     for phase, cond, action, pos in RULES['情绪闸门']:
         print(f'  {phase:<10} {cond:<18} → {action:<12} 仓位 {pos}')
+    print('  💰 情绪仓位表 (查表): ' + '  '.join(
+        f'{k}={v}%' for k, v in RULES['情绪仓位'].items()) + f'  单日新开≤min(总仓,{DAILY_NEW_CAP}%)')
     print()
     print('🎯 10 策略全景:')
     for tag, key, name, desc in RULES['策略']:
@@ -92,6 +117,7 @@ def assert_rules_ready():
     """规则源文件必须在, 否则禁止启动."""
     assert len(RULES['铁律']) >= 10, '铁律 <10 条, 规则不完整'
     assert len(RULES['策略']) >= 10, '策略 <10 条, 功能不全 (s10 龙虎榜必须存在)'
+    assert len(RULES['情绪仓位']) == 5, '情绪仓位表必须五档齐全'
     assert RULES['参数']['MAX_MV'] >= 50, 'MAX_MV 太小'
     assert RULES['参数']['BLOW_UP_PAUSE'] >= 30, 'BLOW_UP_PAUSE 太小'
 
@@ -578,7 +604,7 @@ def analyze_sentiment(zt_list, zbd_count=0):
     """
     if not zt_list:
         return {'phase':'未知','blow_up_rate':0,'limit_up_count':0,'jinji_rate':0,'max_lianban':0,'lianban_count':0,'strategies_on':True,'advice':'涨停池空, 无数据',
-                'blow_up_true_rate':0,'zbd_count':0}
+                'blow_up_true_rate':0,'zbd_count':0,'blow_up_basis':'涨停池空, 无炸板样本'}
     total = len(zt_list)
     zbs = [z['炸板次数'] for z in zt_list]
     blow_up_count = sum(1 for z in zt_list if z['炸板次数'] > 0)
@@ -610,6 +636,8 @@ def analyze_sentiment(zt_list, zbd_count=0):
         'limit_up_count': total, 'blow_up_count': blow_up_count,
         'blow_up_rate': blow_up_rate, 'blow_up_true_rate': blow_up_true_rate,
         'zbd_count': zbd_count,
+        'blow_up_basis': (f'ZTPool 炸板 {blow_up_count}/{total} + 盘中炸板跳水 {zbd_count}'
+                          f' → {blow_up_true}/{total_sample} = {blow_up_true_rate}%'),
         'max_lianban': max_lb,
         'lianban_count': lb2plus,
     }
@@ -1063,7 +1091,7 @@ def print_header(trade_date, now):
 def print_sent(sent):
     print(f"\n{'─'*60}")
     emoji = {'主升期':'🔥','回暖期':'🌱','分歧期':'⚡','冰点/退潮':'❄️','震荡期':'📊'}.get(sent['phase'],'📊')
-    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{sent['blow_up_rate']}% | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
+    print(f"  {emoji} 情绪: {sent['phase']} | 真实炸板{sent.get('blow_up_true_rate',0)}% | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
     print(f"  💡 {sent['advice']}")
     print(f"{'─'*60}")
 
@@ -1083,23 +1111,27 @@ def print_strategy(n, icon, title, items, cols):
         print(line)
 
 def print_summary(sent, counts, pos_info=None):
+    phase = sent.get('phase', '震荡期')
+    blow_up_true = sent.get('blow_up_true_rate', 0)
     print(f"\n{'═'*60}")
-    print(f"📊 总结 | {sent['phase']} | 炸板{sent['blow_up_rate']}%")
+    print(f"📊 总结 | {phase} | 真实炸板{blow_up_true}%")
     print(f"{'═'*60}")
     labels = ['①竞价追板','②盘中预判','③尾盘买','④尾盘预判','⑤2板接力','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强']
     for label, cnt in zip(labels, counts):
         print(f"  {label:8s} → {cnt} 只")
-    
-    if sent['strategies_on'] == False:
-        reco, pos = "❌ 空仓!", "0%"
-    elif sent['blow_up_rate'] >= BLOW_UP_REDUCE:
-        reco, pos = "⚡ 减半仓, 只做龙头", "≤15%"
-    elif sent['max_lianban'] >= 3 and sent['blow_up_rate'] < 25:
-        reco, pos = "🔥 主升 → 全力出击", "≤30%"
+
+    # 仓位/建议一律查情绪仓位表 (与 _calc_position 同源)
+    cap = phase_total_pos(phase)
+    if sent.get('strategies_on') is False:
+        reco, cap = "❌ 空仓!", 0.0
     else:
-        reco, pos = "📊 震荡 → 严格纪律", "≤20%"
+        reco = {
+            '分歧期': "⚡ 减半仓, 只做龙头",
+            '主升期': "🔥 主升 → 全力出击",
+            '回暖期': "🌱 回暖 → 正常操作",
+        }.get(phase, "📊 震荡 → 严格纪律")
     print(f"\n  🧠 建议: {reco}")
-    print(f"  💰 上限: {pos}")
+    print(f"  💰 上限: {cap:.0f}%")
     if pos_info:
         tp = pos_info.get('total_pos_pct', 0)
         sp = pos_info.get('per_stock_pct', 0)
@@ -1116,23 +1148,17 @@ def print_summary(sent, counts, pos_info=None):
 def _calc_position(sent, s1, s3, s5, history_path=None):
     """
     仓位分配:
-      - 先按情绪闸门确定总仓上限 (铁律3)
-      - 从胜率最高的 s1/s3/s5 里挑实际有结果的
-      - per_stock = 总仓 / min(候选总数, 3), 封顶 6% (铁律3)
+      - phase 查 RULES['情绪仓位'] 表 → 总仓上限 (铁律3, 决策分支只看 phase)
+      - 单日新开上限 = min(总仓, DAILY_NEW_CAP=18%)
+      - per_stock = min(总仓 / 3, 6%) — 固定分母 3, 与候选数无关 (铁律3)
+      - max_stocks = min(候选数, 3)
       - 连亏熔断: history/ 里最近 2 天所有已回填的票 d1_gain 全负 → 总仓 0
-    返回 dict: total_pos_pct, per_stock_pct, max_stocks, active_strategies, fused
+    返回 dict: total_pos_pct, daily_new_pct, per_stock_pct, max_stocks, active_strategies, fused
     """
-    # === 1. 情绪闸门 → 总仓上限 ===
+    # === 1. 情绪 phase → 总仓上限 (查情绪仓位表) ===
+    total_pos_pct = phase_total_pos(sent.get('phase', '震荡期'))
     if sent.get('strategies_on') is False:
-        total_pos_pct = 0
-    elif sent.get('blow_up_rate', 0) >= BLOW_UP_REDUCE:
-        total_pos_pct = 15.0
-    elif sent.get('max_lianban', 0) >= 3 and sent.get('blow_up_rate', 99) < 25:
-        total_pos_pct = 30.0
-    elif sent.get('max_lianban', 0) >= 2 and sent.get('blow_up_rate', 99) < 35:
-        total_pos_pct = 25.0  # 回暖期
-    else:
-        total_pos_pct = 20.0  # 震荡期
+        total_pos_pct = 0.0
 
     # === 2. 连亏熔断 ===
     fused = False
@@ -1162,6 +1188,7 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
     # === 3. 分配给胜率最高的 3 个策略 ===
     pos_info = {
         'total_pos_pct': total_pos_pct,
+        'daily_new_pct': round(min(total_pos_pct, float(DAILY_NEW_CAP)), 2),
         'per_stock_pct': 0.0,
         'max_stocks': 0,
         'active_strategies': [],
@@ -1177,8 +1204,7 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
 
     total_candidates = sum(len(lst) for _, lst in active)
     max_stocks = min(total_candidates, 3)
-    per_stock = total_pos_pct / max_stocks
-    per_stock = min(per_stock, 6.0)   # 铁律3: 单票 ≤6%
+    per_stock = min(total_pos_pct / 3.0, 6.0)   # 固定分母 3 + 铁律3 单票 ≤6%
 
     pos_info['per_stock_pct'] = round(per_stock, 2)
     pos_info['max_stocks'] = max_stocks

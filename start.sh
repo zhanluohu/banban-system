@@ -55,7 +55,7 @@ import json
 with open('run_all_result.json') as f: d = json.load(f)
 s = d['sentiment']
 print(f'════════════════════════════════════════════════════════════')
-print(f' 📊 情绪: {s[\"phase\"]} | 炸板率: {s[\"blow_up_rate\"]}% | 最高板: {s[\"max_lianban\"]}')
+print(f' 📊 情绪: {s[\"phase\"]} | 真实炸板率: {s[\"blow_up_true_rate\"]}% | 最高板: {s[\"max_lianban\"]}')
 print(f' ⚙️ 追板: {\"✅启用\" if s[\"strategies_on\"] else \"❌暂停 → 空仓!\"}')
 print(f'════════════════════════════════════════════════════════════')
 keys = ['s1_chase_next_day','s3_eod_buy','s5_two_board_relay','s2_intraday_predict','s4_eod_predict_next','s6_dragon_pullback','s7_charge_alert','s8_prev_day_setup','s_weak_turn','s10_dragon_tiger']
