@@ -47,9 +47,9 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 | 文件 | 大小 | 作用 | 改之前先读什么 |
 |------|------|------|---------------|
-| `run_all.py` | 65K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
+| `run_all.py` | 70K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--all` |
+| `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `start.sh` | 4.4K / 97 行 | 一键启动（跑引擎→归档/回填/统计→新鲜度闸门→自检闸门→部署；**未跑 `--weight`**） | 先看闸门条件 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（改用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 24.6K / 512 行 | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
@@ -59,7 +59,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | 只在 `--weight` 跑过后才更新，start.sh 不刷新它 |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖 |
-| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论迁移参考，无可执行代码 |
+| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | **3 个带可执行脚本**（stock-analysis 7、token-optimizer 8、self-improving-agent 4，共 19 个 `.py/.sh/.js`），但依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx）与 OpenClaw 目录，**实际跑不通**；其余 8 个只有 SKILL.md/README + `.metadata.json`，属概念资产 |
 
 ---
 

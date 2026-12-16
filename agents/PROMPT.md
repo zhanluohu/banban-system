@@ -53,7 +53,8 @@
 # 四、入口启动流程（一个命令搞定）
 
 ```bash
-bash /workspace/banban-system/start.sh
+# /workspace/banban-system 是部署机路径，按实际检出目录替换（仓库根 = git rev-parse --show-toplevel）
+cd "$(git rev-parse --show-toplevel)" && bash start.sh
 ```
 
 四步顺序，任何一步失败就 `exit 1`：
