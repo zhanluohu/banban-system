@@ -1,30 +1,30 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #56
+> **v3.3** | 入口: `bash start.sh` | lessons #58 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
 **改任何东西之前，先跑完四步闸门：**
 
 ```bash
-bash /workspace/banban-system/start.sh   # Step1 跑策略+归档+回填+部署（exit 0=四步全过）
-python3 /workspace/banban-system/server.py  # Step2 起 Flask 后端 (port 5055, 自动定时刷新)
+bash start.sh                              # Step1 跑策略+归档+回填+统计+权重+部署（exit 0=全过）
+python3 server.py                          # Step2 起 Flask 后端 (port 5055, 自动定时刷新)
 curl http://localhost:5055/api/dashboard   # Step3 验证全链路: result+实时+数据源+大盘
-grep -n "关键词" memory/lessons.md   # Step4a 改代码前先查教训
-git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b GitHub 历史 commit 找同类修复
+grep -n "关键词" memory/lessons.md          # Step4a 改代码前先查教训
+git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找同类修复
 ```
 
-> **路径说明**: 上面命令里的 `/workspace/banban-system` 是部署机路径，**按实际检出目录替换**（本仓库根以 `git rev-parse --show-toplevel` 为准；`start.sh` 自身写死 `cd /workspace/banban-system`，检出在别处时该脚本会直接失败，需手工改路径或在正确目录执行）。
+> **路径说明**: 以上命令均在**仓库根目录**执行（仓库根 = `git rev-parse --show-toplevel`）。`start.sh:6` 仍写死 `cd` 到部署机绝对路径，检出目录不同时该脚本会直接失败，需在正确目录执行或由开发同事改为按脚本目录定位（`start_flask.sh` 已用 `cd "$(dirname "$0")"`，可作参考）。
 > **Step4b 限制**: 仓库为浅克隆（存在 `.git/shallow`、仅 1 个 commit）时 `git log --grep` 无历史可查，跳过此步，改查 `memory/lessons.md` 即可。
 
-**start.sh 四步闸门（任何一步失败即 exit 1）：**
+**start.sh 四步闸门（前 3 步失败即 exit 1；第 4 步 CLI 缺失只跳过）：**
 
 | 步骤 | 内容 | 目的 |
 |------|------|------|
-| 1 | `python3 run_all.py` → `backtest --archive --backfill --stats` | 跑策略 + 归档 + 回填 D+1 + 信号健康度统计 |
+| 1 | `run_all.py` → `backtest.py --archive --backfill --stats --weight` | 跑策略 + 归档 + 回填 D+1/D+3/D+5 + 信号健康度 + 三层记忆权重 |
 | 2 | 新鲜度闸门: `JSON.date == 今天` | 拒绝部署旧数据 |
-| 3 | 页面自检闸门: `grep -qE '"cd">[0-9]{6}<' index.html` | 拒绝部署残留硬编码股票 |
-| 4 | traesite 部署 `ok:true` | 上线 |
+| 3 | 页面自检双闸门: 无 `"cd">6位代码<` 硬编码 + `STRATS` 顺序与 `strategy_manifest.json` 的 `front.order` 一致 | 拒绝部署坏页面 |
+| 4 | traesite 部署 `ok:true`（CLI 缺失时打印「部署跳过」，不算失败） | 上线 |
 
 **改完东西之后，再跑一遍 `bash start.sh` 验证闸门仍通过。**
 
@@ -45,41 +45,49 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 --- 下面是详细参考（需要深挖时再看） ---
 
-## 📁 文件清单（14 个 + skills/OpenClaw 资产 + history/归档）
+## 📁 文件清单（按职责分组，行数以 `wc -l` 为准）
 
-| 文件 | 大小 | 作用 | 改之前先读什么 |
-|------|------|------|---------------|
-| `run_all.py` | 96K / 2090 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
-| `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 26K / 651 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10；归档口径闸门 zb_pool_abcd_v1） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
-| `backtest_history.py` | 44K / 1107 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + s1/s3/s5/s6/s8/s9/s10 replay，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI: `--probe-range/--days/--start/--end/--report-only/--strict-qdate` |
-| `start.sh` | 4.4K / 97 行 | 一键启动（跑引擎→归档/回填/统计→新鲜度闸门→自检闸门→部署；**未跑 `--weight`**） | 先看闸门条件 |
-| `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（改用 `cd "$(dirname "$0")"`，不受检出目录限制） |
-| `server.py` | 24.6K / 512 行 | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
-| `agents/PROMPT.md` | 4K | Agent 行为准则手册（铁律+情绪+10策略速查） | 只读行为 |
-| `memory/lessons.md` | 64K / 827 行 | 历史教训 **#52 条**（编号 #1–#57；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 19K / 402 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过自检 |
-| `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
-| `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | 只在 `--weight` 跑过后才更新，start.sh 不刷新它 |
-| `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`zb_qdate`/`degraded`(bool) 齐全才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
-| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | **3 个带可执行脚本**（stock-analysis 7、token-optimizer 8、self-improving-agent 4，共 19 个 `.py/.sh/.js`），但依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx）与 OpenClaw 目录，**实际跑不通**；其余 8 个只有 SKILL.md/README + `.metadata.json`，属概念资产 |
+| 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
+|------|------------|------|---------------|
+| `run_all.py` | 104K / 2208 行 | 策略引擎与编排（manifest 派生 10 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
+| `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
+| `backtest.py` | 28K / 679 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s10；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
+| `backtest_history.py` | 72K / 1608 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
+| `start.sh` | 8.0K / 168 行 | 一键启动（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→部署） | 先看闸门条件；`start.sh:6` 写死部署机绝对路径 |
+| `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
+| `server.py` | 28K / 554 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
+| `strategy_manifest.json` | 6.8K | **10 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
+| `agents/PROMPT.md` | 106 行 | Agent 行为准则手册（铁律+情绪+10 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
+| `memory/lessons.md` | 68K / 879 行 | 历史教训 **53 条**（编号 #1–#58；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `pages/index.html` | 24K / 481 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过页面双自检 |
+| `run_all_result.json` | 19K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / 10 策略 key |
+| `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
+| `tests/` | 15 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性） | CI: `.github/workflows/tests.yml` |
+| `.github/workflows/tests.yml` | 518B | push/PR 跑 `pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
+| `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
+| `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，`_reN` 防覆盖；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`zb_qdate`/`degraded`(bool) 齐全才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
+| `backtest_out/` | 自动创建 | 历史回测报告 `hb_*.md` + 自检 `selfcheck_*.md`（JSON 不入库） | 只读产物，可重跑覆盖 |
+| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论参考；依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx），**实际跑不通** |
+| `INDEX_MAP_V2.md` | 本文件配套 | 仓库索引地图 v2：入口/代码/数据源/策略/技能/测试部署/lessons 主题索引 | 速查入口，细节仍以 INDEX.md 为准 |
 
 ---
 
 ## 🎯 10 策略速查表
 
-| # | JSON key | 策略名 | 硬门槛 | 实时度 | 情绪闸门店员 |
-|---|----------|--------|--------|--------|--------------|
-| ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食；红旗收敛进 reasons（`⚠️`前缀） | 快照 | 冰点暂停 |
-| ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板；输出 score+reasons（现有字段聚合，仅展示） | 快照（每日） | 冰点暂停 |
-| ③ | `s3_eod_buy` | 尾盘买入博板 | 封板<14:00、非一字、市值≤100亿、换手5~20% | 快照 | **分歧期仍可**（唯一） |
-| ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 |
-| ⑤ | `s5_two_board_relay` | 2板接力 | 连板=2、炸≥1、封板≤10:30、换手≥8% | 快照 | 冰点暂停 |
-| ⑥ | `s6_dragon_pullback` | 龙回头绿盘 | 前5日封板、振幅<12%、缩量；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 |
-| ⑦ | `s7_charge_alert` | **冲板预警⚡** | 7~9.5%未封板、换手≥4%、成交≥1亿、打分≥55 | **前端 JSONP 60s 实时** | 冰点只观察 |
-| ⑧ | `s8_prev_day_setup` | **T-1埋伏💡** | 3形态：A龙回头深跌/B堆量2连阳/C炸板回封 | 收盘跑一次 | 冰点暂停 |
-| ⑨ | `s_weak_turn` | **弱转强精选💪** | 今日-5~+5% ∩ D-1强、主板、≤100亿、换手≥3%、今日未封板；真实量比+绿盘+板块共振打分，top5（`weak_turn.py`） | 收盘跑一次 | 冰点截断 top2 |
-| ⑩ | `s10_dragon_tiger` | **🐉 龙虎榜异动** | 东财龙虎榜上榜+机构/游资净买+买占比≥60%；不强制 ∩ ZT/QSPool；盘中自动回退 D-1（今日龙虎榜 ~15:30 才出）；主板+≤100亿 | 收盘跑一次 | 冰点只观察 |
+| # | JSON key | 策略名 | 硬门槛 | 实时度 | 情绪闸门店员 | 60 日回测定位 |
+|---|----------|--------|--------|--------|--------------|---------------|
+| ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食；红旗收敛进 reasons（`⚠️`前缀） | 快照 | 冰点暂停 | **回避**（D+1 胜率 43.3% / 盈亏比 0.53） |
+| ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板；输出 score+reasons（现有字段聚合，仅展示） | 快照（每日） | 冰点暂停 | **未回测**（盘中策略不进历史 replay） |
+| ③ | `s3_eod_buy` | 尾盘买入博板 | 封板<14:00、非一字、市值≤100亿、换手5~20% | 快照 | **分歧期仍可**（唯一） | **仅尾盘**（D+1 胜率 56.5% / 盈亏比 1.79，但入场=当日收盘） |
+| ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 | **未回测**（盘中/尾盘预判不进 replay） |
+| ⑤ | `s5_two_board_relay` | 2板接力 | 连板=2、炸≥1、封板≤10:30、换手≥8% | 快照 | 冰点暂停 | **试错**（D+1 胜率 41.3% / 盈亏比 1.05） |
+| ⑥ | `s6_dragon_pullback` | 龙回头绿盘 | 前5日封板、振幅<12%、缩量；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 | **回避**（D+1 胜率 40.3% / 盈亏比 0.68） |
+| ⑦ | `s7_charge_alert` | **冲板预警⚡** | 7~9.5%未封板、换手≥4%、成交≥1亿、打分≥55 | **前端 JSONP 60s 实时** | 冰点只观察 | **未回测**（实时盘中，无收盘快照） |
+| ⑧ | `s8_prev_day_setup` | **T-1埋伏💡** | 4形态：A龙回头深跌/B堆量2连阳/C炸板回封/D温和回调缩量 | 收盘跑一次 | 冰点暂停 | **主策略**（D+1 胜率 46.3% / 盈亏比 1.23，样本 n=436） |
+| ⑨ | `s_weak_turn` | **弱转强精选💪** | 今日-5~+5% ∩ D-1强、主板、≤100亿、换手≥3%、今日未封板；真实量比+绿盘+板块共振打分，top5（`weak_turn.py`） | 收盘跑一次 | 冰点截断 top2 | **观察**（D+1 胜率 51.5% / 盈亏比 1.64，但 D+3 胜率降到 35.7%） |
+| ⑩ | `s10_dragon_tiger` | **🐉 龙虎榜异动** | 东财龙虎榜上榜+机构/游资净买+买占比≥60%；不强制 ∩ ZT/QSPool；盘中自动回退 D-1（今日龙虎榜 ~15:30 才出）；主板+≤100亿 | 收盘跑一次 | 冰点只观察 | **回避**（D+1 胜率 39.7% / 盈亏比 0.84） |
+
+> 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s9/s10 可 replay，s2/s4/s7 无收盘快照不参与）。s8 是 ⑧（形态埋伏），s9 是 ⑨（独立 `weak_turn.py`，D-1 强 ∩ 今日弱）；两者都产出“次日候选”，允许重叠，前端分卡展示、不做跨策略去重。
 
 **评分口径**: ①~⑩ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；`score` 只用于看板展示/复盘解释/回测分桶，**不参与候选池、硬门槛与排序**。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量。
 
@@ -87,14 +95,22 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 ## 📡 数据源清单（每个接口已知坑位 + retry 机制）
 
-| 接口 | 用途 | retry | 已知坑位 |
-|------|------|-------|---------|
-| `http_get()` 封装层 | 所有 HTTP 统一入口 | **max_retries=2, 指数退避** (lessons #51) | bare except 吞异常已修；每个失败输出 `logging.warning` |
-| `push2ex.eastmoney.com/getTopicZTPool` | 涨停池 | 走 http_get retry | 流通市值=`ltsz`、成交=`amount`、换手=`hs`（**不是**lc/cje/hsl）；封板原始 `fbt` 是 HHmmss 整数（93009=09:30:09，#47），入库转 "HH:MM:SS" |
-| `push2ex.eastmoney.com/getTopicQSPool` | 强势股池 | 走 http_get retry | 字段同 ZTPool + lb(量比)；2026-12 实测覆盖 -10%~+20%（#48）；zbc/lbc 字段不存在（不是缺失） |
-| `push2.eastmoney.com/api/qt/clist` | 板块/行业 top | 走 http_get retry | **沙箱可能 RemoteDisconnected** → 自动降级 hybk_stats 涨停板归因（lessons #50） |
-| `ifzq.gtimg.cn/appstock/app/fqkline/get` | 腾讯 K 线 | — | **已被 WAF 封死返回 501，禁止再依赖**（lessons #40） |
-| `qt.gtimg.cn/q=` | 腾讯实时批量 | **fetch_realtime 内 retry 3次** (lessons #51) | **GBK 编码** `.decode('gbk')`；**返回无换手/量比字段**（#49），换手取 QSPool 的 hs；批次 ≤200 全通 |
+| 接口 | 状态 | 时间范围 | 用途 | 已知坑位 |
+|------|------|---------|------|---------|
+| `http_get()` 封装层 | 可用 | — | 所有 HTTP 统一入口 | **max_retries=2, 指数退避**（#51）；bare except 已修；每个失败 `logging.warning` |
+| `push2ex.eastmoney.com/getTopicZTPool` | **可用** | **仅最近约 15 个交易日**（实测 20261201 可回溯、20261116 起空池） | 涨停池、情绪分母 C | 流通市值=`ltsz`、成交=`amount`、换手=`hs`（**不是** lc/cje/hsl）；封板 `fbt` 是 HHmmss 整数（#47） |
+| `push2ex.eastmoney.com/getTopicZBPool` | **可用** | **仅最近约 15 个交易日** | 炸板池、情绪分子 B（与涨停池去重） | 同日重复行需去重；`qdate` 可能滞后需校验 |
+| `push2ex.eastmoney.com/getTopicQSPool` | **可用** | **仅最近约 15 个交易日** | 强势股池、s7/s9/D-1 强候选 | 字段同 ZTPool + `lb`(量比)；2026-12 实测覆盖 -10%~+20%（#48）；zbc/lbc 不存在 |
+| `qt.gtimg.cn/q=` | **可用** | **仅当日实时** | s1 竞价 gap_up、s2/s4/s6/s8 实时状态、炸板跳水 | **GBK** `.decode('gbk')`；**无换手/量比**（#49）；批次 ≤80 稳妥、≤200 也通 |
+| `ifzq.gtimg.cn/appstock/app/fqkline/get` | **不可用** | — | 腾讯 K 线（旧方案） | **已被 WAF 封死返回 501，禁止再依赖**（#40） |
+| `hq.sinajs.cn/list=` | **可用**（需 `Referer: https://finance.sina.com.cn/` + UA） | **仅当日实时** | 大盘指数 + 个股实时（push2 不通时唯一指数源） | 缺 Referer 直接 **403**；GBK；server 探测 3s/0 重试 |
+| `money.finance.sina.com.cn` K 线 | **可用** | 历史日 K | `backtest.py --backfill` 回填 D+1/D+3/D+5 收盘 | 只做回填，不参与选股 |
+| `datacenter-web.eastmoney.com` 龙虎榜 | **可用** | 当日（盘中自动回退 D-1） | s10 龙虎榜上榜/机构游资净买 | `SECURITY_CODE` 是纯 code；今日榜 ~15:30 才出 |
+| `emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData` | **可用** | **多日**（实测回溯到 2026-06-23，约 120 个交易日） | 大盘/个股**主力净流入**多日序列；**可替代 push2his** | 需 `ut`；`fields2=f51,f52,f62,f63` → 日期/主力净流入(元)/收盘/涨跌幅；当前代码未接入 |
+| `vip.stock.finance.sina.com.cn` 资金流 | **可用** | 多日 | 个股资金流备选/交叉核验；当前代码未接入 | 与东财资金流**口径不同，不可混用**（大单方向一致率仅 45%，#58） |
+| `push2.eastmoney.com/api/qt/clist` | **沙箱不可达** | 仅当日 | 板块/行业涨幅榜、`f62` 主力净流入单日快照 | TLS `unexpected eof`（旧版 RemoteDisconnected）→ 自动降级 hybk_stats（#50） |
+| `push2his.eastmoney.com/api/qt/stock/fflow/daykline/get` | **沙箱不可达** | 多日 | 多日资金流（旧方案） | TLS `unexpected eof`；改用上面的 emdatah5 |
+| `data.10jqka.com.cn` limit_up_pool | **可用**（回测专用） | 历史 60 日 | `backtest_history.py --source ths` 的 ZT 池 | 单请求上限 200 条，必须按 `C` 分页；`open_num` 全 null 日必须 degraded（#57） |
 
 **data_freshness 健康报告**: run() 自动采集 5 个数据源（ZTPool/QSPool/腾讯实时/盘中炸板跳水/板块），输出 🟢🟡🔴 等级 + 覆盖率 + 教训引用，写入 `run_all_result.json.data_freshness` 并控制台打印。
 
@@ -114,7 +130,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 > **口径切换原因（v2-fullmarket）**：炸板率改为全市场 (A+B)/(C+B)，分子分母都不做主板/ST 过滤，阈值同步重标为 72/67/61/≥7。
 > 根本原因是**东财 push2ex 池只能回溯约 15 个交易日**，无法做 60 日阈值标定与长周期回测；改用同花顺/全市场口径后才有 60 日样本。
-> 注意：不是"口径变了所以要改阈值"这么简单——只换口径不改阈值，59 日里有 93% 的交易日会被判冰点（README 实测），闸门等于永久停用。
+> 注意：不是"口径变了所以要改阈值"这么简单——只换口径不改阈值，59 日里有 93% 的交易日会被判冰点（lessons #57 的 60 日回放实测），闸门等于永久停用。
 > 回暖/主升先按 20% 封顶是量化负责人明确要求（不要一次全量放开 25/30），shadow 字段保留原目标，20 个交易日后人工放开。
 
 ---
@@ -122,11 +138,12 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 ## 🚀 启动流程（4 步 + 2 道闸门）
 
 ```bash
-bash /workspace/banban-system/start.sh
+bash start.sh
 
 Step 1. python3 run_all.py      # assert_rules_ready → print_rules_banner → 拉东财 → 10策略 → 写 JSON
+Step 1.1~1.4. backtest.py --archive / --backfill / --stats / --weight  # 归档→回填→健康度→三层记忆权重
 Step 2. 🚧 新鲜度闸门          # JDATE (run_all_result.json['date']) != 今天 → exit 1
-Step 3. 🚧 页面自检闸门        # grep -E '"cd">[0-9]{6}<' pages/index.html 命中 → exit 1
+Step 3. 🚧 页面双自检          # ① 无 '"cd">6位代码<' 硬编码；② STRATS 顺序 == manifest front.order
 Step 4. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37q43okmd7zywz20dm3, 可用 BANBAN_SITE_ID 覆盖)
                                # 部署 CLI 解析: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ /trae/shared/.../deploy-plugin 副本; 都找不到 → 跳过并提示
 ```
@@ -136,9 +153,9 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 ## 🌐 部署 & 线上页面
 
 - **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
-- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` ③ `/trae/shared/<agent>/consolidate/deploy-plugin/0.0.58/.../trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；三者都没有时打印「部署跳过」但不 exit 1
+- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:134` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；三者都没有时打印「部署跳过」但不 exit 1
 - **刷新逻辑**:
-  - **静态 JSON（①~⑥ + ⑧）**: 手动刷新（`start.sh` 跑一次才更新一次）
+  - **静态 JSON（①~⑥ + ⑧⑨⑩）**: 手动刷新（`start.sh` 跑一次才更新一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新
   - 页面副标题显示 "X 分钟前"（基于 JSON 的 `time` 字段）
 
@@ -146,10 +163,12 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **#52 条**（编号 #1–#57；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **53 条**（编号 #1–#58；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
+| **58** | 全市场口径原因 / emdatah5 资金流 / 东财 vs 新浪 | `grep -n "emdatah5\|全市场口径\|45%" lessons.md` |
+| **57** | 情绪口径 v2 / 阈值重标 | `grep -n "v2-fullmarket\|阈值\|全市场" lessons.md` |
 | **56** | 数据类型契约 / 文档漂移 | `grep -n "数据类型契约\|文档漂移\|Array.isArray" lessons.md` |
 | **55** | 全链路 checklist / 静态页缓存 | `grep -n "全链路\|checklist\|缓存" lessons.md` |
 | **51** | http_get retry / data_freshness | `grep -n "retry\|data_freshness\|新鲜" lessons.md` |
@@ -173,7 +192,7 @@ python3 backtest.py --weight    # 导出 strategy_weights.json（三层记忆权
 python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weight
 ```
 
-**注意**: `--all` 是四连（含 `--weight`）；`start.sh` 目前只跑 archive/backfill/stats，**没有 `--weight`**，权重需手工跑一次才会更新。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
+**注意**: `--all` 是四连（含 `--weight`）；`start.sh` 现在已跑 archive/backfill/stats/weight（`start.sh:24-40`），权重会随闸门刷新。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
 
 ## 🕰️ 历史回测 (backtest_history.py，独立脚本)
 
@@ -192,7 +211,7 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 - 产物：`backtest_out/hb_{start}_{end}.{json,md}` + `selfcheck_{start}_{end}.md`（JSON 不入库）。
 - replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。
 - 行情用历史 K 线 + 当日池字段模拟 `fetch_realtime`（pct/成交额/换手取池，振幅/开盘/封板由 K 线或池成员判定），缺失记 `派生行情` 并写入报告。
-- 数据源 `--source auto|eastmoney|tushare`（默认 auto）：有 `TUSHARE_TOKEN` 时 ZT/ZB 走 tushare `limit_list_d`（U/Z，2500/页翻页，200 次/分限速），QS/龙虎榜仍走东财；token 只读环境变量，不落盘、不进日志/报告。无 token 或无接口权限时明确提示并回退东财（约 15 个交易日）。
+- 数据源 `--source auto|eastmoney|tushare|ths`（默认 auto）：有 `TUSHARE_TOKEN` 时 ZT/ZB 走 tushare `limit_list_d`（U/Z，2500/页翻页，200 次/分限速），QS/龙虎榜仍走东财；`ths` 走同花顺 `limit_up_pool`（可覆盖 60 日）。token 只读环境变量，不落盘、不进日志/报告。无 token 或无接口权限时明确提示并回退东财（约 15 个交易日）。
 
 ## 📐 竞价纪律 + 仓位模块 (run() 自动生效)
 
@@ -210,21 +229,31 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 
 ## 🛠️ OpenClaw 资产（11 个，方法论迁移参考）
 
-| 类型 | 名称 | 版本 | 用途 | 迁移状态 |
-|------|------|------|------|----------|
-| Experience | 三省六部制 | 1.0.0 | 多 Agent 架构 Plan→Review→Execute→Report | 概念参考，无可执行代码 |
-| Experience | 三层记忆系统 | 1.0.0 | 工作→短期→长期记忆闭环 | P3 待迁移（自动归因→加权） |
-| Experience | 水产市场贡献家 | 1.0.0 | 市场贡献方法论 | 参考 |
-| Experience | 多源科技新闻摘要 | 1.0.0 | 跨源信息聚合 | 参考 |
-| Skill | **stock-analysis** | **6.2.0** | Hot Scanner + Rumor Scanner（美股，架构可迁移 A 股） | 架构参考 |
-| Skill | **smart-task-planner-skill** | 1.0.0 | DAG 任务分解+依赖+重试（**空骨架，方法论可用**） | DAG 依赖图已落地本文件 |
-| Skill | self-improving-agent | 1.0.11 | lessons/ERRORS/FEATURE_REQUESTS 闭环 | 已有 lessons.md 机制 |
-| Skill | n8n-workflow-automation | 1.0.0 | 自动化工作流 | 参考 |
-| Skill | token-optimizer | 1.0.18 | Token 优化 | 参考 |
-| Skill | creative-toolkit | 1.0.13 | AI 图像生成 | 参考 |
-| Skill | openclawmp（水产市场） | 1.0.10 | 市场搜索/安装/发布 agent/skill | `openclawmp install skill/xxx` |
+| 类型 | 名称 | 版本 | 用途 | 处置与理由 |
+|------|------|------|------|------------|
+| Experience | 三省六部制 | 1.0.0 | 多 Agent 架构 Plan→Review→Execute→Report | **保留**：与团队 Planner/Executor/Reviewer 分工同构 |
+| Experience | 三层记忆系统 | 1.0.0 | 工作→短期→长期记忆闭环 | **保留**：`strategy_weights.json` + lessons 已落地该方法论 |
+| Experience | 水产市场贡献家 | 1.0.0 | 市场贡献方法论 | **移出**：与本仓库选股/回测无关 |
+| Experience | 多源科技新闻摘要 | 1.0.0 | 跨源信息聚合 | **移出**：新闻聚合，不是行情数据源 |
+| Skill | **stock-analysis** | **6.2.0** | Hot Scanner + Rumor Scanner（美股，架构可迁移 A 股） | **保留**：s10 龙虎榜的 Rumor Scanner 思路来源 |
+| Skill | **smart-task-planner-skill** | 1.0.0 | DAG 任务分解+依赖+重试（**空骨架，方法论可用**） | **保留**：依赖图/12 环 checklist 的方法论来源 |
+| Skill | self-improving-agent | 1.0.11 | lessons/ERRORS/FEATURE_REQUESTS 闭环 | **保留**：lessons.md 闭环的参考实现 |
+| Skill | n8n-workflow-automation | 1.0.0 | 自动化工作流 | **移出**：仓库不引入 n8n/中间件 |
+| Skill | token-optimizer | 1.0.18 | Token 优化 | **移出**：依赖缺失 CLI，日常流程不用 |
+| Skill | creative-toolkit | 1.0.13 | AI 图像生成 | **移出**：与选股/看板无关 |
+| Skill | openclawmp（水产市场） | 1.0.10 | 市场搜索/安装/发布 agent/skill | **移出**：`openclawmp` CLI 在本环境不可用 |
 
-**注**: 所有 Experience 和部分 Skill 只有 SKILL.md 方法论 + .metadata.json，无 scripts/ 可执行代码——是**概念性 skill**。方法论可用，代码需自己实现。
+**注**: 所有 Experience 和部分 Skill 只有 SKILL.md 方法论 + `.metadata.json`，无 scripts/ 可执行代码——是**概念性 skill**；方法论可用，代码需自己实现。
+
+**团队 Agent 实际绑定的技能**（平台运行时技能，与上面 `skills/` 目录是两套体系，互不替代）：
+
+| 技能 | 在本仓库的用途 |
+|------|---------------|
+| Archify | 画模块/数据流/架构图（本索引地图的图源自它） |
+| webapp-testing | 浏览器实看 `pages/index.html`，查控制台报错与渲染 |
+| chart-visualization | 回测胜率/盈亏比等图表 |
+| data-analysis | 回测样本统计与口径复核 |
+| report-page | 产出报告页/速查页（类似本文件） |
 
 ---
 
@@ -236,7 +265,8 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 | **GitHub** | `https://github.com/zhanluohu/banban-system.git` |
 | **Site ID** | `37q43okmd7zywz20dm3`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
 | **推送** | `BANBAN_WEBHOOK` 环境变量（未设则静默跳过） |
-| **部署 CLI** | `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` |
+| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:134` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
+| **后端端口** | `BANBAN_PORT`（默认 5055） |
 | **execution-config** | 必须先 `echo '{}' > /tmp/exec_cfg.json`（不能用进程替换） |
 
 ---
@@ -244,6 +274,8 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 ## 📝 快速教训关键词表（lessons.md 高频 grep）
 
 ```bash
+grep -n "emdatah5\|全市场口径\|45%" lessons.md            # 58
+grep -n "v2-fullmarket\|阈值\|全市场" lessons.md           # 57
 grep -n "retry\|data_freshness\|新鲜度闸门" lessons.md    # 51
 grep -n "真实炸板\|板块炸板\|hybk_stats" lessons.md       # 50
 grep -n "换手.*字段\|无.*换手" lessons.md                  # 49
