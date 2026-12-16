@@ -7,6 +7,12 @@
 set -e
 cd "$(dirname "$0")"
 
+# 依赖检查: Flask 没装就自动装 (lessons #55, 环境换了不崩)
+if ! python3 -c "import flask" 2>/dev/null; then
+    echo "📦 Flask 未安装, 自动安装中..."
+    pip3 install flask 2>&1 | tail -2
+fi
+
 # 停旧进程
 if [ -f flask.pid ] && kill -0 "$(cat flask.pid)" 2>/dev/null; then
     echo "🛑 停旧 Flask PID=$(cat flask.pid)"

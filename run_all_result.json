@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 11:59:53",
+  "time": "2026-12-16 12:02:53",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板59.3%(涨停20炸9+跳水7)或最高板≤1 → 追板全面暂停!",
@@ -409,7 +409,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261216 12:00:01",
+    "generated_at": "20261216 12:03:00",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -697,15 +697,15 @@
       "downgraded": true
     },
     {
-      "code": "600797",
-      "name": "浙大网新",
+      "code": "600537",
+      "name": "*ST亿晶",
       "score": 50,
-      "pct": -1.86,
-      "mv": 92.17,
+      "pct": -9.72,
+      "mv": 7.69,
       "reasons": "龙虎榜上榜",
       "lhb": true,
       "lhb_date": "20261215",
-      "lhb_explain": "买一主买，成功率38.73%",
+      "lhb_explain": "普通席位卖出，成功率50.44%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     }
