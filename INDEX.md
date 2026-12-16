@@ -49,19 +49,19 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 144K / 3017 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
+| `run_all.py` | 146K / 3035 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 29K / 682 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
-| `backtest_history.py` | 72K / 1608 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
+| `backtest_history.py` | 73K / 1639 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
 | `start.sh` | 7.3K / 169 行 | 一键启动（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→部署） | 先看闸门条件；`start.sh:8` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
-| `start_flask.sh` | 4.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
+| `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 7.9K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 8.0K / 114 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 75K / 978 行 | 历史教训 **57 条**（编号 #1–#62；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 32K / 621 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜两张表，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
+| `pages/index.html` | 35K / 672 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜两张表，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 33K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / `hot_boards` / 11 策略 key |
-| `strategy_weights.json` | 4.0K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
+| `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 17 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性） | CI: `.github/workflows/tests.yml` |
 | `.github/workflows/tests.yml` | 518B | push/PR 跑 `pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
@@ -76,7 +76,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | # | JSON key | 策略名 | 硬门槛 | 实时度 | 情绪闸门店员 | 60 日回测定位 |
 |---|----------|--------|--------|--------|--------------|---------------|
-| ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食；红旗收敛进 reasons（`⚠️`前缀） | 快照 | 冰点暂停 | **回避**（D+1 胜率 43.3% / 盈亏比 0.53） |
+| ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食；红旗收敛进 reasons（`⚠️`前缀） | 快照 | 冰点暂停 | **回避**（D+1 胜率 44.2% / 盈亏比 0.72，n=52） |
 | ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板；输出 score+reasons（现有字段聚合，仅展示） | 快照（每日） | 冰点暂停 | **未回测**（盘中策略不进历史 replay） |
 | ③ | `s3_eod_buy` | 尾盘买入博板 | 封板<14:00、非一字、市值≤100亿、换手5~20% | 快照 | **分歧期仍可**（唯一） | **仅尾盘**（D+1 胜率 56.5% / 盈亏比 1.79，但入场=当日收盘） |
 | ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 | **未回测**（盘中/尾盘预判不进 replay） |
@@ -85,10 +85,11 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | ⑦ | `s7_charge_alert` | **冲板预警⚡** | 7~9.5%未封板、换手≥4%、成交≥1亿、打分≥55 | **前端 JSONP 60s 实时** | 冰点只观察 | **未回测**（实时盘中，无收盘快照） |
 | ⑧ | `s8_prev_day_setup` | **T-1埋伏💡** | 4形态：A龙回头深跌/B堆量2连阳/C炸板回封/D温和回调缩量 | 收盘跑一次 | 冰点暂停 | **主策略**（D+1 胜率 46.3% / 盈亏比 1.23，样本 n=436） |
 | ⑨ | `s_weak_turn` | **弱转强精选💪** | 今日-5~+5% ∩ D-1强、主板、≤100亿、换手≥3%、今日未封板；真实量比+绿盘+板块共振打分，top5（`weak_turn.py`） | 收盘跑一次 | 冰点截断 top2 | **观察**（D+1 胜率 51.5% / 盈亏比 1.64，但 D+3 胜率降到 35.7%） |
-| ⑩ | `s10_dragon_tiger` | **🐉 龙虎榜异动** | 东财龙虎榜上榜+机构/游资净买+买占比≥60%；不强制 ∩ ZT/QSPool；盘中自动回退 D-1（今日龙虎榜 ~15:30 才出）；主板+≤100亿 | 收盘跑一次 | 冰点只观察 | **回避**（D+1 胜率 39.7% / 盈亏比 0.84） |
+| ⑩ | `s10_dragon_tiger` | **🐉 龙虎榜异动** | 东财龙虎榜上榜+机构/游资净买+买占比≥60%；不强制 ∩ ZT/QSPool；盘中自动回退 D-1（今日龙虎榜 ~15:30 才出）；主板+≤100亿 | 收盘跑一次 | 冰点只观察 | **回避**（D+1 胜率 41.4% / 盈亏比 0.84，n=295） |
 | ⑪ | `s11_pre_ambush` | **🕳️ 提前埋伏（影子·观察期）** | QSPool 首板前（`zttj.ct=0`，已连板/近期涨停过剔除）、涨+1~+9.5% 未封板、总市值≤100亿（腾讯 `total_mv`=f[45]）、换手≥5%、成交≥1亿、板块热榜共振；只出名单+分数+D+1 挂单价，**不占仓位/不推送/不进权重**，与 s8/s9 同票让位 | 收盘跑一次 | 不做仓位、冰点不截断 | **影子观察**（不参与权重与仓位） |
 
 > 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s9/s10 可 replay，s2/s4/s7 无收盘快照不参与）。s8 是 ⑧（形态埋伏），s9 是 ⑨（独立 `weak_turn.py`，D-1 强 ∩ 今日弱）；两者都产出“次日候选”，允许重叠，前端分卡展示。**s11 与 s8/s9 同票时让位给 s8/s9**（`run()` 用 dedupe_codes 剔除）。
+> **s1 口径修正（2026-12-17）**：竞价 gap 过滤改按 **D+1 入场日** 计算（修复前错用 D 日 gap），样本 31→56、D+1 胜率 43.3%→44.2%、盈亏比 0.53→0.72；旧 43.3% / 0.53 / n=30 作废。
 
 **s11 影子语义（lessons #59）**: `strategy_manifest.json` 里 `shadow:true` + `push:false`；`backtest.py --weight` 跳过 `SHADOW_KEYS`；`_calc_position` 只吃 s1/s3/s5，影子不占仓位也不占单日新开预算；冰点降级 top2 不截断（保留完整观察名单）。
 **s11 D+1 计划（量化规格 v4-5tier，影子版只展示）**: 五档 = 负档 L1/L2/L3（0.970P/0.950P/0.930P，低吸）+ 正档 M1/M2（1.035P/1.070P，追强），每档 1.2%、满配 6%（= 铁律3 单票上限）；gap<-5% 放弃、-5~+3% 五档全挂、+3~+7% 只挂 M1/M2、≥+7% 不挂；止损 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)；止盈 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖、T+1 收盘<成本当日清；撤单 触板/14:45 未成交全撤、负档跌破 0.905P、**正档跌破 P**、放量1.5倍下杀、板块-2%、跌停封死；正档限价不追市价。基准 `P0` = **池数据日（D）收盘价**，写入 `plan.p0_date`；跨日/盘前池 `qdate` 落后时回退池内 `p`，不用次日腾讯实时价。D+1 涨跌停由 `P0×1.10 / P0×0.90` 推（主板 10%），**不能**用腾讯 `f47`/`prev` 的 D 日口径，否则 M1/M2 会被误跳。规格原文：[docs/SPEC-s11-五档埋伏-v4.md](docs/SPEC-s11-五档埋伏-v4.md)。
@@ -227,7 +228,7 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 - 池请求 pagesize=500 并按 `data.tc` 翻页拉全，150~250ms 间隔、失败重试 3 次；同码重复行去重后使用。
 - qdate 以内容为准：等于请求日=正常；不等但池非空 + 已拉行数==tc + 与 qdate 当日池代码不同 → 接受并标 `qdate_stale`（逐日写入 selfcheck）；池空或与 qdate 池同一批代码 → 失败跳过。`--strict-qdate` 可恢复严格复核。
 - 产物：`backtest_out/hb_{start}_{end}.{json,md}` + `selfcheck_{start}_{end}.md`（JSON 不入库）。
-- replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。
+- replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。s1 的竞价 gap 2~7% 按 **D+1 入场日** 判（D+1 开盘 / D 收盘 - 1），不是 D 日自身的 gap。
 - 行情用历史 K 线 + 当日池字段模拟 `fetch_realtime`（pct/成交额/换手取池，振幅/开盘/封板由 K 线或池成员判定），缺失记 `派生行情` 并写入报告。
 - 数据源 `--source auto|eastmoney|tushare|ths`（默认 auto）：有 `TUSHARE_TOKEN` 时 ZT/ZB 走 tushare `limit_list_d`（U/Z，2500/页翻页，200 次/分限速），QS/龙虎榜仍走东财；`ths` 走同花顺 `limit_up_pool`（可覆盖 60 日）。token 只读环境变量，不落盘、不进日志/报告。无 token 或无接口权限时明确提示并回退东财（约 15 个交易日）。
 
