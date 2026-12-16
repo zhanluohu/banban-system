@@ -158,26 +158,31 @@ def archive_daily(sent=None, strategies=None, output_path=None):
     # 炸板率 (A+B)/(C+D): B 只认 zb_new_count, 旧 sentiment 缺该字段不回退 zbd_count
     zb_new_count = sent.get('zb_new_count', 0)
     blow_up_basis = sent.get('blow_up_basis') or ('true' if sent.get('zbd_count') else 'pool')
+    # 入参没有 B 字段说明是旧 JSON 重归档: 不贴 v1, 留给读取侧推导 legacy_pool_v0
+    has_b = sent.get('zb_new_count') is not None
+
+    sentiment_payload = {
+        'phase':         sent.get('phase', '未知'),
+        'blow_up_rate':  sent.get('blow_up_rate', 0),
+        'blow_up_true_rate': sent.get('blow_up_true_rate', sent.get('blow_up_rate', 0)),
+        # zbd_count = 盘中炸板跳水实测数, 与 B (zb_new_count) 语义分开
+        'zbd_count':     sent.get('zbd_count', 0),
+        'zb_pool_count': sent.get('zb_pool_count', 0),
+        'zb_new_count':  zb_new_count,
+        'zb_qdate':      str(sent.get('zb_qdate') or ''),
+        'degraded':      bool(sent.get('degraded', False)),
+        'blow_up_basis': blow_up_basis,
+        'strategies_on': sent.get('strategies_on', True),
+        'max_lianban':   sent.get('max_lianban', 0),
+    }
+    if has_b:
+        # caliber 是口径版本号: 只有含 B 字段的新档才写 v1
+        sentiment_payload['caliber'] = CALIBER_V1
 
     payload = {
         'date': time.strftime('%Y-%m-%d'),
         'timestamp': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'sentiment': {
-            'phase':         sent.get('phase', '未知'),
-            'blow_up_rate':  sent.get('blow_up_rate', 0),
-            'blow_up_true_rate': sent.get('blow_up_true_rate', sent.get('blow_up_rate', 0)),
-            # zbd_count = 盘中炸板跳水实测数, 与 B (zb_new_count) 语义分开
-            'zbd_count':     sent.get('zbd_count', 0),
-            'zb_pool_count': sent.get('zb_pool_count', 0),
-            'zb_new_count':  zb_new_count,
-            'zb_qdate':      str(sent.get('zb_qdate') or ''),
-            # caliber 是口径版本号: 新档固定 v1; legacy_pool_v0 只在读取侧推导, 不写回
-            'caliber':       CALIBER_V1,
-            'degraded':      bool(sent.get('degraded', False)),
-            'blow_up_basis': blow_up_basis,
-            'strategies_on': sent.get('strategies_on', True),
-            'max_lianban':   sent.get('max_lianban', 0),
-        },
+        'sentiment': sentiment_payload,
         **slim,
     }
 
@@ -496,6 +501,12 @@ def export_weights(history_path=None, out_path=None):
             'samples': n,
             'weight': w,
         }
+
+    if not weights:
+        print("  ⏭️ 无 zb_pool_abcd_v1 新口径样本, 不覆盖现有权重文件")
+        if skipped_legacy:
+            print(f"  ⏭️ 跳过 {skipped_legacy} 个 legacy_pool_v0 旧档 (不参与权重)")
+        return {}
 
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(weights, f, ensure_ascii=False, indent=2)
