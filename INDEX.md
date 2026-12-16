@@ -69,6 +69,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `backtest_out/` | 自动创建 | 历史回测报告 `hb_*.md` + 自检 `selfcheck_*.md`（JSON 不入库） | 只读产物，可重跑覆盖 |
 | `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论参考；依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx），**实际跑不通** |
 | `INDEX_MAP_V2.md` | 本文件配套 | 仓库索引地图 v2：入口/代码/数据源/策略/技能/测试部署/lessons 主题索引 | 速查入口，细节仍以 INDEX.md 为准 |
+| [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md) | — | **口径唯一来源**：实盘/回测/归档的 gap 公式与等价性、7 策略胜率逐条归因（数据源/区间/筛选/n）、2026-12-16 线上一致性对照 | 引用胜率或 gap 结论前先读 |
 
 ---
 
@@ -89,7 +90,8 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | ⑪ | `s11_pre_ambush` | **🕳️ 提前埋伏（影子·观察期）** | QSPool 首板前（`zttj.ct=0`，已连板/近期涨停过剔除）、涨+1~+9.5% 未封板、总市值≤100亿（腾讯 `total_mv`=f[45]）、换手≥5%、成交≥1亿、板块热榜共振；只出名单+分数+D+1 挂单价，**不占仓位/不推送/不进权重**，与 s8/s9 同票让位 | 收盘跑一次 | 不做仓位、冰点不截断 | **影子观察**（不参与权重与仓位） |
 
 > 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s9/s10 可 replay，s2/s4/s7 无收盘快照不参与）。s8 是 ⑧（形态埋伏），s9 是 ⑨（独立 `weak_turn.py`，D-1 强 ∩ 今日弱）；两者都产出“次日候选”，允许重叠，前端分卡展示。**s11 与 s8/s9 同票时让位给 s8/s9**（`run()` 用 dedupe_codes 剔除）。
-> **s1 口径修正（2026-12-17）**：竞价 gap 过滤改按 **D+1 入场日** 计算（修复前错用 D 日 gap），样本 31→56、D+1 胜率 43.3%→44.2%、盈亏比 0.53→0.72；旧 43.3% / 0.53 / n=30 作废。
+> **s1 口径修正（2026-12-17）**：**回测**竞价 gap 过滤改按 **D+1 入场日** 计算（修复前错用 D 日 gap），样本 31→56、D+1 胜率 43.3%→44.2%、盈亏比 0.53→0.72；旧 43.3% / 0.53 / n=30 作废。
+> **胜率/gap 口径唯一来源**：[docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)——含每个数字的数据源、样本区间、筛选条件与 n；**实盘 s1 仍用 D0 gap，与回测 D+1 gap 不等价**，引用前必读。
 
 **s11 影子语义（lessons #59）**: `strategy_manifest.json` 里 `shadow:true` + `push:false`；`backtest.py --weight` 跳过 `SHADOW_KEYS`；`_calc_position` 只吃 s1/s3/s5，影子不占仓位也不占单日新开预算；冰点降级 top2 不截断（保留完整观察名单）。
 **s11 D+1 计划（量化规格 v4-5tier，影子版只展示）**: 五档 = 负档 L1/L2/L3（0.970P/0.950P/0.930P，低吸）+ 正档 M1/M2（1.035P/1.070P，追强），每档 1.2%、满配 6%（= 铁律3 单票上限）；gap<-5% 放弃、-5~+3% 五档全挂、+3~+7% 只挂 M1/M2、≥+7% 不挂；止损 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)；止盈 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖、T+1 收盘<成本当日清；撤单 触板/14:45 未成交全撤、负档跌破 0.905P、**正档跌破 P**、放量1.5倍下杀、板块-2%、跌停封死；正档限价不追市价。基准 `P0` = **池数据日（D）收盘价**，写入 `plan.p0_date`；跨日/盘前池 `qdate` 落后时回退池内 `p`，不用次日腾讯实时价。D+1 涨跌停由 `P0×1.10 / P0×0.90` 推（主板 10%），**不能**用腾讯 `f47`/`prev` 的 D 日口径，否则 M1/M2 会被误跳。规格原文：[docs/SPEC-s11-五档埋伏-v4.md](docs/SPEC-s11-五档埋伏-v4.md)。
@@ -212,6 +214,7 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 ```
 
 **注意**: `--all` 是四连（含 `--weight`）；`start.sh` 现在已跑 archive/backfill/stats/weight（`start.sh:24-40`），权重会随闸门刷新。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
+**胜率只认哪一套**: 可引用的胜率只有 `backtest_history.py --source ths` 60 日 replay；归档回填当前**合格归档 1 份、已回填 0**（持有期未满 5 日），`strategy_weights.json` 的 win_rate 是小样本旧档，不可引用。数据源/区间/筛选/n 见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)。
 
 ## 🕰️ 历史回测 (backtest_history.py，独立脚本)
 
@@ -228,13 +231,14 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 - 池请求 pagesize=500 并按 `data.tc` 翻页拉全，150~250ms 间隔、失败重试 3 次；同码重复行去重后使用。
 - qdate 以内容为准：等于请求日=正常；不等但池非空 + 已拉行数==tc + 与 qdate 当日池代码不同 → 接受并标 `qdate_stale`（逐日写入 selfcheck）；池空或与 qdate 池同一批代码 → 失败跳过。`--strict-qdate` 可恢复严格复核。
 - 产物：`backtest_out/hb_{start}_{end}.{json,md}` + `selfcheck_{start}_{end}.md`（JSON 不入库）。
-- replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。s1 的竞价 gap 2~7% 按 **D+1 入场日** 判（D+1 开盘 / D 收盘 - 1），不是 D 日自身的 gap。
+- replay 7 策略：s3/s6 入场 D 收盘；s1/s5/s8/s9/s10 入场 D+1 开盘；出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all / weak_turn。s1 的竞价 gap 2~7% 按 **D+1 入场日** 判（D+1 开盘 / D 收盘 - 1），不是 D 日自身的 gap；**实盘 s1 仍用 D0 gap，两者不等价**，口径与差异见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)。
 - 行情用历史 K 线 + 当日池字段模拟 `fetch_realtime`（pct/成交额/换手取池，振幅/开盘/封板由 K 线或池成员判定），缺失记 `派生行情` 并写入报告。
 - 数据源 `--source auto|eastmoney|tushare|ths`（默认 auto）：有 `TUSHARE_TOKEN` 时 ZT/ZB 走 tushare `limit_list_d`（U/Z，2500/页翻页，200 次/分限速），QS/龙虎榜仍走东财；`ths` 走同花顺 `limit_up_pool`（可覆盖 60 日）。token 只读环境变量，不落盘、不进日志/报告。无 token 或无接口权限时明确提示并回退东财（约 15 个交易日）。
 
 ## 📐 竞价纪律 + 仓位模块 (run() 自动生效)
 
-- **竞价纪律**: s1 输出后, run() 里用 fetch_realtime 二次过滤 gap_up 2~7%. 低开或高开>7% 自动剔除
+- **竞价纪律**: s1 输出后, run() 里用 fetch_realtime 二次过滤 gap_up 2~7%. 低开或高开>7% 自动剔除。**实盘公式 = 当日开盘/昨收 - 1（D0 竞价）**，缺 key 按 0 → 全剔
+- **gap 口径唯一来源**: 实盘 D0 gap 与回测 D+1 gap **不等价**（差一个交易日），公式/差异/影响见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)
 - **仓位分配**: 情绪闸门 → 总仓上限 → 连亏熔断 → s1+s3+s5 均分 → 单票 min(计算值, 6%)
 - **输出**: `📐 实算: 总仓 X% / 单票 Y% / 最多买 Z 只`
 
