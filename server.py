@@ -25,7 +25,7 @@ app = Flask(__name__, static_folder=os.path.join(ROOT, 'pages'), static_url_path
 # 统一 HTTP 工具 — 重试/日志复用 run_all.http_get_bytes, server 只保留
 # 自己的默认值 (返回原始 bytes 供腾讯/新浪 GBK 解码, 默认超时 8s)
 # ───────────────────────────────────────────────
-from run_all import http_get_bytes
+from run_all import http_get_bytes, fetch_zb_pool
 
 def http_get(url, headers=None, max_retries=2, timeout=8):
     return http_get_bytes(url, headers=headers, max_retries=max_retries, timeout=timeout)
@@ -185,6 +185,11 @@ def check_data_sources(sina_ok=None):
             'status': 'ok' if fetch_eastmoney_pool('zt') else 'down',
             'note': 'ZTPool/QSPool（涨停/强势股池）',
             'lessons': '#47 fbt=HHmmss整数, #48 QSPool覆盖-10~+20%, #50 真实炸板率',
+        },
+        'eastmoney_push2ex_zb': {
+            'status': 'ok' if fetch_zb_pool() else 'down',
+            'note': 'ZBPool（炸板池，主板非ST，qdate 校验）',
+            'lessons': '#50 真实炸板率 = (涨停池炸 + 炸板池新增) / (涨停池 + 新增)',
         },
         'eastmoney_push2': {
             'status': 'down',

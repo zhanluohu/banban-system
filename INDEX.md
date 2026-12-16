@@ -43,13 +43,14 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 --- 下面是详细参考（需要深挖时再看） ---
 
-## 📁 文件清单（13 个 + skills/OpenClaw 资产 + history/归档）
+## 📁 文件清单（14 个 + skills/OpenClaw 资产 + history/归档）
 
 | 文件 | 大小 | 作用 | 改之前先读什么 |
 |------|------|------|---------------|
 | `run_all.py` | 70K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
+| `backtest_history.py` | 35K / 801 行 | 历史回测 S1+S2（每日 ZT/ZB/QS/龙虎榜缓存 + s3/s5 replay，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI: `--probe-range/--days/--start/--end/--report-only` |
 | `start.sh` | 4.4K / 97 行 | 一键启动（跑引擎→归档/回填/统计→新鲜度闸门→自检闸门→部署；**未跑 `--weight`**） | 先看闸门条件 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（改用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 24.6K / 512 行 | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
@@ -162,6 +163,20 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 ```
 
 **注意**: `--all` 是四连（含 `--weight`）；`start.sh` 目前只跑 archive/backfill/stats，**没有 `--weight`**，权重需手工跑一次才会更新。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
+
+## 🕰️ 历史回测 (backtest_history.py，独立脚本)
+
+```bash
+python3 backtest_history.py --probe-range                      # 报最远可回溯日期
+python3 backtest_history.py --days 20 --strategies s3,s5        # 20 交易日冒烟
+python3 backtest_history.py --start 20261126 --end 20261216
+python3 backtest_history.py --days 20 --report-only             # 只用缓存重出报告
+```
+
+- 交易日历 = ZTPool 非空（不做工作日推算）；缓存 `.cache/hist/YYYYMMDD/` 与 `.cache/kline/`（均已 gitignore）。
+- 池请求间隔 150~250ms，失败重试 3 次并 warning；`data.qdate != 请求日` 按规格视为失败并跳过（`--allow-stale-qdate` 为降级开关，默认关闭）。
+- 产物：`backtest_out/hb_{start}_{end}.{json,md}` + `selfcheck_{start}_{end}.md`（JSON 不入库）。
+- 当前只实现 s3（D 收盘入场）/ s5（D+1 开盘入场），出场 D+1/D+3/D+5 收盘，阈值全部沿用 run_all。
 
 ## 📐 竞价纪律 + 仓位模块 (run() 自动生效)
 

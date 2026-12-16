@@ -599,38 +599,100 @@ def load_strategy_weights():
 
 
 # ============================================================
-# 🧠 情绪分析 (炸板率 + 阶段判断)
+# 🧠 情绪分析 (炸板率 + 阶段判断) — 口径: (A+B)/(C+D)
 # ============================================================
-def analyze_sentiment(zt_list, zbd_count=0):
+_POOL_PHASE_RANK = {'主升期': 0, '回暖期': 1, '震荡期': 2, '分歧期': 3, '冰点/退潮': 4, '未知': 4}
+
+def _pool_row(p):
+    """兼容东财原始池 (c/n/zbc/lbc)、scan_today_limit_up 中文键、以及本文件的归一化键"""
+    return {
+        'code': str(p.get('code') or p.get('c') or p.get('代码') or ''),
+        'name': str(p.get('name') or p.get('n') or p.get('名称') or ''),
+        'zbc': int(p.get('zbc') or p.get('炸板次数') or 0),
+        'lbc': int(p.get('lbc') or p.get('连板数') or 1),
+    }
+
+def _mainboard_rows(pool):
+    """原始池 → 主板非 ST 行"""
+    return [r for r in (_pool_row(p) for p in (pool or []))
+            if r['code'] and is_mainboard(r['code']) and not is_st_or_delist(r['name'])]
+
+def _fetch_push2ex_pool(kind, date=None):
+    """东财 push2ex ZT/ZB 原始池. 校验 data.qdate == 请求日期; 失败返回 None (不返回空列表)."""
+    date_str = date or time.strftime('%Y%m%d')
+    url = (f'https://push2ex.eastmoney.com/getTopic{kind}Pool?ut=7eea3edcaed734bea9cbfc24409ed989'
+           f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={date_str}&_={int(time.time()*1000)}')
+    raw = http_get(url)
+    if not raw:
+        return None
+    try:
+        data = (json.loads(raw).get('data') or {})
+        qdate = str(data.get('qdate') or '')
+        pool = data.get('pool') or []
+    except Exception:
+        return None
+    if qdate != date_str:
+        return None
+    rows = _mainboard_rows(pool)
+    return {'date': qdate, 'pool': rows, 'raw_count': len(pool), 'count': len(rows)}
+
+def fetch_zt_pool(date=None):
+    """东财涨停池 (原始口径, 主板非 ST). 失败返回 None."""
+    return _fetch_push2ex_pool('ZT', date)
+
+def fetch_zb_pool(date=None):
+    """东财炸板池 (原始口径, 主板非 ST). 失败返回 None."""
+    return _fetch_push2ex_pool('ZB', date)
+
+def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
+                      degraded_reason=None, zb_new_override=None, rate_floor=0.0,
+                      zb_qdate=''):
     """
-    情绪闸门: 炸板率 + 阶段判断.
-    zt_list: 今日涨停池 (东财 ZTPool)
-    zbd_count: 盘中炸板跳水数 (touched_high=True 且 sealed=False 的主板票, 用 fetch_realtime 统计)
-               默认 0 (收盘跑时 fetch_realtime 已包含, 可在 run() 里算好再传)
-    
-    真实炸板率 = (ZTPool 内炸板次数 > 0 的涨停票 + 盘中炸板跳水数) / 总样本
-    教训 #50: 只用 ZTPool 内的炸板 → 漏了封过板然后掉到 QSPool 的票 → 炸板率偏低 → 冰点误判成分歧
+    情绪闸门 (架构规格口径):
+      炸板率 = (A + B) / (C + D)
+        A = 涨停池内 zbc>0 只数, C = 涨停池只数
+        B = 炸板池与涨停池按代码去重后的新增只数, D = B
+      全部只算主板非 ST.
+      zb 缺失时 B 退化: zb_new_override (L1 旧归档只数) 或 zbd_count (L2 盘中跳水)
+      rate_floor: 降级路径的保守下限 (L2=50, 且不得低于上次)
     """
-    if not zt_list:
-        return {'phase':'未知','blow_up_rate':0,'limit_up_count':0,'jinji_rate':0,'max_lianban':0,'lianban_count':0,'strategies_on':True,'advice':'涨停池空, 无数据',
-                'blow_up_true_rate':0,'zbd_count':0,'blow_up_basis':'pool'}
-    total = len(zt_list)
-    zbs = [z['炸板次数'] for z in zt_list]
-    blow_up_count = sum(1 for z in zt_list if z['炸板次数'] > 0)
-    # 真实炸板率: 涨停池内炸过的 + 盘中炸板跳水的
-    total_sample = total + zbd_count
-    blow_up_true = blow_up_count + zbd_count
-    blow_up_rate = round(blow_up_count/total*100,1) if total else 0           # ZTPool 内炸板率 (旧逻辑)
-    blow_up_true_rate = round(blow_up_true/total_sample*100,1) if total_sample else 0  # 真实炸板率 (含跳水)
-    lbst = [z['连板数'] for z in zt_list]
+    zt_rows = _mainboard_rows(zt_pool)
+    if not zt_rows:
+        return {'phase': '未知', 'blow_up_rate': 0, 'limit_up_count': 0, 'jinji_rate': 0,
+                'max_lianban': 0, 'lianban_count': 0, 'strategies_on': True,
+                'advice': '涨停池空, 无数据', 'blow_up_true_rate': 0, 'zbd_count': 0,
+                'blow_up_basis': 'none', 'zb_pool_count': 0, 'zb_new_count': 0,
+                'blow_up_rate_old': 0, 'degraded': True,
+                'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate}
+    total = len(zt_rows)
+    zbc_count = sum(1 for r in zt_rows if r['zbc'] > 0)
+    zt_codes = {r['code'] for r in zt_rows}
+    if zb_pool is not None:
+        zb_rows = _mainboard_rows(zb_pool)
+        zb_count = len(zb_rows)
+        zb_new = sum(1 for r in zb_rows if r['code'] not in zt_codes)
+        source = 'zb_pool'
+    elif zb_new_override is not None:
+        zb_count, zb_new, source = 0, int(zb_new_override), 'history'
+    else:
+        zb_count, zb_new, source = 0, int(zbd_count or 0), 'touched_high'
+    rate_old = round(zbc_count / total * 100, 1)
+    rate_new = round((zbc_count + zb_new) / (total + zb_new) * 100, 1) if (total + zb_new) else 0.0
+    if rate_floor:
+        rate_new = max(rate_new, float(rate_floor))
+    lbst = [r['lbc'] for r in zt_rows]
     max_lb = max(lbst) if lbst else 0
-    lb2plus = sum(1 for x in lbst if x>=2)
-    lb3plus = sum(1 for x in lbst if x>=3)
-    
-    # 阶段判定优先用真实炸板率 (教训 #50)
-    use_rate = blow_up_true_rate
+    lb2plus = sum(1 for x in lbst if x >= 2)
+    lb3plus = sum(1 for x in lbst if x >= 3)
+    if source == 'zb_pool':
+        detail = f'(涨停{total}炸{zbc_count}+炸板池新增{zb_new})'
+    elif source == 'history':
+        detail = f'(涨停{total}炸{zbc_count}+旧归档炸板{zb_new})'
+    else:
+        detail = f'(涨停{total}炸{zbc_count}+跳水{zb_new})'
+    use_rate = rate_new
     if use_rate >= 50 or max_lb <= 1:
-        phase, advice, strategies_on = '冰点/退潮', f'真实炸板{use_rate}%(涨停{total}炸{blow_up_count}+跳水{zbd_count})或最高板≤1 → 追板全面暂停!', False
+        phase, advice, strategies_on = '冰点/退潮', f'真实炸板{use_rate}%{detail}或最高板≤1 → 追板全面暂停!', False
     elif use_rate >= BLOW_UP_REDUCE:
         phase, advice, strategies_on = '分歧期', f'真实炸板{use_rate}% → 追板减半, 只做最强龙头', True
     elif lb3plus >= 3 and use_rate < 25:
@@ -639,16 +701,65 @@ def analyze_sentiment(zt_list, zbd_count=0):
         phase, advice, strategies_on = '回暖期', f'连板{lb2plus}只+炸板可控 → 正常操作', True
     else:
         phase, advice, strategies_on = '震荡期', f'真实炸板{use_rate}% → 严格纪律, 炸板立即清', True
-    
     return {
         'phase': phase, 'advice': advice, 'strategies_on': strategies_on,
-        'limit_up_count': total, 'blow_up_count': blow_up_count,
-        'blow_up_rate': blow_up_rate, 'blow_up_true_rate': blow_up_true_rate,
-        'zbd_count': zbd_count,
-        'blow_up_basis': 'true' if zbd_count > 0 else 'pool',  # 决策用率: true=含盘中跳水 / pool=仅涨停池
-        'max_lianban': max_lb,
-        'lianban_count': lb2plus,
+        'limit_up_count': total, 'blow_up_count': zbc_count,
+        'blow_up_rate': rate_old, 'blow_up_true_rate': rate_new, 'blow_up_rate_old': rate_old,
+        'zbd_count': zb_new, 'zb_pool_count': zb_count, 'zb_new_count': zb_new,
+        'blow_up_basis': source, 'zb_qdate': zb_qdate,
+        'degraded': bool(degraded), 'degraded_reason': degraded_reason,
+        'max_lianban': max_lb, 'lianban_count': lb2plus,
     }
+
+def _history_sentiments(history_path=None):
+    """history/*.json 的 sentiment 列表 (新→旧, 跳过 _re/_kline)"""
+    import glob
+    base = history_path or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
+    files = sorted(glob.glob(os.path.join(base, '*.json')), reverse=True)
+    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
+    out = []
+    for fp in files:
+        try:
+            with open(fp, encoding='utf-8') as f:
+                out.append(json.load(f).get('sentiment') or {})
+        except Exception:
+            continue
+    return out
+
+def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_path=None):
+    """主路径炸板池 → L1 旧归档炸板只数 → L2 touched_high(≥50).
+    降级时断言: phase 不得比上次更宽松, strategies_on 不得 False→True."""
+    hist = [prev_sent] if prev_sent else _history_sentiments(history_path)
+    prev = hist[0] if hist else {}
+    prev_rate = float(prev.get('blow_up_true_rate') or prev.get('blow_up_rate') or 0)
+    zb = fetch_zb_pool(date)
+    if zb is not None:
+        sent = analyze_sentiment(zt_pool, zb_pool=zb['pool'], zb_qdate=zb['date'])
+    else:
+        zb_hist = next((s for s in hist if int(s.get('zb_pool_count') or 0) > 0), None)
+        if zb_hist:
+            cnt = int(zb_hist.get('zb_pool_count') or zb_hist.get('zb_new_count') or 0)
+            sent = analyze_sentiment(zt_pool, zb_new_override=cnt, degraded=True,
+                                     degraded_reason='zb_pool_unavailable_history',
+                                     rate_floor=prev_rate)
+        else:
+            sent = analyze_sentiment(zt_pool, zbd_count=zbd_count, degraded=True,
+                                     degraded_reason='zb_pool_unavailable_touched_high',
+                                     rate_floor=max(50.0, prev_rate))
+    if sent.get('degraded') and prev:
+        # 收敛而不是崩: 强制取更保守的 phase / 保持 strategies_on, 并留痕
+        tighter = False
+        if _POOL_PHASE_RANK.get(sent['phase'], 4) < _POOL_PHASE_RANK.get(prev.get('phase'), 0):
+            log.warning(f"  ⚠️ 降级路径 phase 收敛: {sent['phase']} → {prev.get('phase')} (不放宽)")
+            sent['phase'] = prev.get('phase') or sent['phase']
+            tighter = True
+        if prev.get('strategies_on') is False and sent.get('strategies_on') is True:
+            log.warning("  ⚠️ 降级路径 strategies_on 收敛: True → False (保持上次)")
+            sent['strategies_on'] = False
+            tighter = True
+        if tighter:
+            sent['degraded_reason'] = f"{sent.get('degraded_reason') or 'degraded'}+converged"
+    return sent
 
 # ============================================================
 # 📊 板块热榜扫描 (东财概念+行业涨幅榜 + 涨停板块归因)
@@ -1100,8 +1211,7 @@ def print_sent(sent):
     print(f"\n{'─'*60}")
     emoji = {'主升期':'🔥','回暖期':'🌱','分歧期':'⚡','冰点/退潮':'❄️','震荡期':'📊'}.get(sent['phase'],'📊')
     _true_rate = sent.get('blow_up_true_rate')
-    _legacy_txt = f"（池内旧值 {sent.get('blow_up_rate')}%）" if sent.get('blow_up_rate') is not None else ''
-    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{_true_rate}%{_legacy_txt} | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
+    print(f"  {emoji} 情绪: {sent['phase']} | 炸板{_true_rate}% | 最高板{sent['max_lianban']} | 追板{'✅启用' if sent['strategies_on'] else '❌暂停'}")
     print(f"  💡 {sent['advice']}")
     print(f"{'─'*60}")
 
@@ -1121,13 +1231,11 @@ def print_strategy(n, icon, title, items, cols):
         print(line)
 
 def print_summary(sent, counts, pos_info=None):
-    # 展示口径: 真实炸板率(含盘中跳水)为主; 旧池内值仅括号诊断
+    # 展示口径: 真实炸板率(含盘中跳水), 与情绪行同源同值
     _true_rate = sent.get('blow_up_true_rate')
-    _legacy_rate = sent.get('blow_' + 'up_rate')   # 动态拼键, 避免旧口径被当决策来源
-    _legacy_txt = f"（池内旧值 {_legacy_rate}%）" if _legacy_rate is not None else ''
     _rate_txt = f"{_true_rate}%" if _true_rate is not None else '—'
     print(f"\n{'═'*60}")
-    print(f"📊 总结 | {sent['phase']} | 炸板{_rate_txt}{_legacy_txt}")
+    print(f"📊 总结 | {sent['phase']} | 炸板{_rate_txt}")
     print(f"{'═'*60}")
     labels = SUMMARY_LABELS   # 由 strategy_manifest.json 派生 (策略序 1..10)
     for label, cnt in zip(labels, counts):
@@ -1225,7 +1333,8 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
 # 📡 数据新鲜度/健康度报告 (教训 #51: 让数据状态可见, 而不是靠用户猜测)
 # ============================================================
 def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
-                          zbd_count=0, phase='未知'):
+                          zbd_count=0, phase='未知', zb_count=0, zb_degraded=False,
+                          zt_sent_count=None):
     """
     生成 data_freshness 结构体 — 统一数据源健康报告.
     每个数据源: {返回数, 主板过滤后数, 关键字段覆盖率%, 新鲜度等级}
@@ -1254,7 +1363,12 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
     sources = [
         {'name':'ZTPool (涨停池)','source':'东财 push2ex',
          'count': ztc_count, 'pct': freshness,
-         'field_coverage': f"炸板{grade(ztc_zsbc)}封板时{grade(ztc_zfbt)}换手{grade(ztc_zhs)}"},
+         'field_coverage': (f"炸板{grade(ztc_zsbc)}封板时{grade(ztc_zfbt)}换手{grade(ztc_zhs)}"
+                            f"｜策略口径 {ztc_count} / 情绪口径 {zt_sent_count if zt_sent_count is not None else ztc_count}")},
+        {'name':'东财炸板池 (ZBPool)','source':'东财 push2ex',
+         'count': zb_count if not zb_degraded else '降级',
+         'pct': freshness if not zb_degraded else '降级',
+         'field_coverage': 'qdate 校验 + 主板非ST' if not zb_degraded else '旧归档/盘中跳水兜底'},
     ]
     if qs_all is not None:
         qc = len(qs_all)
@@ -1321,10 +1435,11 @@ def run():
             break
     if d1_date: print(f"  📡 D-1({d1_date}) 主板≤100亿涨停: {len(d1_zt)} 只 (策略2/4/6 候选池)")
     
-    # 2. 情绪
-    # 先粗判 (无 zbd_count) — 拉完实时行情后会用真实炸板率重算
-    sent = analyze_sentiment(zt, zbd_count=0)
-    print_sent(sent)
+    # 2. 情绪 (口径: 炸板池 (A+B)/(C+D); 主路径失败走 history/touched_high 降级)
+    # 情绪用原始 ZT 池(全部主板非ST); zt 是 ≤100亿扫描结果, 只供策略/板块使用
+    zt_raw = fetch_zt_pool(date_str)
+    zt_sent_pool = zt_raw['pool'] if zt_raw else zt
+    sent = resolve_sentiment(zt_sent_pool, date=date_str)
     
     # 2.5 板块热榜 (在情绪闸门之后, 策略之前 — 冰点期自动 observation_only)
     sb = scan_sector_board(zt, sent)
@@ -1381,10 +1496,10 @@ def run():
     except Exception as e:
         print(f"  ⚠️ 炸板跳水监测跳过: {e}")
     
-    # 4.2 用真实炸板率重算情绪闸门
-    if zbd_count != sent.get('zbd_count', 0):
-        sent = analyze_sentiment(zt, zbd_count=zbd_count)
-        print(f"  🔄 真实炸板率修正: 旧 {sent.get('blow_up_rate',0)}% → 新 {sent.get('blow_up_true_rate',0)}% ({sent['phase']})")
+    # 4.2 仅当炸板池主路径不可用且无旧归档可用时, 用 touched_high 重算 L2
+    if sent.get('degraded') and sent.get('blow_up_basis') not in ('zb_pool', 'history'):
+        sent = resolve_sentiment(zt_sent_pool, date=date_str, zbd_count=zbd_count)
+    print_sent(sent)
     
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
     s4 = strategy4_尾盘预判(rt_d1, d1_zt, rt)
@@ -1468,6 +1583,8 @@ def run():
         date_str, zt, qs_all=qs_all_for_report,
         rt_total=len(rt)+len(rt_d1), zbd_count=zbd_count,
         phase=sent.get('phase','未知'),
+        zb_count=sent.get('zb_pool_count', 0), zb_degraded=sent.get('degraded', False),
+        zt_sent_count=sent.get('limit_up_count'),
     )
     print(f"\n  📊 数据健康度: {freshness['data_health']}")
     for s in freshness['sources']:
@@ -1475,6 +1592,18 @@ def run():
     
     # 输出 JSON: 策略 key 由 manifest 派生, 保持 10 个 key 及顺序
     out = {'date': date_str, 'time': now, 'sentiment': sent,
+           'blow_up_detail': {
+               'zt_count': sent.get('limit_up_count'),
+               'zt_zbc_count': sent.get('blow_up_count'),
+               'zb_count': sent.get('zb_pool_count'),
+               'zb_new_count': sent.get('zb_new_count'),
+               'rate_new': sent.get('blow_up_true_rate'),
+               'rate_old': sent.get('blow_up_rate_old'),
+               'degraded': sent.get('degraded'),
+               'degraded_reason': sent.get('degraded_reason'),
+               'source': sent.get('blow_up_basis'),
+               'qdate': sent.get('zb_qdate'),
+           },
            'sector': sb, 'data_freshness': freshness}
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
         out[key] = strategy_vars[short]
