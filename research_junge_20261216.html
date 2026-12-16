@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>调研：钧哥天下无双策略 — 是否值得接入</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e8ec;
+    --muted:#9aa3b2; --hi:#ffb454; --ok:#4ec9a5; --no:#f2637b; --warn:#e0b64a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:22px;margin:0 0 6px;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:12.5px;margin-bottom:22px}
+  h2{font-size:15px;margin:34px 0 10px;padding-left:9px;border-left:3px solid var(--hi)}
+  h3{font-size:13.5px;margin:18px 0 6px;color:var(--hi);font-weight:600}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;margin:10px 0 4px;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+  th{background:#1d212a;color:#cfd6e4;font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:#14171d}
+  code{background:#20242c;padding:1px 5px;border-radius:3px;font-size:11.5px;color:#d9e2f1}
+  a{color:#7fb6ff;text-decoration:none;border-bottom:1px dotted #3b5c8a}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:12px 0}
+  .verdict{border-left:4px solid var(--no)}
+  .note{border-left:4px solid var(--warn)}
+  .ok{border-left:4px solid var(--ok)}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);margin-right:5px}
+  .s3{color:var(--ok);border-color:#2e5c4d}
+  .s2{color:var(--warn);border-color:#5c4f2e}
+  .s1{color:var(--no);border-color:#5c2e37}
+  ul{margin:6px 0 6px 20px;padding:0}
+  li{margin:3px 0}
+  .k{color:var(--hi);font-weight:600}
+  .dim{color:var(--muted)}
+  .foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+  .src{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>「钧哥天下无双」到底是什么 — 只读调研</h1>
+  <div class="sub">banban-system 策略接入评估 · 调研日期 2026-12-16 · 未改动任何代码 / 未部署 / 未调用外部写操作</div>
+
+  <div class="box verdict">
+    <p><span class="k">一句话结论：</span><b>信息不足，且不建议作为第 11 个策略接入。</b>
+    人物真实存在、有实盘赛事履历可间接佐证，但<b>没有一手公开原文</b>能核到规则细节；现有规则全部来自自媒体二手转述，至少 3 处互相矛盾。
+    更关键的是：他的核心 alpha（题材前瞻 + 盘口承接判断）恰好落在本仓库<b>完全没有的数据</b>上；而仓库已有能力（s8/s9 低位绿盘埋伏 + 板块共振 + 情绪闸门）已覆盖其可机械化的部分。</p>
+  </div>
+
+  <h2>1. 出处与来源可信度</h2>
+
+  <p>「钧哥天下无双」<b>不是</b>某个公开命名的战法名词，而是<b>一位游资/实盘选手的账号名（IP）</b>。他本人以「钧哥_天下无双」「钧哥天下无敌」等变体活动于雪球与操盘风云（风云杯）赛事圈；同名「2026年短线交易知识库」正在多个课程转售站被付费分发，说明它同时是一个<b>付费内容 IP</b>。</p>
+
+  <table>
+    <tr><th>#</th><th>来源</th><th>性质</th><th>日期 / 作者</th><th>能提供什么</th><th>可信度</th></tr>
+    <tr>
+      <td>1</td>
+      <td><a href="https://www.jiuyangongshe.com/a/3f8et9ex5t1">韭研公社《钧哥_天下无双28个月狂翻1062倍的秘诀》</a></td>
+      <td>平台短文（自媒体账号，「与钧哥深谈」）</td>
+      <td>2025-10-08 · 只看对错不看盈亏（该号 1 粉丝 / 0 工分）</td>
+      <td>「一日一枪 / 三重共振 / 盈亏比 2:1」三条心法</td>
+      <td class="s1">低 — 营销号行文痕迹重，战绩数字与其余来源冲突</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><a href="http://m.toutiao.com/group/7689655611792884224/">今日头条《从亏损90%到三年悟道大成》</a></td>
+      <td>自媒体「整理巅峰会现场分享」</td>
+      <td>2026 年初 · 葫芦画瓢</td>
+      <td>最完整的规则版：跨板、不打板、单票 1/3、卖点看承接、龙虎榜仅参考、信息来源为公开渠道、东芯股份案例</td>
+      <td class="s2">中 — 声称转述现场，但无逐字稿/视频时间戳</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><a href="http://m.toutiao.com/group/7689749109854536220/">今日头条《从亏损90%到三年悟道大成》</a></td>
+      <td>自媒体改写（与 #2 同源事件，内容不同）</td>
+      <td>2026 年初 · 煅念小居</td>
+      <td>三维止损明细（3 天 / -10% / 不涨停）、仓位五条、题材排序、<b>负面</b>：2026-03 连推三票「三碗大面」后删文</td>
+      <td class="s2">中 — 与 #2 在「卖点是否有固定点位」上直接矛盾</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><a href="https://www.xueqiu.com/8007832619/382746975">雪球专栏《看"钧哥天下无双"采访视频有感》</a></td>
+      <td>雪球用户读后感（非本人）</td>
+      <td>2026-04-06 · chengwen233（广东）</td>
+      <td>三维止损（时间/空间/逻辑）、题材三条、只低吸绿盘、首仓&lt;1/4、单票≤1/3、同板块≤2 只、信息源为财联社/韭研公社/雪球</td>
+      <td class="s2">中 — 二次复述「采访视频」，未给视频链接；评论区补充<b>其雪球号已封禁</b></td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><a href="https://m.bilibili.com/video/BV1HsrKBREjh">B 站《三年五千倍——"钧哥天下无双"实盘交易模式拆解》</a> 等 3 个拆解视频</td>
+      <td>视频转述（20:24）</td>
+      <td>2026-01-09 · 上山打老股 / 初心笔记1982 / 股市投资人</td>
+      <td>同题材复述，标题收益口径不一（5000 倍 / 525 倍）</td>
+      <td class="s2">中低 — 未逐帧核对</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td><a href="https://m.bilibili.com/video/BV1RgrsYqEmm">2024 操盘风云巅峰会录像</a></td>
+      <td>赛事录像（标题列嘉宾）</td>
+      <td>2024 · 大熊的财经世界</td>
+      <td>嘉宾席出现「钧哥天下无敌」，与 2024 总冠军鲁大涨同台 → <b>佐证其确为风云杯圈内选手</b></td>
+      <td class="s3">较高（仅证明身份，不含规则）</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td><a href="https://cj.sina.com.cn/articles/view/3267440072/c2c12dc800103lz8y">新浪财经/陆家嘴金融网《第五届操盘风云巅峰会》</a></td>
+      <td>主办方通稿</td>
+      <td>2025-12-29 · 中国金融信息中心</td>
+      <td>确认第五届巅峰会 2026-01-02~04 举办、九位风云杯获奖嘉宾演讲；<b>通稿未点名钧哥</b>；战绩由同花顺投资账本展示</td>
+      <td class="s3">高（但无法据此核实「总榜冠军」）</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td><a href="https://u.gudaochang.com/post-4436.html">股道场 / 涨停加油站《钧哥天下无双2026年短线交易知识库》</a></td>
+      <td>付费课程转售</td>
+      <td>2026-10-24 上架</td>
+      <td>证明存在<b>付费知识库</b>与专属板块（论坛 2 主题 / 46 帖），即「钧哥」是商业 IP，规则本体在付费墙后</td>
+      <td class="s3">高（事实层面）</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td><a href="https://xueqiu.com/6675104160/357416532/381612283">雪球讨论（斯迪克）</a></td>
+      <td>用户质疑</td>
+      <td>2025-12 前后</td>
+      <td>「利用信源提前拿货，然后吹一下，期待形成合力」；另有「一个团伙在各个 App 做票」的说法</td>
+      <td class="s2">中 — 匿名观点，非证据</td>
+    </tr>
+  </table>
+
+  <div class="box note">
+    <p><b>可信度判定：</b>人物与赛事履历 <b>可间接核实</b>（来源 6/7/8）；<b>规则细节无一手来源</b>——本人雪球号已被封禁（2026-04 前后，评论区称因推美诺华被举报），规则主体在付费知识库里，公开可见的全部是二手转述。</p>
+    <p><b>收益口径互相打架，不能当事实引用：</b>+552,976.22%（2023-01~2025-12，约 5530 倍，来源 3）／「三年 5000 倍」（来源 2、5）／「2 年 525 倍」（B 站标题）／「28 个月 1062 倍」（来源 1）。四个数字无法并存，说明公开传播层已被加工。</p>
+  </div>
+
+  <h2>2. 规则摘要（仅记录有原文依据的，冲突处标注）</h2>
+
+  <p class="src">证据强度：<span class="tag s3">★★★ 三个来源一致</span><span class="tag s2">★★ 两个来源一致</span><span class="tag s1">★ 单一营销号</span></p>
+
+  <table>
+    <tr><th>要素</th><th>规则内容</th><th>出处</th><th>强度</th></tr>
+    <tr>
+      <td>选股范围</td>
+      <td>只做<b>新题材首波启动</b>；不做高位、不做杂毛、不做老题材反抽；优先「低位 + 盘子适中 + 辨识度前排」</td>
+      <td>3 / 4</td>
+      <td class="s3">★★★</td>
+    </tr>
+    <tr>
+      <td>交易标的板</td>
+      <td>主板、创业板、科创板、北交所都做，<b>不做新三板</b></td>
+      <td>2</td>
+      <td class="s2">★★</td>
+    </tr>
+    <tr>
+      <td>买点</td>
+      <td><b>中低位低吸 / 半路介入，几乎不打板、不做接力</b>；只低吸绿盘</td>
+      <td>2 / 3 / 4</td>
+      <td class="s3">★★★</td>
+    </tr>
+    <tr>
+      <td>题材优先级</td>
+      <td>①「政策事件驱动 &gt; 资金异动 &gt; 技术形态」（4）<br>②「资金面 &gt; 信息面 &gt; 技术面」（3）<br><b>两条互相冲突</b>，唯一可取的共识是「形态排最后」</td>
+      <td>3 / 4</td>
+      <td class="s1">矛盾，不可采信细节</td>
+    </tr>
+    <tr>
+      <td>适用环境</td>
+      <td>「三重共振」：大盘环境 + 市场情绪 + 板块效应，三者共振才出击</td>
+      <td>1 / 4（板块情绪）</td>
+      <td class="s2">★★</td>
+    </tr>
+    <tr>
+      <td>仓位</td>
+      <td>首次建仓 &lt; 1/4 仓；确认走强再加；单票上限 1/3；同一板块不超过 2 只</td>
+      <td>3 / 4（#2 只提「单票约 1/3」）</td>
+      <td class="s2">★★</td>
+    </tr>
+    <tr>
+      <td>卖点</td>
+      <td>①「三维止损」：3 天不发酵离场 / 回撤 10% 强制离场 / 逻辑发酵但不涨停离场（3、4）<br>②「不设固定价位，无资金愿以更高价承接就全清」（2，现场分享版）<br><b>两条冲突</b>：①可量化，②纯盘口主观</td>
+      <td>2 / 3 / 4</td>
+      <td class="s2">★★（但内部矛盾）</td>
+    </tr>
+    <tr>
+      <td>止损/风控内核</td>
+      <td>第一法则是控制回撤、保住本金；「严禁补仓死扛」</td>
+      <td>3 / 4</td>
+      <td class="s3">★★★</td>
+    </tr>
+    <tr>
+      <td>信息获取</td>
+      <td>全部用公开渠道人工阅读：财联社、韭研公社（文中写作「九连公社」，属转述笔误）、雪球、论坛；不买研报、不走小道消息</td>
+      <td>2 / 4</td>
+      <td class="s3">★★★</td>
+    </tr>
+    <tr>
+      <td>龙虎榜</td>
+      <td>仅作参考，<b>不作买卖核心依据</b>（多数席位溢价有限）</td>
+      <td>2</td>
+      <td class="s2">★★</td>
+    </tr>
+    <tr>
+      <td>盈亏比</td>
+      <td>低于 2:1 不参与</td>
+      <td>1</td>
+      <td class="s1">★</td>
+    </tr>
+    <tr>
+      <td>频率</td>
+      <td>「一日一枪，单吊一股，当日收手」</td>
+      <td>1</td>
+      <td class="s1">★（与「同板块≤2 只」轻微冲突，疑为软文加工）</td>
+    </tr>
+  </table>
+
+  <div class="box note">
+    <p><b>不能写进设计的部分（原文未给出）：</b>具体涨幅/换手/流通市值阈值、题材识别方法（明确说「没有简单公式，靠长期经验」）、盘中低吸的具体触发条件、板块内选哪只的排序规则。
+    按调研纪律，这些<b>不得自行补全</b>——补出来的规则将是「我们编的」，不是「钧哥的」。</p>
+  </div>
+
+  <h2>3. 与仓库现有 10 策略逐条对照</h2>
+
+  <h3>3.1 属于已有策略的变体（可机械化的部分）</h3>
+  <table>
+    <tr><th>钧哥要素</th><th>仓库已有对应</th><th>位置</th><th>重叠度 / 关系</th></tr>
+    <tr>
+      <td>低位绿盘低吸、D-1 强今日弱</td>
+      <td>s9 弱转强精选</td>
+      <td><code>weak_turn.py</code> L15-22（四阶段）、L100-102（D-1强 ∩ 今日 -5~+5%）、L143-145（绿盘加分）、L155-157（板块共振加分）</td>
+      <td><b>约 60% 重叠</b>，已是「绿盘低吸 + 板块共振」的机械化版本</td>
+    </tr>
+    <tr>
+      <td>低位埋伏、不追高</td>
+      <td>s8 T-1 埋伏（形态 A 深跌缩量 / D 温和回调缩量）</td>
+      <td><code>run_all.py</code> L365-374（docstring 列 4 形态）</td>
+      <td>同族，形态 A/D 即「弱转强低吸」</td>
+    </tr>
+    <tr>
+      <td>三重共振（大盘/情绪/板块）</td>
+      <td>5 档情绪闸门 + 板块归因</td>
+      <td><code>run_all.py</code> L41-81（RULES）、L73-79（闸门表）、L976 <code>scan_sector_board</code></td>
+      <td>已覆盖，且比「共振」更量化</td>
+    </tr>
+    <tr>
+      <td>板块地位 / 辨识度前排</td>
+      <td>涨停池 <code>lbc</code> + 板块 <code>leader_lb</code> / <code>board_zb</code> + <code>sector_map</code></td>
+      <td><code>run_all.py</code> L1005-1007、<code>weak_turn.py</code> L95-98</td>
+      <td>可近似，但「辨识度」含主观题材认知</td>
+    </tr>
+    <tr>
+      <td>回撤控制第一 / 禁止死扛</td>
+      <td>-7% 无条件止损、炸板立即清</td>
+      <td><code>run_all.py</code> L43-44（RULES 铁律 1、2）</td>
+      <td>同向，仓库更硬</td>
+    </tr>
+  </table>
+
+  <h3>3.2 明确冲突（不能同时成立）</h3>
+  <table>
+    <tr><th>钧哥规则</th><th>仓库现状</th><th>冲突性质</th></tr>
+    <tr>
+      <td>「不做老题材反抽」</td>
+      <td>s6 龙回头=前 5 日封板后回调缩量（<code>run_all.py</code> L1421）</td>
+      <td><b>方向相反</b>：s6 做的正是他排除的形态</td>
+    </tr>
+    <tr>
+      <td>「几乎不打板、不做接力」</td>
+      <td>s1 竞价追板 / s3 尾盘博板 / s5 2 板接力 / s7 冲板预警 / s10 龙虎榜</td>
+      <td><b>体系相反</b>：10 个策略里 5 个是打板-接力家族</td>
+    </tr>
+    <tr>
+      <td>跨板（含创业板/科创板/北交所）</td>
+      <td>只要主板 600/601/603/605/000/001/002/003，300/301/688/8xx/4xx 硬过滤（<code>run_all.py</code> L46、L197 <code>is_mainboard</code>）</td>
+      <td><b>硬边界冲突</b>：题材首波的高弹性前排常落创业板，复刻后 alpha 会被砍掉一大截</td>
+    </tr>
+    <tr>
+      <td>首仓 1/4、单票 1/3、同板块 ≤2 只</td>
+      <td>单票 ≤6%、总仓 ≤20%（<code>run_all.py</code> L45、L62-72）</td>
+      <td><b>仓位哲学不同</b>（集中 vs 分散），不可直接移植</td>
+    </tr>
+    <tr>
+      <td>盈亏比 ≥2:1</td>
+      <td>无「预期收益」概念，只有 score/reasons</td>
+      <td>缺前置能力，无法落地</td>
+    </tr>
+  </table>
+
+  <h3>3.3 真正的新增维度（也是最大障碍）</h3>
+  <p>去掉重叠与冲突后，他相对仓库的<b>净增量只有两块</b>：① 题材/事件的前瞻判断（在资金异动之前埋伏）；② 盘中盘口承接判断（决定何时加、何时清）。<b>这两块仓库都没有任何数据基础。</b></p>
+
+  <table>
+    <tr><th>新增维度</th><th>仓库现有数据</th><th>是否够用</th><th>能否历史回测</th></tr>
+    <tr>
+      <td>题材/事件前瞻（首波识别）</td>
+      <td><b>零</b>。全仓库无新闻/公告/研报源，只有行情池与龙虎榜</td>
+      <td style="color:var(--no)"><b>不够</b>：需新增财联社电报/交易所公告抓取 + 题材标注，属纯新增数据源与文本处理链路</td>
+      <td style="color:var(--no)"><b>不可</b>：没有历史事件-题材标注库，无法构造样本</td>
+    </tr>
+    <tr>
+      <td>盘口承接 / 分时低吸点</td>
+      <td>腾讯实时仅快照（<code>price/open/high/low/pct/buy_power/gap_up/amp</code>，<code>run_all.py</code> L545-556）+ QSPool 快照；<b>无分钟线、无 tick、无委托队列</b></td>
+      <td style="color:var(--no)"><b>不够</b>：「没有资金愿以更高价承接」需要逐笔/盘口，快照做不出来</td>
+      <td style="color:var(--no)"><b>不可</b>：日 K 只能近似「收盘是否走强」，不能还原盘中决策</td>
+    </tr>
+    <tr>
+      <td>个股主力资金流</td>
+      <td>仅<b>板块级</b> <code>f62</code>（<code>run_all.py</code> L984、L1002）</td>
+      <td style="color:var(--warn)"><b>可低成本补齐</b>：东财 clist 同接口加 <code>f62</code> 即可拿个股日频净流入</td>
+      <td style="color:var(--ok)"><b>可</b>（日频）</td>
+    </tr>
+    <tr>
+      <td>绿盘低吸买点</td>
+      <td>QSPool <code>zdp</code> + 腾讯 <code>pct</code></td>
+      <td style="color:var(--warn)"><b>勉强够</b>：只有收盘/快照价，非盘中最低点</td>
+      <td style="color:var(--warn)"><b>可</b>，但会系统性高估买点质量</td>
+    </tr>
+    <tr>
+      <td>3 日不发酵 / 回撤 10% 离场</td>
+      <td>无退出规则；但 <code>backtest.py</code> 已有 D+1/D+3/D+5 持有期框架（<code>HOLDS</code>）</td>
+      <td style="color:var(--ok)"><b>够</b></td>
+      <td style="color:var(--ok)"><b>可</b>：直接映射 D+3 收盘与期间最大回撤</td>
+    </tr>
+    <tr>
+      <td>同板块 ≤2 只 / 单票 1/3</td>
+      <td>仓位模块（<code>_calc_position</code>，<code>run_all.py</code> L1522）</td>
+      <td style="color:var(--warn)">口径不同，需重写仓位表</td>
+      <td style="color:var(--warn)">可，但样本内区分度低</td>
+    </tr>
+  </table>
+
+  <h2>4. 接入成本</h2>
+  <table>
+    <tr><th>方案</th><th>改动面</th><th>新增依赖</th><th>风险</th><th>评价</th></tr>
+    <tr>
+      <td><b>A. 新增 s11「钧哥低吸」完整策略</b></td>
+      <td>run_all.py（扫描函数 + run() 调用 + print + counts + JSON）、weak_turn.py、backtest.py（STRATEGY_KEYS）、start.sh summary、INDEX.md、PROMPT.md、pages/index.html（STRATS）、server.py 数据源 —— 按 lessons #55 的 12 环全链路</td>
+      <td>新闻/公告源 + 分钟线（2 个全新外部数据源）；可能需缓存层</td>
+      <td style="color:var(--no)">高：突破「只有 Flask、无数据库、无 CI」的边界；两条核心规则无法回测；主板过滤 + 100 亿上限后与 s9 高度同质</td>
+      <td style="color:var(--no)"><b>不做</b>，超出「存量改造」边界</td>
+    </tr>
+    <tr>
+      <td><b>B. 给 s9 加「逻辑止损」口径</b></td>
+      <td>weak_turn.py 输出增加「预期兑现判据」字段；backtest.py 的退出规则按 D+3 增加「不发酵」退出分支；INDEX.md 速查表补一句口径</td>
+      <td>无</td>
+      <td style="color:var(--warn)">中：会改变 s9 的回测口径，需 <code>python3 backtest.py --all</code> 前后对比</td>
+      <td class="k">若一定要动，只做这一档（小步可回滚）</td>
+    </tr>
+    <tr>
+      <td><b>C. 仅做知识沉淀</b></td>
+      <td>无代码改动，只在 memory/lessons.md 记一条「外部战法接入须有一手原文 + 可回测数据」的判据</td>
+      <td>无</td>
+      <td>无</td>
+      <td class="k">推荐（成本最低，防后续重复调研）</td>
+    </tr>
+  </table>
+
+  <h2>5. 结论与风险</h2>
+
+  <div class="box verdict">
+    <p><b>结论：信息不足 + 不值得单独接入。</b>（不是「它不好」，而是「现有证据与数据不足以支撑一次改造」）</p>
+    <ul>
+      <li><b>证据侧：</b>本人账号已封禁，规则全部为二手转述，且收益口径（5530 倍 / 5000 倍 / 525 倍 / 1062 倍）、题材优先级、卖点是否有固定点位三处互相矛盾 —— 无法据此写死任何阈值。</li>
+      <li><b>逻辑侧：</b>去掉重叠（s9/s8 已是绿盘低位埋伏 + 板块共振）和冲突（仓库主打板、只做主板、单票 6%），剩下的净增量恰好是「题材前瞻 + 盘口承接」，两者都需要仓库没有的数据。</li>
+      <li><b>回测侧：</b>核心买点与卖点依赖分时/盘口，<code>backtest_history.py</code> 的日 K 框架无法验证；即使强行接入，也只能验证「3 日不发酵」这一个子规则，无法证明整套模式有效。</li>
+    </ul>
+  </div>
+
+  <div class="box note">
+    <p><b>必须知道的风险：</b></p>
+    <ul>
+      <li><b>合规/舆论风险：</b>其雪球号于 2026-04 前后被封（评论区称因推美诺华被举报），雪球 2026-01 曾集中整治「游资战法」「付费加群」类账号；把他的模式写进产品文档需谨慎措辞，避免等同「荐股」。</li>
+      <li><b>业绩不可核实：</b>「三年 5000 倍」只出现在自媒体与视频标题；主办方通稿只说战绩由同花顺投资账本展示，未点名其成绩。自媒体的负面记录（2026-03 连推三票「三碗大面」后删文）亦无法独立核实。</li>
+      <li><b>复刻衰减：</b>他的超额收益来自跨板选票 + 信息前置 + 盘中主观判断；在「只做主板 + ≤100 亿 + 无新闻源 + 日频」的约束下复刻，等同于把 s9 换个名字，边际收益接近于零。</li>
+    </ul>
+  </div>
+
+  <div class="box ok">
+    <p><b>如需用户补充，请问清这三件事：</b>① 是否持有其付费「2026 年短线交易知识库」（一手规则只能从这里来）；② 是否允许为了他而突破「只做主板」这条硬边界；③ 目标是「复刻收益」还是「给 s9 补一条卖出纪律」—— 只有第 3 种在现有边界内可做。</p>
+  </div>
+
+  <div class="foot">
+    <p><b>本次改动：</b>无。只读调研，未改代码、未改文档、未部署、未动 <code>start.sh</code> / 策略参数 / 闸门阈值。</p>
+    <p><b>过期文档同步清单：</b>本次无改动，无需同步。若未来落地 s11，需同步 <code>INDEX.md</code> L41（10 策略行）、L48（文件清单）、L69-83（策略速查表）、<code>agents/PROMPT.md</code> 策略速查、<code>pages/index.html</code> 的 STRATS、<code>backtest.py</code> 的 STRATEGY_KEYS，并按 lessons #55 的 12 环逐项 grep。</p>
+    <p>调研方法：公开网页检索 + 源头页面抓取；仓库侧依据 <code>run_all.py</code> / <code>weak_turn.py</code> / <code>backtest.py</code> / <code>INDEX.md</code> 实际代码与行号，未采信文档中的过期数字。</p>
+  </div>
+
+</div>
+</body>
+</html>
