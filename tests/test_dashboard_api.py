@@ -125,8 +125,16 @@ class DashboardPhaseIntegrationTest(unittest.TestCase):
             return json.load(f)["sentiment"]["phase"]
 
     def test_dashboard_has_core_keys(self):
-        for key in ("result", "phase", "blow_up_rate", "max_lb", "served_at"):
+        for key in ("result", "phase", "blow_up_rate", "blow_up_rate_pool", "rate_caliber",
+                    "max_lb", "served_at"):
             self.assertIn(key, self.dashboard, f"/api/dashboard 缺少字段 {key}")
+
+    def test_blow_up_rate_uses_true_caliber(self):
+        """顶层 blow_up_rate 必须与 phase 同口径 (全市场真值), 池内旧值放 blow_up_rate_pool。"""
+        sent = (self.dashboard.get("result") or {}).get("sentiment") or {}
+        self.assertEqual(self.dashboard.get("blow_up_rate"), sent.get("blow_up_true_rate"))
+        self.assertEqual(self.dashboard.get("blow_up_rate_pool"), sent.get("blow_up_rate"))
+        self.assertEqual(self.dashboard.get("rate_caliber"), sent.get("rate_caliber"))
 
     def test_top_level_phase_matches_artifact(self):
         """验收线: 顶层 phase 必须与 run_all_result.json 的 sentiment.phase 一致。"""
