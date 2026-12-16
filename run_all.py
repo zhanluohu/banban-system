@@ -654,14 +654,16 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         B = 炸板池与涨停池按代码去重后的新增只数, D = B
       全部只算主板非 ST.
       zb 缺失时 B 退化: zb_new_override (L1 旧归档只数) 或 zbd_count (L2 盘中跳水)
+      zbd_count: 盘中炸板跳水实测数, 与 B (zb_new_count) 语义分开, 仅 L2 时充当 B
       rate_floor: 降级路径的保守下限 (L2=50, 且不得低于上次)
     """
     zt_rows = _mainboard_rows(zt_pool)
     if not zt_rows:
         return {'phase': '未知', 'blow_up_rate': 0, 'limit_up_count': 0, 'jinji_rate': 0,
                 'max_lianban': 0, 'lianban_count': 0, 'strategies_on': True,
-                'advice': '涨停池空, 无数据', 'blow_up_true_rate': 0, 'zbd_count': 0,
-                'blow_up_basis': 'none', 'zb_pool_count': 0, 'zb_new_count': 0,
+                'advice': '涨停池空, 无数据', 'blow_up_true_rate': 0,
+                'zbd_count': int(zbd_count or 0),
+                'blow_up_basis': 'none', 'caliber': 'none', 'zb_pool_count': 0, 'zb_new_count': 0,
                 'blow_up_rate_old': 0, 'degraded': True,
                 'degraded_reason': degraded_reason or 'zt_pool_empty', 'zb_qdate': zb_qdate}
     total = len(zt_rows)
@@ -705,8 +707,9 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
         'phase': phase, 'advice': advice, 'strategies_on': strategies_on,
         'limit_up_count': total, 'blow_up_count': zbc_count,
         'blow_up_rate': rate_old, 'blow_up_true_rate': rate_new, 'blow_up_rate_old': rate_old,
-        'zbd_count': zb_new, 'zb_pool_count': zb_count, 'zb_new_count': zb_new,
-        'blow_up_basis': source, 'zb_qdate': zb_qdate,
+        'zbd_count': int(zbd_count or 0),  # 盘中跳水实测数, 与 B (zb_new_count) 分开
+        'zb_pool_count': zb_count, 'zb_new_count': zb_new,
+        'blow_up_basis': source, 'caliber': source, 'zb_qdate': zb_qdate,
         'degraded': bool(degraded), 'degraded_reason': degraded_reason,
         'max_lianban': max_lb, 'lianban_count': lb2plus,
     }
@@ -727,8 +730,8 @@ def _history_sentiments(history_path=None):
     return out
 
 def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_path=None):
-    """主路径炸板池 → L1 旧归档炸板只数 → L2 touched_high(≥50).
-    降级时断言: phase 不得比上次更宽松, strategies_on 不得 False→True."""
+    """主路径炸板池 → L1 旧归档炸板只数 (优先 zb_new_count) → L2 touched_high(≥50).
+    降级时收敛(不抛异常): phase 不得比上次更宽松, strategies_on 不得 False→True."""
     hist = [prev_sent] if prev_sent else _history_sentiments(history_path)
     prev = hist[0] if hist else {}
     prev_rate = float(prev.get('blow_up_true_rate') or prev.get('blow_up_rate') or 0)
@@ -736,9 +739,11 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
     if zb is not None:
         sent = analyze_sentiment(zt_pool, zb_pool=zb['pool'], zb_qdate=zb['date'])
     else:
-        zb_hist = next((s for s in hist if int(s.get('zb_pool_count') or 0) > 0), None)
+        # L1: B 优先新口径 zb_new_count; 旧归档只有 zb_pool_count 时回退
+        zb_hist = next((s for s in hist
+                        if int(s.get('zb_new_count') or s.get('zb_pool_count') or 0) > 0), None)
         if zb_hist:
-            cnt = int(zb_hist.get('zb_pool_count') or zb_hist.get('zb_new_count') or 0)
+            cnt = int(zb_hist.get('zb_new_count') or zb_hist.get('zb_pool_count') or 0)
             sent = analyze_sentiment(zt_pool, zb_new_override=cnt, degraded=True,
                                      degraded_reason='zb_pool_unavailable_history',
                                      rate_floor=prev_rate)
@@ -1499,6 +1504,8 @@ def run():
     # 4.2 仅当炸板池主路径不可用且无旧归档可用时, 用 touched_high 重算 L2
     if sent.get('degraded') and sent.get('blow_up_basis') not in ('zb_pool', 'history'):
         sent = resolve_sentiment(zt_sent_pool, date=date_str, zbd_count=zbd_count)
+    # zbd_count 恒为盘中跳水实测数, 不参与主路径 B (B=zb_new_count)
+    sent['zbd_count'] = zbd_count
     print_sent(sent)
     
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
