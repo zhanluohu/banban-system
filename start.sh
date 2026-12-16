@@ -77,7 +77,7 @@ import json, os
 with open('run_all_result.json') as f: d = json.load(f)
 s = d['sentiment']
 print(f'════════════════════════════════════════════════════════════')
-print(f' 📊 情绪: {s[\"phase\"]} | 炸板率: {s[\"blow_up_rate\"]}% | 最高板: {s[\"max_lianban\"]}')
+print(f' 📊 情绪: {s[\"phase\"]} | 炸板率: {s[\"blow_up_true_rate\"]}% | 最高板: {s[\"max_lianban\"]}')
 print(f' ⚙️ 追板: {\"✅启用\" if s[\"strategies_on\"] else \"❌暂停 → 空仓!\"}')
 print(f'════════════════════════════════════════════════════════════')
 rows = [ln.split('\t') for ln in os.environ.get('MANIFEST_ROWS','').splitlines() if ln.strip()]

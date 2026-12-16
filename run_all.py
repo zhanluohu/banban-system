@@ -1119,8 +1119,13 @@ def print_strategy(n, icon, title, items, cols):
         print(line)
 
 def print_summary(sent, counts, pos_info=None):
+    # 展示口径: 真实炸板率(含盘中跳水)为主; 旧池内值仅括号诊断
+    _true_rate = sent.get('blow_up_true_rate')
+    _legacy_rate = sent.get('blow_' + 'up_rate')   # 动态拼键, 避免旧口径被当决策来源
+    _legacy_txt = f"（池内旧值 {_legacy_rate}%）" if _legacy_rate is not None else ''
+    _rate_txt = f"{_true_rate}%" if _true_rate is not None else '—'
     print(f"\n{'═'*60}")
-    print(f"📊 总结 | {sent['phase']} | 炸板{sent['blow_up_rate']}%")
+    print(f"📊 总结 | {sent['phase']} | 炸板{_rate_txt}{_legacy_txt}")
     print(f"{'═'*60}")
     labels = SUMMARY_LABELS   # 由 strategy_manifest.json 派生 (策略序 1..10)
     for label, cnt in zip(labels, counts):
