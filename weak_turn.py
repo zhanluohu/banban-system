@@ -8,7 +8,7 @@ lessons #48: s2/s4 候选池写成今日涨停池 → 永远空 → 正确做法
 import time, json
 from run_all import (
     http_get, is_mainboard, is_st_or_delist,
-    scan_today_limit_up, fetch_realtime, RULES
+    scan_today_limit_up, fetch_realtime, fetch_push2ex_pool, RULES
 )
 
 
@@ -22,7 +22,6 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
     Phase 4. 输出 top_n 带 score + reasons
     """
     MAX_MV = RULES['参数']['MAX_MV']
-    ts = int(time.time() * 1000)
     if d0 is None: d0 = time.strftime('%Y%m%d')
     
     # === Phase 1: 建交叉池 ===
@@ -36,20 +35,13 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
                 d1 = d; break
         if d1 is None: return []
     
-    # 1A. D-1 涨停池 (用 run_all.py 已有的 scan_today_limit_up, 但需要原始 ltsz/zbc/hs)
-    u1 = (f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-          f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={d1}&_={ts}')
-    d1_zt = json.loads(http_get(u1) or '{}').get('data', {}).get('pool', [])
-    
+    # 1A. D-1 涨停池 (pagesize=500 按 tc 翻页拉全, 避免 >200 只被截断)
+    d1_zt, _ = fetch_push2ex_pool('ZT', d1)
     # 1B. D-1 QSPool (涨≥3% 的活跃非涨停票)
-    u2 = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-          f'&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=zdp%3Adesc&date={d1}&_={ts}')
-    d1_qs = json.loads(http_get(u2) or '{}').get('data', {}).get('pool', [])
-    
+    d1_qs, _ = fetch_push2ex_pool('QS', d1, sort='zdp%3Adesc')
     # 1C. 今日 QSPool (全量, 本地筛 -5~+5%)
-    u3 = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-          f'&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort=zdp%3Aasc&date={d0}&_={ts}')
-    d0_qs = json.loads(http_get(u3) or '{}').get('data', {}).get('pool', [])
+    d0_qs, _ = fetch_push2ex_pool('QS', d0, sort='zdp%3Aasc')
+    d1_zt, d1_qs, d0_qs = d1_zt or [], d1_qs or [], d0_qs or []
     
     # 1D. 今日涨停池 (板块共振用)
     d0_zt = scan_today_limit_up(d0)

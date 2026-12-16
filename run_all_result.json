@@ -1,18 +1,36 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 19:40:14",
+  "time": "2026-12-16 20:40:37",
   "sentiment": {
     "phase": "冰点/退潮",
-    "advice": "真实炸板67.9%(涨停22炸13+跳水6)或最高板≤1 → 追板全面暂停!",
+    "advice": "真实炸板75.0%(涨停29炸17+炸板池新增19)或最高板≤1 → 追板全面暂停!",
     "strategies_on": false,
-    "limit_up_count": 22,
-    "blow_up_count": 13,
-    "blow_up_rate": 59.1,
-    "blow_up_true_rate": 67.9,
-    "zbd_count": 6,
-    "blow_up_basis": "true",
+    "limit_up_count": 29,
+    "blow_up_count": 17,
+    "blow_up_rate": 58.6,
+    "blow_up_true_rate": 75.0,
+    "blow_up_rate_old": 58.6,
+    "zbd_count": 19,
+    "zb_pool_count": 19,
+    "zb_new_count": 19,
+    "blow_up_basis": "zb_pool",
+    "zb_qdate": "20261216",
+    "degraded": false,
+    "degraded_reason": null,
     "max_lianban": 3,
-    "lianban_count": 3
+    "lianban_count": 5
+  },
+  "blow_up_detail": {
+    "zt_count": 29,
+    "zt_zbc_count": 17,
+    "zb_count": 19,
+    "zb_new_count": 19,
+    "rate_new": 75.0,
+    "rate_old": 58.6,
+    "degraded": false,
+    "degraded_reason": null,
+    "source": "zb_pool",
+    "qdate": "20261216"
   },
   "sector": {
     "concept_top": [],
@@ -410,7 +428,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 19:40:22",
+    "generated_at": "20261216 20:40:45",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -420,7 +438,14 @@
         "source": "东财 push2ex",
         "count": 22,
         "pct": "100% (今日)",
-        "field_coverage": "炸板🔴封板时🟢换手🟢"
+        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 22 / 情绪口径 29"
+      },
+      {
+        "name": "东财炸板池 (ZBPool)",
+        "source": "东财 push2ex",
+        "count": 19,
+        "pct": "100% (今日)",
+        "field_coverage": "qdate 校验 + 主板非ST"
       },
       {
         "name": "QSPool (强势股池)",
@@ -432,14 +457,14 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 62,
+        "count": 66,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
       {
         "name": "盘中炸板跳水监测",
         "source": "fetch_realtime 批量扫描",
-        "count": 6,
+        "count": 9,
         "pct": "-",
         "field_coverage": "touched_high+sealed 逻辑判定"
       },
@@ -500,13 +525,13 @@
     },
     {
       "rank": 2,
-      "code": "002077",
-      "name": "大港股份",
-      "pct": 0.71,
-      "buy_power": 1.04,
-      "gap_up": 0.92,
-      "vol_yi": 14.1,
-      "total_mv": 82.24,
+      "code": "600903",
+      "name": "贵州燃气",
+      "pct": 1.63,
+      "buy_power": 1.13,
+      "gap_up": 3.9,
+      "vol_yi": 8.22,
+      "total_mv": 72.75,
       "hit6": 5,
       "weak": {
         "W1": true,
@@ -687,33 +712,37 @@
     {
       "code": "002217",
       "name": "ST合力泰",
-      "score": 60,
+      "score": 90,
       "pct": 6.36,
       "mv": 85.17,
       "reasons": [
         "龙虎榜上榜",
+        "净买+0.3亿",
+        "买占比66%",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
       "lhb_explain": "主力做T，成功率42.71%",
-      "lhb_net_buy": 0.0,
+      "lhb_net_buy": 0.32,
       "downgraded": true
     },
     {
-      "code": "600376",
-      "name": "首开股份",
-      "score": 60,
-      "pct": 10.07,
-      "mv": 81.77,
+      "code": "600103",
+      "name": "青山纸业",
+      "score": 90,
+      "pct": 10.06,
+      "mv": 77.43,
       "reasons": [
         "龙虎榜上榜",
+        "净买+2.2亿",
+        "买占比80%",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率69.43%",
-      "lhb_net_buy": 0.0,
+      "lhb_explain": "普通席位买入，成功率39.50%",
+      "lhb_net_buy": 2.23,
       "downgraded": true
     }
   ],

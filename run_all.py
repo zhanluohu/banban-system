@@ -190,15 +190,52 @@ def tc(code):
 # ============================================================
 # 📡 实时涨停池 (东财 push2ex)
 # ============================================================
-def scan_today_limit_up(date=None):
+def fetch_push2ex_pool(kind, date=None, sort=None, pagesize=500, max_pages=6):
+    """
+    东财 push2ex 池统一入口: pagesize=500 并按 data.tc 翻页拉全 (Pageindex 递增).
+    历史坑: 单页 200 条, 11-27 tc=417 / 11-30 tc=226 被截断; 同码重复行按 code 去重.
+    kind: ZT/ZB/QS. sort 不传 → ZT/ZB=fbt:asc, QS=zdp:desc.
+    返回 (pool 列表, qdate); 请求失败返回 (None, None), 由调用方决定降级.
+    """
     date_str = date or time.strftime('%Y%m%d')
-    ts = int(time.time()*1000)
-    url = f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={date_str}&_={ts}'
-    raw = http_get(url)
-    if not raw: return []
-    try:
-        pool = json.loads(raw)['data']['pool']
-    except: return []
+    sort = sort or ('zdp%3Adesc' if kind == 'QS' else 'fbt%3Aasc')
+    seen, pool, tc, qdate, raw_rows = set(), [], 0, '', 0
+    for page in range(max_pages):
+        url = (f'https://push2ex.eastmoney.com/getTopic{kind}Pool?ut=7eea3edcaed734bea9cbfc24409ed989'
+               f'&dpt=wz.ztzt&Pageindex={page}&pagesize={pagesize}&sort={sort}'
+               f'&date={date_str}&_={int(time.time()*1000)}')
+        raw = http_get(url)
+        if not raw: return None, None
+        try:
+            data = json.loads(raw).get('data') or {}
+        except Exception:
+            return None, None
+        q = str(data.get('qdate') or '')
+        if qdate and q and q != qdate: return None, None   # 翻页期间 qdate 变了 = 数据不一致
+        qdate = qdate or q
+        try:
+            tc = max(tc, int(data.get('tc') or 0))
+        except (TypeError, ValueError):
+            pass
+        rows = data.get('pool') or []
+        raw_rows += len(rows)
+        new = 0
+        for r in rows:
+            c = str(r.get('c') or '')
+            if c and c in seen: continue
+            if c: seen.add(c)
+            pool.append(r)
+            new += 1
+        if tc:
+            if raw_rows >= tc or not rows or new == 0: break
+        elif len(rows) < pagesize or new == 0:
+            break
+    return pool, qdate
+
+
+def scan_today_limit_up(date=None):
+    pool, _qdate = fetch_push2ex_pool('ZT', date)
+    if not pool: return []
     result = []
     for p in pool:
         code = str(p.get('c',''))
@@ -293,17 +330,12 @@ def scan_prev_day_setup(d0=None):
     
     def find_prev_trade_day(d, back=1):
         """往前找 N 个交易日 (QS/ZTPool 非空即交易日)"""
-        ts = int(time.time()*1000)
-        def pool(d):
-            u = (f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-                 f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={d}&_={ts}')
-            raw = http_get(u)
-            return json.loads(raw)['data']['pool'] if raw else []
         t = time.mktime(time.strptime(d,'%Y%m%d'))
         found = 0
         for i in range(1, 20):
             x = time.strftime('%Y%m%d', time.localtime(t - i*86400))
-            if pool(x):
+            pool, _ = fetch_push2ex_pool('ZT', x)
+            if pool:
                 found += 1
                 if found == back: return x
         return None
@@ -313,21 +345,13 @@ def scan_prev_day_setup(d0=None):
     d2 = find_prev_trade_day(today, 2)  # D-2 (上上)
     if not d1: return []
     
-    ts = int(time.time()*1000)
-    # D-1 涨停池 (形态 A/C 来源)
-    u1 = (f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-          f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={d1}&_={ts}')
-    d1_zt = json.loads(http_get(u1) or '{}').get('data',{}).get('pool',[])
-    # D-1 QSPool (形态 B 来源)
-    u2 = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-          f'&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=zdp%3Aasc&date={d1}&_={ts}')
-    d1_qs = json.loads(http_get(u2) or '{}').get('data',{}).get('pool',[])
-    # D-2 QSPool (形态 D 来源 — 需要 D-2 到 D-1 跌了 -1~-6%)
+    # D-1 涨停池 (形态 A/C 来源) / D-1 QSPool (形态 B) / D-2 QSPool (形态 D)
+    d1_zt, _ = fetch_push2ex_pool('ZT', d1)
+    d1_qs, _ = fetch_push2ex_pool('QS', d1, sort='zdp%3Aasc')
     d2_qs = []
     if d2:
-        u3 = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
-              f'&dpt=wz.ztzt&Pageindex=0&pagesize=300&sort=zdp%3Aasc&date={d2}&_={ts}')
-        d2_qs = json.loads(http_get(u3) or '{}').get('data',{}).get('pool',[])
+        d2_qs, _ = fetch_push2ex_pool('QS', d2, sort='zdp%3Aasc')
+    d1_zt, d1_qs = d1_zt or [], d1_qs or []
     
     if not d1_zt and not d1_qs: return []
     
@@ -523,10 +547,19 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
                 code = str(it.get('SECURITY_CODE', '') or '')
                 if not code: continue
                 lhb_codes.add(code)   # 纯 code, 不带 0./1. 前缀!
-                # BUY_AMT/SELL_AMT 可能 None (key 存在值是 None)
-                b = it.get('BUY_AMT') or 0
-                s = it.get('SELL_AMT') or 0
-                lhb_net_buy[code] = float(b) - float(s)
+                # 东财 RPT_DAILYBILLBOARD_DETAILSNEW 真实字段:
+                # BILLBOARD_BUY_AMT/BILLBOARD_SELL_AMT/BILLBOARD_NET_AMT (榜单买卖额),
+                # SUM_BUY_AMT/SUM_SELL_AMT (上榜合计), 旧代码读的 BUY_AMT/SELL_AMT 不存在 → 净买恒为 0
+                b = (it.get('BILLBOARD_BUY_AMT') or it.get('SUM_BUY_AMT')
+                     or it.get('BUY_AMT') or 0)
+                s = (it.get('BILLBOARD_SELL_AMT') or it.get('SUM_SELL_AMT')
+                     or it.get('SELL_AMT') or 0)
+                net = it.get('BILLBOARD_NET_AMT')
+                if net is None:
+                    net = it.get('NET_BS_AMT')
+                if net is None:
+                    net = float(b) - float(s)
+                lhb_net_buy[code] = float(net)
                 lhb_buy[code] = float(b)
                 lhb_sell[code] = float(s)
                 lhb_explain[code] = str(it.get('EXPLAIN', '') or '')[:30]
@@ -621,20 +654,11 @@ def _mainboard_rows(pool):
             if r['code'] and is_mainboard(r['code']) and not is_st_or_delist(r['name'])]
 
 def _fetch_push2ex_pool(kind, date=None):
-    """东财 push2ex ZT/ZB 原始池. 校验 data.qdate == 请求日期; 失败返回 None (不返回空列表)."""
+    """东财 push2ex ZT/ZB 原始池 (pagesize=500 按 tc 翻页拉全).
+    校验 data.qdate == 请求日期; 失败返回 None (不返回空列表)."""
     date_str = date or time.strftime('%Y%m%d')
-    url = (f'https://push2ex.eastmoney.com/getTopic{kind}Pool?ut=7eea3edcaed734bea9cbfc24409ed989'
-           f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=fbt%3Aasc&date={date_str}&_={int(time.time()*1000)}')
-    raw = http_get(url)
-    if not raw:
-        return None
-    try:
-        data = (json.loads(raw).get('data') or {})
-        qdate = str(data.get('qdate') or '')
-        pool = data.get('pool') or []
-    except Exception:
-        return None
-    if qdate != date_str:
+    pool, qdate = fetch_push2ex_pool(kind, date_str)
+    if pool is None or qdate != date_str:
         return None
     rows = _mainboard_rows(pool)
     return {'date': qdate, 'pool': rows, 'raw_count': len(pool), 'count': len(rows)}
