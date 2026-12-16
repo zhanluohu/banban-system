@@ -731,13 +731,18 @@ def s11_stop_price(cost, p, tier='L2'):
     return s11_price(max(cost * S11_STOP_NEG_COST, p * S11_STOP_NEG_FLOOR))
 
 
-def s11_build_plan(p, limit_up=None, prev=None):
+def s11_build_plan(p, limit_up=None, prev=None, limit_down=None, p0_date=None):
     """D 日收盘生成 D+1 五档挂单计划 (spec §9.1): 只出档位表, gap 由 D+1 9:25 后现算.
 
     档位价 ≥ 涨停价×0.995 或 ≤ 跌停价×1.005 的档位当日不挂, 原因记入 skipped.
+    limit_up/limit_down 必须是 **D+1 的** 涨跌停价 (由 P0 推: 主板 10% = P0×1.10 / P0×0.90),
+    不能传 D 日腾讯 f[47]/prev, 否则边界基准日错位 (M1/M2 会被误跳).
+    prev 仅作旧接口兜底: 未显式给 limit_down 时按 prev×0.90 计算.
+    p0_date 写入 plan, 标明 P0 取的是哪一天的收盘价.
     """
     p = s11_price(p)
-    limit_down = s11_price(prev * 0.90) if prev else None   # s11 只做主板非ST, 跌停 = -10%
+    if limit_down is None:
+        limit_down = s11_price(prev * 0.90) if prev else None
     levels, size_pct, stops, tp_pct, skipped = {}, {}, {}, {}, []
     for tier, ratio in S11_LEVELS:
         price = s11_price(p * ratio)
@@ -751,8 +756,9 @@ def s11_build_plan(p, limit_up=None, prev=None):
         size_pct[tier] = S11_TRANCHE_PCT
         stops[tier] = s11_stop_price(price, p, tier)
         tp_pct[tier] = S11_TP_POS if tier.startswith('M') else S11_TP_NEG
-    return {'p': p, 'ladder_version': S11_LADDER_VERSION, 'levels': levels,
-            'size_pct': size_pct, 'stops': stops, 'tp_pct': tp_pct, 'skipped': skipped}
+    return {'p': p, 'p0_date': p0_date, 'ladder_version': S11_LADDER_VERSION,
+            'levels': levels, 'size_pct': size_pct, 'stops': stops,
+            'tp_pct': tp_pct, 'skipped': skipped}
 
 
 
@@ -781,10 +787,17 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     """
     date_str = date_str or time.strftime('%Y%m%d')
     dedupe = set(dedupe_codes or ())
-    qs, _qdate = fetch_push2ex_pool('QS', date_str)
+    qs, qs_qdate = fetch_push2ex_pool('QS', date_str)
     if not qs:
         print('  🕳️ s11 提前埋伏(影子): QSPool 空, 跳过')
         return []
+    # 池内 qdate 才是数据的真实交易日: 盘前/跨日请求今天, 东财会返回上一交易日池.
+    # 此时 P0 必须取池内收盘价 (D 收盘), 不能用腾讯实时 (可能是 D+1 盘中价).
+    pool_date = str(qs_qdate or date_str)
+    pool_is_current = (pool_date == date_str)
+    if not pool_is_current:
+        log.warning(f'  ⚠️ s11: QSPool qdate={pool_date} != 请求日 {date_str}, '
+                    f'P0 按 {pool_date} 收盘价 (跨日/盘前, 不用次日实时价)')
     if zt_list is None:
         zt_list = scan_today_limit_up(date_str)
 
@@ -840,10 +853,13 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         if not q: continue
         mv = q.get('total_mv', 0) or 0             # 总市值 (亿元, 腾讯 f[45], lessons #60)
         if mv <= 0 or mv > MAX_MV: continue         # 总市值 ≤100亿
-        pct_rt = q.get('pct', it['pct'])
+        # 池数据日 == 请求日(今日) 时才用腾讯实时做二次确认; 跨日/盘前池是 D-1,
+        # 实时价与涨幅已是 D+1 盘中口径, 混用会把 D+1 走势当成 D 信号.
+        pct_rt = q.get('pct', it['pct']) if pool_is_current else it['pct']
         if not (1 <= pct_rt <= 9.5): continue
-        if q.get('sealed'): continue               # 收盘未封板
-        p = q.get('price') or it['price']
+        if pool_is_current and q.get('sealed'): continue   # 收盘未封板
+        # P0 = 信号日 D 的收盘价: 今日数据用实时价; 跨日/盘前回退池内 p (D 收盘)
+        p0 = (q.get('price') or it['price']) if pool_is_current else it['price']
         hs, amount, hb = it['hs'], it['amount'], it['hybk']
 
         score, reasons = SCORE_W_S11['base'], []
@@ -856,7 +872,7 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         if amount >= 2e8: score += SCORE_W_S11['amt_big']
         if it['lb'] >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{it["lb"]:.1f}')
         elif it['lb'] >= 1.0: score += SCORE_W_S11['lb_mid']
-        if q.get('touched_high'):
+        if pool_is_current and q.get('touched_high'):
             score += SCORE_W_S11['touched_penalty']; reasons.append('⚠️触板回落')
 
         out.append({
@@ -864,8 +880,9 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
             'pct': round(pct_rt, 2), 'hs': round(hs, 1),
             'amt': round(amount / 1e8, 2), 'mv': round(mv, 1), 'lb': round(it['lb'], 1),
             'score': max(score, 1), 'reasons': reasons[:3],   # reasons 一律 list (lessons #56)
-            # D+1 五档挂单计划 (以 D 收盘价 P 为基准; 影子版只展示不执行)
-            'plan': s11_build_plan(p, limit_up=q.get('limit_up'), prev=q.get('prev')),
+            # D+1 五档挂单计划: 基准 = D 收盘 P0, 涨跌停由 P0 推 (不能用腾讯 f47/prev 的 D 日口径)
+            'plan': s11_build_plan(p0, limit_up=s11_price(p0 * 1.10),
+                                   limit_down=s11_price(p0 * 0.90), p0_date=pool_date),
         })
 
     # 确定性排序: 分数 → 涨幅 → 代码
@@ -877,7 +894,8 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
           f'{f", 让位 s8/s9 {gave_way} 只" if gave_way else ""}'
           f' | 只观察, 不占仓位/不推送/不进权重')
     if out:
-        print(f'     D+1 挂单({S11_LADDER_VERSION}): -5~+3% 五档 L1/L2/L3/M1/M2 各{S11_TRANCHE_PCT}%'
+        print(f'     D+1 挂单({S11_LADDER_VERSION}): 基准 {pool_date} 收盘 P0'
+              f' | -5~+3% 五档 L1/L2/L3/M1/M2 各{S11_TRANCHE_PCT}%'
               f' (满配{S11_MAX_TOTAL_PCT}%) | +3~+7% 只挂 M1/M2 | ≥+7% 不挂 | <-5% 放弃')
         print(f'     负档止损 max(成本×{S11_STOP_NEG_COST}, {S11_STOP_NEG_FLOOR}P) / '
               f'正档止损 max(成本×{S11_STOP_POS_COST}, {S11_STOP_POS_FLOOR}P)'
