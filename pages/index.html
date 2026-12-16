@@ -7,25 +7,39 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>打板系统 v3.3</title>
+<link rel="icon" href="data:,">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#0b0e14;color:#e6edf3;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:12px 10px 40px;font-size:13px}
 .wrap{max-width:860px;margin:0 auto}
-header{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px;border-bottom:1px solid #1f2733;margin-bottom:12px}
-h1{font-size:16px;font-weight:600;letter-spacing:.5px}
-.sub{font-size:11px;color:#6b7785;margin-top:3px}
-.btn{background:#1a2332;border:1px solid #2a3644;color:#9fb0c3;padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px 14px;border-bottom:1px solid #1f2733;margin-bottom:12px}
+.hd-main{flex:1;min-width:0}
+h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.h1t{white-space:nowrap}
+#idx_bar{font-size:11px;color:#6fb3ff}
+.sub{font-size:11px;color:#6b7785;margin-top:3px;line-height:1.6}
+#ds_status{margin-top:3px}
+#ds_status details{display:inline;max-width:100%}
+#ds_status summary{display:inline;cursor:pointer;color:#6b7785;font-size:11px}
+#ds_status pre{white-space:pre-wrap;word-break:break-all;max-width:100%}
+.btn{background:#1a2332;border:1px solid #2a3644;color:#9fb0c3;padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;flex-shrink:0;white-space:nowrap}
 .btn:active{background:#243044}
+.nw{white-space:nowrap}
 #banner{border-radius:10px;padding:14px 16px;margin-bottom:12px;border:1px solid #24303f;background:linear-gradient(135deg,#131a24,#0f151d)}
 #banner .phase{font-size:20px;font-weight:700;margin-bottom:6px}
 #banner .advice{font-size:12px;color:#a7b5c4;line-height:1.6}
 #banner .stats{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap;font-size:11px;color:#7f8d9c}
 #banner .stats b{color:#dbe6f0;font-size:13px;font-weight:600}
+#banner .stats .fx{color:#5d6d7e;font-size:9px;margin-left:4px;white-space:nowrap}
 .off{color:#ff6b6b !important}
 .on{color:#3ddc84 !important}
 section{margin-bottom:14px;border:1px solid #1c2531;border-radius:10px;overflow:hidden;background:#0e131a}
 section h2{font-size:13px;font-weight:600;padding:10px 14px;background:#121922;border-bottom:1px solid #1c2531;display:flex;justify-content:space-between;align-items:center}
 section h2 .cnt{font-size:11px;color:#6b7785;font-weight:400}
+section h2.st-h{gap:8px}
+.st-t{flex:0 0 auto;white-space:nowrap}
+.st-h .cnt{flex:1 1 auto;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cold-note{background:#3a2a20;border:1px solid #ffb84d;border-radius:8px;padding:8px 12px;margin-bottom:12px;color:#ffb84d;font-size:12px;line-height:1.5}
 .row{display:flex;padding:10px 14px;border-bottom:1px solid #141b24;gap:10px;align-items:flex-start}
 .row:last-child{border-bottom:none}
 .row .idx{color:#4b5a6b;font-size:11px;width:18px;flex-shrink:0;padding-top:2px}
@@ -46,14 +60,21 @@ section h2 .cnt{font-size:11px;color:#6b7785;font-weight:400}
 .score .l{font-size:9px;color:#4b5a6b;margin-top:3px}
 .empty{padding:20px 14px;text-align:center;color:#4b5a6b;font-size:12px}
 footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-height:1.8}
+@media (max-width:560px){
+  section h2.st-h{flex-direction:column;align-items:flex-start;gap:2px}
+  section h2.st-h .cnt{text-align:left;width:100%}
+  #banner{padding:12px}
+  #banner .stats{gap:10px 14px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <div>
-    <h1>🛡️ 打板系统 v3.3 <span id="idx_bar" style="font-size:11px;color:#6fb3ff;margin-left:8px"></span></h1>
-    <div class="sub" id="sub">加载中…<span id="ds_status" style="margin-left:8px"></span></div>
+  <div class="hd-main">
+    <h1><span class="h1t">🛡️ 打板系统 v3.3</span> <span id="idx_bar"></span></h1>
+    <div class="sub" id="sub">加载中…</div>
+    <div class="sub" id="ds_status"></div>
   </div>
   <button class="btn" onclick="loadStatic()">🔄 刷新快照</button>
 </header>
@@ -63,6 +84,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
   <div class="advice" id="bAdvice"></div>
   <div class="stats" id="bStats"></div>
 </div>
+
+<div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
 
 <div id="sector" style="display:none"></div>
 
@@ -152,7 +175,11 @@ function renderRow(it, i){
 }
 
 // 统一刷新状态 (两处刷新共用同一个 state)
-const STATE = { last:null, live7:null, live7_at:'', seq:0, stale_alerted:false };
+const STATE = { last:null, live7:null, live7_at:'', seq:0, stale_alerted:false,
+                ds:null, health:null, lightAt:null, fullAt:null };
+
+// 缺值统一判空: 只接受有限数字, 避免渲染 "-%" 这类误导
+function asNum(v){ return (typeof v==='number' && isFinite(v)) ? v : null; }
 
 function renderAll(){
   const d = STATE.last;
@@ -164,51 +191,85 @@ function renderAll(){
   document.getElementById('bPhase').innerHTML =
     `${s.phase||'—'} <span class="${on?'on':'off'}" style="font-size:12px;font-weight:400">${on?'· 追板开启':'· 追板暂停'}</span>`;
   document.getElementById('bAdvice').textContent = s.advice || '';
-  document.getElementById('bStats').innerHTML =
-    `<div>涨停 <b>${s.limit_up_count??'-'}</b></div>
-     <div>炸板 <b>${s.blow_up_count??'-'}</b></div>
-     <div>炸板率 <b class="${(s.blow_up_true_rate||0)>=72?'off':''}">${s.blow_up_true_rate??'-'}%</b></div>
-     <div>最高板 <b>${s.max_lianban??'-'}</b></div>
-     <div>连板数 <b>${s.lianban_count??'-'}</b></div>`;
+
+  // 炸板拆两个口径: blow_up_count(涨停池内炸板) + zb_pool_count(炸板池新增).
+  // 横幅显示合计 39 = 池内18 + 炸板池21, 炸板率小字标注真实公式 (18+21)/(32+21), 避免按 18/32 误算.
+  const lim = asNum(s.limit_up_count ?? s.limit_up);
+  const zbc = asNum(s.blow_up_count);
+  const zbp = asNum(s.zb_pool_count);
+  const rate = asNum(s.blow_up_true_rate);
+  const stats = [];
+  if(lim!==null){
+    // 涨停是全市场口径, 主板子集与策略池必须另注, 不能裸写一个数字
+    const caliber = ['全市场'];
+    const mb = asNum(s.limit_up_mainboard_count), pool = asNum(s.limit_up_pool_count);
+    if(mb!==null) caliber.push(`主板${mb}`);
+    if(pool!==null) caliber.push(`策略池${pool}`);
+    stats.push(`<div>涨停 <b>${lim}</b><span class="fx">${caliber.join(' · ')}</span></div>`);
+  }
+  let zbTotal = null, zbExpr = '';
+  if(zbc!==null && zbp!==null){ zbTotal = zbc + zbp; zbExpr = `池内${zbc} + 炸板池${zbp}`; }
+  else if(zbc!==null){ zbTotal = zbc; }
+  else if(zbp!==null){ zbTotal = zbp; }
+  if(zbTotal!==null){
+    stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">${zbExpr}</span>`:''}</div>`);
+  }
+  if(rate!==null){
+    const formula = (zbc!==null && zbp!==null && lim!==null)
+      ? `<span class="fx">(${zbc}+${zbp})/(${lim}+${zbp})</span>` : '';
+    stats.push(`<div>炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
+  }
+  if(asNum(s.max_lianban)!==null) stats.push(`<div>最高板 <b>${s.max_lianban}</b></div>`);
+  if(asNum(s.lianban_count)!==null) stats.push(`<div>连板数 <b>${s.lianban_count}</b></div>`);
+  document.getElementById('bStats').innerHTML = stats.join('');
 
   // ===== 板块热榜 =====
   renderSector(d.sector || {});
 
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
+  const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
   const rows = STRATS.map(st=>{
-    const live7 = st.live && STATE.live7;
-    const list = live7 ? STATE.live7 : (d[st.key] || []);
+    const list = listOf(st);
     const liveTag = (st.live && STATE.live7_at)
       ? ` <span class="tag tl">${cstIsTrading()?'实时':'盘中快照'} ${STATE.live7_at}</span>` : '';
     const emptyHint = st.live
       ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
       : (s.strategies_on ? '今日无符合条件的票' : '情绪不佳 · 暂停推票');
-    const coldDisclaimer = (list.length > 0 && !s.strategies_on)
-      ? `<div style="background:#3a2a20;border:1px solid #ffb84d;border-radius:6px;padding:6px 10px;margin:4px 0 8px 0;color:#ffb84d;font-size:12px">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>` : '';
     return `<section>
-      <h2>${st.name}${liveTag}<span class="cnt">${list.length} 只 · ${st.tip}</span></h2>
-      ${coldDisclaimer}
+      <h2 class="st-h"><span class="st-t">${st.name}${liveTag}</span><span class="cnt">${list.length} 只 · ${st.tip}</span></h2>
       ${list.length ? list.map((it,i)=>renderRow(it,i)).join('') : `<div class="empty">${emptyHint}</div>`}
     </section>`;
   }).join('');
   box.innerHTML = rows;
 
-  // 副标题: 显示生成时间 + 新鲜度 (仅当今天不匹配且已过期 30 分钟才打黄标, 避免误伤盘后状态)
+  // 冰点免责提示: 页面顶部只出现一次 (原来 9 张卡片各贴一遍)
+  const anyHit = STRATS.some(st => (listOf(st) || []).length > 0);
+  document.getElementById('cold_note').style.display = (!s.strategies_on && anyHit) ? 'block' : 'none';
+
+  // 副标题: 交易时段内才按时钟计时; 收盘后不再显示「已 N 分钟未更新」, 固定「收盘快照 · 生成于 HH:MM」
   const t = d.time || '';
+  const hm = (t.split(' ')[1] || '').slice(0,5);
+  const trading = cstIsTrading();
   const age = ageMin(t);
-  let stale = age===null ? '' : (age>=30 ? ` · 已 ${age} 分钟未更新` : ` · ${age} 分钟前`);
+  let stale = '';
+  if(trading){
+    stale = age===null ? '' : (age>=30 ? ` · <span class="nw">已 ${age} 分钟未更新</span>` : ` · <span class="nw">${age} 分钟前</span>`);
+  }
   let warning = '';
   if(d.date && d.date !== cstToday){
     // 今天日期不匹配 = 盘后或新一天还没部署; 仅当 age>30 才提示 (等下一次部署)
     if(age!==null && age>=30 && !STATE.stale_alerted){
-      warning = ` <span style="color:#ffb84d">⚠️ 非今日数据 · 等 ${cstIsTrading()?'盘中刷新':'明日部署'}</span>`;
+      warning = ` <span style="color:#ffb84d" class="nw">⚠️ 非今日数据 · 等 ${trading?'盘中刷新':'明日部署'}</span>`;
       STATE.stale_alerted = true;  // 只打一次, 不再重复追加
     }
   } else {
     STATE.stale_alerted = false;
   }
-  document.getElementById('sub').innerHTML = `交易日 ${d.date||'—'} · 生成于 ${t}${stale}${warning}`;
+  document.getElementById('sub').innerHTML = trading
+    ? `交易日 ${d.date||'—'} · 生成于 <span class="nw">${t||'—'}</span>${stale}${warning}`
+    : `交易日 ${d.date||'—'} · <span class="nw">收盘快照</span> · 生成于 <span class="nw">${hm||'—'}</span>${warning}`;
+  renderStatusBar();
 }
 
 // ===== 板块热榜 =====
@@ -318,12 +379,48 @@ function fetchLive7(){
   document.head.appendChild(s);
 }
 
+// ===== 数据源健康 + 后端刷新时间 (常驻 #ds_status, 不随后续 innerHTML 重写消失) =====
+function fmtAgo(sec){
+  if(!(sec>=0)) return '';
+  return sec<60 ? `${sec}秒前` : `${Math.floor(sec/60)}分钟前`;
+}
+
+function renderStatusBar(){
+  const el = document.getElementById('ds_status');
+  if(!el) return;  // 常驻节点, 判空兜底 (lessons #56 同类: 先判空再赋值)
+  const parts = [];
+  const ds = STATE.ds;
+  if(ds && typeof ds==='object' && Object.keys(ds).length){
+    const ok = Object.values(ds).filter(x=>x && x.status==='ok').length;
+    const tot = Object.keys(ds).length;
+    const icons = {'ok':'✅','down':'❌','unconfigured':'⚙️','empty':'⚪'};
+    const detail = Object.entries(ds)
+      .map(([k,v])=>`${icons[(v||{}).status]||'?'}${k}`).join(' ');
+    parts.push(`<span style="color:#3ddc84">📡 ${ok}/${tot} 数据源在线</span>`);
+    parts.push(`<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`);
+  } else if(STATE.health && STATE.health.data_health){
+    // 静态站点没有 /api/dashboard: 用 JSON 自带的 data_freshness 兜底, 避免线上徽章整个不显示
+    const srcs = Array.isArray(STATE.health.sources) ? STATE.health.sources : [];
+    parts.push(`<span style="color:#3ddc84">📡 数据健康 ${STATE.health.data_health}</span>`);
+    if(srcs.length){
+      const detail = srcs.map(x=>`${x.name}=${x.count}`).join(' ');
+      parts.push(`<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`);
+    }
+  }
+  const now = Math.floor(Date.now()/1000);
+  const fresh = [];
+  if(STATE.lightAt) fresh.push(`<span class="nw">轻量刷新 ${fmtAgo(now-STATE.lightAt)}</span>`);
+  if(STATE.fullAt) fresh.push(`<span class="nw">完整刷新 ${fmtAgo(now-STATE.fullAt)}</span>`);
+  if(fresh.length) parts.push(`<span style="color:#f0a500;font-size:10px">${parts.length?'· ':''}${fresh.join(' · ')}</span>`);
+  el.innerHTML = parts.join(' ');
+}
+
 async function loadStatic(){
   // 后端 Flask 只在本地 localhost:5055 可用。
   // traesite 静态站点上浏览器无法访问 localhost，直接读静态 JSON。
   const IS_LOCAL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
   let d = null;
-  let datasources = null, sinaIdx = null;
+  let datasources = null, sinaIdx = null, lightAt = null, fullAt = null;
 
   // 1. 只在本地才试后端 dashboard（带 3 秒超时快速回退）
   if(IS_LOCAL){
@@ -337,6 +434,8 @@ async function loadStatic(){
         d = j.result || null;
         datasources = j.datasources || null;
         sinaIdx = j.realtime?.sina || null;
+        lightAt = j.light_refreshed_at || null;   // 顶层字段, 不在 result 里
+        fullAt = j.full_refreshed_at || null;
       }
     }catch(e){ log('后端不可达，回退静态 JSON: '+e.message); }
   }
@@ -356,6 +455,8 @@ async function loadStatic(){
 
   if(!d || !d.sentiment){ document.getElementById('sub').innerHTML = '⚠️ JSON 结构异常'; return; }
   STATE.last = d; STATE.stale_alerted = false;
+  STATE.ds = datasources; STATE.health = d.data_freshness || null;
+  STATE.lightAt = lightAt; STATE.fullAt = fullAt;
   renderAll();
 
   // 3. 大盘指数条（新浪）
@@ -367,29 +468,6 @@ async function loadStatic(){
     });
     if(parts.length) document.getElementById('idx_bar').innerHTML = parts.join(' · ');
   }
-
-  // 4. 数据源健康徽章
-  if(datasources){
-    const ok = Object.values(datasources).filter(x=>x.status==='ok').length;
-    const tot = Object.keys(datasources).length;
-    const icons = {'ok':'✅','down':'❌','unconfigured':'⚙️'};
-    const detail = Object.entries(datasources)
-      .map(([k,v])=>`${icons[v.status]||'?'}${k}`).join(' ');
-    document.getElementById('ds_status').innerHTML =
-      `<span style="color:#3ddc84">📡 ${ok}/${tot} 数据源在线</span>` +
-      `<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`;
-  }
-
-  // 5. 数据新鲜度（后端定时刷新状态）
-  const now = Math.floor(Date.now()/1000);
-  const fresh = [];
-  if(d.light_refreshed_at) fresh.push(`轻量刷新 ${now-d.light_refreshed_at}秒前`);
-  if(d.full_refreshed_at) fresh.push(`完整刷新 ${now-d.full_refreshed_at}秒前`);
-  if(fresh.length){
-    const old = document.getElementById('ds_status').innerHTML;
-    document.getElementById('ds_status').innerHTML +=
-      ` <span style="color:#f0a500;font-size:10px">· ${fresh.join(' · ')}</span>`;
-  }
 }
 
 // === 启动 ===
@@ -397,6 +475,7 @@ loadStatic();
 fetchLive7();                                             // 先抓一次, 盘后也有快照
 setInterval(()=>{ if(cstIsTrading()) fetchLive7(); }, 60000);  // 盘中每分钟刷新 ⑦
 setInterval(loadStatic, 300000);                          // 每 5 分钟拉一次后端 dashboard（含大盘+数据源健康）
+setInterval(renderStatusBar, 30000);                      // 刷新时间稳定跳动, 不被 renderAll 覆盖
 </script>
 </body>
 </html>
