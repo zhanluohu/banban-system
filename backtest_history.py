@@ -458,6 +458,46 @@ def fetch_zt_tushare(day, token, cache_dir, use_cache=True, offline=False):
 
 
 # ============================================================
+# 2D. 同花顺日线成交额 (limit_up_pool 不返回成交额, order_amount 是封单额)
+#     每只票按年请求一次, 缓存 .cache/amount/{year}/{code}.json
+# ============================================================
+THS_LINE = 'https://d.10jqka.com.cn/v6/line/hs_{code}/01/{year}.js'
+
+
+def fetch_ths_amount_year(code, year, cache_dir, use_cache=True, offline=False):
+    """返回 {YYYYMMDD: 成交额(元)}; 失败返回 None (调用方计入 amount_missing)."""
+    cpath = os.path.join(cache_dir, 'amount', str(year), f'{code}.json')
+    if use_cache:
+        cached = _read_json(cpath)
+        if isinstance(cached, dict):
+            return cached
+    if offline:
+        return None
+    raw = R.http_get(THS_LINE.format(code=code, year=year),
+                     headers={'Referer': 'https://stockpage.10jqka.com.cn/',
+                              'User-Agent': 'Mozilla/5.0'},
+                     timeout=10, max_retries=1)
+    if not raw:
+        return None
+    try:
+        s = raw[raw.index('(') + 1:raw.rindex(')')]
+        payload = json.loads(s)
+        out = {}
+        for line in str(payload.get('data') or '').split(';'):
+            f = line.split(',')
+            if len(f) < 7 or len(f[0]) != 8:
+                continue
+            try:
+                out[f[0]] = float(f[6])
+            except ValueError:
+                continue
+    except Exception:
+        return None
+    _write_json(cpath, out)
+    return out
+
+
+# ============================================================
 # 2C. 同花顺涨停池 (dataapi/limit_up/limit_up_pool)
 #     单请求上限 200 条, 必须按 total 翻页 (11-27 C=417 会被截断)
 #     open_num=None 表示"未炸板"(0 次), 全为 None 才是字段缺失 → degraded
@@ -590,6 +630,8 @@ class DataStore:
         self.raw = {}            # (kind, ymd) → 原始 fetch 结果
         self.evaluated = {}      # (kind, ymd) → 判定后结果
         self.lhb = {}            # ymd → lhb
+        self.amount_year = {}    # (year, code) → {ymd: 成交额}
+        self.amount_missing = 0  # 补不到成交额被剔除的票数
         self.tushare = {}        # (kind, ymd) → 池行
         self.tushare_err = {}    # kind → err
         self.tushare_dropped = {}  # kind → 被丢弃行数 (日期越界/类型不符)
@@ -672,6 +714,20 @@ class DataStore:
             return None
         return {str(p.get('c') or '') for p in pool}
 
+    def amount(self, day, code):
+        """按 (date, code) 取成交额; 缓存按年, 失败返回 None (计入 amount_missing)."""
+        ymd = _ymd(day)
+        year = int(ymd[:4])
+        key = (year, code)
+        if key not in self.amount_year:
+            self.amount_year[key] = fetch_ths_amount_year(
+                code, year, self.cache_dir, self.use_cache, self.offline)
+            if self.amount_year[key] is None:
+                self.amount_fail = getattr(self, 'amount_fail', 0) + 1
+            elif not self.offline:
+                time.sleep(0.05)     # 同花顺限速
+        return (self.amount_year[key] or {}).get(ymd)
+
     def day_lhb(self, day):
         ymd = _ymd(day)
         if ymd not in self.lhb:
@@ -679,8 +735,12 @@ class DataStore:
         return self.lhb[ymd]
 
 
-def build_calendar(store, end_day, need_days, limit_days, max_gap=5):
-    """从 end 往前扫, ZT 池可接受且非空 = 交易日. 连续 max_gap 空日停."""
+def build_calendar(store, end_day, need_days, limit_days, max_gap=15):
+    """从 end 往前扫, ZT 池可接受且非空 = 交易日. 连续 max_gap 空日停.
+
+    max_gap 必须 ≥ 长假长度 (国庆/春节 通常 9~11 个日历日): 早期用 5 会在
+    2026 国庆 (10-01~10-07 + 相邻周末) 处提前停止, 导致 60 日只拿到 49 天.
+    """
     days, missing = [], []
     gap, scanned, d = 0, 0, end_day
     while len(days) < need_days and scanned < limit_days:
@@ -893,7 +953,9 @@ def _sort_pool(pool, sort):
 
 
 def make_cached_http(store, day_pools):
-    """replay 期间替代 http_get: 命中缓存回放, 未命中的池查询返回空 (不联网污染)."""
+    """replay 期间替代 http_get: 命中缓存回放, 未命中的池查询返回空 (不联网污染).
+    非池类请求 (龙虎榜/同花顺日线成交额) 回落到创建时捕获的真 http, 避免自递归."""
+    real_http = R.http_get
     def _http(url, headers=None, timeout=15, max_retries=2):
         m = re.search(r'getTopic(ZT|ZB|QS)Pool', url)
         if m:
@@ -918,7 +980,7 @@ def make_cached_http(store, day_pools):
                 if rec:
                     return json.dumps({'result': {'data': rec.get('items') or []}})
             return '{}'
-        return R.http_get(url, headers=headers, timeout=timeout, max_retries=max_retries)
+        return real_http(url, headers=headers, timeout=timeout, max_retries=max_retries)
     return _http
 
 
@@ -937,7 +999,20 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies):
     """在 D 日跑已实现的策略, 返回 {short: [signal dict]}"""
     ymd = _ymd(day)
     zt_rows = to_strategy_rows(store.pool('ZT', day)['pool'])
+    # 同花顺池无成交额 → 按 (date, code) 补同花顺日线成交额; 补不到的票剔除并计数
+    for r in zt_rows:
+        a = store.amount(day, r.get('code') or r.get('代码'))
+        if a is None:
+            r['amount'] = None
+        else:
+            r['amount'] = a
+            r['成交额'] = a      # strategy1 读中文键, 必须同步 (封单额不是成交额)
     out = {s: [] for s in strategies}
+    if 's1' in strategies:
+        _miss = [r for r in zt_rows if r.get('amount') is None]
+        if _miss:
+            store.amount_missing += len(_miss)
+            zt_rows = [r for r in zt_rows if r.get('amount') is not None]
 
     # s1/s3/s5: 纯 ZT 池函数
     if 's1' in strategies:
@@ -1013,7 +1088,7 @@ def stats_for(trades, hold):
             if tr['exits'].get(f'd{hold}', {}).get('status') == 'ok'
             and tr['exits'][f'd{hold}'].get('ret') is not None]
     n = len(rets)
-    out = {'n': n}
+    out = {'n': n, 'pf': None}
     if not n:
         return out
     wins = [r for r in rets if r > 0]
@@ -1251,6 +1326,9 @@ def run(args):
             'tushare_errors': store.tushare_err,
             'cache_dir': cache_dir, 'kline_cache_dir': kline_dir,
             'elapsed_sec': elapsed,
+            'amount_source': ('同花顺日线 (d.10jqka.com.cn f[6])' if source == 'ths'
+                              else 'ZT/ZB 池自带'),
+            'amount_missing': store.amount_missing,
         },
         'days': day_records,
         'missing_days': missing,
@@ -1401,7 +1479,8 @@ def write_selfcheck(path, p):
                        f"errors {m.get('tushare_errors') or '无'}"))
     elif src == 'ths':
         checks.append(('数据源', 'PASS',
-                       '同花顺 limit_up_pool (按 total 翻页; 无成交额字段, amount=封单额); '
+                       '同花顺 limit_up_pool (按 total 翻页); 成交额按 (date, code) 取同花顺日线, '
+                       f'补不到剔除 {m.get("amount_missing") or 0} 只并计入 amount_missing; '
                        'ZB/QS/龙虎榜仍走东财'))
     else:
         checks.append(('数据源', 'WARN',
