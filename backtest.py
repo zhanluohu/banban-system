@@ -593,6 +593,7 @@ def export_weights(history_path=None, out_path=None):
 
     # (short, phase, hold) → [gain, ...]
     buckets = {}
+    skipped_v1 = 0   # 旧口径档计数 (v1 不与 v2 五档混算)
     for fp, d in archives:
         sent = d.get('sentiment') or {}
         phase = sent.get('phase', '未知')
