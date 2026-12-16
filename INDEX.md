@@ -54,7 +54,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（改用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 24.6K / 512 行 | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
 | `agents/PROMPT.md` | 4K | Agent 行为准则手册（铁律+情绪+10策略速查） | 只读行为 |
-| `memory/lessons.md` | 64K / 827 行 | 历史教训 **#56 条**（编号 #1–#56，#52 拆为 #52-A/#52-B） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 64K / 827 行 | 历史教训 **#51 条**（编号 #1–#56；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 19K / 402 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过自检 |
 | `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | 只在 `--weight` 跑过后才更新，start.sh 不刷新它 |
@@ -134,7 +134,7 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **#56 条**（编号 #1–#56，#52 拆 #52-A/#52-B；#24 已作废见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **#51 条**（编号 #1–#56；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
