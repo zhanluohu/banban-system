@@ -655,12 +655,14 @@ def _pool_missing(pool):
             any(r['lbc_missing'] for r in rows))
 
 def _archive_b(sent):
-    """旧档 B: 只信任 caliber==v1 的新档; 0 是合法值, 其余返回 None (旧档不参与 L1)."""
+    """旧档 B: 只信任 caliber==v1 的新档; 0 是合法值, 非数字按缺失处理, 不抛异常."""
     if (sent or {}).get('caliber') != CALIBER_V1:
         return None
     for key in ('zb_new_count', 'zb_pool_count'):
-        if key in sent and sent[key] is not None:
-            return int(sent[key])
+        if key in sent:
+            v = _to_int(sent[key])
+            if v is not None:
+                return v
     return None
 
 

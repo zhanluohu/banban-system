@@ -247,6 +247,18 @@ class L1FieldPriorityTest(unittest.TestCase):
         self.assertEqual(sent["zb_new_count"], 0, "B=0 必须保留, 不能用 19")
         self.assertAlmostEqual(sent["blow_up_true_rate"], 58.6, places=1)
 
+    def test_corrupted_non_numeric_b_falls_back_to_l2(self):
+        """历史档 B 被外部改坏成非数字: 按缺失处理, 不抛 ValueError, 走 L2."""
+        with (Path(self.tmp.name) / "2026-12-15.json").open("w", encoding="utf-8") as f:
+            json.dump({"sentiment": {"caliber": "zb_pool_abcd_v1",
+                                     "zb_new_count": "abc",
+                                     "phase": "回暖期"}}, f)
+        self.assertIsNone(run_all._archive_b({"caliber": "zb_pool_abcd_v1",
+                                              "zb_new_count": "abc"}))
+        sent = self._resolve(_zt(n=10, zbc=1, lbc=2), zbd=2)
+        self.assertEqual(sent["blow_up_basis"], "touched_high")
+        self.assertEqual(sent["zb_new_count"], 2, "坏值不算 B, 用本次盘中跳水")
+
     def test_both_missing_goes_l2(self):
         prev = {"phase": "主升期", "strategies_on": True, "blow_up_true_rate": 10.0}
         sent = self._resolve(_zt(n=10, zbc=1, lbc=2), zbd=2, prev=prev)
