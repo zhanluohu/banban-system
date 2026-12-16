@@ -1,0 +1,37 @@
+{
+  "probe": {
+    "title": "打板系统 v3.3",
+    "sub": "交易日 20261216 · 生成于 2026-12-16 19:55:44 · 1 分钟前",
+    "ds_status_exists": false,
+    "ds_status_text": null,
+    "idx_bar": "sh000001= -0.15% · sz399001= +0.32% · sz399006= +1.29%",
+    "banner_display": "block",
+    "strategy_sections": 10,
+    "body_has_phase": true,
+    "body_has_refresh_seconds": false,
+    "url": "http://localhost:5055/"
+  },
+  "events": [
+    {
+      "type": "exception",
+      "text": "Uncaught (in promise)",
+      "desc": "TypeError: Cannot set properties of null (setting 'innerHTML')\n    at loadStatic (http://localhost:5055/:378:52)",
+      "url": "http://localhost:5055/",
+      "line": 377,
+      "col": 51
+    },
+    {
+      "type": "exception",
+      "text": "Uncaught (in promise)",
+      "desc": "TypeError: Cannot set properties of null (setting 'innerHTML')\n    at loadStatic (http://localhost:5055/:378:52)",
+      "url": "http://localhost:5055/",
+      "line": 377,
+      "col": 51
+    },
+    {
+      "type": "log.error",
+      "text": "Failed to load resource: the server responded with a status of 404 (NOT FOUND)",
+      "url": "http://localhost:5055/favicon.ico"
+    }
+  ]
+}
