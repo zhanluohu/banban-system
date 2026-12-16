@@ -18,21 +18,13 @@ from flask import Flask, jsonify, request, send_from_directory, abort
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'pages'), static_url_path='/static')
 
 # ───────────────────────────────────────────────
-# 统一 HTTP 工具（复用 run_all.py http_get 的 retry 逻辑）
+# 统一 HTTP 工具 — 重试/日志复用 run_all.http_get_bytes, server 只保留
+# 自己的默认值 (返回原始 bytes 供腾讯/新浪 GBK 解码, 默认超时 8s)
 # ───────────────────────────────────────────────
+from run_all import http_get_bytes
+
 def http_get(url, headers=None, max_retries=2, timeout=8):
-    h = headers or {'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'}
-    ctx = ssl.create_default_context(); ctx.check_hostname=False; ctx.verify_mode=ssl.CERT_NONE
-    for attempt in range(max_retries + 1):
-        try:
-            req = urllib.request.Request(url, headers=h)
-            return urllib.request.urlopen(req, context=ctx, timeout=timeout).read()
-        except Exception as e:
-            if attempt < max_retries:
-                time.sleep(0.5 * (attempt + 1))
-            else:
-                log.warning(f'http_get 最终失败: {url[:80]} → {e}')
-                return None
+    return http_get_bytes(url, headers=headers, max_retries=max_retries, timeout=timeout)
 
 # ───────────────────────────────────────────────
 # 数据源 1: 东财 push2ex（ZT/QSPool，涨停/强势股池）

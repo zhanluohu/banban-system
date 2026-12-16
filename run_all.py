@@ -126,9 +126,11 @@ def assert_rules_ready():
 # ============================================================
 # 🛠️ 工具
 # ============================================================
-def http_get(url, headers=None, timeout=15, max_retries=2):
+def http_get_bytes(url, headers=None, timeout=15, max_retries=2):
     """
-    GET 请求 (带重试 + 错误日志). 教训 #51: 旧版 except: return None 静默吞异常
+    原始字节版 GET (带重试 + 错误日志). 腾讯/新浪是 GBK 页面, 需自行 decode.
+    server.py 复用此函数, 避免再维护一套 retry 逻辑.
+    教训 #51: 旧版 except: return None 静默吞异常
     → push2ex/push2 返回空 → 下游策略全部 exit 0 但无输出 → 用户以为"没有机会"
     """
     h = {'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'}
@@ -136,7 +138,7 @@ def http_get(url, headers=None, timeout=15, max_retries=2):
     for attempt in range(max_retries + 1):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
-                raw = r.read().decode('utf-8','ignore')
+                raw = r.read()
                 if attempt > 0:
                     log.warning(f'  ✅ {url[:50]} 重试第 {attempt} 次成功')
                 return raw
@@ -147,6 +149,11 @@ def http_get(url, headers=None, timeout=15, max_retries=2):
             else:
                 log.warning(f'  ❌ http_get 彻底失败 (已重试{max_retries+1}次): {url[:60]}... {type(e).__name__}: {e}')
                 return None
+
+def http_get(url, headers=None, timeout=15, max_retries=2):
+    """文本版 GET: 复用 http_get_bytes, 统一按 utf-8 解码 (东财 JSON 接口)"""
+    raw = http_get_bytes(url, headers=headers, timeout=timeout, max_retries=max_retries)
+    return raw.decode('utf-8','ignore') if raw is not None else None
 
 def seal_to_min(s):
     if not s: return 9999
