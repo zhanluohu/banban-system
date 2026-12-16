@@ -49,6 +49,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_dashboard_api.py` | `/api/dashboard` 顶层 `phase` 与 `run_all_result.json` 的 `sentiment.phase` 一致；嵌套 `result.sentiment.phase` 一致 | 3（默认跳过） |
 | `test_doc_index.py` | lessons `## #N` 编号唯一；INDEX 的 `#N 条` 与 lessons 实际标题数一致；PROMPT 与 INDEX 版本一致；INDEX 的 skills 清单（数量/名称/版本）与 `skills/` 目录及 `.metadata.json` 吻合 | 4 |
 | `test_release_checklist.py` | start.sh 是否执行 `backtest.py --weight`（或 `--all`）；`flask.pid` 是否已脱离 git 跟踪；`flask.pid` 是否被 `.gitignore` 命中 | 3 |
+| `test_position_rules.py` | 目标仓位规格（按规格先写，允许失败）：RULES「情绪仓位」五档；单日新开 min(总仓,18)；单票 min(总仓/3,6)；max_stocks 3；`_calc_position` 按 phase 查表；banner/summary/start.sh/JSON 同用 `blow_up_true_rate`；归档 sentiment 三个新字段。第 6 项 `/api/dashboard` phase 一致性由 `test_dashboard_api.py` 覆盖 | 11 |
 
 离线保证：lessons 用例把 `run_all.fetch_realtime` 替换为「一调用就失败」的桩；
 `backtest.py --stats` 只做本地归档统计，不发网络请求；文档/清单用例只读文件与本地 git 索引。
@@ -58,12 +59,13 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 默认套件：
 
 ```text
-Ran 32 tests in 0.151s
-FAILED (failures=6, skipped=3)
+Ran 43 tests in 0.160s
+FAILED (failures=16, skipped=3)
 ```
 
-- 通过 23，失败 6，跳过 3（`/api/dashboard` 集成用例）。
-- 失败 6 项全部是「文档/清单尚未落地」的事实差异，不是断言写错；明细见下节。
+- 通过 24，失败 16，跳过 3（`/api/dashboard` 集成用例）。
+- 其中仓位规格新增 11 例：通过 1（max_stocks 仍为 3），失败 10（按规格待落地）。
+- 失败项全部是「文档/清单/仓位规格尚未落地」的事实差异，不是断言写错；明细见下节。
 - 集成用例手动结果（Flask 3.1.3 临时 venv）：`Ran 3 tests in 14.079s / OK`。
   - 该次运行 `run_all_result.json` 被 run_all.py 重写为 `date=20261216,
     blow_up_rate=59.1, blow_up_true_rate=67.9, phase=冰点/退潮`，已还原为原快照。
@@ -79,6 +81,22 @@ FAILED (failures=6, skipped=3)
 | `test_start_sh_contains_weight_step` | start.sh 只有 `--archive / --backfill / --stats` | 在 `--stats` 后补 `backtest.py --weight`（或 `--all`） |
 | `test_flask_pid_not_tracked_by_git` | `git ls-files flask.pid` 仍有输出 | 执行 `git rm --cached flask.pid`（本任务不 commit） |
 | `test_flask_pid_is_gitignored` | `git check-ignore flask.pid` 返回 1 | `.gitignore` 增加 `flask.pid` 或 `*.pid` |
+| `test_rules_has_emotion_position_table` | RULES 只有「情绪闸门」，仓位列是 `0%/≤15%/...` 字符串，无「情绪仓位」表 | 新增 `RULES['情绪仓位']`：冰点 0 / 分歧 15 / 震荡 20 / 回暖 25 / 主升 30 |
+| `test_daily_new_cap_is_min_total_18` | `_calc_position` 返回无单日新开字段 | 输出 `daily_new_pct = min(total_pos_pct, 18)`（或约定的等价字段名） |
+| `test_per_stock_uses_total_divided_by_three` | 1 只候选时 分歧期单票=6%（按候选数分母），冰点期仍给 6% | 改为 `per_stock = min(total_pos_pct/3, 6)`，冰点 0 |
+| `test_calc_position_matches_phase_table` | 旧字段极端值下五档都返回 15%，phase 不参与决策 | 改为按 `sent['phase']` 查「情绪仓位」表 |
+| `test_calc_position_no_longer_reads_legacy_fields` | 源码仍读取 `blow_up_rate` / `max_lianban`，未读 `phase` | 删除旧分支，只按 phase 决策 |
+| `test_frontend_banner_uses_true_rate` | [index.html](file:///workspace/banban-system-4urdv0vb/pages/index.html#L170) 的 `#banner` 用 `s.blow_up_rate` | 改用 `s.blow_up_true_rate` |
+| `test_print_summary_uses_true_rate` | `print_summary` 用 `sent['blow_up_rate']` | 改用 `sent['blow_up_true_rate']` |
+| `test_start_sh_summary_uses_true_rate` | [start.sh](file:///workspace/banban-system-4urdv0vb/start.sh#L53) 摘要用 `s["blow_up_rate"]` | 改用 `s["blow_up_true_rate"]` |
+| `test_run_all_result_exposes_true_rate_basis` | sentiment 有 true rate，但无 `blow_up_basis` | JSON sentiment 增加 `blow_up_basis`（非空） |
+| `test_archive_sentiment_has_true_rate_zbd_basis` | 归档 sentiment 只保留 phase/blow_up_rate/strategies_on/max_lianban | 归档增加 `blow_up_true_rate` / `zbd_count` / `blow_up_basis` |
+
+仓位规格落地约定（测试按此写，若后端采用不同命名可同步调整用例）：
+`RULES['情绪仓位']` 为 phase→数字的 dict（也兼容 `(phase, ..., 仓位)` 行列表）；
+`_calc_position` 单日新开字段优先读 `daily_new_pct`（兼容 `daily_new_pos_pct` / `new_pos_pct`）；
+“banner”指 `pages/index.html` 的 `#banner` 区块。第 6 项 `/api/dashboard` phase 一致性沿用
+`test_dashboard_api.py`，默认跳过，手动跑法见上。
 
 相邻漂移（未纳入断言，供文档维护参考）：PROMPT 第 84 行仍写「lessons.md 已 50 条」；
 INDEX 抬头 `lessons #55` 与 lessons.md 实际最大编号 `#56` 不一致。
