@@ -19,7 +19,8 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
 #idx_bar{font-size:11px;color:#6fb3ff}
 .sub{font-size:11px;color:#6b7785;margin-top:3px;line-height:1.6}
 #ds_status{margin-top:3px}
-#ds_status details{max-width:100%}
+#ds_status details{display:inline;max-width:100%}
+#ds_status summary{display:inline;cursor:pointer;color:#6b7785;font-size:11px}
 #ds_status pre{white-space:pre-wrap;word-break:break-all;max-width:100%}
 .btn{background:#1a2332;border:1px solid #2a3644;color:#9fb0c3;padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;flex-shrink:0;white-space:nowrap}
 .btn:active{background:#243044}
@@ -175,7 +176,7 @@ function renderRow(it, i){
 
 // 统一刷新状态 (两处刷新共用同一个 state)
 const STATE = { last:null, live7:null, live7_at:'', seq:0, stale_alerted:false,
-                ds:null, lightAt:null, fullAt:null };
+                ds:null, health:null, lightAt:null, fullAt:null };
 
 // 缺值统一判空: 只接受有限数字, 避免渲染 "-%" 这类误导
 function asNum(v){ return (typeof v==='number' && isFinite(v)) ? v : null; }
@@ -384,6 +385,14 @@ function renderStatusBar(){
       .map(([k,v])=>`${icons[(v||{}).status]||'?'}${k}`).join(' ');
     parts.push(`<span style="color:#3ddc84">📡 ${ok}/${tot} 数据源在线</span>`);
     parts.push(`<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`);
+  } else if(STATE.health && STATE.health.data_health){
+    // 静态站点没有 /api/dashboard: 用 JSON 自带的 data_freshness 兜底, 避免线上徽章整个不显示
+    const srcs = Array.isArray(STATE.health.sources) ? STATE.health.sources : [];
+    parts.push(`<span style="color:#3ddc84">📡 数据健康 ${STATE.health.data_health}</span>`);
+    if(srcs.length){
+      const detail = srcs.map(x=>`${x.name}=${x.count}`).join(' ');
+      parts.push(`<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">详情</summary><pre style="font-size:10px;color:#8b9aab;margin-top:4px">${detail}</pre></details>`);
+    }
   }
   const now = Math.floor(Date.now()/1000);
   const fresh = [];
@@ -433,7 +442,8 @@ async function loadStatic(){
 
   if(!d || !d.sentiment){ document.getElementById('sub').innerHTML = '⚠️ JSON 结构异常'; return; }
   STATE.last = d; STATE.stale_alerted = false;
-  STATE.ds = datasources; STATE.lightAt = lightAt; STATE.fullAt = fullAt;
+  STATE.ds = datasources; STATE.health = d.data_freshness || null;
+  STATE.lightAt = lightAt; STATE.fullAt = fullAt;
   renderAll();
 
   // 3. 大盘指数条（新浪）
