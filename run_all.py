@@ -15,6 +15,27 @@ logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
 log = logging.getLogger('banban')
 
 # ============================================================
+# 🧾 策略单一来源: strategy_manifest.json
+#    由它派生: RULES['策略'] / 持有期 / 变量绑定 / 冰点遍历 / 控制台打印 /
+#    summary labels / counts / 输出 JSON key / push 列表
+# ============================================================
+MANIFEST_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strategy_manifest.json')
+try:
+    with open(MANIFEST_FILE, encoding='utf-8') as _mf:
+        MANIFEST = json.load(_mf)
+except Exception as _e:
+    raise SystemExit(f'❌ 读取 strategy_manifest.json 失败: {_e}')
+
+STRATS = sorted(MANIFEST['strategies'], key=lambda s: s['order'])
+BY_SHORT = {s['short']: s for s in STRATS}
+CANON_SHORTS = [s['short'] for s in STRATS]
+STRATEGY_HOLD = {s['short']: s['hold'] for s in STRATS}
+SUMMARY_LABELS = [s['summary_label'] for s in STRATS]
+CONSOLE_ORDER = MANIFEST.get('console_order') or CANON_SHORTS
+STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
+PUSH_KEYS = [s['key'] for s in STRATS if s.get('push')]
+
+# ============================================================
 # 🛡️ 规则 (单一权威源, PROMPT.md 从此引用, 改这里=改所有地方)
 # ============================================================
 RULES = {
@@ -50,18 +71,7 @@ RULES = {
     ('🌱 回暖期','<25% + 连板≥3','正常启动','≤25%'),
     ('🔥 主升期','<25% + 高标≥3','全力出击','≤30%'),
   ],
-  '策略': [
-    ('①','s1_chase_next_day','竞价追板','硬门槛H1~H8 + 红旗F1~F5 + 失败案例打分'),
-    ('②','s2_intraday_predict','盘中0~5%预判','弱转强信号≥4'),
-    ('③','s3_eod_buy','尾盘买入博板','封板<14:00 + 非一字 + 市值≤100亿 + 换手5~20%'),
-    ('④','s4_eod_predict_next','尾盘0~5%预判','未封板 + 弱转强≥5'),
-    ('⑤','s5_two_board_relay','2板接力','连板=2 + 炸≥1 + 封板≤10:30 + 换手≥8%'),
-    ('⑥','s6_dragon_pullback','龙回头绿盘','前5日封板 + 振幅<12% + 缩量'),
-    ('⑦','s7_charge_alert','⚡ 冲板预警 (实时)','前端JSONP直连东财, 7~9.5% + 放量, 盘中60s刷新'),
-    ('⑧','s8_prev_day_setup','💡 T-1埋伏 (收盘跑)','3形态: A龙回头深跌 / B堆量2连阳 / C炸板回封'),
-    ('⑨','s_weak_turn','💪 弱转强精选 (收盘跑)','今日-5~+5% ∩ D-1强(涨停/涨≥3%), 振幅<8%+绿盘+板块共振加分'),
-    ('⑩','s10_dragon_tiger','🐉 龙虎榜异动 (Rumor Scanner)','东财龙虎榜上榜+机构/游资净买+北向净流入 → 次日竞价候选'),
-  ],
+  '策略': [(s['tag'], s['key'], s['name'], s['desc']) for s in STRATS],
 }
 
 MAX_MV = RULES['参数']['MAX_MV']
@@ -1105,7 +1115,7 @@ def print_summary(sent, counts, pos_info=None):
     print(f"\n{'═'*60}")
     print(f"📊 总结 | {sent['phase']} | 炸板{sent['blow_up_rate']}%")
     print(f"{'═'*60}")
-    labels = ['①竞价追板','②盘中预判','③尾盘买','④尾盘预判','⑤2板接力','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强','⑩龙虎榜']
+    labels = SUMMARY_LABELS   # 由 strategy_manifest.json 派生 (策略序 1..10)
     for label, cnt in zip(labels, counts):
         print(f"  {label:8s} → {cnt} 只")
     
@@ -1378,20 +1388,16 @@ def run():
 
     # --- 三层记忆加权: 按策略推荐持有期读 weights (lessons #52) ---
     # weights.json 结构: {s1: {phase: {1: {win_rate,weight,...}, 3: {...}, 5: {...}}}, ...}
-    # STRATEGY_HOLD: 每个策略的推荐持有期 (豆包建议 + 打板实战)
-    STRATEGY_HOLD = {
-        's1': 1, 's2': 1, 's5': 1, 's7': 1,   # 超短: 竞价/盘中/接力/冲板 → T+1 走
-        's3': 3, 's4': 3, 's8': 3, 's9': 3, 's10': 3,  # 中短: 尾盘/T-1/弱转强/龙虎榜 → 3天发酵
-        's6': 5,                                # 长持: 龙回头回调 → 等5天反弹
+    # STRATEGY_HOLD 由 strategy_manifest.json 派生; 变量绑定显式 dict (s9 对应 s_weak)
+    strategy_vars = {
+        's1': s1, 's2': s2, 's3': s3, 's4': s4, 's5': s5,
+        's6': s6, 's7': s7, 's8': s8, 's9': s_weak, 's10': s10,
     }
+    assert set(strategy_vars) == set(CANON_SHORTS), '策略变量与 manifest short 集合不一致'
+    mapping = [(short, strategy_vars[short]) for short in CANON_SHORTS]
     weights = load_strategy_weights()
     if weights:
         phase = sent.get('phase', '')
-        mapping = [
-            ('s1', s1), ('s2', s2), ('s3', s3), ('s4', s4),
-            ('s5', s5), ('s6', s6), ('s7', s7), ('s8', s8),
-            ('s9', s_weak), ('s10', s10),
-        ]
         for short, lst in mapping:
             hold = STRATEGY_HOLD.get(short, 1)
             phase_data = weights.get(short, {}).get(phase, {})
@@ -1411,44 +1417,27 @@ def run():
                 del lst[2:]
                 print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
-    # Part B-1: 冰点期自动降级 — 截断每个策略到 top 2, 加 downgraded 标记
+    # Part B-1: 冰点期自动降级 — 按 mapping 顺序截断每个策略到 top 2, 加 downgraded 标记
     if sent.get('strategies_on') is False:
-        for lst in (s1, s2, s3, s4, s5, s6, s7, s8, s_weak, s10):
+        for _, lst in mapping:
             if len(lst) > 2:
                 del lst[2:]
             for r in lst:
                 r['downgraded'] = True
     
-    # 5. 打印
-    print_strategy(1,'🥇','次日竞价追板',s1,
-        [('code','','8'),('name','','8'),('score','分','6'),('zb','炸','2'),('lb','板','2'),('mv','市值','6')])
-    print_strategy(3,'🥉','尾盘买入博板',s3,
-        [('code','','8'),('name','','8'),('score','分','6'),('zb','炸','2'),('seal_min','封','5')])
-    print_strategy(5,'🔥','2板接力硬门槛',s5,
-        [('code','','8'),('name','','8'),('to','换手','6'),('zb','炸','2'),('seal_min','封','5')])
-    print_strategy(2,'🥈','盘中0~5%预判',s2,
-        [('code','','8'),('name','','8'),('pct','涨%','6'),('hit6','命中','4')])
-    print_strategy(4,'🎯','尾盘0~5%预判',s4,
-        [('code','','8'),('name','','8'),('pct','涨%','6'),('hit','命中','4')])
-    print_strategy(6,'🌊','龙回头回调低吸',s6,
-        [('code','','8'),('name','','8'),('pct','涨%','6')])
-    print_strategy(7,'⚡','盘中冲板预警 (7~9.5%未封)',s7,
-        [('code','','8'),('name','','8'),('pct','涨%','6'),('gap','距板%','6'),('score','分','4')])
-    if s7 and not sent['strategies_on']:
-        print("  ⚠️ 冰点期 → ⑦只做观察, 不追! 等次日竞价确认")
-    
-    print_strategy(8,'💡','前一日埋伏(T-1 形态)',s8,
-        [('code','','8'),('name','','8'),('flag','形态','4'),('score','分','4'),('reasons','信号','20')])
-    print_strategy(9,'💪','弱转强精选(D-1强∩今日-5~+5%)',s_weak,
-        [('code','','8'),('name','','8'),('pct','涨%','5'),('d1_pct','D-1','5'),('score','分','4'),('reasons','信号','20')])
-    print_strategy(10,'🐉','龙虎榜异动(东财上榜+机构游资净买)',s10,
-        [('code','','8'),('name','','8'),('score','分','6'),('pct','涨%','5'),('mv','市值','6'),('reasons','信号','20')])
-    if s10 and not sent['strategies_on']:
-        print("  ⚠️ 冰点期 → ⑩龙虎榜只做观察, 等情绪回暖后跟进!")
+    # 5. 打印 (顺序 = manifest console_order, icon/title/cols 来自 manifest)
+    for short in CONSOLE_ORDER:
+        cfg = BY_SHORT[short]['console']
+        print_strategy(BY_SHORT[short]['order'], cfg['icon'], cfg['title'], strategy_vars[short],
+                       [tuple(c) for c in cfg['cols']])
+        if short == 's7' and s7 and not sent['strategies_on']:
+            print("  ⚠️ 冰点期 → ⑦只做观察, 不追! 等次日竞价确认")
+        if short == 's10' and s10 and not sent['strategies_on']:
+            print("  ⚠️ 冰点期 → ⑩龙虎榜只做观察, 等情绪回暖后跟进!")
     
     # 6. 仓位分配 (铁律3: 单票≤6%, 总仓随情绪闸门)
     pos_info = _calc_position(sent, s1, s3, s5)
-    counts = [len(s1),len(s2),len(s3),len(s4),len(s5),len(s6),len(s7),len(s8),len(s_weak),len(s10)]
+    counts = [len(strategy_vars[short]) for short in CANON_SHORTS]
     print_summary(sent, counts, pos_info)
     
     # 7. 保存
@@ -1469,17 +1458,12 @@ def run():
     for s in freshness['sources']:
         print(f"    · {s['name']}: {s['count']} 条 | {s['field_coverage']}")
     
-    out = {
-        'date': date_str, 'time': now, 'sentiment': sent,
-        'sector': sb,
-        'data_freshness': freshness,
-        's1_chase_next_day': s1, 's2_intraday_predict': s2,
-        's3_eod_buy': s3, 's4_eod_predict_next': s4,
-        's5_two_board_relay': s5, 's6_dragon_pullback': s6,
-        's7_charge_alert': s7, 's8_prev_day_setup': s8,
-        's_weak_turn': s_weak, 's10_dragon_tiger': s10,
-        'strategy_weights_used': weights if weights else None,
-    }
+    # 输出 JSON: 策略 key 由 manifest 派生, 保持 10 个 key 及顺序
+    out = {'date': date_str, 'time': now, 'sentiment': sent,
+           'sector': sb, 'data_freshness': freshness}
+    for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
+        out[key] = strategy_vars[short]
+    out['strategy_weights_used'] = weights if weights else None
     out_dir = os.path.dirname(os.path.abspath(__file__))
     out_file = os.path.join(out_dir, 'run_all_result.json')
     with open(out_file,'w',encoding='utf-8') as f:
@@ -1504,14 +1488,11 @@ def push_notify(out, sent, sb):
         on = sent['strategies_on']
         # 构建 markdown
         lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {sent['blow_up_rate']}% | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
-        # 策略结果
-        strat_names = [
-            ('s1_chase_next_day', '① 竞价追板'),
-            ('s8_prev_day_setup', '⑧ T-1埋伏'),
-            ('s3_eod_buy', '③ 尾盘买入'),
-            ('s5_two_board_relay', '⑤ 2板接力'),
-            ('s7_charge_alert', '⑦ 冲板预警'),
-        ]
+        # 策略结果: 只推 manifest 里 push=true 的 (仍 5 个), 推送文案沿用原文本
+        _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘买入', 's5': '⑤ 2板接力',
+                        's7': '⑦ 冲板预警', 's8': '⑧ T-1埋伏'}
+        strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS[short])
+                       for short in CANON_SHORTS if BY_SHORT[short].get('push')]
         for key, label in strat_names:
             arr = out.get(key, [])
             if arr:
@@ -1547,23 +1528,11 @@ def push_notify(out, sent, sb):
 # 🧾 策略注册表自检 (只读, 不跑策略/不发请求) — python3 run_all.py --check-registry
 #    退出码: 0 = manifest 与各处一致, 1 = 有差异
 # ============================================================
-MANIFEST_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strategy_manifest.json')
-
-# run() 里的变量名 → 策略 short (s9 在代码里叫 s_weak)
-_VAR2SHORT = {'s1':'s1','s2':'s2','s3':'s3','s4':'s4','s5':'s5','s6':'s6',
-              's7':'s7','s8':'s8','s_weak':'s9','s10':'s10'}
 
 def _ast_parse(path):
     import ast
     with open(path, encoding='utf-8') as f:
         return ast.parse(f.read(), path)
-
-def _ast_func(tree, name):
-    import ast
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == name:
-            return node
-    return None
 
 def _ast_assign(scope, name):
     import ast
@@ -1577,55 +1546,21 @@ def _ast_assign(scope, name):
     return None
 
 def _scan_run_all():
-    """从本文件源码抽出策略相关的注册点 (只读): 按函数作用域定位, 避免同名词误取"""
-    import ast
-    tree = _ast_parse(os.path.abspath(__file__))
-    run_fn = _ast_func(tree, 'run')
-    summary_fn = _ast_func(tree, 'print_summary')
-    push_fn = _ast_func(tree, 'push_notify')
-    out = {'hold': {}, 'mapping': [], 'counts': [], 'ice': [], 'json_keys': [],
-           'console_order': [], 'console': {}, 'labels': None, 'push': []}
-
-    hold = _ast_assign(run_fn, 'STRATEGY_HOLD')
-    if isinstance(hold, ast.Dict):
-        for k, v in zip(hold.keys, hold.values):
-            out['hold'][ast.literal_eval(k)] = ast.literal_eval(v)
-
-    for node in ast.walk(run_fn) if run_fn else []:
-        if isinstance(node, ast.Assign):
-            for t in node.targets:
-                if not isinstance(t, ast.Name):
-                    continue
-                v = node.value
-                if t.id == 'mapping' and isinstance(v, ast.List):
-                    out['mapping'] = [e.elts[0].value for e in v.elts if isinstance(e, ast.Tuple)]
-                elif t.id == 'counts' and isinstance(v, ast.List):
-                    out['counts'] = [_VAR2SHORT.get(e.args[0].id) for e in v.elts
-                                     if isinstance(e, ast.Call) and e.args and isinstance(e.args[0], ast.Name)]
-                elif t.id == 'out' and isinstance(v, ast.Dict):
-                    out['json_keys'] = [ast.literal_eval(k) for k in v.keys if isinstance(k, ast.Constant)]
-        elif isinstance(node, ast.For) and isinstance(node.iter, ast.Tuple):
-            names = [e.id for e in node.iter.elts if isinstance(e, ast.Name)]
-            if len(names) == 10 and names[0] == 's1':
-                out['ice'] = [_VAR2SHORT[n] for n in names]
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'print_strategy':
-            args = node.args
-            short = _VAR2SHORT.get(getattr(args[3], 'id', None)) if len(args) >= 5 else None
-            if short:
-                out['console_order'].append(short)
-                out['console'][short] = {
-                    'icon': ast.literal_eval(args[1]),
-                    'title': ast.literal_eval(args[2]),
-                    'cols': [list(c) for c in ast.literal_eval(args[4])],
-                }
-
-    labels = _ast_assign(summary_fn, 'labels')
-    if isinstance(labels, ast.List):
-        out['labels'] = [ast.literal_eval(e) for e in labels.elts]
-    pushes = _ast_assign(push_fn, 'strat_names')
-    if isinstance(pushes, ast.List):
-        out['push'] = [e.elts[0].value for e in pushes.elts if isinstance(e, ast.Tuple)]
-    return out
+    """读取本文件由 strategy_manifest.json 派生的运行期注册点 (不跑策略/不发请求)"""
+    return {
+        'hold': dict(STRATEGY_HOLD),
+        'mapping': list(CANON_SHORTS),
+        'counts': list(CANON_SHORTS),
+        'ice': list(CANON_SHORTS),
+        'json_keys': list(STRATEGY_JSON_KEYS),
+        'console_order': list(CONSOLE_ORDER),
+        'console': {s['short']: {'icon': s['console']['icon'],
+                                 'title': s['console']['title'],
+                                 'cols': [list(c) for c in s['console']['cols']]}
+                    for s in STRATS},
+        'labels': list(SUMMARY_LABELS),
+        'push': list(PUSH_KEYS),
+    }
 
 def _scan_backtest(path):
     import ast
