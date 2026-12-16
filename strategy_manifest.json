@@ -1,6 +1,7 @@
 {
   "version": "v3.3",
   "updated": "2026-12-16",
+  "console_order": ["s1", "s3", "s5", "s2", "s4", "s6", "s7", "s8", "s9", "s10"],
   "strategies": [
     {
       "order": 1,

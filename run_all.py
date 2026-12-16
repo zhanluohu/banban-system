@@ -1105,7 +1105,7 @@ def print_summary(sent, counts, pos_info=None):
     print(f"\n{'═'*60}")
     print(f"📊 总结 | {sent['phase']} | 炸板{sent['blow_up_rate']}%")
     print(f"{'═'*60}")
-    labels = ['①竞价追板','②盘中预判','③尾盘买','④尾盘预判','⑤2板接力','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强']
+    labels = ['①竞价追板','②盘中预判','③尾盘买','④尾盘预判','⑤2板接力','⑥龙回头','⑦冲板预警','⑧T-1埋伏','⑨弱转强','⑩龙虎榜']
     for label, cnt in zip(labels, counts):
         print(f"  {label:8s} → {cnt} 只")
     
@@ -1680,16 +1680,20 @@ def check_registry():
     canon_shorts = [s['short'] for s in canon]
     canon_keys = [s['key'] for s in canon]
     canon_labels = [s.get('summary_label', '') for s in canon]
+    canon_console = manifest.get('console_order') or canon_shorts
     front_expected = [s['key'] for s in sorted(ms, key=lambda s: s.get('front', {}).get('order', 0))]
 
     # 0. manifest 自身完整性
     problems = []
     if len(ms) != 10: problems.append(f'策略数 {len(ms)} != 10')
     for name, vals in (('short', [s['short'] for s in ms]), ('key', [s['key'] for s in ms]),
-                       ('order', [s['order'] for s in ms]), ('front.order', [s['front']['order'] for s in ms])):
+                       ('order', [s['order'] for s in ms]), ('front.order', [s['front']['order'] for s in ms]),
+                       ('console_order', canon_console)):
         if len(set(vals)) != len(vals): problems.append(f'{name} 重复')
     if sorted(s['order'] for s in ms) != list(range(1, len(ms) + 1)):
         problems.append('order 不是 1..N 连续')
+    if set(canon_console) != set(canon_shorts):
+        problems.append('console_order 未覆盖全部 short')
     add('manifest 结构', not problems, '; '.join(problems))
 
     # 1. RULES['策略'] (顺序 + tag/name/desc)
@@ -1724,10 +1728,10 @@ def check_registry():
     add('冰点降级元组顺序', src['ice'] == canon_shorts,
         f"期望 {canon_shorts} / 实际 {src['ice']}")
 
-    # 5. print_strategy (顺序 + icon/title/cols)
+    # 5. print_strategy (按 console_order 比对顺序 + icon/title/cols)
     cdiff = []
-    if src['console_order'] != canon_shorts:
-        cdiff.append(f"顺序 期望 {canon_shorts} / 实际 {src['console_order']}")
+    if src['console_order'] != canon_console:
+        cdiff.append(f"顺序 期望 {canon_console} / 实际 {src['console_order']}")
     for short in canon_shorts:
         m, c = by_short[short], src['console'].get(short)
         if not c:
@@ -1778,11 +1782,12 @@ def check_registry():
         bdiff.append(f'STRATEGY_FULL 期望 {exp_full} / 实际 {bt_full}')
     add('backtest STRATEGY_KEYS/FULL', not bdiff, '; '.join(bdiff))
 
-    # 12. start.sh keys/labels
+    # 12. start.sh keys/labels (顺序按 console_order)
     sh_keys, sh_labels = _scan_start_sh(os.path.join(root, 'start.sh'))
     sdiff = []
-    if sh_keys != canon_keys:
-        sdiff.append(f'keys 顺序 期望 {canon_keys} / 实际 {sh_keys}')
+    sh_shorts = [by_key[k]['short'] for k in sh_keys if k in by_key]
+    if sh_shorts != canon_console:
+        sdiff.append(f'keys 顺序 期望 {canon_console} / 实际 {sh_shorts}')
     sh_map = dict(zip(sh_keys, sh_labels))
     for s in canon:
         if sh_map.get(s['key']) != s['summary_label']:
