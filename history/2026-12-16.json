@@ -1,75 +1,112 @@
 {
   "date": "2026-12-16",
-  "timestamp": "2026-12-16 00:14:43",
+  "timestamp": "2026-12-16 20:17:51",
   "sentiment": {
     "phase": "冰点/退潮",
-    "blow_up_rate": 52.0,
+    "blow_up_rate": 59.1,
+    "blow_up_true_rate": 71.0,
+    "zbd_count": 9,
+    "blow_up_basis": "true",
     "strategies_on": false,
     "max_lianban": 3
   },
-  "s1": [],
-  "s2": [],
-  "s3": [
+  "s1": [
     {
-      "code": "603316",
-      "name": "诚邦股份",
-      "score": 85,
+      "code": "603926",
+      "name": "铁流股份",
+      "score": 87,
+      "lb": 2,
+      "zb": 1,
+      "seal_min": 644
+    }
+  ],
+  "s2": [
+    {
+      "code": "002058",
+      "name": "紫竹高科",
+      "score": 75,
       "lb": 1,
       "zb": 0,
-      "seal_min": 825
+      "seal_min": 9999
     },
     {
-      "code": "600854",
-      "name": "春兰股份",
-      "score": 70,
-      "lb": 1,
-      "zb": 1,
-      "seal_min": 600
-    }
-  ],
-  "s4": [],
-  "s5": [
-    {
-      "code": "000572",
-      "name": "海马汽车",
-      "score": 0,
-      "lb": 2,
-      "zb": 1,
-      "seal_min": 570
-    },
-    {
-      "code": "001212",
-      "name": "中旗新材",
-      "score": 0,
-      "lb": 2,
-      "zb": 3,
-      "seal_min": 612
-    }
-  ],
-  "s6": [],
-  "s7": [
-    {
-      "code": "603080",
-      "name": "新疆火炬",
+      "code": "600903",
+      "name": "贵州燃气",
       "score": 75,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     }
   ],
-  "s8": [
+  "s3": [
     {
-      "code": "600729",
-      "name": "重百集团",
-      "score": 60,
+      "code": "600592",
+      "name": "龙溪股份",
+      "score": 85,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 781
+    },
+    {
+      "code": "603399",
+      "name": "永杉锂业",
+      "score": 70,
+      "lb": 1,
+      "zb": 1,
+      "seal_min": 599
+    }
+  ],
+  "s4": [
+    {
+      "code": "605555",
+      "name": "德昌股份",
+      "score": 93,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     },
     {
-      "code": "002588",
-      "name": "史丹利",
-      "score": 60,
+      "code": "000593",
+      "name": "德龙汇能",
+      "score": 75,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s5": [],
+  "s6": [
+    {
+      "code": "000890",
+      "name": "法尔胜",
+      "score": 40,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600712",
+      "name": "南宁百货",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s7": [],
+  "s8": [
+    {
+      "code": "600658",
+      "name": "电子城",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600712",
+      "name": "南宁百货",
+      "score": 80,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
@@ -77,103 +114,35 @@
   ],
   "s9": [
     {
-      "code": "002825",
-      "name": "纳尔股份",
-      "score": 20,
+      "code": "603088",
+      "name": "宁波精达",
+      "score": 55,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     },
-    {
-      "code": "603608",
-      "name": "天创股份",
-      "score": 20,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999
-    }
-  ],
-  "s1_chase_next_day": [],
-  "s2_intraday_predict": [],
-  "s3_eod_buy": [
-    {
-      "code": "603316",
-      "name": "诚邦股份",
-      "score": 85,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 825
-    },
-    {
-      "code": "600854",
-      "name": "春兰股份",
-      "score": 70,
-      "lb": 1,
-      "zb": 1,
-      "seal_min": 600
-    }
-  ],
-  "s4_eod_predict_next": [],
-  "s5_two_board_relay": [
-    {
-      "code": "000572",
-      "name": "海马汽车",
-      "score": 0,
-      "lb": 2,
-      "zb": 1,
-      "seal_min": 570
-    },
-    {
-      "code": "001212",
-      "name": "中旗新材",
-      "score": 0,
-      "lb": 2,
-      "zb": 3,
-      "seal_min": 612
-    }
-  ],
-  "s6_dragon_pullback": [],
-  "s7_charge_alert": [
     {
       "code": "603080",
       "name": "新疆火炬",
-      "score": 75,
+      "score": 35,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     }
   ],
-  "s8_prev_day_setup": [
+  "s10": [
     {
-      "code": "600729",
-      "name": "重百集团",
+      "code": "603098",
+      "name": "森特股份",
       "score": 60,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     },
     {
-      "code": "002588",
-      "name": "史丹利",
+      "code": "603926",
+      "name": "铁流股份",
       "score": 60,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999
-    }
-  ],
-  "s_weak_turn": [
-    {
-      "code": "002825",
-      "name": "纳尔股份",
-      "score": 20,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999
-    },
-    {
-      "code": "603608",
-      "name": "天创股份",
-      "score": 20,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999

@@ -58,7 +58,7 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | `pages/index.html` | 19K / 402 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过自检 |
 | `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | 只在 `--weight` 跑过后才更新，start.sh 不刷新它 |
-| `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖 |
+| `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖；`history/legacy/` 存字段不全的旧归档（保留追溯，不参与胜率统计） |
 | `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | **3 个带可执行脚本**（stock-analysis 7、token-optimizer 8、self-improving-agent 4，共 19 个 `.py/.sh/.js`），但依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx）与 OpenClaw 目录，**实际跑不通**；其余 8 个只有 SKILL.md/README + `.metadata.json`，属概念资产 |
 
 ---
@@ -67,16 +67,18 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 
 | # | JSON key | 策略名 | 硬门槛 | 实时度 | 情绪闸门店员 |
 |---|----------|--------|--------|--------|--------------|
-| ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食 | 快照 | 冰点暂停 |
-| ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板 | 快照（每日） | 冰点暂停 |
+| ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食；红旗收敛进 reasons（`⚠️`前缀） | 快照 | 冰点暂停 |
+| ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板；输出 score+reasons（现有字段聚合，仅展示） | 快照（每日） | 冰点暂停 |
 | ③ | `s3_eod_buy` | 尾盘买入博板 | 封板<14:00、非一字、市值≤100亿、换手5~20% | 快照 | **分歧期仍可**（唯一） |
-| ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过 | 快照 | 冰点暂停 |
+| ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 |
 | ⑤ | `s5_two_board_relay` | 2板接力 | 连板=2、炸≥1、封板≤10:30、换手≥8% | 快照 | 冰点暂停 |
-| ⑥ | `s6_dragon_pullback` | 龙回头绿盘 | 前5日封板、振幅<12%、缩量 | 快照 | 冰点暂停 |
+| ⑥ | `s6_dragon_pullback` | 龙回头绿盘 | 前5日封板、振幅<12%、缩量；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 |
 | ⑦ | `s7_charge_alert` | **冲板预警⚡** | 7~9.5%未封板、换手≥4%、成交≥1亿、打分≥55 | **前端 JSONP 60s 实时** | 冰点只观察 |
 | ⑧ | `s8_prev_day_setup` | **T-1埋伏💡** | 3形态：A龙回头深跌/B堆量2连阳/C炸板回封 | 收盘跑一次 | 冰点暂停 |
 | ⑨ | `s_weak_turn` | **弱转强精选💪** | 今日-5~+5% ∩ D-1强、主板、≤100亿、换手≥3%、今日未封板；真实量比+绿盘+板块共振打分，top5（`weak_turn.py`） | 收盘跑一次 | 冰点截断 top2 |
 | ⑩ | `s10_dragon_tiger` | **🐉 龙虎榜异动** | 东财龙虎榜上榜+机构/游资净买+买占比≥60%；不强制 ∩ ZT/QSPool；盘中自动回退 D-1（今日龙虎榜 ~15:30 才出）；主板+≤100亿 | 收盘跑一次 | 冰点只观察 |
+
+**评分口径**: ①~⑩ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；`score` 只用于看板展示/复盘解释/回测分桶，**不参与候选池、硬门槛与排序**。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量。
 
 ---
 

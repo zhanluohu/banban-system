@@ -879,32 +879,32 @@ def strategy1_竞价追板(zt_list):
         # H7 独食排除 (炸0+首板+换手<8%)
         if z['炸板次数'] == 0 and z['连板数'] == 1 and to < 8: continue
         
-        # 红旗
+        # 红旗 (业务上是风险标记, 与加分理由同源输出: 收敛到 reasons, 用 ⚠️ 前缀区分)
         flags = []
         if z['炸板次数'] == 0 and 8<=to<15 and z['连板数']==1: flags.append('半独食')
         if z['炸板次数'] == 0 and to > 20: flags.append('出货嫌疑')
         if len(flags) >= 2: continue
         
-        # 打分
-        score = 0
-        if z['炸板次数'] == 1: score += 30
-        elif z['炸板次数'] == 2: score += 15
-        if 8 <= to <= 18: score += 20
+        # 打分 (与 reasons 同步解释每一分来源)
+        score, reasons = 0, []
+        if z['炸板次数'] == 1: score += 30; reasons.append('炸1次回封')
+        elif z['炸板次数'] == 2: score += 15; reasons.append('炸2次')
+        if 8 <= to <= 18: score += 20; reasons.append(f'换手{to:.0f}%')
         mv = z['流通市值']/1e8
-        if 25 <= mv <= 80: score += 15
-        elif 15 <= mv <= 120: score += 10
-        if sm <= 660: score += 12
-        elif sm <= 720: score += 10
-        if z['连板数'] == 2: score += 10
-        elif z['连板数'] == 3: score += 6
-        if flags: score = int(score * 0.7)
+        if 25 <= mv <= 80: score += 15; reasons.append('中小市值')
+        elif 15 <= mv <= 120: score += 10; reasons.append(f'市值{mv:.0f}亿')
+        if sm <= 660: score += 12; reasons.append('早盘封板')
+        elif sm <= 720: score += 10; reasons.append('上午封板')
+        if z['连板数'] == 2: score += 10; reasons.append('2板')
+        elif z['连板数'] == 3: score += 6; reasons.append('3板')
+        if flags: score = int(score * 0.7); reasons += [f'⚠️{f}' for f in flags]
         if score < 50: continue
         
         results.append({
             'rank':0,'code':z['代码'],'name':z['名称'],
             'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
             'to':round(to,1),'mv':round(mv,0),'amt':round(amt,1),
-            'score':score,'flags':flags,
+            'score':score,'reasons':reasons,
         })
     results.sort(key=lambda x:-x['score'])
     for i,r in enumerate(results): r['rank']=i+1
@@ -968,6 +968,18 @@ def strategy5_2板接力(zt_list):
     return results
 
 # ============================================================
+# 🧮 s2/s4/s6 可解释评分权重
+#    仅用于看板展示与复盘解释; 不参与候选池、硬门槛与排序 (排序逻辑保持原样).
+#    分值全部来自策略已用于筛票的现有字段, 不引入新数据源、不改阈值.
+# ============================================================
+SCORE_W_S2 = {'base': 10, 'per_hit': 8, 'ever_sealed': 10, 'mv_mid': 10,
+              'near_limit': 10, 'buy_power': 10, 'vol': 5}
+SCORE_W_S4 = {'base': 10, 'per_hit': 8, 'mv_mid': 10, 'above_1pct': 10,
+              'buy_power': 10, 'vol': 10, 'amp_tight': 5}
+SCORE_W_S6 = {'base': 30, 'pullback': 15, 'amp_tight': 15, 'mv_mid': 10,
+              'multi_board': 10}
+
+# ============================================================
 # 🥈 策略2: 盘中0~5%预判涨停 (弱6信号)
 # ============================================================
 def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
@@ -1004,11 +1016,25 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
         hit6 = sum(1 for v in w.values() if v)
         if hit6 < 4: continue
         
+        # 评分 (仅展示/可解释; 不改 hit6 门槛与 -hit6 排序)
+        mv = q['total_mv']
+        score = SCORE_W_S2['base'] + hit6 * SCORE_W_S2['per_hit']
+        reasons = [f'弱转强{hit6}/6']
+        if w['W2']: reasons.append('不低开')
+        if w['W3']: reasons.append('站上开盘价')
+        if w['W5']: score += SCORE_W_S2['ever_sealed']; reasons.append('D-1涨停')
+        if w['W6']: reasons.append(f'成交{q["vol_yi"]:.1f}亿')
+        if q['buy_power'] >= 1.5: score += SCORE_W_S2['buy_power']; reasons.append('外盘>内盘')
+        if 25 <= mv <= 80: score += SCORE_W_S2['mv_mid']; reasons.append('中小市值')
+        if pct >= 3: score += SCORE_W_S2['near_limit']; reasons.append(f'接近板{pct:.1f}%')
+        if q['vol_yi'] >= 0.5: score += SCORE_W_S2['vol']
+        
         results.append({
             'rank':0,'code':code,'name':q['name'],'pct':pct,
             'buy_power':q['buy_power'],'gap_up':q['gap_up'],
             'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
             'hit6':hit6,'weak':w,'ever_sealed':code in d1_codes,
+            'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:-x['hit6'])
     for i,r in enumerate(results): r['rank']=i+1
@@ -1049,10 +1075,21 @@ def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
         hit = sum(1 for v in w.values() if v)
         if hit < 5: continue
         
+        # 评分 (仅展示/可解释; 不改 hit 门槛与 -hit 排序)
+        score = SCORE_W_S4['base'] + hit * SCORE_W_S4['per_hit']
+        reasons = [f'弱转强{hit}/8', '未封过']
+        if w['W1']: score += SCORE_W_S4['buy_power']; reasons.append('外盘>内盘')
+        if w['W3']: score += SCORE_W_S4['vol']; reasons.append(f'成交{q["vol_yi"]:.1f}亿')
+        if w['W5']: score += SCORE_W_S4['above_1pct']; reasons.append(f'涨{q["pct"]:.1f}%')
+        if w['W6']: reasons.append('站上开盘价')
+        if w['W7']: score += SCORE_W_S4['amp_tight']; reasons.append(f'振幅{q["amp"]:.1f}%')
+        if 25 <= q['total_mv'] <= 80: score += SCORE_W_S4['mv_mid']; reasons.append('中小市值')
+        
         results.append({
             'rank':0,'code':code,'name':q['name'],'pct':q['pct'],
             'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
             'hit':hit,'weak':w,
+            'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:-x['hit'])
     for i,r in enumerate(results): r['rank']=i+1
@@ -1078,9 +1115,19 @@ def strategy6_龙回头(rt_d1, d1_zt):
         # 振幅适中 (不是崩盘)
         if q['amp'] > 12: continue
         
+        # 评分 (仅展示/可解释; 不改 pct<=0 / amp<=12 门槛与 pct 升序)
+        mv_yi = z['流通市值'] / 1e8
+        score = SCORE_W_S6['base']
+        reasons = [f'回调{q["pct"]:.1f}%']
+        if -5 <= q['pct'] <= -1: score += SCORE_W_S6['pullback']; reasons.append('温和回调')
+        if q['amp'] <= 6: score += SCORE_W_S6['amp_tight']; reasons.append(f'振幅{q["amp"]:.1f}%')
+        if 25 <= mv_yi <= 80: score += SCORE_W_S6['mv_mid']; reasons.append('中小市值')
+        if z['连板数'] >= 2: score += SCORE_W_S6['multi_board']; reasons.append(f'{z["连板数"]}板龙头')
+        
         results.append({
             'rank':0,'code':code,'name':z['名称'],'pct':q['pct'],
-            'vol_yi':q['vol_yi'],'lb':z['连板数'],'mv':round(z['流通市值']/1e8,0),
+            'vol_yi':q['vol_yi'],'lb':z['连板数'],'mv':round(mv_yi,0),
+            'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:x['pct'])
     for i,r in enumerate(results): r['rank']=i+1
@@ -1319,12 +1366,10 @@ def run():
     if d1_date: print(f"  📡 D-1({d1_date}) 主板≤100亿涨停: {len(d1_zt)} 只 (策略2/4/6 候选池)")
     
     # 2. 情绪
-    # 先粗判 (无 zbd_count) — 仅用于板块热榜 observation_only; 情绪行等 zbd 算完后只打印一次
+    # 先粗判 (无 zbd_count); 最终情绪等 zbd_count 算完后重判, 情绪行只打印一次
     sent = analyze_sentiment(zt, zbd_count=0)
     
-    # 2.5 板块热榜 (在情绪闸门之后, 策略之前 — 冰点期自动 observation_only)
-    sb = scan_sector_board(zt, sent)
-    print_sector(sb)
+    # 2.5 板块热榜延后到最终情绪确定后再算 (否则冰点期会沿用粗判的 🔥 推荐口径)
     
     # 3. 先跑不依赖实时行情的策略 (1/3/5)
     s1 = strategy1_竞价追板(zt)
@@ -1381,6 +1426,10 @@ def run():
     if zbd_count != sent.get('zbd_count', 0):
         sent = analyze_sentiment(zt, zbd_count=zbd_count)
     print_sent(sent)
+    
+    # 4.3 板块热榜用最终情绪判定冷/热 (冰点期 observation_only=True → 前端只显示 ❄️ 观察)
+    sb = scan_sector_board(zt, sent)
+    print_sector(sb)
     
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
     s4 = strategy4_尾盘预判(rt_d1, d1_zt, rt)

@@ -1,15 +1,15 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 19:40:14",
+  "time": "2026-12-16 20:17:44",
   "sentiment": {
     "phase": "冰点/退潮",
-    "advice": "真实炸板67.9%(涨停22炸13+跳水6)或最高板≤1 → 追板全面暂停!",
+    "advice": "真实炸板71.0%(涨停22炸13+跳水9)或最高板≤1 → 追板全面暂停!",
     "strategies_on": false,
     "limit_up_count": 22,
     "blow_up_count": 13,
     "blow_up_rate": 59.1,
-    "blow_up_true_rate": 67.9,
-    "zbd_count": 6,
+    "blow_up_true_rate": 71.0,
+    "zbd_count": 9,
     "blow_up_basis": "true",
     "max_lianban": 3,
     "lianban_count": 3
@@ -410,7 +410,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 19:40:22",
+    "generated_at": "20261216 20:17:50",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -432,14 +432,14 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 62,
+        "count": 66,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
       {
         "name": "盘中炸板跳水监测",
         "source": "fetch_realtime 批量扫描",
-        "count": 6,
+        "count": 9,
         "pct": "-",
         "field_coverage": "touched_high+sealed 逻辑判定"
       },
@@ -472,7 +472,13 @@
       "mv": 58.0,
       "amt": 5.2,
       "score": 87,
-      "flags": [],
+      "reasons": [
+        "炸1次回封",
+        "换手9%",
+        "中小市值",
+        "早盘封板",
+        "2板"
+      ],
       "downgraded": true
     }
   ],
@@ -496,17 +502,24 @@
         "W6": true
       },
       "ever_sealed": true,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "站上开盘价",
+        "D-1涨停"
+      ],
       "downgraded": true
     },
     {
       "rank": 2,
-      "code": "002077",
-      "name": "大港股份",
-      "pct": 0.71,
-      "buy_power": 1.04,
-      "gap_up": 0.92,
-      "vol_yi": 14.1,
-      "total_mv": 82.24,
+      "code": "600903",
+      "name": "贵州燃气",
+      "pct": 1.63,
+      "buy_power": 1.13,
+      "gap_up": 3.9,
+      "vol_yi": 8.22,
+      "total_mv": 72.75,
       "hit6": 5,
       "weak": {
         "W1": true,
@@ -517,6 +530,13 @@
         "W6": true
       },
       "ever_sealed": true,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "D-1涨停",
+        "成交8.2亿"
+      ],
       "downgraded": true
     }
   ],
@@ -573,6 +593,13 @@
         "W7": true,
         "W8": true
       },
+      "score": 93,
+      "reasons": [
+        "弱转强6/8",
+        "未封过",
+        "成交4.7亿",
+        "涨1.2%"
+      ],
       "downgraded": true
     },
     {
@@ -593,6 +620,13 @@
         "W7": true,
         "W8": true
       },
+      "score": 75,
+      "reasons": [
+        "弱转强5/8",
+        "未封过",
+        "成交6.0亿",
+        "振幅6.9%"
+      ],
       "downgraded": true
     }
   ],
@@ -606,6 +640,11 @@
       "vol_yi": 5.63,
       "lb": 1,
       "mv": 27.0,
+      "score": 40,
+      "reasons": [
+        "回调-10.1%",
+        "中小市值"
+      ],
       "downgraded": true
     },
     {
@@ -616,6 +655,12 @@
       "vol_yi": 2.18,
       "lb": 1,
       "mv": 30.0,
+      "score": 55,
+      "reasons": [
+        "回调-10.0%",
+        "振幅6.0%",
+        "中小市值"
+      ],
       "downgraded": true
     }
   ],
@@ -685,34 +730,34 @@
   ],
   "s10_dragon_tiger": [
     {
-      "code": "002217",
-      "name": "ST合力泰",
+      "code": "603098",
+      "name": "森特股份",
       "score": 60,
-      "pct": 6.36,
-      "mv": 85.17,
+      "pct": 10.04,
+      "mv": 64.39,
       "reasons": [
         "龙虎榜上榜",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "主力做T，成功率42.71%",
+      "lhb_explain": "买一主买，成功率43.94%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     },
     {
-      "code": "600376",
-      "name": "首开股份",
+      "code": "603926",
+      "name": "铁流股份",
       "score": 60,
-      "pct": 10.07,
-      "mv": 81.77,
+      "pct": 10.0,
+      "mv": 58.4,
       "reasons": [
         "龙虎榜上榜",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率69.43%",
+      "lhb_explain": "2家机构买入，成功率39.68%",
       "lhb_net_buy": 0.0,
       "downgraded": true
     }
