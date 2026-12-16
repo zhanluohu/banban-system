@@ -158,6 +158,10 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'sentiment': {
             'phase':         sent.get('phase', '未知'),
             'blow_up_rate':  sent.get('blow_up_rate', 0),
+            'blow_up_true_rate': sent.get('blow_up_true_rate', sent.get('blow_up_rate', 0)),
+            'zbd_count':     sent.get('zbd_count', 0),
+            # 决策用率口径: true=含盘中跳水 / pool=仅涨停池
+            'blow_up_basis': sent.get('blow_up_basis') or ('true' if sent.get('zbd_count') else 'pool'),
             'strategies_on': sent.get('strategies_on', True),
             'max_lianban':   sent.get('max_lianban', 0),
         },

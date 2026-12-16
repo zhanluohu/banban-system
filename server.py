@@ -12,9 +12,6 @@ log = logging.getLogger('banban-server')
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-# 情绪判定单一来源: 复用 run_all 的主板过滤 + 情绪闸门 + 实时封板判定 (不在此文件维护副本)
-from run_all import analyze_sentiment, is_mainboard, is_st_or_delist, fetch_realtime
-
 # Flask 是唯一第三方依赖 (start_flask.sh 负责安装), 缺依赖直接 ImportError 退出
 from flask import Flask, jsonify, request, send_from_directory, abort
 
@@ -228,9 +225,7 @@ _MEM = {
     'result': None, 'zt_pool': [], 'qs_pool': [],
     'tencent_realtime': {}, 'sina_indexes': {}, 'datasources': {},
     'light_refreshed_at': 0, 'full_refreshed_at': 0,
-    'phase': None, 'blow_up_rate': None, 'max_lb': None,
     'degraded': False, 'degraded_reason': None,
-    'zbd_max': 0, 'zbd_date': None,
     'light_errors': [], 'full_errors': [],
 }
 # RLock: refresh_loop / api_run / api_refresh_light 会在持锁状态下调用内部还会
@@ -247,68 +242,14 @@ def _is_trading_now():
     return ((t >= datetime.time(9, 15) and t <= datetime.time(11, 30)) or
             (t >= datetime.time(13, 0) and t <= datetime.time(15, 0)))
 
-# 阶段棘轮: 越靠后越保守, 候选比已发布更宽松时保留已发布档, 绝不放宽
-_PHASE_RANK = {'主升期': 0, '回暖期': 1, '震荡期': 2, '分歧期': 3, '冰点/退潮': 4}
-
-def _more_conservative(a, b):
-    """两个 phase 取更保守档; 无法识别的 phase 返回另一个"""
-    ra, rb = _PHASE_RANK.get(a), _PHASE_RANK.get(b)
-    if ra is None: return b
-    if rb is None: return a
-    return a if ra >= rb else b
-
-def _ratchet_phase(candidate, published):
-    """候选 phase 不得比已发布 phase 更宽松"""
-    if candidate not in _PHASE_RANK: return published
-    if published not in _PHASE_RANK: return candidate
-    return _more_conservative(candidate, published)
-
-def _count_intraday_zbd(zt, qs):
-    """盘中跳水数: 主板候选 (今日 ZT ∪ QS) 中触板但未封住的数量 (lessons #50).
-    封板判定复用 run_all.fetch_realtime 的 touched_high/sealed;
-    取不到数据返回 None, 由调用方按降级路径处理."""
-    codes = {str(p.get('c', '')) for p in zt if is_mainboard(str(p.get('c', '')))}
-    codes |= {str(p.get('c', '')) for p in qs
-              if is_mainboard(str(p.get('c', ''))) and not is_st_or_delist(p.get('n', ''))}
-    codes = [c for c in codes if c]
-    if not codes:
-        return None
-    touched = 0
-    for i in range(0, len(codes), 80):   # 腾讯批量 ≤80 (lessons #51)
-        rt = fetch_realtime(codes[i:i + 80])
-        if not rt:
-            return None
-        touched += sum(1 for q in rt.values() if q.get('touched_high') and not q.get('sealed'))
-    return touched
-
-def _freeze_sentiment(reason):
-    """降级: 冻结最近一次 full_refresh 的 sentiment, 不回退「未知 + strategies_on=True」(lessons #51)"""
-    with _LOCK:
-        s = ((_MEM.get('result') or {}).get('sentiment') or {})
-        if s.get('phase') not in _PHASE_RANK:
-            _MEM['degraded'] = True
-            _MEM['degraded_reason'] = reason + '_no_full_sentiment'
-            log.warning(f'🔄 轻量刷新降级: {reason}, 但无可用 full_refresh sentiment')
-            return
-        _MEM['phase'] = s['phase']
-        _MEM['blow_up_rate'] = s.get('blow_up_true_rate', s.get('blow_up_rate'))
-        _MEM['max_lb'] = s.get('max_lianban')
-        _MEM['degraded'] = True
-        _MEM['degraded_reason'] = reason
-        log.warning(f'🔄 轻量刷新降级: {reason} → 冻结 full_refresh 情绪 {s["phase"]}')
+# 阶段棘轮/盘中跳水/冻结情绪等第二套 phase 计算已删除:
+# 情绪唯一来源 = full_refresh 读入的 run_all_result.json['sentiment']
 
 def light_refresh():
-    """盘中轻量刷新: ZT/QSPool + 新浪大盘 + 腾讯实时 + 数据源健康 → 更新情绪"""
+    """盘中轻量刷新: 只更新原始池/实时行情/数据源健康 + 时间戳.
+    phase / blow_up_rate / max_lb 只在 full_refresh 里由 run_all 产出, 这里不再计算."""
     global _MEM
     try:
-        today = time.strftime('%Y%m%d')
-        with _LOCK:
-            if _MEM.get('zbd_date') != today:
-                # 跨日重置: 当日累计跳水数与阶段棘轮基线都从新的一天重新开始
-                _MEM['zbd_max'] = 0
-                _MEM['zbd_date'] = today
-                _MEM['phase'] = None
-
         zt = fetch_eastmoney_pool('zt')
         qs = fetch_eastmoney_pool('qs')
         sina = fetch_sina(['sh000001', 'sz399001', 'sz399006'])
@@ -324,58 +265,10 @@ def light_refresh():
             _MEM['datasources'] = ds
             _MEM['light_refreshed_at'] = int(time.time())
             _MEM['light_errors'] = []
-
-        # 涨停池为空 / 接口失败: 冻结最近一次 full_refresh 的 sentiment, 不退回「未知」
-        if not zt:
-            _freeze_sentiment('zt_pool_empty')
-            return
-
-        # 盘中跳水数: 当日累计最大 zbd; 拿不到则 zbd_now=None → 降级 (只收紧不放宽)
-        try:
-            zbd_now = _count_intraday_zbd(zt, qs)
-        except Exception as e:
-            log.warning(f'🔄 盘中跳水数统计失败: {e}')
-            zbd_now = None
-        with _LOCK:
-            zbd_max = max(_MEM.get('zbd_max') or 0, zbd_now or 0)
-            _MEM['zbd_max'] = zbd_max
-        degraded = zbd_now is None
-        degraded_reason = 'zbd_unavailable' if degraded else None
-
-        # 情绪闸门: 复用 run_all.analyze_sentiment() (单一来源, 含真实炸板率口径)
-        # 主板过滤复用 run_all.is_mainboard() (硬过滤 300/301/688/8xx/4xx)
-        zt_mainboard = [p for p in zt if is_mainboard(str(p.get('c', '')))]
-        sent = analyze_sentiment(
-            [{'炸板次数': p.get('zbc', 0) or 0, '连板数': p.get('lbc', 1) or 1}
-             for p in zt_mainboard],
-            zbd_count=zbd_max,
-        )
-        if sent['phase'] not in _PHASE_RANK:
-            _freeze_sentiment('zt_mainboard_empty')
-            return
-
-        # 阶段棘轮: 候选不得比当前已发布 phase 更宽松; 已发布口径 = 本进程上次发布
-        # ∪ 当日 full_refresh 的 sentiment.phase (run_all 收盘含全量跳水数)
-        with _LOCK:
-            published = _MEM.get('phase')
-            full = _MEM.get('result') or {}
-        if full.get('date') == today:
-            published = _more_conservative(published, (full.get('sentiment') or {}).get('phase'))
-        phase = _ratchet_phase(sent['phase'], published)
-
-        with _LOCK:
-            _MEM['blow_up_rate'] = round(sent['blow_up_true_rate'], 1)
-            _MEM['max_lb'] = sent['max_lianban']
-            _MEM['phase'] = phase
-            _MEM['degraded'] = degraded
-            _MEM['degraded_reason'] = degraded_reason
-        log.info(f'🔄 轻量刷新 OK | 情绪:{phase}(候选:{sent["phase"]}) 炸板:{sent["blow_up_true_rate"]:.0f}% '
-                 f'最高板:{sent["max_lianban"]} 当日最大跳水:{zbd_max}'
-                 f'{" [degraded:" + degraded_reason + "]" if degraded else ""} ZT:{len(zt)} QS:{len(qs)}')
+        log.info(f'🔄 轻量刷新 OK | ZT:{len(zt)} QS:{len(qs)} (情绪以 full_refresh 为准)')
     except Exception as e:
         log.error(f'🔄 轻量刷新失败: {e}')
         _MEM['light_errors'] = _MEM.get('light_errors', [])[-4:] + [str(e)]
-        _freeze_sentiment('light_refresh_error')
 
 def full_refresh():
     """完整刷新: 调 run_all.run() 生成新 JSON → 读入内存"""
@@ -398,11 +291,16 @@ def full_refresh():
             _MEM['result'] = d
             _MEM['full_refreshed_at'] = int(time.time())
             _MEM['full_errors'] = []
+            _MEM['degraded'] = False
+            _MEM['degraded_reason'] = None
         _LAST_FULL_DATE = datetime.date.today()
         log.info(f'🧠 完整刷新 OK | 日期:{d.get("date")} 情绪:{d.get("sentiment",{}).get("phase")}')
     except Exception as e:
         log.error(f'🧠 完整刷新失败: {e}')
         _MEM['full_errors'] = _MEM.get('full_errors', [])[-4:] + [str(e)]
+        with _LOCK:
+            _MEM['degraded'] = True
+            _MEM['degraded_reason'] = 'full_refresh_failed'
 
 def refresh_loop():
     """后台线程: 启动时完整刷新一次 + 盘中轻量刷新 + 15:05 收盘完整刷新"""
@@ -539,18 +437,26 @@ def api_dashboard():
         threading.Thread(target=light_refresh, daemon=True).start()
 
     with _LOCK:
+        result = _MEM['result'] or {}
+        sent = result.get('sentiment') or {}
+        if not sent.get('phase'):
+            degraded, degraded_reason = True, 'no_full_result'
+        elif result.get('date') != time.strftime('%Y%m%d'):
+            degraded, degraded_reason = True, 'full_result_stale'
+        else:
+            degraded, degraded_reason = _MEM['degraded'], _MEM['degraded_reason']
         out = {
             'result': _MEM['result'],
             'realtime': {'tencent': _MEM['tencent_realtime'], 'sina': _MEM['sina_indexes']},
             'datasources': _MEM['datasources'],
             'ztpool_count': len(_MEM['zt_pool']),
             'qspool_count': len(_MEM['qs_pool']),
-            'phase': _MEM['phase'],
-            'blow_up_rate': _MEM['blow_up_rate'],
-            'max_lb': _MEM['max_lb'],
-            'degraded': _MEM['degraded'],
-            'degraded_reason': _MEM['degraded_reason'],
-            'zbd_max': _MEM['zbd_max'],
+            # 情绪唯一真值: 最近一次 full_refresh 读入的 run_all_result.json['sentiment']
+            'phase': sent.get('phase'),
+            'blow_up_rate': sent.get('blow_up_rate'),
+            'max_lb': sent.get('max_lianban'),
+            'degraded': degraded,
+            'degraded_reason': degraded_reason,
             'light_refreshed_at': _MEM['light_refreshed_at'],
             'full_refreshed_at': _MEM['full_refreshed_at'],
             'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
