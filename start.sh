@@ -129,15 +129,30 @@ PY
 then
     exit 1
 fi
-CLI="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
+# 部署 CLI 解析顺序: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ 共享目录副本
+CLI_BUILTIN="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
+CLI_SHARED="/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy"
+if [ -n "${BANBAN_DEPLOY_CLI:-}" ]; then
+    CLI="$BANBAN_DEPLOY_CLI"; CLI_SRC="env (BANBAN_DEPLOY_CLI)"
+elif [ -f "$CLI_BUILTIN" ]; then
+    CLI="$CLI_BUILTIN"; CLI_SRC="builtin"
+elif [ -f "$CLI_SHARED" ]; then
+    CLI="$CLI_SHARED"; CLI_SRC="shared"
+else
+    CLI=""; CLI_SRC="none"
+fi
 # 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh
 SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
 echo "🔗 站点: $SITE_ID"
+echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
 echo '{}' > /tmp/exec_cfg.json
-if bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" 2>&1 | grep -q '"ok":true'; then
+if [ -n "$CLI" ] && bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" 2>&1 | grep -q '"ok":true'; then
     echo "✅ 部署成功"
 else
-    echo "⚠️ 部署跳过 (CLI 不可用) — 站点可用环境变量覆盖: BANBAN_SITE_ID=<site-id> bash start.sh (当前 $SITE_ID)"
+    echo "⚠️ 部署跳过 (CLI 不可用, 来源: $CLI_SRC)"
+    echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
+    echo "   指定方式: BANBAN_DEPLOY_CLI=/path/to/trae-deploy bash start.sh"
+    echo "   站点覆盖: BANBAN_SITE_ID=<site-id> bash start.sh (当前 $SITE_ID)"
 fi
 
 # 4. 完成

@@ -128,6 +128,7 @@ Step 1. python3 run_all.py      # assert_rules_ready → print_rules_banner → 
 Step 2. 🚧 新鲜度闸门          # JDATE (run_all_result.json['date']) != 今天 → exit 1
 Step 3. 🚧 页面自检闸门        # grep -E '"cd">[0-9]{6}<' pages/index.html 命中 → exit 1
 Step 4. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37q43okmd7zywz20dm3, 可用 BANBAN_SITE_ID 覆盖)
+                               # 部署 CLI 解析: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ /trae/shared/.../deploy-plugin 副本; 都找不到 → 跳过并提示
 ```
 
 ---
@@ -135,6 +136,7 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 ## 🌐 部署 & 线上页面
 
 - **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
+- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` ③ `/trae/shared/<agent>/consolidate/deploy-plugin/0.0.58/.../trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；三者都没有时打印「部署跳过」但不 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧）**: 手动刷新（`start.sh` 跑一次才更新一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新

@@ -70,6 +70,7 @@ cd "$(git rev-parse --show-toplevel)" && bash start.sh
 2. 新鲜度闸门               → JSON['date'] 不是今天 → 拒绝部署
 3. 页面自检闸门             → index.html 里 grep 到硬编码股票代码 → 拒绝
 4. 部署 traesite            → https://37q43okmd7zywz20dm3.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
+                               CLI 解析: BANBAN_DEPLOY_CLI → 插件写死路径 → /trae/shared 副本; 都没有则跳过 (不 exit 1)
 ```
 
 **只跑不部署**（盘中快速看）：`python3 run_all.py`
