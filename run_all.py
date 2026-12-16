@@ -85,7 +85,7 @@ def print_rules_banner():
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #54)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #57)')
     print()
 
 def assert_rules_ready():
@@ -1370,7 +1370,7 @@ def run():
     # --- s10 龙虎榜异动 Rumor Scanner (lessons #52) ---
     s10 = scan_dragon_tiger(date_str)
 
-    # --- 三层记忆加权: 按策略推荐持有期读 weights (lessons #52) ---
+    # --- 三层记忆加权: 按策略推荐持有期读 weights (lessons #57) ---
     # weights.json 结构: {s1: {phase: {1: {win_rate,weight,...}, 3: {...}, 5: {...}}}, ...}
     # STRATEGY_HOLD: 每个策略的推荐持有期 (豆包建议 + 打板实战)
     STRATEGY_HOLD = {

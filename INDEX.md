@@ -1,6 +1,6 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #55
+> **v3.3** | 入口: `bash start.sh` | lessons #57
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
@@ -47,10 +47,10 @@ git -C /workspace/banban-system log --oneline --grep="关键词" -20  # Step4b G
 | `run_all.py` | 65K / 1541 行 | 策略引擎（10策略+情绪闸门+数据源+竞价纪律+仓位模块+data_freshness+三层记忆熔断） | 先 grep `RULES` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 7.5K / 183 行 | s9 弱转强精选独立模块 | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 13K / 522 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/权重导出，含 s1~s10） | CLI: `python3 backtest.py --archive/--backfill/--stats/--all` |
-| `start.sh` | 4.4K / 83 行 | 一键启动（跑引擎→新鲜度闸门→自检闸门→部署） | 先看闸门条件 |
+| `start.sh` | 4.4K / 102 行 | 一键启动（跑引擎→归档/回填/统计/权重→新鲜度闸门→自检闸门→部署） | 先看闸门条件 |
 | `server.py` | 9K | Flask 后端 port 5055（/api/dashboard + 数据源健康 + 定时刷新） | `bash start_flask.sh` 启动 |
 | `agents/PROMPT.md` | 4K | Agent 行为准则手册（铁律+情绪+10策略速查） | 只读行为 |
-| `memory/lessons.md` | 60K / 802 行 | 历史教训 **#55 条** | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 60K / 827 行 | 历史教训 **52 条** | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 19K / 402 行 | 线上页面（JSON 驱动 + ⑦ JSONP 实时 + 10 策略卡片 + meta 破缓存） | 改完必须过自检 |
 | `run_all_result.json` | — | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 data_freshness 健康度 |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 只追加不覆盖，_reN 防覆盖 |
@@ -129,7 +129,7 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **#55 条**。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **52 条**。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
