@@ -1,6 +1,6 @@
 {
   "date": "20261216",
-  "time": "2026-12-16 20:40:37",
+  "time": "2026-12-16 21:05:35",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板75.0%(涨停29炸17+炸板池新增19)或最高板≤1 → 追板全面暂停!",
@@ -10,10 +10,11 @@
     "blow_up_rate": 58.6,
     "blow_up_true_rate": 75.0,
     "blow_up_rate_old": 58.6,
-    "zbd_count": 19,
+    "zbd_count": 9,
     "zb_pool_count": 19,
     "zb_new_count": 19,
     "blow_up_basis": "zb_pool",
+    "caliber": "zb_pool_abcd_v1",
     "zb_qdate": "20261216",
     "degraded": false,
     "degraded_reason": null,
@@ -428,7 +429,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261216 20:40:45",
+    "generated_at": "20261216 21:05:42",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -497,7 +498,13 @@
       "mv": 58.0,
       "amt": 5.2,
       "score": 87,
-      "flags": [],
+      "reasons": [
+        "炸1次回封",
+        "换手9%",
+        "中小市值",
+        "早盘封板",
+        "2板"
+      ],
       "downgraded": true
     }
   ],
@@ -521,6 +528,13 @@
         "W6": true
       },
       "ever_sealed": true,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "站上开盘价",
+        "D-1涨停"
+      ],
       "downgraded": true
     },
     {
@@ -542,6 +556,13 @@
         "W6": true
       },
       "ever_sealed": true,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "D-1涨停",
+        "成交8.2亿"
+      ],
       "downgraded": true
     }
   ],
@@ -598,6 +619,13 @@
         "W7": true,
         "W8": true
       },
+      "score": 93,
+      "reasons": [
+        "弱转强6/8",
+        "未封过",
+        "成交4.7亿",
+        "涨1.2%"
+      ],
       "downgraded": true
     },
     {
@@ -618,6 +646,13 @@
         "W7": true,
         "W8": true
       },
+      "score": 75,
+      "reasons": [
+        "弱转强5/8",
+        "未封过",
+        "成交6.0亿",
+        "振幅6.9%"
+      ],
       "downgraded": true
     }
   ],
@@ -631,6 +666,11 @@
       "vol_yi": 5.63,
       "lb": 1,
       "mv": 27.0,
+      "score": 40,
+      "reasons": [
+        "回调-10.1%",
+        "中小市值"
+      ],
       "downgraded": true
     },
     {
@@ -641,6 +681,12 @@
       "vol_yi": 2.18,
       "lb": 1,
       "mv": 30.0,
+      "score": 55,
+      "reasons": [
+        "回调-10.0%",
+        "振幅6.0%",
+        "中小市值"
+      ],
       "downgraded": true
     }
   ],
@@ -710,39 +756,39 @@
   ],
   "s10_dragon_tiger": [
     {
-      "code": "002217",
-      "name": "ST合力泰",
+      "code": "002009",
+      "name": "天奇股份",
       "score": 90,
-      "pct": 6.36,
-      "mv": 85.17,
+      "pct": 9.97,
+      "mv": 61.71,
       "reasons": [
         "龙虎榜上榜",
-        "净买+0.3亿",
-        "买占比66%",
+        "净买+0.6亿",
+        "买占比62%",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "主力做T，成功率42.71%",
-      "lhb_net_buy": 0.32,
+      "lhb_explain": "2家机构买入，成功率39.09%",
+      "lhb_net_buy": 0.65,
       "downgraded": true
     },
     {
-      "code": "600103",
-      "name": "青山纸业",
+      "code": "603926",
+      "name": "铁流股份",
       "score": 90,
-      "pct": 10.06,
-      "mv": 77.43,
+      "pct": 10.0,
+      "mv": 58.4,
       "reasons": [
         "龙虎榜上榜",
-        "净买+2.2亿",
-        "买占比80%",
+        "净买+0.7亿",
+        "买占比62%",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率39.50%",
-      "lhb_net_buy": 2.23,
+      "lhb_explain": "2家机构买入，成功率39.68%",
+      "lhb_net_buy": 0.72,
       "downgraded": true
     }
   ],

@@ -99,6 +99,113 @@ def fetch_sina_kline(code, days=90, use_cache=True):
 # 持有期常量 (豆包建议 3-5 天持有期, lessons #52)
 HOLDS = [1, 3, 5]
 
+# ============================================================
+# 归档口径闸门 (2026-12-16 补, P0 后扩到 zb_pool_abcd_v1 新契约)
+#   早期归档是开盘前/盘中快照, sentiment 只有旧的 blow_up_rate, 没有
+#   blow_up_true_rate / zbd_count / blow_up_basis → phase 不可信.
+#   新契约 (P0): caliber 必须是 zb_pool_abcd_v1, B 只认 zb_new_count
+#   (不是 zbd_count), degraded 必须显式可识别 (bool).
+#   legacy_pool_v0 / 缺字段归档保留在 history/legacy/ 便于追溯,
+#   但不参与 --stats / --weight / --rule-diff.
+# ============================================================
+ARCHIVE_REQUIRED_SENTIMENT = ('blow_up_true_rate', 'zbd_count', 'blow_up_basis',
+                              'zb_pool_count', 'zb_new_count', 'zb_qdate', 'degraded')
+# B (新增炸板只数) 只认这一个字段, 不回退 zbd_count (盘中跳水实测数语义不同)
+ARCHIVE_B_FIELD = 'zb_new_count'
+
+
+def _archive_missing_fields(data):
+    """返回归档 sentiment 不合格原因列表 (空 list = 合格).
+
+    不合格 = 口径版本不是 zb_pool_abcd_v1, 或必备字段缺失/类型不可识别.
+    """
+    sent = data.get('sentiment') or {}
+    missing = [k for k in ARCHIVE_REQUIRED_SENTIMENT
+               if sent.get(k) in (None, '') or (k == 'degraded' and not isinstance(sent.get(k), bool))]
+    # 口径版本: 旧档缺 caliber 按 legacy_pool_v0 处理, 一律跳过
+    cal = sentiment_caliber(sent)
+    if cal != CALIBER_V1:
+        missing.insert(0, f'caliber={cal}')
+    # B/池计数: 允许 0, 但必须是数字 (空串/非数字按不合格)
+    for k in ('zb_pool_count', ARCHIVE_B_FIELD):
+        v = sent.get(k)
+        if v in (None, ''):
+            continue
+        try:
+            int(v)
+        except (TypeError, ValueError):
+            missing.append(f'{k}非数字')
+    return missing
+
+
+def load_valid_archives(history_path=None):
+    """读取 history/*.json, 只保留符合 zb_pool_abcd_v1 契约的归档.
+
+    返回 (archives, skipped):
+      archives = [(path, data), ...] 按文件名升序
+      skipped  = [(path, reasons), ...]
+    """
+    if history_path is None:
+        history_path = os.path.join(_HERE, 'history')
+    if not os.path.isdir(history_path):
+        return [], []
+    files = sorted(glob.glob(os.path.join(history_path, '*.json')))
+    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
+    archives, skipped = [], []
+    for fp in files:
+        try:
+            with open(fp, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception:
+            skipped.append((fp, ['unreadable']))
+            continue
+        missing = _archive_missing_fields(data)
+        if missing:
+            skipped.append((fp, missing))
+        else:
+            archives.append((fp, data))
+    # history/legacy/ 里的原件只做追溯展示, 永远不计入统计 (逐份列出便于审计)
+    legacy_dir = os.path.join(history_path, 'legacy')
+    for fp in sorted(glob.glob(os.path.join(legacy_dir, '*.json'))):
+        try:
+            with open(fp, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception:
+            skipped.append((fp, ['unreadable']))
+            continue
+        skipped.append((fp, _archive_missing_fields(data) or ['legacy 目录, 仅追溯']))
+    return archives, skipped
+
+
+def _archive_degraded(data):
+    """归档是否走降级口径 (degraded=true 的那天, 炸板率带保守下限)."""
+    return (data.get('sentiment') or {}).get('degraded') is True
+
+
+def _skip_label(fp):
+    """跳过项展示名: history/legacy/ 下的件加 legacy/ 前缀, 避免与当日同名档混淆."""
+    parts = os.path.normpath(fp).split(os.sep)
+    return ('legacy/' if 'legacy' in parts[:-1] else '') + parts[-1]
+
+
+def _print_skipped(skipped):
+    if not skipped:
+        return
+    detail = '; '.join(f"{_skip_label(p)} [{'/'.join(m)}]" for p, m in skipped)
+    print(f"  ⏭️ 跳过 {len(skipped)} 份归档 (旧口径/字段缺失/legacy 目录, 不计入胜率/权重/规则对比): {detail}")
+
+
+def _print_archive_summary(archives, skipped):
+    """统一打印口径摘要: 合格天数 / 口径版本 / 降级日清单."""
+    _print_skipped(skipped)
+    if not archives:
+        return
+    degraded = [os.path.basename(fp).replace('.json', '') for fp, d in archives if _archive_degraded(d)]
+    line = f"  📚 合格归档 {len(archives)} 份 (caliber={CALIBER_V1})"
+    if degraded:
+        line += f"; 其中降级口径 {len(degraded)} 份: {','.join(degraded)}"
+    print(line)
+
 
 # ============================================================
 # 1. 归档当天 run_all 结果
@@ -337,22 +444,20 @@ def print_signal_health(history_path=None):
         print(f"  ℹ️ history/ 目录不存在, 无统计数据")
         return
 
-    files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]  # 只看主版本
-    if not files:
-        print(f"  ℹ️ history/ 里还没有归档文件, 无统计数据")
+    archives, skipped = load_valid_archives(history_path)
+    _print_archive_summary(archives, skipped)
+    if not archives:
+        print(f"  ℹ️ history/ 里还没有字段完整的归档, 无统计数据")
         return
 
     print(f"\n{'═'*70}")
-    print(f"📊 信号健康度统计  (基于 {len(files)} 天归档)")
+    print(f"📊 信号健康度统计  (基于 {len(archives)} 天归档, 已排除旧口径/字段缺失归档)")
     print(f"{'═'*70}")
 
     # key = (strategy_short, score_bucket, phase) → list of d1_gain (None 表示未回填)
     buckets = {}
 
-    for fp in files:
-        with open(fp, 'r', encoding='utf-8') as f:
-            data = json.load(f)
+    for fp, data in archives:
         phase = (data.get('sentiment') or {}).get('phase', '未知')
         for short in STRATEGY_KEYS:
             for row in data.get(short, []):
@@ -413,21 +518,21 @@ def rule_diff(history_path=None):
     """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
-    files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
-    if not files:
-        print("  ℹ️ 无归档文件, 跳过 rule-diff")
+    archives, skipped = load_valid_archives(history_path)
+    _print_archive_summary(archives, skipped)
+    if not archives:
+        print("  ℹ️ 无字段完整的归档, 跳过 rule-diff")
         return
 
     print(f"\n{'═'*60}")
-    print(f"🔬 Rule-Diff 回测  (基于 {len(files)} 天归档)")
+    print(f"🔬 Rule-Diff 回测  (基于 {len(archives)} 天归档)")
     print(f"{'═'*60}")
 
-    for fp in files[-5:]:  # 只看最近 5 天
+    for fp, d in archives[-5:]:  # 只看最近 5 天
         date = os.path.basename(fp).replace('.json', '')
-        with open(fp) as f: d = json.load(f)
         sent = d.get('sentiment', {})
-        new_blow = sent.get('blow_up_rate', 0) or 0
+        # 与 phase 判定同源: 优先真实炸板率 (含盘中跳水), 旧归档回退 pool 口径
+        new_blow = sent.get('blow_up_true_rate', sent.get('blow_up_rate', 0)) or 0
         new_phase = sent.get('phase', '')
 
         # 旧规则模拟: 用归档里 ZT 池的 zbc 算 (归档没存完整 ZT, 用炸板数 / 25 估)
@@ -447,7 +552,7 @@ def rule_diff(history_path=None):
         if new_blow >= 50 and new_phase != '冰点/退潮':
             phase_changed = f'⚠️ 新炸板率 {new_blow:.0f}% 本应冰点但归档 phase={new_phase}'
 
-        print(f"  {date}: phase={new_phase} | blow_up_rate={new_blow:.1f}% | 旧MAX_MV候选={old_mv_pool} 新MAX_MV候选={new_mv_pool} {phase_changed}")
+        print(f"  {date}: phase={new_phase} | 真实炸板率={new_blow:.1f}% | 旧MAX_MV候选={old_mv_pool} 新MAX_MV候选={new_mv_pool} {phase_changed}")
     print()
 
 
@@ -460,23 +565,16 @@ def export_weights(history_path=None, out_path=None):
         history_path = os.path.join(_HERE, 'history')
     if out_path is None:
         out_path = os.path.join(_HERE, 'strategy_weights.json')
-    files = sorted(glob.glob(os.path.join(history_path, '*.json')))
-    files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
-    if not files:
-        print("  ℹ️ 无归档文件, 跳过 weights")
+    archives, skipped = load_valid_archives(history_path)
+    _print_archive_summary(archives, skipped)
+    if not archives:
+        print("  ℹ️ 无符合 zb_pool_abcd_v1 契约的归档, 不覆盖现有权重文件, 跳过 weights")
         return {}
 
     # (short, phase, hold) → [gain, ...]
     buckets = {}
-    skipped_legacy = 0
-    for fp in files:
-        with open(fp) as f: d = json.load(f)
-        sent = d.get('sentiment') or {}
-        # 旧档 (legacy_pool_v0) 口径不同, 只展示, 不参与权重
-        if sentiment_caliber(sent) != CALIBER_V1:
-            skipped_legacy += 1
-            continue
-        phase = sent.get('phase', '未知')
+    for fp, d in archives:
+        phase = (d.get('sentiment') or {}).get('phase', '未知')
         for short in STRATEGY_KEYS:
             full_key = STRATEGY_FULL.get(short, short)
             rows = d.get(full_key, d.get(short, []))
@@ -502,17 +600,13 @@ def export_weights(history_path=None, out_path=None):
         }
 
     if not weights:
-        print("  ⏭️ 无 zb_pool_abcd_v1 新口径样本, 不覆盖现有权重文件")
-        if skipped_legacy:
-            print(f"  ⏭️ 跳过 {skipped_legacy} 个 legacy_pool_v0 旧档 (不参与权重)")
+        # 没有合格回填样本时不覆盖现有权重文件, 避免把可追溯的历史权重清空
+        print("  ⚠️ 无合格回填样本 (口径合格且已回填), 保留现有 strategy_weights.json 不覆盖")
         return {}
-
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(weights, f, ensure_ascii=False, indent=2)
     total = sum(1 for s in weights.values() for p in s.values() for h in p.values())
     print(f"  ✅ 策略权重已输出: {out_path}")
-    if skipped_legacy:
-        print(f"  ⏭️ 跳过 {skipped_legacy} 个 legacy_pool_v0 旧档 (不参与权重)")
     print(f"  📊 覆盖 {len(weights)} 策略 × {len(set((s,p) for s,v in weights.items() for p in v))} phase × {len(HOLDS)}持有期 = {total} 组合")
     return weights
 
