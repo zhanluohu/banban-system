@@ -89,10 +89,11 @@ cd "$(git rev-parse --show-toplevel)" && bash start.sh
 
 # 六、教训索引（改代码前先搜）
 
-`lessons.md` 已 **51 条**（编号 #1–#56；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。关键词快速定位：
+`lessons.md` 已 **53 条**（编号 #1–#58；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。关键词快速定位：
 
 | 要避免 | 搜 |
 |--------|----|
+| 全市场口径原因 / emdatah5 资金流 / 东财 vs 新浪（#58） | `grep -n "emdatah5\|全市场口径\|45%" lessons.md` |
 | 数据类型契约（reasons 字符串崩整页）/ 文档漂移（#56） | `grep -n "数据类型契约\|文档漂移" lessons.md` |
 | 新策略上线漏输出层（12 环 checklist，缺一环=跑了等于没跑，#55） | `grep -n "全链路\|checklist" lessons.md` |
 | 静默吞异常 / 无重试 / 无新鲜度标记（#51） | `grep -n "静默\|retry\|data_freshness" lessons.md` |
