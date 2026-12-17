@@ -1055,7 +1055,7 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
             out['s1'] = [dict(r) for r in raw
                          if gaps.get(r['code']) is None or 2 <= gaps[r['code']] <= 7]
     if 's3' in strategies:
-        out['s3'] = [dict(r) for r in R.strategy3_尾盘买入(zt_rows)]
+        out['s3'] = [dict(r) for r in R.strategy3_尾盘选票(zt_rows)]
     if 's5' in strategies:
         out['s5'] = [dict(r) for r in R.strategy5_2板接力(zt_rows)]
 

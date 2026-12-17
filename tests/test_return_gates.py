@@ -82,7 +82,7 @@ class AttachPriceReturnsTest(unittest.TestCase):
 
     def test_s3_not_gated(self):
         sv, _ctx = self._run({"s3": [_row("600001", lb=1)]}, prices={"600001": 12.0})
-        self.assertEqual(len(sv["s3"]), 1, "s3 尾盘买入不加首板追高门槛")
+        self.assertEqual(len(sv["s3"]), 1, "s3 尾盘选票不加首板追高门槛")
 
     def test_s2_row_lb_is_relay_board_count(self):
         """s2 的 lb = 接力板数: D-1 涨停票 lbc+1, 活跃池新票 1 (首板)."""

@@ -134,7 +134,7 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 3977 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3356`；`apply_t1_risk()` `:3014`；`attach_price_returns()` `:3116`；`attach_suggest_pos()` `:3199`；`build_s3_preview()` `:3290`；`cap_strategy_output()` `:3338`；`scan_hot_boards()` `:1562`；`__main__` `3973-3976` |
+| `run_all.py` | 3995 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3375`；`apply_t1_risk()` `:3015`；`attach_price_returns()` `:3117`；`attach_suggest_pos()` `:3200`；`build_s3_preview()` `:3309`；`cap_strategy_output()` `:3357`；`scan_hot_boards()` `:1563`；`_s3_order_range()` `:3239`；`__main__` `3992-3995` |
 | `weak_turn.py` | 175 行 | s9 弱转强（独立模块，import `run_all` 工具函数） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 712 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1641 行 | 60 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略） | `main()` `backtest_history.py:1600`；`run()` `:1168` |
@@ -298,7 +298,7 @@ Flask server.py
 |---|---|---|---|---|---|---|
 | ① | `s1` / `s1_chase_next_day` | 竞价追板 | 主板；炸≤2；连板≤3；封板 10:00~14:40；换手≥5%；成交≥1亿；非「炸0+首板+换手<8」；双红旗剔除；`score≥50`（`run_all.py:2158-2209`）；另在 `run()` 用腾讯 gap 2~7 二次过滤（`2629-2638`） | `code/name/seal_min/zb/lb/to/mv/amt/score/reasons` | 1 | **停推·观察**（T+1 负期望） |
 | ② | `s2` / `s2_intraday_predict` | 盘中 0~5% 预判 | 主板；今日 pct 0~5；弱 6 信号命中 ≥4（`2150-2204`） | `pct/buy_power/gap_up/vol_yi/total_mv/hit6/weak/score/reasons` | 1 | 不 push |
-| ③ | `s3` / `s3_eod_buy` | 尾盘买入 | 主板；封板 <14:00 且 ≥9:55；流通 mv≤100 亿；`score≥50`；换手 6~20% **仅加分**（`2081-2110`）；**无换手硬门槛** | `code/name/seal_min/zb/lb/to/mv/amt/score/reasons` | 3 | push ✅ |
+| ③ | `s3` / `s3_eod_buy` | 尾盘选票·次日开盘买 | 主板；封板 <14:00 且 ≥9:55；流通 mv≤100 亿；`score≥50`；换手 6~20% **仅加分**（`2081-2110`）；**无换手硬门槛** | `code/name/seal_min/zb/lb/to/mv/amt/score/reasons` | 3 | push ✅ |
 | ④ | `s4` / `s4_eod_predict_next` | 尾盘 0~5% 预判 | 主板；pct 0~5；未封过（`sealed`/`touched_high` 均 False）；弱 8 信号命中 ≥5（`2211-2259`） | `pct/vol_yi/total_mv/hit/weak/score/reasons` | 3 | 不 push |
 | ⑤ | `s5` / `s5_two_board_relay` | 2 板接力 | 主板；连板=2；炸≥1；换手≥8%；封板≤10:30；流通 mv≤100 亿（`2113-2131`）；**无 score** | `code/name/seal_min/zb/lb/to/mv/amt` | 1 | **停推·观察**（T+1 负期望） |
 | ⑥ | `s6` / `s6_dragon_pullback` | 龙回头 | D-1 涨停池；今日 pct≤0；振幅≤12%；函数内无缩量/市值门槛（输入池已 ltsz≤100 亿）（`2266-2297`）；score 仅展示 | `pct/vol_yi/lb/mv/score/reasons` | 5 | 不 push |

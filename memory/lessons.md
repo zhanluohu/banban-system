@@ -1055,7 +1055,7 @@ Unhandled Promise rejection: (it.reasons || []).map is not a function
 - 当前 `history/` 4 份归档**全部没有 `d1_gain`**（从未 backfill 成功），所以线上 `sample_n=0`、熔断空转 = 诚实状态，不要为了「看起来有数据」去补 0 或手填概率。
 
 **s3 尾盘时间窗**:
-- 14:35~15:05 现场出**预判版**：复用 `strategy3_尾盘买入()` 门槛 → 实时价确认仍封板（`sealed`）→ 挂单区间 `price×0.998 ~ price×1.002`，允许 15:00 前下单。
+- 14:35~15:05 现场出**预判版**：复用 `strategy3_尾盘选票()` 门槛 → 实时价确认仍封板（`sealed`）→ 挂单区间 `price×0.998 ~ price×1.002`，允许 15:00 前下单。
 - 15:05 之后从**上一份 `run_all_result.json`**（覆盖前先读）继承 `s3_preview_1445.rows`，与确认版算 `added/removed/changed/same`。
 - 预判版**只写 JSON 字段 `s3_preview_1445`**：`backtest.archive_daily` 只读 manifest 的 11 个策略键，所以天然不归档、不进回测；不要把它塞进 `s3_eod_buy`，否则会被当 D+1 买入信号污染样本。
 - 冰点期（`strategies_on=False`）不出预判（`status=blocked`），与「冰点 0 仓」一致。

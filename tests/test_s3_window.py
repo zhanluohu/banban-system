@@ -48,6 +48,35 @@ class S3WindowTest(unittest.TestCase):
         self.assertEqual(row["to"], 8.0)
         self.assertEqual(pv["diff"], None)
 
+    def test_order_high_never_exceeds_limit_up(self):
+        """挂单上沿必须 ≤ 涨停价 (超涨停价在交易所是废单; 台账 02)."""
+        low, high = run_all._s3_order_range(11.0, 11.0)
+        self.assertEqual(high, 11.0)          # price == 涨停价 → 上沿就是涨停价
+        self.assertLessEqual(low, high)
+        low, high = run_all._s3_order_range(10.995, 11.0)
+        self.assertEqual(high, 11.0)          # 1.002 会上穿涨停价 → 截断到涨停价
+        low, high = run_all._s3_order_range(11.0, None)   # 拿不到涨停价: 原区间
+        self.assertEqual(high, 11.02)
+
+    def test_preview_row_order_high_capped_by_limit_up(self):
+        rt = {**_rt(price=11.0, pct=9.99), "limit_up": 11.0, "prev": 10.0}
+        pv = run_all.build_s3_preview([_zt()], [], DATE,
+                                      now="2026-12-17 14:45:00",
+                                      rt_map={"600001": rt})
+        row = pv["rows"][0]
+        self.assertEqual(row["order_high"], 11.0)
+        self.assertEqual(row["limit_up"], 11.0)
+
+    def test_preview_falls_back_to_compute_limit_up(self):
+        """行情源没给 limit_up 时用 limit_up_price() 按规则算 (主板 10%), 不另一套逻辑."""
+        rt = {**_rt(price=11.0, pct=9.99), "prev": 10.0}
+        pv = run_all.build_s3_preview([_zt()], [], DATE,
+                                      now="2026-12-17 14:45:00",
+                                      rt_map={"600001": rt})
+        row = pv["rows"][0]
+        self.assertEqual(row["limit_up"], 11.0)
+        self.assertEqual(row["order_high"], 11.0)
+
     def test_preview_drops_unsealed(self):
         zt = [_zt(), _zt(code="600002", name="乙", seal="10:30:00")]
         pv = run_all.build_s3_preview(

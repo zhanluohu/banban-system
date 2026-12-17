@@ -2411,9 +2411,9 @@ def strategy1_竞价追板(zt_list):
     return results
 
 # ============================================================
-# 🥉 策略3: 尾盘买入 (早封板 + 首板/2板)
+# 🥉 策略3: 尾盘选票 · 次日开盘买 (早封板 + 首板/2板)
 # ============================================================
-def strategy3_尾盘买入(zt_list):
+def strategy3_尾盘选票(zt_list):
     results = []
     for z in zt_list:
         if not is_mainboard(z['代码']): continue
@@ -2643,7 +2643,7 @@ def print_header(trade_date, now):
     print(f"\n{'═'*60}")
     print(f"🔴 打板系统 v3.3  {trade_date}  {now}")
     print(f"{'═'*60}")
-    print("  11策略: ①竞价追板 ②盘中预判 ③尾盘买 ④尾盘预判 ⑤2板接力 ⑥龙回头 ⑦冲板预警⚡ ⑧T-1埋伏💡 ⑨弱转强💪 ⑩龙虎榜🐉 ⑪提前埋伏🕳️(影子)")
+    print("  11策略: ①竞价追板 ②盘中预判 ③尾盘选票 ④尾盘预判 ⑤2板接力 ⑥龙回头 ⑦冲板预警⚡ ⑧T-1埋伏💡 ⑨弱转强💪 ⑩龙虎榜🐉 ⑪提前埋伏🕳️(影子)")
     print("  只做主板(600/000), 市值≤100亿, 硬门槛优先, 情绪闸门前置")
     print("  NFA: 未回测, 仅供研究参考")
 
@@ -3220,7 +3220,7 @@ def attach_suggest_pos(strategy_vars, pos_info):
 
 
 # ============================================================
-# 🕒 ③ 尾盘买入时间窗: 14:45 预判版 + 15:05 确认版
+# 🕒 ③ 尾盘选票时间窗: 14:45 预判版 + 15:05 确认版 (买入点 = D+1 开盘)
 #    预判版只进 JSON 字段 s3_preview_1445: 不写归档、不进回测
 #    (backtest.archive_daily 只读 manifest 的 11 个策略键, 不会碰到该字段)
 # ============================================================
@@ -3236,29 +3236,47 @@ def _s3_now_minutes(now):
         return -1
 
 
-def _s3_order_range(price):
-    """挂单区间 = 现价 ±0.2%: 封板票实际就在涨停价排队, 给一点容错才可执行."""
+def _s3_order_range(price, limit_up=None):
+    """挂单区间 = 现价 ±0.2%, 上沿不超过涨停价 (超过涨停价的挂单在交易所是废单).
+
+    封板票就在涨停价排队, 给一点容错才可参考; 但 order_high 必须 ≤ 涨停价,
+    否则预判名单会给出不可执行的价 (docs/待办台账-20261217.md 02).
+    """
     try:
         p = float(price)
     except (TypeError, ValueError):
         return None, None
     if p <= 0:
         return None, None
-    return round(p * 0.998, 2), round(p * 1.002, 2)
+    low, high = round(p * 0.998, 2), round(p * 1.002, 2)
+    try:
+        cap = float(limit_up)
+    except (TypeError, ValueError):
+        cap = 0.0
+    if cap > 0:                      # 拿不到涨停价时不做静默截断, 保持原区间
+        high = round(min(high, cap), 2)
+        low = round(min(low, cap), 2)
+    return low, high
 
 
 def _s3_preview_rows(zt_list, rt_map, now):
-    """预判名单: 复用 strategy3 门槛, 再用 14:45 实时值确认仍封板 + 给挂单区间."""
+    """预判名单: 复用 strategy3 门槛, 再用 14:45 实时值确认仍封板 + 给参考挂单区间."""
     rows, dropped = [], 0
-    for r in strategy3_尾盘买入(zt_list):
+    for r in strategy3_尾盘选票(zt_list):
         q = rt_map.get(r['code']) or {}
         price = q.get('price')
         if not q.get('sealed') or not price:
             dropped += 1        # 14:45 已开板 → 预判名单剔除 (收盘版还会再判一次)
             continue
-        low, high = _s3_order_range(price)
+        # 涨停价: 优先行情源真值 (腾讯 f47), 缺失时用 limit_up_price() 按规则算, 不另写一套
+        cap = q.get('limit_up')
+        if not cap and q.get('prev'):
+            cap = limit_up_price(r['code'], r.get('name'), q.get('prev'))
+        low, high = _s3_order_range(price, cap)
         rows.append({**r, 'price': round(price, 2), 'pct': q.get('pct'),
-                     'order_low': low, 'order_high': high, 'realtime_at': now})
+                     'order_low': low, 'order_high': high,
+                     'limit_up': round(cap, 2) if cap else None,
+                     'realtime_at': now})
     return rows, dropped
 
 
@@ -3308,12 +3326,12 @@ def build_s3_preview(zt_list, s3_confirmed, date_str, now=None, prev_result=None
         return block
     if mins < S3_PREVIEW_TO_MIN:
         if rt_map is None:
-            codes = [r['code'] for r in strategy3_尾盘买入(zt_list)]
+            codes = [r['code'] for r in strategy3_尾盘选票(zt_list)]
             rt_map = fetch_realtime(codes) if codes else {}
         rows, dropped = _s3_preview_rows(zt_list, rt_map, now)
         block.update({'status': 'preview', 'rows': rows,
-                      'note': '14:45 预判版 · 实时价与挂单区间, 15:00 前可下单; '
-                              '15:05 出确认版并标差异'})
+                      'note': '14:45 预判版 · 实时价与参考挂单区间（仅参考, 不构成可成交指令）; '
+                              '实际买入点是 D+1 开盘; 15:05 出确认版并标差异'})
         if dropped:
             block['note'] += f' · {dropped} 只已开板剔除'
         return block
@@ -3404,7 +3422,7 @@ def run():
             print(f"  🔍 s1 竞价纪律过滤: {len(s1)} → {len(s1_filtered)} (移除 gap<2% 或 >7%)")
         s1 = s1_filtered
 
-    s3 = strategy3_尾盘买入(zt)
+    s3 = strategy3_尾盘选票(zt)
     s5 = strategy5_2板接力(zt)
     
     # 4. 拉实时行情 → 跑策略2/4/6 + ⑦冲板预警
@@ -3585,7 +3603,7 @@ def run():
                                   strategies_on=sent.get('strategies_on', True))
     if s3_preview['status'] == 'preview':
         print(f"  🕒 s3 14:45 预判版: {len(s3_preview['rows'])} 只 "
-              f"(按实时价挂单, 15:00 前可下单; 15:05 出确认版)")
+              f"(参考挂单区间, 仅参考不作成交指令; 实际买入 = D+1 开盘; 15:05 出确认版)")
     elif s3_preview['status'] == 'confirmed':
         _d = s3_preview['diff'] or {}
         print(f"  🕒 s3 确认版: 14:45 预判 {len(s3_preview['rows'])} 只 → "
@@ -3666,7 +3684,7 @@ def push_notify(out, sent, sb):
         lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {_true_rate}%{_pool_txt} | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
         # 策略结果: 只推 manifest 里 push=true 的 (2026-12-17 起 = s3/s8;
         # s1/s5/s9/s10 T+1 负期望、s7 无收盘快照不可回测 → push=false + push_status=observe)
-        _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘买入', 's5': '⑤ 2板接力',
+        _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘选票', 's5': '⑤ 2板接力',
                         's7': '⑦ 冲板预警', 's8': '⑧ T-1埋伏'}
         strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS.get(short, BY_SHORT[short]['name']), short)
                        for short in CANON_SHORTS if BY_SHORT[short].get('push')]
