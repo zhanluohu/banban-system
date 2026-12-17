@@ -7,6 +7,7 @@
   - 涨停基因 zt10 (日K统计 + zttj 降级)
   - 评分与全序排序 (同分不依赖 dict/set 迭代序)
   - 榜单门槛/漏斗、总市值取 tshare 而非 ltsz、失败降级不造数据
+  - 只出小市值 Top5（强势 Top6 已下线）；已封板剔除并计数回显
 """
 import datetime as _dt
 import sys
@@ -242,8 +243,8 @@ class ScanHotBoardsTest(unittest.TestCase):
 
     def test_qspool_unavailable_returns_empty_board(self):
         hb = self._scan(zt=[_pool_row()], qs=[])
-        self.assertEqual(hb['strong_yaogu_top6'], [])
         self.assertEqual(hb['small_cap_yaogu_top5'], [])
+        self.assertNotIn('strong_yaogu_top6', hb, "强势榜已下线, JSON 不再输出该字段")
         self.assertEqual(hb['meta']['reason'], 'qspool_unavailable')
         self.assertEqual(hb['meta']['degraded_reasons'], ['qspool_unavailable'])
 
@@ -251,35 +252,50 @@ class ScanHotBoardsTest(unittest.TestCase):
         hb = self._scan(zt=[], qs=[_pool_row()], bars={'600001': _bars_up()})
         self.assertTrue(hb['meta']['partial'])
         self.assertIn('ztpool_unavailable', hb['meta']['degraded_reasons'])
-        self.assertEqual(len(hb['strong_yaogu_top6']), 1, "涨停池缺失仍要出榜, 只标注不完整")
+        self.assertEqual(len(hb['small_cap_yaogu_top5']), 1, "涨停池缺失仍要出榜, 只标注不完整")
 
     def test_total_mv_uses_tshare_not_ltsz(self):
         rt = {'600001': {'price': 10.0, 'pct': 6.0, 'total_mv': 999.0}}
         hb = self._scan(zt=[], qs=[_pool_row(tshare=5e9, ltsz=3e9)], rt=rt,
                         bars={'600001': _bars_up()})
-        row = hb['strong_yaogu_top6'][0]
+        row = hb['small_cap_yaogu_top5'][0]
         self.assertEqual(row['total_mv'], 50.0, "总市值 = tshare/1e8, 不是 ltsz 或 f44")
-        self.assertEqual(len(hb['small_cap_yaogu_top5']), 1, "50亿 ≤ 100亿 → 也在小市值表")
 
     def test_hard_thresholds_and_funnel(self):
         rows = [
             _pool_row(code='600001', zdp=4.9),                 # 涨幅不足
             _pool_row(code='600002', hs=4.9),                  # 换手不足
             _pool_row(code='600003', amount=1.9e8),            # 成交额不足
-            _pool_row(code='600004', tshare=250e8),            # 总市值超 200 亿
+            _pool_row(code='600004', tshare=250e8),            # 总市值超 100 亿
             _pool_row(code='600005', zttj=(10, 0), lbc=1),     # 无妖股基因
             _pool_row(code='300006'),                          # 非主板
             _pool_row(code='600007', name='ST测试'),            # ST
             _pool_row(code='600008'),                          # 唯一合格
         ]
         hb = self._scan(zt=[], qs=rows, bars={'600008': _bars_up()})
-        self.assertEqual([r['code'] for r in hb['strong_yaogu_top6']], ['600008'])
+        self.assertEqual([r['code'] for r in hb['small_cap_yaogu_top5']], ['600008'])
         self.assertEqual(hb['meta']['funnel']['mainboard'], 7, "300006 被主板边界挡掉")
         self.assertEqual(hb['meta']['funnel']['zt_gene'], 1)
 
+    def test_sealed_stock_excluded_and_counted(self):
+        """用户口径 2026-12-17: 已封板(买不进)剔除, 剔除数写 meta 供页面回显."""
+        sealed = _pool_row(code='600009', zdp=10.0)
+        sealed['p'] = sealed['ztp']                            # p >= ztp → 已封板
+        open_row = _pool_row(code='600010', zdp=6.0)
+        hb = self._scan(zt=[], qs=[sealed, open_row],
+                        bars={'600009': _bars_up(), '600010': _bars_up()})
+        self.assertEqual([r['code'] for r in hb['small_cap_yaogu_top5']], ['600010'])
+        self.assertEqual(hb['meta']['sealed_excluded_codes'], ['600009'])
+
+    def test_sealed_by_realtime_flag_excluded(self):
+        rt = {'600001': {'sealed': True, 'price': 11.0, 'pct': 10.0}}
+        hb = self._scan(zt=[], qs=[_pool_row()], rt=rt, bars={'600001': _bars_up()})
+        self.assertEqual(hb['small_cap_yaogu_top5'], [])
+        self.assertEqual(hb['meta']['sealed_excluded_codes'], ['600001'])
+
     def test_flow_failure_degrades_without_fake_data(self):
         hb = self._scan(zt=[], qs=[_pool_row()], bars={'600001': _bars_up()})
-        row = hb['strong_yaogu_top6'][0]
+        row = hb['small_cap_yaogu_top5'][0]
         self.assertIsNone(row['flow'], "资金流失败必须 null, 不能补 0")
         self.assertIn('600001', hb['meta']['flow_failed_codes'])
         self.assertTrue(hb['meta']['flow_degraded'], "失败率 >50% → flow_degraded")
@@ -288,8 +304,8 @@ class ScanHotBoardsTest(unittest.TestCase):
     def test_repeat_runs_identical_order(self):
         rows = [_pool_row(code=f'6000{i:02d}', name=f'测试{i}', lbc=2) for i in range(1, 5)]
         bars = {r['c']: _bars_up() for r in rows}
-        first = [r['code'] for r in self._scan(zt=rows, qs=rows, bars=bars)['strong_yaogu_top6']]
-        second = [r['code'] for r in self._scan(zt=rows, qs=rows, bars=bars)['strong_yaogu_top6']]
+        first = [r['code'] for r in self._scan(zt=rows, qs=rows, bars=bars)['small_cap_yaogu_top5']]
+        second = [r['code'] for r in self._scan(zt=rows, qs=rows, bars=bars)['small_cap_yaogu_top5']]
         self.assertEqual(first, second, "同一输入两次顺序必须一致 (无 dict/set 迭代序依赖)")
         self.assertEqual(first, sorted(first), "同分同额按代码升序")
 
@@ -298,7 +314,7 @@ class ScanHotBoardsTest(unittest.TestCase):
                         flows={'600001': _flow_rows(n=12, end='2026-12-16')},
                         bars={'600001': _bars_up()}, now='2026-12-16 10:30:00')
         self.assertEqual(hb['session'], 'preview')
-        row = hb['strong_yaogu_top6'][0]
+        row = hb['small_cap_yaogu_top5'][0]
         self.assertTrue(row['flow']['provisional'])
         self.assertIsNotNone(row['flow']['today_partial'])
         self.assertEqual(row['flow']['asof'], row['flow']['streak_asof'])
@@ -310,10 +326,12 @@ class ScanHotBoardsTest(unittest.TestCase):
 
     def test_json_contract_keys(self):
         hb = self._scan(zt=[], qs=[_pool_row()], bars={'600001': _bars_up()})
-        for key in ('asof', 'session', 'unit', 'caliber', 'small_cap_yaogu_top5',
-                    'strong_yaogu_top6', 'meta'):
+        for key in ('asof', 'session', 'unit', 'caliber', 'small_cap_yaogu_top5', 'meta'):
             self.assertIn(key, hb)
-        row = hb['strong_yaogu_top6'][0]
+        self.assertNotIn('strong_yaogu_top6', hb, "强势榜已下线")
+        self.assertNotIn('strong', hb['meta']['shortfall'], "shortfall 只保留小市值")
+        self.assertIn('sealed_excluded_codes', hb['meta'])
+        row = hb['small_cap_yaogu_top5'][0]
         for key in ('rank', 'code', 'name', 'price', 'pct', 'total_mv', 'turnover',
                     'amount', 'flow', 'shape', 'zt10', 'lbc', 'score', 'tags'):
             self.assertIn(key, row)
@@ -333,13 +351,38 @@ class NotAStrategyTest(unittest.TestCase):
             data = json.load(f)
         hb = data.get('hot_boards')
         self.assertIsInstance(hb, dict, "run_all_result.json 必须有 hot_boards")
-        for key in ('strong_yaogu_top6', 'small_cap_yaogu_top5', 'meta'):
+        for key in ('small_cap_yaogu_top5', 'meta'):
             self.assertIn(key, hb)
-        for row in hb['strong_yaogu_top6'] + hb['small_cap_yaogu_top5']:
+        self.assertNotIn('strong_yaogu_top6', hb, "强势榜已下线, 产物里不应再有该字段")
+        for row in hb['small_cap_yaogu_top5']:
             self.assertRegex(row['code'], r'^(600|601|603|605|000|001|002|003)',
                              f"榜单出现非主板票: {row}")
             self.assertIsInstance(row['tags'], list)
             self.assertNotIn('ST', row['name'])
+            self.assertIsNotNone(row['total_mv'], "小市值榜必须有总市值")
+            self.assertLessEqual(row['total_mv'], run_all.HOT_SMALL_MV_MAX_YI)
+
+
+class FrontendContractTest(unittest.TestCase):
+    """前端只渲一张榜 + 「刷新快照」两种场景的接数方式."""
+
+    def setUp(self):
+        self.html = (ROOT / 'pages' / 'index.html').read_text(encoding='utf-8')
+
+    def test_strong_board_removed(self):
+        self.assertNotIn('strong_yaogu_top6', self.html, "前端不应再引用强势榜字段")
+        self.assertNotIn('强势妖股 Top6（', self.html)
+        self.assertIn('小市值妖股 Top5', self.html)
+
+    def test_sealed_exclusion_is_visible(self):
+        self.assertIn('已封板 ${sealed} 只已剔除', self.html)
+
+    def test_refresh_button_backend_then_static(self):
+        self.assertIn("fetch('/api/dashboard?t='+Date.now()", self.html)
+        self.assertIn("fetch('./run_all_result.json?t='+Date.now()", self.html)
+        self.assertIn("cache:'no-store'", self.html)
+        self.assertIn('数据生成于', self.html)
+        self.assertIn('后端未更新，请稍后重试', self.html)
 
 
 if __name__ == '__main__':

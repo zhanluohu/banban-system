@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 11:57:45",
+  "time": "2026-12-17 12:23:34",
   "sentiment": {
     "phase": "分歧期",
     "advice": "真实炸板70.0% (67~72%)(涨停37炸19+炸板池新增23) → 追板减半, 只做最强龙头",
@@ -490,7 +490,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 11:57:53",
+    "generated_at": "20261217 12:23:41",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -549,7 +549,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 11:57:53",
+    "asof": "2026-12-17 12:23:41",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -566,125 +566,6 @@
     "small_cap_yaogu_top5": [
       {
         "rank": 1,
-        "code": "002045",
-        "name": "国光电器",
-        "price": 12.24,
-        "pct": 9.97,
-        "total_mv": 68.85,
-        "turnover": 5.6,
-        "amount": 3.76,
-        "flow": {
-          "main": {
-            "d1": 1.93,
-            "d2": 2.74,
-            "d3": 2.89,
-            "d5": 4.28,
-            "d10": 4.57
-          },
-          "lg": {
-            "d1": -0.51,
-            "d2": 0.1,
-            "d3": 0.36,
-            "d5": 0.75,
-            "d10": 0.57
-          },
-          "xl": {
-            "d1": 2.44,
-            "d2": 2.64,
-            "d3": 2.54,
-            "d5": 3.52,
-            "d10": 4.0
-          },
-          "range10_main": 4.57,
-          "streak_main": 5,
-          "streak_lg": 0,
-          "streak_xl": 2,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": false,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 91.7,
-          "r5": 27.1,
-          "vol_ratio5": 0.49
-        },
-        "zt10": 3,
-        "lbc": 2,
-        "score": 77.5,
-        "tags": [
-          "多头向上",
-          "连续5日主力净流入",
-          "5日主力+4.28亿"
-        ]
-      },
-      {
-        "rank": 2,
-        "code": "600376",
-        "name": "首开股份",
-        "price": 3.49,
-        "pct": 10.09,
-        "total_mv": 90.03,
-        "turnover": 12.5,
-        "amount": 11.04,
-        "flow": {
-          "main": {
-            "d1": -0.22,
-            "d2": 0.25,
-            "d3": 0.96,
-            "d5": 0.88,
-            "d10": 0.67
-          },
-          "lg": {
-            "d1": 0.01,
-            "d2": -0.21,
-            "d3": -0.24,
-            "d5": -0.28,
-            "d10": -0.48
-          },
-          "xl": {
-            "d1": -0.23,
-            "d2": 0.46,
-            "d3": 1.21,
-            "d5": 1.16,
-            "d10": 1.15
-          },
-          "range10_main": 0.67,
-          "streak_main": 0,
-          "streak_lg": 1,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 79.5,
-          "r5": 34.9,
-          "vol_ratio5": 0.91
-        },
-        "zt10": 3,
-        "lbc": 4,
-        "score": 73.8,
-        "tags": [
-          "多头向上",
-          "大单/特大单背离"
-        ]
-      },
-      {
-        "rank": 3,
         "code": "000818",
         "name": "航锦科技",
         "price": 12.14,
@@ -743,99 +624,40 @@
         ]
       },
       {
-        "rank": 4,
-        "code": "603080",
-        "name": "新疆火炬",
-        "price": 29.88,
-        "pct": 10.01,
-        "total_mv": 42.28,
-        "turnover": 12.5,
-        "amount": 5.21,
+        "rank": 2,
+        "code": "605179",
+        "name": "一鸣食品",
+        "price": 23.68,
+        "pct": 8.08,
+        "total_mv": 94.96,
+        "turnover": 5.7,
+        "amount": 5.13,
         "flow": {
           "main": {
-            "d1": -0.49,
-            "d2": 0.32,
-            "d3": 0.58,
-            "d5": 1.06,
-            "d10": 1.39
+            "d1": 0.03,
+            "d2": -0.63,
+            "d3": -0.86,
+            "d5": 1.75,
+            "d10": 2.95
           },
           "lg": {
-            "d1": -0.25,
-            "d2": -0.28,
+            "d1": -0.12,
+            "d2": -0.5,
+            "d3": -0.63,
+            "d5": -0.49,
+            "d10": -0.47
+          },
+          "xl": {
+            "d1": 0.15,
+            "d2": -0.13,
             "d3": -0.23,
-            "d5": -0.13,
-            "d10": -0.48
+            "d5": 2.24,
+            "d10": 3.42
           },
-          "xl": {
-            "d1": -0.24,
-            "d2": 0.6,
-            "d3": 0.81,
-            "d5": 1.19,
-            "d10": 1.87
-          },
-          "range10_main": 1.39,
-          "streak_main": 0,
+          "range10_main": 2.95,
+          "streak_main": 1,
           "streak_lg": 0,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 96.6,
-          "r5": 15.0,
-          "vol_ratio5": 1.16
-        },
-        "zt10": 2,
-        "lbc": 1,
-        "score": 66.8,
-        "tags": [
-          "多头向上",
-          "大单/特大单背离"
-        ]
-      },
-      {
-        "rank": 5,
-        "code": "603169",
-        "name": "兰石重装",
-        "price": 6.14,
-        "pct": 10.04,
-        "total_mv": 80.21,
-        "turnover": 7.1,
-        "amount": 5.41,
-        "flow": {
-          "main": {
-            "d1": -0.15,
-            "d2": -0.6,
-            "d3": 1.86,
-            "d5": 1.45,
-            "d10": 4.1
-          },
-          "lg": {
-            "d1": -0.13,
-            "d2": -0.11,
-            "d3": -0.06,
-            "d5": -0.16,
-            "d10": -0.31
-          },
-          "xl": {
-            "d1": -0.02,
-            "d2": -0.49,
-            "d3": 1.92,
-            "d5": 1.61,
-            "d10": 4.41
-          },
-          "range10_main": 4.1,
-          "streak_main": 0,
-          "streak_lg": 0,
-          "streak_xl": 0,
+          "streak_xl": 1,
           "streak_asof": "2026-12-16",
           "asof": "2026-12-16",
           "provisional": false,
@@ -848,373 +670,14 @@
           "bottom_start": false,
           "src": "sina",
           "degraded": false,
-          "pos60": 62.1,
-          "r5": -8.7,
-          "vol_ratio5": 0.62
+          "pos60": 39.7,
+          "r5": 11.8,
+          "vol_ratio5": 1.03
         },
         "zt10": 4,
-        "lbc": 1,
-        "score": 66.2,
-        "tags": [
-          "大单/特大单背离"
-        ]
-      }
-    ],
-    "strong_yaogu_top6": [
-      {
-        "rank": 1,
-        "code": "002467",
-        "name": "二六三",
-        "price": 7.45,
-        "pct": 10.04,
-        "total_mv": 103.21,
-        "turnover": 24.7,
-        "amount": 24.17,
-        "flow": {
-          "main": {
-            "d1": -0.95,
-            "d2": 1.56,
-            "d3": 4.71,
-            "d5": 5.43,
-            "d10": 7.6
-          },
-          "lg": {
-            "d1": -1.63,
-            "d2": -3.83,
-            "d3": -4.05,
-            "d5": -4.13,
-            "d10": -4.49
-          },
-          "xl": {
-            "d1": 0.67,
-            "d2": 5.39,
-            "d3": 8.76,
-            "d5": 9.56,
-            "d10": 12.09
-          },
-          "range10_main": 7.6,
-          "streak_main": 0,
-          "streak_lg": 0,
-          "streak_xl": 3,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 100.0,
-          "r5": 33.5,
-          "vol_ratio5": 1.69
-        },
-        "zt10": 5,
-        "lbc": 2,
-        "score": 100,
-        "tags": [
-          "多头向上",
-          "5日主力+5.43亿",
-          "大单/特大单背离"
-        ]
-      },
-      {
-        "rank": 2,
-        "code": "002045",
-        "name": "国光电器",
-        "price": 12.24,
-        "pct": 9.97,
-        "total_mv": 68.85,
-        "turnover": 5.6,
-        "amount": 3.76,
-        "flow": {
-          "main": {
-            "d1": 1.93,
-            "d2": 2.74,
-            "d3": 2.89,
-            "d5": 4.28,
-            "d10": 4.57
-          },
-          "lg": {
-            "d1": -0.51,
-            "d2": 0.1,
-            "d3": 0.36,
-            "d5": 0.75,
-            "d10": 0.57
-          },
-          "xl": {
-            "d1": 2.44,
-            "d2": 2.64,
-            "d3": 2.54,
-            "d5": 3.52,
-            "d10": 4.0
-          },
-          "range10_main": 4.57,
-          "streak_main": 5,
-          "streak_lg": 0,
-          "streak_xl": 2,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": false,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 91.7,
-          "r5": 27.1,
-          "vol_ratio5": 0.49
-        },
-        "zt10": 3,
-        "lbc": 2,
-        "score": 77.5,
-        "tags": [
-          "多头向上",
-          "连续5日主力净流入",
-          "5日主力+4.28亿"
-        ]
-      },
-      {
-        "rank": 3,
-        "code": "600376",
-        "name": "首开股份",
-        "price": 3.49,
-        "pct": 10.09,
-        "total_mv": 90.03,
-        "turnover": 12.5,
-        "amount": 11.04,
-        "flow": {
-          "main": {
-            "d1": -0.22,
-            "d2": 0.25,
-            "d3": 0.96,
-            "d5": 0.88,
-            "d10": 0.67
-          },
-          "lg": {
-            "d1": 0.01,
-            "d2": -0.21,
-            "d3": -0.24,
-            "d5": -0.28,
-            "d10": -0.48
-          },
-          "xl": {
-            "d1": -0.23,
-            "d2": 0.46,
-            "d3": 1.21,
-            "d5": 1.16,
-            "d10": 1.15
-          },
-          "range10_main": 0.67,
-          "streak_main": 0,
-          "streak_lg": 1,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 79.5,
-          "r5": 34.9,
-          "vol_ratio5": 0.91
-        },
-        "zt10": 3,
-        "lbc": 4,
-        "score": 73.8,
-        "tags": [
-          "多头向上",
-          "大单/特大单背离"
-        ]
-      },
-      {
-        "rank": 4,
-        "code": "000818",
-        "name": "航锦科技",
-        "price": 12.14,
-        "pct": 7.15,
-        "total_mv": 80.12,
-        "turnover": 15.4,
-        "amount": 12.32,
-        "flow": {
-          "main": {
-            "d1": 1.83,
-            "d2": 1.57,
-            "d3": 1.23,
-            "d5": 2.47,
-            "d10": 2.36
-          },
-          "lg": {
-            "d1": -0.19,
-            "d2": -0.34,
-            "d3": -0.31,
-            "d5": -0.03,
-            "d10": -0.09
-          },
-          "xl": {
-            "d1": 2.02,
-            "d2": 1.9,
-            "d3": 1.55,
-            "d5": 2.5,
-            "d10": 2.45
-          },
-          "range10_main": 2.36,
-          "streak_main": 1,
-          "streak_lg": 0,
-          "streak_xl": 1,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 73.6,
-          "r5": 22.9,
-          "vol_ratio5": 1.94
-        },
-        "zt10": 3,
         "lbc": 0,
-        "score": 73.7,
+        "score": 65.4,
         "tags": [
-          "多头向上",
-          "大单/特大单背离"
-        ]
-      },
-      {
-        "rank": 5,
-        "code": "002364",
-        "name": "中恒电气",
-        "price": 27.16,
-        "pct": 5.56,
-        "total_mv": 153.06,
-        "turnover": 12.4,
-        "amount": 18.61,
-        "flow": {
-          "main": {
-            "d1": 0.71,
-            "d2": 2.95,
-            "d3": 3.55,
-            "d5": 3.49,
-            "d10": 3.21
-          },
-          "lg": {
-            "d1": 1.27,
-            "d2": 2.22,
-            "d3": 2.21,
-            "d5": 2.13,
-            "d10": 2.04
-          },
-          "xl": {
-            "d1": -0.56,
-            "d2": 0.73,
-            "d3": 1.35,
-            "d5": 1.36,
-            "d10": 1.16
-          },
-          "range10_main": 3.21,
-          "streak_main": 3,
-          "streak_lg": 2,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": false,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 36.5,
-          "r5": 19.5,
-          "vol_ratio5": 3.71
-        },
-        "zt10": 2,
-        "lbc": 0,
-        "score": 72.8,
-        "tags": [
-          "多头向上",
-          "连续3日主力净流入",
-          "5日主力+3.49亿"
-        ]
-      },
-      {
-        "rank": 6,
-        "code": "603080",
-        "name": "新疆火炬",
-        "price": 29.88,
-        "pct": 10.01,
-        "total_mv": 42.28,
-        "turnover": 12.5,
-        "amount": 5.21,
-        "flow": {
-          "main": {
-            "d1": -0.49,
-            "d2": 0.32,
-            "d3": 0.58,
-            "d5": 1.06,
-            "d10": 1.39
-          },
-          "lg": {
-            "d1": -0.25,
-            "d2": -0.28,
-            "d3": -0.23,
-            "d5": -0.13,
-            "d10": -0.48
-          },
-          "xl": {
-            "d1": -0.24,
-            "d2": 0.6,
-            "d3": 0.81,
-            "d5": 1.19,
-            "d10": 1.87
-          },
-          "range10_main": 1.39,
-          "streak_main": 0,
-          "streak_lg": 0,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false,
-          "pos60": 96.6,
-          "r5": 15.0,
-          "vol_ratio5": 1.16
-        },
-        "zt10": 2,
-        "lbc": 1,
-        "score": 66.8,
-        "tags": [
-          "多头向上",
           "大单/特大单背离"
         ]
       }
@@ -1229,17 +692,26 @@
         "pct": 41,
         "turnover": 21,
         "amount": 18,
-        "mv": 15,
-        "zt_gene": 11
+        "mv": 10,
+        "zt_gene": 2
       },
       "shortfall": {
-        "small_cap": 0,
-        "strong": 0
+        "small_cap": 3
       },
       "flow_failed_codes": [],
       "kline_failed_codes": [],
       "shape_degraded_codes": [],
       "dropped_codes": [],
+      "sealed_excluded_codes": [
+        "600376",
+        "603169",
+        "603080",
+        "603051",
+        "002045",
+        "000573",
+        "000678",
+        "600785"
+      ],
       "mv_unknown_codes": [],
       "zt10_unknown": 0,
       "flow_degraded": false,
@@ -1248,7 +720,7 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-17",
-      "elapsed_ms": 1200
+      "elapsed_ms": 619
     }
   },
   "s1_chase_next_day": [

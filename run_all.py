@@ -906,23 +906,25 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
 
 # ============================================================
 # 🔥 今日妖股榜 (纯展示, spec docs/SPEC-今日榜单-妖股Top5-Top6.md)
-#   两张表: 强势妖股 Top6 (总市值 15~200亿) / 小市值强势妖股 Top5 (总市值 15~100亿)
+#   只剩一张表: 小市值妖股 Top5 (总市值 15~100亿)
+#   强势妖股 Top6 已于 2026-12-17 下线 (原因: 榜单几乎全是当日涨停票, 买不进去),
+#     后端不再计算、JSON 不再输出 strong_yaogu_top6; 正文规格保留作历史追溯
 #   候选池: 东财 push2ex ZTPool ∪ QSPool 按代码去重 —— QSPool 不是涨停池超集
 #     (2026-12-16 实测 ZT 32 只里 19 只不在 QSPool), 只用 QSPool 会漏掉一半涨停妖股
+#   已封板剔除: 用户口径 2026-12-17 —— 只留还没涨停、盘中能买的票;
+#     p >= ztp (池内价格单位厘) 或腾讯 sealed 即视为已封板, 剔除数写 meta.sealed_excluded_codes
 #   资金流: 东财 emdatah5 getDBHistoryData 日序列合成 1/2/3/5/10 日 + 连续净流入天数
 #     (push2his 在本环境 TLS 断, 不可用; 新浪资金流口径不同, 禁止混用/相加, lessons #58)
 #   总市值: QSPool tshare/1e8, 回退腾讯 f[45]; 禁止用 ltsz 或腾讯 f[44] (都是流通市值)
 #   形态/涨停基因: 新浪日 K 60 根不复权, 降级用 emdatah5 收盘序列, 再降级显式标「不可用」
 #   定位: 不进 counts / 仓位 / 推送 / 权重 / 回测归档; 失败只 warning, 不阻塞 run_all
 # ============================================================
-HOT_TOP_STRONG = 6             # 强势妖股上限
-HOT_TOP_SMALL = 5              # 小市值强势妖股上限
+HOT_TOP_SMALL = 5              # 小市值妖股上限 (不足 5 只如实少于 5, 不放宽门槛凑数)
 HOT_MIN_PCT = 5.0              # 今日涨幅下限 (%)
 HOT_MIN_TURNOVER = 5.0         # 换手下限 (%)
 HOT_MIN_AMOUNT_YI = 2.0        # 成交额下限 (亿元)
 HOT_MV_MIN_YI = 15.0           # 总市值下限 (亿元, 剔除迷你壳)
-HOT_MV_MAX_YI = 200.0          # 强势表总市值上限 (亿元)
-HOT_SMALL_MV_MAX_YI = 100.0    # 小市值表总市值上限 (亿元, 与 MAX_MV 同量级)
+HOT_SMALL_MV_MAX_YI = 100.0    # 小市值表总市值上限 (亿元, 与全市场 MAX_MV 同量级)
 HOT_ZT10_MIN = 1               # 近 10 日涨停次数下限
 HOT_LBC_MIN = 2                # 连板数下限 (与 zt10 二选一 → 妖股基因)
 HOT_FLOW_WINDOWS = (1, 2, 3, 5, 10)   # 资金流窗口 (交易日)
@@ -1283,13 +1285,14 @@ def _hot_empty_board(session='final', reason='qspool_unavailable', t0=None):
             'caliber': {'pool': 'eastmoney_push2ex_ZT_union_QS',
                         'flow': 'eastmoney_emdatah5_getDBHistoryData',
                         'kline': 'sina_daily_unadjusted'},
-            'small_cap_yaogu_top5': [], 'strong_yaogu_top6': [],
+            'small_cap_yaogu_top5': [],
             'meta': {'pool_zt': 0, 'pool_qs': 0, 'pool_union': 0,
                      'funnel': {'mainboard': 0, 'non_st': 0, 'pct': 0, 'turnover': 0,
                                 'amount': 0, 'mv': 0, 'zt_gene': 0},
-                     'shortfall': {'small_cap': HOT_TOP_SMALL, 'strong': HOT_TOP_STRONG},
+                     'shortfall': {'small_cap': HOT_TOP_SMALL},
                      'flow_failed_codes': [], 'kline_failed_codes': [],
                      'shape_degraded_codes': [], 'dropped_codes': [],
+                     'sealed_excluded_codes': [],
                      'mv_unknown_codes': [], 'zt10_unknown': 0,
                      'flow_degraded': False, 'partial': False, 'degraded': True,
                      'degraded_reasons': [reason], 'reason': reason,
@@ -1347,7 +1350,7 @@ def _scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
 
     funnel = {'mainboard': 0, 'non_st': 0, 'pct': 0, 'turnover': 0,
               'amount': 0, 'mv': 0, 'zt_gene': 0}
-    dropped, mv_unknown, cand = [], [], []
+    dropped, mv_unknown, sealed_codes, cand = [], [], [], []
     for code, row in merged.items():
         if not is_mainboard(code): continue
         funnel['mainboard'] += 1
@@ -1385,11 +1388,20 @@ def _scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
             mv = None
         if not mv: mv = q.get('total_mv') or None
         if mv is None:
-            mv_unknown.append(code)          # 缺失: 进强势表但不进小市值表, 排序排后
-        elif not (HOT_MV_MIN_YI <= mv <= HOT_MV_MAX_YI):
+            mv_unknown.append(code)          # 缺失: 无法判断小市值门槛 → 不上榜 (不补 0 不猜)
             continue
-        else:
-            funnel['mv'] += 1
+        if not (HOT_MV_MIN_YI <= mv <= HOT_SMALL_MV_MAX_YI):
+            continue
+        funnel['mv'] += 1
+        # 已封板剔除 (用户口径 2026-12-17): 只留还没涨停、盘中能买的票.
+        # 池内 p/ztp 单位厘, p>=ztp 即封板; 腾讯实时 sealed 优先, 拿不到才退回池价格
+        try:
+            p_pool, ztp_pool = float(row.get('p') or 0), float(row.get('ztp') or 0)
+        except (TypeError, ValueError):
+            p_pool = ztp_pool = 0.0
+        if q.get('sealed') or (p_pool > 0 and ztp_pool > 0 and p_pool >= ztp_pool):
+            sealed_codes.append(code)
+            continue
         cand.append({'code': code, 'name': name, 'price': price, 'pct': pct,
                      'turnover': turnover, 'amount': amount_yi, 'mv': mv,
                      'lbc': int(row.get('lbc') or 0), 'zttj': row.get('zttj')})
@@ -1438,22 +1450,17 @@ def _scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
         rows.append(row)
 
     ordered = sorted(rows, key=_hot_sort_key)
-    strong = []
-    for i, r in enumerate(ordered[:HOT_TOP_STRONG]):
-        item = dict(r); item['rank'] = i + 1; strong.append(item)
-    small_pool = [r for r in ordered
-                  if r['total_mv'] is not None and r['total_mv'] <= HOT_SMALL_MV_MAX_YI]
     small = []
-    for i, r in enumerate(small_pool[:HOT_TOP_SMALL]):
+    for i, r in enumerate(ordered[:HOT_TOP_SMALL]):
         item = dict(r); item['rank'] = i + 1; small.append(item)
 
     meta = {
         'pool_zt': len(zt_pool or []), 'pool_qs': len(qs_pool or []), 'pool_union': len(merged),
         'funnel': funnel,
-        'shortfall': {'small_cap': HOT_TOP_SMALL - len(small),
-                      'strong': HOT_TOP_STRONG - len(strong)},
+        'shortfall': {'small_cap': HOT_TOP_SMALL - len(small)},
         'flow_failed_codes': failed_flow, 'kline_failed_codes': failed_kline,
         'shape_degraded_codes': shape_degraded, 'dropped_codes': dropped,
+        'sealed_excluded_codes': sealed_codes,
         'mv_unknown_codes': mv_unknown, 'zt10_unknown': zt10_unknown,
         'flow_degraded': bool(cand and len(failed_flow) * 2 > len(cand)),
         # ZTPool 缺失 = 并集不完整 → partial (spec §11), 超时返回已完成部分同样 partial
@@ -1466,15 +1473,16 @@ def _scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
     tail = f' | 降级: {",".join(degraded_reasons)}' if degraded_reasons else ''
     print(f'  🔥 今日妖股榜: 并集 {len(merged)} → 主板{funnel["mainboard"]} '
           f'非ST{funnel["non_st"]} 涨≥{HOT_MIN_PCT:g}%{funnel["pct"]} '
-          f'换手{funnel["turnover"]} 成交{funnel["amount"]} 市值{funnel["mv"]} '
-          f'妖股基因{funnel["zt_gene"]} → 强势{len(strong)}只 / 小市值{len(small)}只{tail}')
+          f'换手{funnel["turnover"]} 成交{funnel["amount"]} '
+          f'市值{funnel["mv"]} 已封板剔除{len(sealed_codes)} '
+          f'妖股基因{funnel["zt_gene"]} → 小市值{len(small)}只{tail}')
     return {'asof': time.strftime('%Y-%m-%d %H:%M:%S'), 'session': session,
             'unit': {'price': '元', 'pct': '%', 'total_mv': '亿元',
                      'amount': '亿元', 'flow': '亿元'},
             'caliber': {'pool': 'eastmoney_push2ex_ZT_union_QS',
                         'flow': 'eastmoney_emdatah5_getDBHistoryData',
                         'kline': 'sina_daily_unadjusted'},
-            'small_cap_yaogu_top5': small, 'strong_yaogu_top6': strong, 'meta': meta}
+            'small_cap_yaogu_top5': small, 'meta': meta}
 
 
 # ============================================================
@@ -2663,7 +2671,7 @@ def run():
                 del lst[2:]
                 print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
-    # Part B-1: 冰点期强制清空所有策略候选 — 铁律要求冰点 0 仓, 任何策略都不输出 (lessons #57)
+    # Part B-1: 冰点期强制清空所有策略候选 — 铁律要求冰点 0 仓, 任何策略都不输出 (lessons #63)
     # 影子策略 (shadow=true) 也不清空, 所有策略都 0 仓
     if sent.get('strategies_on') is False:
         for short, lst in mapping:

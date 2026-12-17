@@ -12,7 +12,7 @@
 |------|------|
 | 入口读哪个？ | 先 [INDEX.md](INDEX.md)；行为准则看 [agents/PROMPT.md](agents/PROMPT.md)；[SKILL.md](SKILL.md) 只是 10 行跳转页 |
 | 现在几个策略？ | **11 个**，key 由 [strategy_manifest.json](strategy_manifest.json) 派生；s9 在 [weak_turn.py](weak_turn.py)，s11 为影子版（不占仓位/不推送/不进权重） |
-| 今日妖股榜在哪？ | [run_all.py](run_all.py) 的 `scan_hot_boards()`（L1304）→ JSON 顶层 `hot_boards`；前端 `renderBoards()` 两张表（强势 Top6 / 小市值 Top5），纯展示不进 counts/仓位/权重/归档 |
+| 今日妖股榜在哪？ | [run_all.py](run_all.py) 的 `scan_hot_boards()`（L1304）→ JSON 顶层 `hot_boards`；前端 `renderBoards()` 一张表（小市值 Top5），纯展示不进 counts/仓位/权重/归档。强势妖股 Top6 已于 2026-12-17 下线（全是涨停票、买入不了），后端不计算、JSON 不输出 |
 | 60 日回测怎么定位？ | **s8 主** / **s3 仅尾盘** / **s9 观察** / **s5 试错** / **s1、s6、s10 回避**；s2/s4/s7 未回测；s11 仅影子观察（回测 0 可用样本，见 §8） |
 | 哪些数据源不能依赖？ | `push2.eastmoney.com`、`push2his.eastmoney.com` 沙箱 **不可达**；`ifzq.gtimg.cn` 已被 WAF 封（501） |
 | 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；60 日回测必须走同花顺 `--source ths` 或 tushare |
@@ -147,12 +147,12 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 | 项目 | 结论 |
 |------|------|
-| JSON | 顶层 `hot_boards.{strong_yaogu_top6, small_cap_yaogu_top5, meta, session, asof}`（`run_all.scan_hot_boards`，L1304） |
+| JSON | 顶层 `hot_boards.{small_cap_yaogu_top5, meta, session, asof}`（`run_all.scan_hot_boards`，L1304）；**`strong_yaogu_top6` 已下线不再输出** |
 | 候选池 | 东财 `ZTPool ∪ QSPool` 按代码去重（**QSPool 漏 19/32 涨停**，不能单池建池） |
-| 漏斗 | 主板 → 非 ST/退 → 涨幅≥5% → 换手≥5% → 成交≥2 亿 → 总市值 15~200 亿（`tshare/1e8`，回退腾讯 `f[45]`）→ 妖股基因（zt10≥1 或 lbc≥2） |
+| 漏斗 | 主板 → 非 ST/退 → 涨幅≥5% → 换手≥5% → 成交≥2 亿 → 总市值 15~100 亿（`tshare/1e8`，回退腾讯 `f[45]`）→ 已封板剔除（`p>=ztp` 或腾讯 `sealed`，名单写 `meta.sealed_excluded_codes`，页面回显「已封板 N 只已剔除」）→ 妖股基因（zt10≥1 或 lbc≥2）；不足 5 只如实少于 5，不放宽门槛 |
 | 资金流 | `emdatah5 getDBHistoryData`：f52 主力 / f55 大单 / f56 特大单，合成 1/2/3/5/10 日；`f52=f55+f56` 校验 |
 | 形态/zt10 | 新浪日 K 60 根不复权；降级 emdatah5 收盘（去掉量能条件）；再降级 `shape.src="none"` |
-| 前端 | `pages/index.html` 的 `renderBoards()`，两张表在策略卡片上方；表头两行按 20 列 `rowspan/colspan` 对齐 |
+| 前端 | `pages/index.html` 的 `renderBoards()`，一张表（小市值 Top5）在策略卡片上方；表头两行按 20 列 `rowspan/colspan` 对齐 |
 | 降级标注 | 资金流缺失/失败、形态 src=none、总市值缺失、zt10 未知 → 表上方列「原因 + 影响字段」，逐行加降级标签，不静默显示 `—` |
 | 边界 | 不进 counts/仓位/推送/权重/`history/` 归档；`server.py` 不用改（`result` 自动透传） |
 
@@ -237,7 +237,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **57 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **58 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
@@ -256,8 +256,8 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | [tests/README.md](tests/README.md) | 仍写“43 tests / 10 failures / 不接 CI”；实际以 `pytest -q` 实跑为准，且已有 `.github/workflows/tests.yml` | 下次改测试文档时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
-| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 57 条，已与 INDEX/PROMPT 对齐） |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 目录定位、s11 五档 P0 口径、今日妖股榜降级标注、lessons 57 条 | 本轮已完成 |
+| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 58 条，已与 INDEX/PROMPT 对齐） |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 目录定位、s11 五档 P0 口径、今日妖股榜降级标注与强势榜下线、lessons 58 条 | 本轮已完成 |
 
 ---
 
