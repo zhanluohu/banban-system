@@ -234,11 +234,14 @@ function renderLegend(){
   </details>`;
 }
 // 卡片头部: 名称 + 定位标签 + 影子标记 + 一句话说明, 文案全部来自 manifest
-function renderCardHead(st, n, liveTag){
+// trunc: 后端每策略上限截断信息 {limit,before,after}; 仅在确实被截断时标注
+function renderCardHead(st, n, liveTag, trunc){
   const meta = metaOf(st.key);
   const shadow = meta.shadow ? '<span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
   const desc = meta.desc ? `<div class="st-desc">${esc(meta.desc)}</div>` : '';
-  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}${liveTag}</span><span class="cnt">${n} 只</span></h2>${desc}`;
+  const lim = (trunc && typeof trunc==='object') ? asNum(trunc.limit) : null;
+  const cut = lim ? ` <span class="tag tl">（已截取前 ${lim}）</span>` : '';
+  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}${liveTag}</span><span class="cnt">${n} 只${cut}</span></h2>${desc}`;
 }
 async function loadManifest(){
   try{
@@ -432,6 +435,8 @@ function renderAll(){
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
   const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
+  // 每策略上限 5 只的截断元信息 (后端 run_all.py cap_strategy_output 输出)
+  const truncMap = (d.strategy_truncation && typeof d.strategy_truncation==='object') ? d.strategy_truncation : {};
   const rows = STRATS.map(st=>{
     // 冰点期强制 0 只 (双保险: 后端 run_all.py 也 lst.clear(), lessons #63)
     const raw = listOf(st);
@@ -444,8 +449,11 @@ function renderAll(){
         ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
         : '今日无符合条件的票';
     const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
+    // 实时 s7 走 SSE/JSONP 快照, 与后端截断信息不同源 → 不标注; 冰点清空后长度对不上也不标注
+    const trunc = (!(st.live && STATE.live7) && truncMap[st.key] && list.length === truncMap[st.key].after)
+      ? truncMap[st.key] : null;
     return `<section>
-      ${renderCardHead(st, list.length, liveTag)}
+      ${renderCardHead(st, list.length, liveTag, trunc)}
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
       ${s3pv}
     </section>`;
