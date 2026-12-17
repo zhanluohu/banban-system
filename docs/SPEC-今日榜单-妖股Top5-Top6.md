@@ -1,7 +1,12 @@
 # SPEC：今日榜单两张 —— 小市值强势妖股 Top5 / 强势妖股 Top6
 
-- 状态：待评审 → 待开发（本文件只定义规格，不包含代码改动）
-- 产出：`run_all_result.json` 新增顶层 `hot_boards`，前端在策略卡片上方渲染两张表
+> **⚠️ 变更（2026-12-17）：强势妖股 Top6 已下线。**
+> 原因：该榜几乎全是**当日涨停票，买入不了**，展示价值低于预期。
+> 后端 `run_all.py` 不再计算、`run_all_result.json` 不再输出 `strong_yaogu_top6`，前端只渲染「小市值妖股 Top5」一张表；对应常量 `HOT_TOP_STRONG` / `HOT_MV_MAX_YI` 已删除。
+> 本文正文保留作历史追溯，凡涉及强势榜的段落均按「已下线」理解；**小市值榜仍是现行口径**，并新增「已封板剔除」规则（见 §4.1 第 8 步）。
+
+- 状态：小市值榜已上线（强势榜已下线）
+- 产出：`run_all_result.json` 新增顶层 `hot_boards`，前端在策略卡片上方渲染榜单
 - 定位：**纯展示榜单**，不新增策略、不进 `counts`、不进仓位、不进权重、不进回测归档
 - 直接相关代码：[run_all.py](file:///workspace/banban-system-ods4w1qm/run_all.py#L237-L307)、[server.py](file:///workspace/banban-system-ods4w1qm/server.py#L492-L535)、[pages/index.html](file:///workspace/banban-system-ods4w1qm/pages/index.html#L101-L112)、[lessons.md](file:///workspace/banban-system-ods4w1qm/memory/lessons.md#L852-L878)
 
@@ -9,7 +14,7 @@
 
 ## 0. 结论先行
 
-| 项目 | 强势妖股 Top6 | 小市值强势妖股 Top5 |
+| 项目 | 强势妖股 Top6（**已下线**） | 小市值强势妖股 Top5（现行） |
 |---|---|---|
 | 行数上限 | 6 | 5 |
 | 候选池 | 东财 `ZTPool ∪ QSPool`，按代码去重 | 同左 |
@@ -18,6 +23,7 @@
 | 换手率 | ≥ 5.0% | ≥ 5.0% |
 | 成交额 | ≥ 2.0 亿元 | ≥ 2.0 亿元 |
 | 总市值 | 15 ~ 200 亿元 | **15 ~ 100 亿元** |
+| 已封板 | —（该榜已下线；原因：全是涨停票、买入不了） | **剔除**：`p >= ztp` 或腾讯 `sealed`，剔除数回显「已封板 N 只已剔除」 |
 | 妖股基因 | 近 10 日涨停次数 ≥ 1 **或** 连板数 ≥ 2 | 同左 |
 | 排序 | 妖股分降序 → 5 日主力净额降序 → 成交额降序 → 代码升序 | 同左 |
 | 资金流 | 东财 `emdatah5` 日序列，合成 1/2/3/5/10 日 | 同左 |
@@ -33,7 +39,7 @@
 ## 1. 目标与非目标
 
 ### 1.1 目标
-1. 每天固定输出两张可复盘的榜单：小市值强势妖股 Top5、强势妖股 Top6。
+1. ~~每天固定输出两张可复盘的榜单：小市值强势妖股 Top5、强势妖股 Top6。~~（强势榜 2026-12-17 下线，现只输出小市值 Top5）
 2. 每行给出：代码/名称/现价/涨幅/总市值/换手/成交额、特大单与大单在 1/2/3/5/10 日的净额、区间净额、连续净流入天数。
 3. 给出「多头向上」「底部刚启动」两个形态标记，用于区分「趋势中继」和「底部启动」。
 4. 明确盘中/收盘两个版本的字段口径，避免把未定稿的资金流当成结论。
@@ -48,16 +54,16 @@
 
 ---
 
-## 2. 两张榜单的定义
+## 2. 榜单定义（现只保留小市值一张）
 
-| 榜单 | JSON key | 上限 | 与另一张的关系 |
+| 榜单 | JSON key | 上限 | 状态 |
 |---|---|---|---|
-| 小市值强势妖股 Top5 | `small_cap_yaogu_top5` | 5 | 是强势妖股池的子集（总市值 ≤ 100 亿） |
-| 强势妖股 Top6 | `strong_yaogu_top6` | 6 | 全量强势妖股池 |
+| 小市值妖股 Top5 | `small_cap_yaogu_top5` | 5 | **现行**：原「强势妖股池 + 总市值 ≤ 100 亿」，再加「已封板剔除」 |
+| 强势妖股 Top6 | `strong_yaogu_top6` | 6 | **已下线（2026-12-17）**：后端不计算、JSON 不输出；原因：全是涨停票、买入不了 |
 
-- 两张表可以重叠：同一只票可以同时出现在两张表里，不做互斥。
-- 小市值表不是「另建一个池」，而是「强势妖股池加一道总市值 ≤ 100 亿的过滤」，保证两张表的强度门槛完全一致。
-- 不足 5/6 只时返回实际数量，不补位、不重复、不用昨日数据。
+- 原设计里两张表可以重叠（小市值是全量强势池的子集）；强势榜下线后只剩小市值表，不再有重叠问题。
+- 小市值表仍不是「另建一个池」：候选池与漏斗前半段不变，只是总市值收到 15~100 亿，并剔除今日已封板的票。
+- 不足 5 只时返回实际数量，不补位、不重复、不用昨日数据，**不放宽涨幅/换手/成交额门槛凑数**。
 
 ---
 
@@ -85,7 +91,7 @@
    - 若 QSPool 缺 `tshare`，用 ZTPool 的 `tshare` 补。
 3. `lbc` 只在「今日在 ZTPool」时有意义；不在 ZTPool 的票 `lbc = 0`，**不得默认成 1**。
 4. 池接口失败：
-   - QSPool 失败 → 两张表都返回空，`meta.reason="qspool_unavailable"`；
+   - QSPool 失败 → 榜单返回空，`meta.reason="qspool_unavailable"`；
    - ZTPool 失败、QSPool 成功 → 继续出榜，`meta.partial=true`、`meta.degraded_reasons+=["ztpool_unavailable"]`，并提示「涨停池缺失，榜单可能不完整」。
 5. 东财池只能回溯约 15 个交易日，本榜单**只算今日**，不做历史补算。
 
@@ -103,12 +109,14 @@
 | 4 | 今日涨幅 ≥ 5.0% | 34 |
 | 5 | 换手率 ≥ 5.0% | 19 |
 | 6 | 成交额 ≥ 2.0 亿元 | 17 |
-| 7 | 总市值 ∈ [15, 200] 亿元 | 14 |
-| 8 | 妖股基因：近 10 日涨停 ≥ 1 或 连板 ≥ 2 | 13 |
-| 9 | 强势妖股 Top6 | 6 |
-| 10 | 再筛总市值 ≤ 100 亿 → 小市值 Top5 | 5 |
+| 7 | 总市值 ∈ [15, 100] 亿元（原 15~200 亿是给强势榜用的，强势榜下线后收紧到小市值上限） | 14 |
+| 8 | **已封板剔除**：`p >= ztp`（池内价格单位厘）或腾讯实时 `sealed=true` → 剔除，名单写 `meta.sealed_excluded_codes` | ——  |
+| 9 | 妖股基因：近 10 日涨停 ≥ 1 或 连板 ≥ 2 | 13 |
+| 10 | 取前 5 只 → 小市值妖股 Top5（~~强势妖股 Top6~~ 已下线） | 5 |
 
 > 漏斗数字写入 `meta.funnel`，每天对照。若某天第 4 步后为 0，说明池数据异常，不要静默出空表。
+> 第 8 步是 2026-12-17 用户口径：**只留还没涨停、盘中能买的票**。剔除数必须回显，前端在榜单标题徽章位置显示「已封板 N 只已剔除」，不允许静默少几只；筛完不足 5 只就如实少于 5 只。
+> 2026-12-16 基线是「已封板剔除」上线前的数字（当日榜几乎全是涨停票），第 8 步之后的基线需要按新口径重跑后再补。
 
 ### 4.2 门槛定义
 
@@ -526,14 +534,14 @@ sort key = (
       "kline": "sina_daily_unadjusted"
     },
     "small_cap_yaogu_top5": [],
-    "strong_yaogu_top6": [],
     "meta": {
       "pool_zt": 32, "pool_qs": 97, "pool_union": 116,
       "funnel": {"mainboard": 88, "non_st": 88, "pct": 34, "turnover": 19,
                  "amount": 17, "mv": 14, "zt_gene": 13},
-      "shortfall": {"small_cap": 0, "strong": 0},
+      "shortfall": {"small_cap": 0},
       "flow_failed_codes": [], "kline_failed_codes": [],
       "shape_degraded_codes": [], "dropped_codes": [],
+      "sealed_excluded_codes": [],
       "partial": false, "degraded": false, "degraded_reasons": [],
       "elapsed_ms": 4210
     }
@@ -591,9 +599,9 @@ sort key = (
 
 ### 12.3 前端渲染
 
-1. 位置：`pages/index.html` 的 `#strategies` **之前**新增 `<section id="hot_boards">`，两张表上下排列。
+1. 位置：`pages/index.html` 的 `#strategies` **之前**新增 `<section id="hot_boards">`，现只渲染一张小市值表（原两张表上下排列，强势榜已下线）。
 2. 入口：`renderAll()` 内调用 `renderBoards(d.hot_boards || {})`，与 `renderSector` 同级。
-3. **不要**把两张表塞进 `STRATS`：`check_registry()` 用正则解析 `STRATS` 模板，新增非策略项会让自检失配（lessons #59）。
+3. **不要**把榜单塞进 `STRATS`：`check_registry()` 用正则解析 `STRATS` 模板，新增非策略项会让自检失配（lessons #59）。
 4. 表头分两组：
    - 第一行：代码/名称/现价/涨幅/总市值/换手/成交额/特大单净额(1/2/3/5/10)/大单净额(1/2/3/5/10)/区间净额/连续净流入；
    - 第二行：`特大单` 与 `大单` 各跨 5 列。
@@ -605,7 +613,8 @@ sort key = (
    - `session="preview"` → `盘中预览 · 资金流截至 {flow.asof}`；
    - `session="final"` → `收盘定稿 · {asof}`；
    - `flow_degraded=true` → `资金流暂不可用`；
-   - `partial=true` → `涨停池缺失，榜单可能不完整`。
+   - `partial=true` → `涨停池缺失，榜单可能不完整`；
+   - `meta.sealed_excluded_codes` 非空 → `已封板 N 只已剔除`（N = 列表长度，不静默省略）。
 7. 空表：`今日无符合条件的标的（阈值未放宽）`，不展示昨日数据。
 8. 表格列多，窄屏允许横向滚动；不做折叠，避免隐藏风险字段。
 
@@ -637,11 +646,14 @@ sort key = (
 
 ## 14. 验收
 
-### 14.1 2026-12-16 基线（必须能复现）
+### 14.1 2026-12-16 基线（强势榜下线、已封板剔除上线前的历史记录，仅作追溯）
+
+> ⚠️ 该基线在 2026-12-17 两条变更（强势榜下线 / 小市值榜剔除已封板）之前采集：
+> 当日榜几乎全是涨停票，按新口径会被「已封板剔除」整批移出，因此**不能再用它验收当前代码**，需按新口径重跑后补基线。
 
 漏斗：`ZT 32 + QS 97 = 并集 116 → 主板 88 → 非ST 88 → 涨幅≥5% 34 → 换手≥5% 19 → 成交≥2亿 17 → 总市值15~200亿 14 → 妖股基因 13`。
 
-强势妖股 Top6：
+强势妖股 Top6（**该榜已下线，仅存档**）：
 
 | # | 代码 | 名称 | 涨幅 | 换手 | 成交额(亿) | 总市值(亿) | 主力5日(亿) | 大单5日(亿) | 特大5日(亿) | 连续(主/特) | 分 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -653,6 +665,7 @@ sort key = (
 | 6 | 600592 | 龙溪股份 | 9.97 | 10.7 | 6.96 | 67.4 | 1.90 | 0.52 | 1.39 | 3/2 | 72.6 |
 
 小市值强势妖股 Top5：`002467 / 600103 / 000818 / 002009 / 600592`（剔除 `002979`，总市值 183.3 亿 > 100 亿）。
+> 以上 5 只当日全部涨停（涨幅 9.97~10.08%），按 2026-12-17 的「已封板剔除」口径会被整批移出 —— 这正是强势榜下线、小市值榜改口径的原因。
 
 其他基线：
 - `000700 模塑科技` 通过前 7 步，但 `zt10=0` 且 `lbc=1`，被妖股基因门槛剔除。
@@ -661,23 +674,24 @@ sort key = (
 
 ### 14.2 功能验收
 
-1. 两张表都不含 `300/301/688/8xx/4xx/920` 与 ST/退。
-2. `total_mv` 来自 `tshare/1e8`（或腾讯 `f[45]`），不是 `ltsz`/`f[44]`。
+1. 榜单（及历史存档的强势榜）都不含 `300/301/688/8xx/4xx/920` 与 ST/退；JSON 里**不再有** `strong_yaogu_top6`。
+2. `total_mv` 来自 `tshare/1e8`（或腾讯 `f[45]`），不是 `ltsz`/`f[44]`；且 ≤ 100 亿。
 3. 任取一只票，`flow.main.d2 == flow.main.d1(倒数第1行) + main.d1(倒数第2行)` 的原始元值之和；`lg/xl` 同理。
 4. `flow.range10_main == flow.main.d10 == flow.lg.d10 + flow.xl.d10`（±0.02 亿）。
 5. `streak_*` 用原始元值重算一致；断一天即为 0 后续不计。
-6. 同一份输入连跑两次，两张表顺序完全一致（无 `dict`/`set` 迭代序依赖）。
+6. 同一份输入连跑两次，榜单顺序完全一致（无 `dict`/`set` 迭代序依赖）。
 7. 接口失败模拟：资金流全失败时榜单仍输出，`flow=null`，`flow_degraded=true`，排序不因缺失而负分。
 8. `session="preview"` 时 `flow.asof` 是上一交易日，`today_partial` 有值且不参与排序。
-9. 前端控制台无报错；`null` 渲染为 `—`；窄屏可横向滚动。
-10. `/api/dashboard.result.hot_boards` 与 `run_all_result.json` 一致。
+9. **已封板剔除**：`p >= ztp` 或 `rt.sealed=true` 的票不进榜，代码写进 `meta.sealed_excluded_codes`，页面显示「已封板 N 只已剔除」；筛后不足 5 只就少于 5 只。
+10. 前端控制台无报错；`null` 渲染为 `—`；窄屏可横向滚动。
+11. `/api/dashboard.result.hot_boards` 与 `run_all_result.json` 一致。
 
 ### 14.3 闸门命令
 
 ```bash
-python3 -m pytest -q                 # 全绿，含新增 tests/test_hot_boards.py
+python3 -m pytest -q                 # 全绿，含 tests/test_hot_boards.py
 bash start.sh                        # exit 0，run_all_result.json.date 为当天
-curl -s localhost:5055/api/dashboard # result.hot_boards 两张表存在
+curl -s localhost:5055/api/dashboard # result.hot_boards.small_cap_yaogu_top5 存在且无 strong_yaogu_top6
 ```
 
 ### 14.4 明确不可验收的部分
@@ -692,14 +706,12 @@ curl -s localhost:5055/api/dashboard # result.hot_boards 两张表存在
 
 | 常量 | 值 | 单位 | 说明 |
 |---|---|---|---|
-| `HOT_TOP_STRONG` | `6` | 只 | 强势妖股上限 |
-| `HOT_TOP_SMALL` | `5` | 只 | 小市值上限 |
+| `HOT_TOP_SMALL` | `5` | 只 | 小市值上限（~~`HOT_TOP_STRONG=6`~~ 已随强势榜下线删除） |
 | `HOT_MIN_PCT` | `5.0` | % | 今日涨幅下限 |
 | `HOT_MIN_TURNOVER` | `5.0` | % | 换手下限 |
 | `HOT_MIN_AMOUNT_YI` | `2.0` | 亿元 | 成交额下限 |
 | `HOT_MV_MIN_YI` | `15.0` | 亿元 | 总市值下限（剔除迷你壳） |
-| `HOT_MV_MAX_YI` | `200.0` | 亿元 | 强势表总市值上限 |
-| `HOT_SMALL_MV_MAX_YI` | `100.0` | 亿元 | 小市值表总市值上限 |
+| `HOT_SMALL_MV_MAX_YI` | `100.0` | 亿元 | 小市值表总市值上限（原强势表 200 亿上限 `HOT_MV_MAX_YI` 已删除） |
 | `HOT_ZT10_MIN` | `1` | 次 | 近 10 日涨停次数下限 |
 | `HOT_LBC_MIN` | `2` | 板 | 连板数下限（与 zt10 二选一） |
 | `HOT_FLOW_WINDOWS` | `[1,2,3,5,10]` | 交易日 | 资金流窗口 |

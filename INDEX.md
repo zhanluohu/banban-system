@@ -40,7 +40,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | **回暖/主升** | 炸板率 <61%：最高板<7=回暖、≥7=主升；仓位一律 **20% 封顶**（shadow 目标 25/30，观察 20 个交易日） |
 | **11策略** | ①竞价追板 ③尾盘买 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 ⑩龙虎榜 ⑪提前埋伏(影子) |
 | **后端** | Flask `server.py` port **5055**（启动完整刷新+盘中5min轻量+15:05收盘完整；内存态`_MEM`互斥锁） |
-| **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章+刷新时间 |
+| **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章+刷新时间；「🔄 刷新快照」按钮本地走后端、静态站重读 JSON（见 §部署 & 线上页面） |
 | **线上** | https://37q43okmd7zywz20dm3.traesite.cn/ （site id 可用 `BANBAN_SITE_ID` 覆盖） |
 
 --- 下面是详细参考（需要深挖时再看） ---
@@ -58,8 +58,8 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 7.9K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 8.0K / 114 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 75K / 978 行 | 历史教训 **57 条**（编号 #1–#62；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 35K / 672 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜两张表，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
+| `memory/lessons.md` | 75K / 978 行 | 历史教训 **58 条**（编号 #1–#63；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `pages/index.html` | 35K / 672 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜一张表（小市值 Top5）+ 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 33K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / `hot_boards` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 17 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性） | CI: `.github/workflows/tests.yml` |
@@ -97,12 +97,14 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 **s11 D+1 计划（量化规格 v4-5tier，影子版只展示）**: 五档 = 负档 L1/L2/L3（0.970P/0.950P/0.930P，低吸）+ 正档 M1/M2（1.035P/1.070P，追强），每档 1.2%、满配 6%（= 铁律3 单票上限）；gap<-5% 放弃、-5~+3% 五档全挂、+3~+7% 只挂 M1/M2、≥+7% 不挂；止损 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)；止盈 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖、T+1 收盘<成本当日清；撤单 触板/14:45 未成交全撤、负档跌破 0.905P、**正档跌破 P**、放量1.5倍下杀、板块-2%、跌停封死；正档限价不追市价。基准 `P0` = **池数据日（D）收盘价**，写入 `plan.p0_date`；跨日/盘前池 `qdate` 落后时回退池内 `p`，不用次日腾讯实时价。D+1 涨跌停由 `P0×1.10 / P0×0.90` 推（主板 10%），**不能**用腾讯 `f47`/`prev` 的 D 日口径，否则 M1/M2 会被误跳。规格原文：[docs/SPEC-s11-五档埋伏-v4.md](docs/SPEC-s11-五档埋伏-v4.md)。
 **s11 资金流软加分未接入**: 多日净流入待接东财 `emdatah5`（见 lessons #58 §2），本分支按规格跳过，不用代理数据。
 
-**🔥 今日妖股榜（纯展示，spec [docs/SPEC-今日榜单-妖股Top5-Top6.md](docs/SPEC-今日榜单-妖股Top5-Top6.md)）**: 看板顶部两张表——强势妖股 Top6（总市值 15~200 亿）/ 小市值强势妖股 Top5（总市值 15~100 亿）。
+**🔥 今日妖股榜（纯展示，spec [docs/SPEC-今日榜单-妖股Top5-Top6.md](docs/SPEC-今日榜单-妖股Top5-Top6.md)）**: 看板顶部只剩一张表——小市值妖股 Top5（总市值 15~100 亿，已剔除今日封板票）。
+**强势妖股 Top6 已于 2026-12-17 下线**：后端不再计算、JSON 不再输出 `strong_yaogu_top6`，前端不再渲染；原因是该榜几乎全是当日涨停票、买入不了（规格正文保留作历史追溯，见 SPEC 顶部下线说明）。
 候选池 = 东财 `ZTPool ∪ QSPool` 按代码去重（**QSPool 不是涨停池超集**：2026-12-16 实测 ZT 32 只中 19 只不在 QSPool）。
-漏斗（顺序固定）：主板 → 非 ST/退 → 涨幅≥5% → 换手≥5% → 成交额≥2 亿 → 总市值 15~200 亿（`tshare/1e8`，回退腾讯 `f[45]`；**禁止用 `ltsz`/`f[44]` 流通市值**）→ 妖股基因（近 10 日涨停≥1 或 连板≥2）。
+漏斗（顺序固定）：主板 → 非 ST/退 → 涨幅≥5% → 换手≥5% → 成交额≥2 亿 → 总市值 15~100 亿（`tshare/1e8`，回退腾讯 `f[45]`；**禁止用 `ltsz`/`f[44]` 流通市值**）→ **已封板剔除**（`p >= ztp` 或腾讯 `sealed`，剔除名单写 `meta.sealed_excluded_codes`，页面回显「已封板 N 只已剔除」）→ 妖股基因（近 10 日涨停≥1 或 连板≥2）。
+筛选不足 5 只就如实少于 5 只，**不放宽涨幅/换手/成交额门槛凑数**。
 资金流只用东财 `emdatah5 getDBHistoryData`（`f52` 主力 / `f55` 大单 / `f56` 特大单，合成 1/2/3/5/10 日 + 连续净流入天数 + 区间净额），**不用 push2his**，单位入口归一为亿元；`f52=f55+f56` 不成立标 `inconsistent` 且不参与排序加分。
 形态（多头向上/底部刚启动）与 `zt10` 用新浪日 K 60 根不复权，降级用 emdatah5 收盘序列，再降级显式标「不可用」。
-**降级不静默**：资金流缺失/失败、形态 `src=none`、总市值缺失、`zt10` 未知都会在表上方列出「原因 + 影响字段」，逐行名称下也有「资金流缺失/形态源缺失/形态降级」标签；`null` 显示 `—` 但不会被当成 0。
+**降级不静默**：资金流缺失/失败、形态 `src=none`、总市值缺失（无法判断门槛 → 不上榜）、`zt10` 未知都会在表上方列出「原因 + 影响字段」，逐行名称下也有「资金流缺失/形态源缺失/形态降级」标签；`null` 显示 `—` 但不会被当成 0。
 **日频字段盘中不可得**：`session=preview`（当日 15:05 前）时整块截至上一交易日，当日未定格值只进 `flow.today_partial`，不参与排序与连续天数。
 定位：不进 `counts`/仓位/推送/权重/回测归档；表头顺序与前端渲染见 `pages/index.html` 的 `renderBoards()`。
 
@@ -174,13 +176,14 @@ Step 4. 部署 traesite          # cp run_all_result.json pages/ → build stati
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: 手动刷新（`start.sh` 跑一次才更新一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新
+  - **「🔄 刷新快照」按钮**: 重新取数并重渲染，**不是服务端实时刷新**。本地 Flask 场景优先 `/api/dashboard`（3s 超时，失败回退静态 JSON）；静态站（traesite 无后端）`fetch('./run_all_result.json?t=' + Date.now(), {cache:'no-store'})` 重读并重渲染；成功在页面回显「数据生成于 <JSON 的 time>」，失败给明确文案「后端未更新，请稍后重试」，不静默失败
   - 页面副标题显示 "X 分钟前"（基于 JSON 的 `time` 字段）
 
 ---
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **57 条**（编号 #1–#62；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **58 条**（编号 #1–#63；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|

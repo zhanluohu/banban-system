@@ -91,8 +91,10 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
     <h1><span class="h1t">🛡️ 打板系统 v3.3</span> <span id="idx_bar"></span></h1>
     <div class="sub" id="sub">加载中…</div>
     <div class="sub" id="ds_status"></div>
+    <div class="sub" id="refresh_msg"></div>
   </div>
-  <button class="btn" onclick="loadStatic()">🔄 刷新快照</button>
+  <button class="btn" id="refresh_btn" onclick="refreshSnapshot()"
+          title="重新读取快照数据：本地 Flask 优先走 /api/dashboard，静态站读取 run_all_result.json">🔄 刷新快照</button>
 </header>
 
 <div id="banner" style="display:none">
@@ -329,8 +331,9 @@ function renderAll(){
   renderStatusBar();
 }
 
-// ===== 🔥 今日妖股榜: 强势 Top6 + 小市值 Top5 (纯展示, 不改 counts/仓位/权重) =====
-// 后端字段: hot_boards.{strong_yaogu_top6, small_cap_yaogu_top5, meta, session, asof}
+// ===== 🔥 今日妖股榜: 只剩小市值 Top5 (纯展示, 不改 counts/仓位/权重) =====
+// 后端字段: hot_boards.{small_cap_yaogu_top5, meta, session, asof}
+// 强势妖股 Top6 已于 2026-12-17 下线 (全是涨停票, 买入不了), JSON 不再输出该字段
 // 资金流为日频: 盘中 session=preview 时整块截至上一交易日, 今日未定格值只在 today_partial
 function hbNum(v, d, signed){
   const n = asNum(v);
@@ -418,7 +421,7 @@ function hbDegradeNotes(rows, meta){
   const mvUnknown = Array.isArray(meta.mv_unknown_codes) ? meta.mv_unknown_codes.length : 0;
   if(mvUnknown) notes.push({
     reason: `总市值缺失（${mvUnknown} 只）`,
-    fields: '不进入小市值 Top5，强势榜排序靠后'
+    fields: '无法判断小市值门槛 → 不上榜（不按 0 猜）'
   });
   const zt10Unknown = asNum(meta.zt10_unknown) || 0;
   if(zt10Unknown > 0) notes.push({
@@ -426,7 +429,7 @@ function hbDegradeNotes(rows, meta){
     fields: '妖股基因按不通过处理，可能漏票'
   });
   if(meta.reason==='qspool_unavailable') notes.push({
-    reason: 'QSPool 不可用，两张榜为空', fields: '不读旧 JSON、不用昨日数据补位'
+    reason: 'QSPool 不可用，榜单为空', fields: '不读旧 JSON、不用昨日数据补位'
   });
   else if(meta.reason==='scan_failed') notes.push({
     reason: '榜单生成失败已隔离', fields: '其他策略不受影响'
@@ -436,22 +439,24 @@ function hbDegradeNotes(rows, meta){
 function renderBoards(hb){
   const el = document.getElementById('hot_boards');
   if(!el) return;                                        // 先判空再赋值 (lessons #56 同类)
-  const strong = Array.isArray(hb.strong_yaogu_top6) ? hb.strong_yaogu_top6 : [];
   const small = Array.isArray(hb.small_cap_yaogu_top5) ? hb.small_cap_yaogu_top5 : [];
-  if(!hb.session && !strong.length && !small.length){    // 老快照没有 hot_boards → 整块隐藏
+  if(!hb.session && !small.length){                      // 老快照没有 hot_boards → 整块隐藏
     el.style.display = 'none';
     el.innerHTML = '';
     return;
   }
   const meta = (hb.meta && typeof hb.meta==='object') ? hb.meta : {};
   const flowOf = r => (r && r.flow && typeof r.flow==='object') ? r.flow : null;
-  const asofFlow = (flowOf(strong[0])||{}).asof || (flowOf(small[0])||{}).asof || '—';
+  const asofFlow = (flowOf(small[0])||{}).asof || '—';
   const badges = [];
   badges.push(hb.session==='preview'
     ? `<span class="hb-badge">盘中预览 · 资金流截至 ${asofFlow}</span>`
     : `<span class="hb-badge">收盘定稿 · ${hb.asof||'—'}</span>`);
   if(meta.partial) badges.push('<span class="hb-badge warn">涨停池缺失，榜单可能不完整</span>');
-  const notes = hbDegradeNotes([...strong,...small], meta);
+  // 已封板剔除数必须显式回显, 不能静默少几只 (用户口径 2026-12-17)
+  const sealed = Array.isArray(meta.sealed_excluded_codes) ? meta.sealed_excluded_codes.length : 0;
+  if(sealed) badges.push(`<span class="hb-badge">已封板 ${sealed} 只已剔除</span>`);
+  const notes = hbDegradeNotes(small, meta);
   const emptyHint = '今日无符合条件的标的（阈值未放宽）';
   el.style.display = 'block';
   el.innerHTML = `<section>
@@ -459,9 +464,7 @@ function renderBoards(hb){
     ${notes.length?`<div class="hb-notes">${notes.map(n=>
       `<div>⚠️ ${n.reason} · <span class="fields">影响字段：${n.fields}</span></div>`).join('')}</div>`:''}
     <div class="hb-scroll">
-      <div class="hb-title">🐉 强势妖股 Top6（ZTPool∪QSPool · 主板 · 总市值15~200亿）</div>
-      ${hbTable(strong, emptyHint)}
-      <div class="hb-title">🐣 小市值强势妖股 Top5（总市值≤100亿）</div>
+      <div class="hb-title">🐣 小市值妖股 Top5（总市值15~100亿 · 已剔除今日封板票，只留盘中能买的）</div>
       ${hbTable(small, emptyHint)}
     </div>
   </section>`;
@@ -610,12 +613,20 @@ function renderStatusBar(){
   el.innerHTML = parts.join(' ');
 }
 
-async function loadStatic(){
-  // 后端 Flask 只在本地 localhost:5055 可用。
-  // traesite 静态站点上浏览器无法访问 localhost，直接读静态 JSON。
-  const IS_LOCAL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
-  let d = null;
+// 「🔄 刷新快照」= 重新取数并重渲染, 不是服务端实时刷新:
+//   本地 Flask: 优先 /api/dashboard（3 秒超时, 失败回退静态 JSON）
+//   静态站 (traesite): 没有后端 → fetch ./run_all_result.json?t= 破缓存后重渲染
+const IS_LOCAL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+
+function setRefreshMsg(html){
+  const el = document.getElementById('refresh_msg');
+  if(el) el.innerHTML = html;
+}
+
+async function loadStatic(manual){
+  let d = null, source = null;
   let datasources = null, sinaIdx = null, lightAt = null, fullAt = null;
+  const prevTime = (STATE.last || {}).time || null;
 
   // 1. 只在本地才试后端 dashboard（带 3 秒超时快速回退）
   if(IS_LOCAL){
@@ -626,13 +637,16 @@ async function loadStatic(){
       clearTimeout(timer);
       if(r.ok){
         const j = await r.json();
-        d = j.result || null;
-        datasources = j.datasources || null;
-        sinaIdx = j.realtime?.sina || null;
-        lightAt = j.light_refreshed_at || null;   // 顶层字段, 不在 result 里
-        fullAt = j.full_refreshed_at || null;
+        if(j.result){
+          d = j.result;
+          source = 'backend';
+          datasources = j.datasources || null;
+          sinaIdx = j.realtime?.sina || null;
+          lightAt = j.light_refreshed_at || null;   // 顶层字段, 不在 result 里
+          fullAt = j.full_refreshed_at || null;
+        }
       }
-    }catch(e){ log('后端不可达，回退静态 JSON: '+e.message); }
+    }catch(e){ console.warn('后端不可达，回退静态 JSON: '+e.message); }
   }
 
   // 2. 回退本地静态（traesite 上走这条路）
@@ -641,20 +655,26 @@ async function loadStatic(){
       const r = await fetch('./run_all_result.json?t='+Date.now(), {cache:'no-store'});
       if(!r.ok) throw new Error('HTTP '+r.status);
       d = await r.json();
+      source = 'static';
     }catch(e){
-      document.getElementById('sub').innerHTML =
-        `❌ 后端离线 + 静态 JSON 也找不到 (${e.message})`;
-      return;
+      const msg = `❌ 后端未更新，请稍后重试（静态 JSON 也读取失败：${e.message}）`;
+      document.getElementById('sub').innerHTML = `❌ 后端离线 + 静态 JSON 也找不到 (${e.message})`;
+      if(manual) setRefreshMsg(msg);
+      return false;
     }
   }
 
-  if(!d || !d.sentiment){ document.getElementById('sub').innerHTML = '⚠️ JSON 结构异常'; return; }
+  if(!d || !d.sentiment){
+    document.getElementById('sub').innerHTML = '⚠️ JSON 结构异常';
+    if(manual) setRefreshMsg('❌ 取到的 JSON 结构异常（缺 sentiment），未重渲染，请稍后重试');
+    return false;
+  }
   STATE.last = d; STATE.stale_alerted = false;
   STATE.ds = datasources; STATE.health = d.data_freshness || null;
   STATE.lightAt = lightAt; STATE.fullAt = fullAt;
   renderAll();
 
-  // 3. 大盘指数条（新浪）
+  // 3. 大盘指数条（新浪, 仅后端 dashboard 有）
   if(sinaIdx){
     const labels = {sh000001:'上证',sz399001:'深成',sz399006:'创业板'};
     const parts = Object.entries(sinaIdx).map(([k,v]) => {
@@ -662,6 +682,26 @@ async function loadStatic(){
       return `${labels[k]||k} <b class="${cls}">${v.pct>=0?'+':''}${v.pct.toFixed(2)}%</b>`;
     });
     if(parts.length) document.getElementById('idx_bar').innerHTML = parts.join(' · ');
+  }
+
+  if(manual){
+    const t = d.time || '—';
+    const unchanged = prevTime && prevTime === d.time ? ' · 快照未变化（等下一次部署/刷新）' : '';
+    setRefreshMsg(source==='backend'
+      ? `✅ 已从本地后端 /api/dashboard 取数 · 数据生成于 ${t}${unchanged}`
+      : `✅ 已重新读取静态快照 · 数据生成于 ${t}（静态站无后端，非服务端实时刷新）${unchanged}`);
+  }
+  return true;
+}
+
+async function refreshSnapshot(){
+  const btn = document.getElementById('refresh_btn');
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ 刷新中…'; }
+  setRefreshMsg('<span style="color:#8b9aab">正在重新取数…</span>');
+  try{
+    await loadStatic(true);
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '🔄 刷新快照'; }
   }
 }
 
