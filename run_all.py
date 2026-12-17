@@ -2663,15 +2663,12 @@ def run():
                 del lst[2:]
                 print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
-    # Part B-1: 冰点期自动降级 — 按 mapping 顺序截断每个策略到 top 2, 加 downgraded 标记
-    # 影子策略 (shadow=true) 不占仓位, 不截断, 保持完整观察名单 (lessons #59)
+    # Part B-1: 冰点期强制清空所有策略候选 — 铁律要求冰点 0 仓, 任何策略都不输出 (lessons #57)
+    # 影子策略 (shadow=true) 也不清空, 所有策略都 0 仓
     if sent.get('strategies_on') is False:
         for short, lst in mapping:
-            if BY_SHORT[short].get('shadow'): continue
-            if len(lst) > 2:
-                del lst[2:]
-            for r in lst:
-                r['downgraded'] = True
+            lst.clear()
+        print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 10 策略全部清空, 严格 0 仓')
     
     # 5. 打印 (顺序 = manifest console_order, icon/title/cols 来自 manifest)
     for short in CONSOLE_ORDER:

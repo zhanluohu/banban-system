@@ -283,12 +283,16 @@ function renderAll(){
   const cstToday = cstDateStr();
   const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
   const rows = STRATS.map(st=>{
-    const list = listOf(st);
+    // 冰点期强制 0 只 (双保险: 后端 run_all.py 也 lst.clear(), lessons #57)
+    const raw = listOf(st);
+    const list = s.strategies_on ? raw : [];
     const liveTag = (st.live && STATE.live7_at)
       ? ` <span class="tag tl">${cstIsTrading()?'实时':'盘中快照'} ${STATE.live7_at}</span>` : '';
-    const emptyHint = st.live
-      ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
-      : (s.strategies_on ? '今日无符合条件的票' : '情绪不佳 · 暂停推票');
+    const emptyHint = !s.strategies_on
+      ? '❄️ 冰点期空仓 · 铁律 0 仓, 不买入任何候选'
+      : st.live
+        ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
+        : '今日无符合条件的票';
     return `<section>
       <h2 class="st-h"><span class="st-t">${st.name}${liveTag}</span><span class="cnt">${list.length} 只 · ${st.tip}</span></h2>
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}

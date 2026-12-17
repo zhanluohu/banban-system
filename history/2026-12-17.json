@@ -1,69 +1,337 @@
 {
   "date": "2026-12-17",
-  "timestamp": "2026-12-17 02:34:10",
+  "timestamp": "2026-12-17 11:57:54",
   "sentiment": {
-    "phase": "冰点/退潮",
-    "blow_up_rate": 59.09,
-    "blow_up_true_rate": 79.07,
-    "zbd_count": 4,
-    "degraded": true,
-    "blow_up_basis": "history",
-    "strategies_on": false,
-    "max_lianban": 3,
+    "phase": "分歧期",
+    "blow_up_rate": 51.35,
+    "blow_up_true_rate": 70.0,
+    "zbd_count": 10,
+    "degraded": false,
+    "blow_up_basis": "zb_pool",
+    "strategies_on": true,
+    "max_lianban": 4,
     "phase_version": "v2-fullmarket",
     "rate_caliber": "full_market",
     "caliber": "zb_pool_abcd_v1",
-    "zb_qdate": null,
-    "zb_qdate_source": "zb_pool_stale:20261216",
-    "zb_pool_count": 0,
-    "zb_new_count": 21
+    "zb_qdate": "20261217",
+    "zb_qdate_source": "zb_pool",
+    "zb_pool_count": 23,
+    "zb_new_count": 23
   },
   "s1": [
     {
-      "code": "603926",
-      "name": "铁流股份",
-      "score": 87,
-      "lb": 2,
-      "zb": 1,
-      "seal_min": 644
+      "code": "603051",
+      "name": "鹿山新材",
+      "score": 62,
+      "lb": 1,
+      "zb": 2,
+      "seal_min": 615
     }
   ],
-  "s2": [],
-  "s3": [
+  "s2": [
     {
-      "code": "600592",
-      "name": "龙溪股份",
-      "score": 85,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 781
-    },
-    {
-      "code": "603399",
-      "name": "永杉锂业",
-      "score": 70,
-      "lb": 1,
-      "zb": 1,
-      "seal_min": 599
-    }
-  ],
-  "s4": [],
-  "s5": [],
-  "s6": [],
-  "s7": [],
-  "s8": [
-    {
-      "code": "001306",
-      "name": "夏厦精密",
-      "score": 60,
+      "code": "002212",
+      "name": "天融信",
+      "score": 73,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
     },
     {
-      "code": "002406",
-      "name": "远东传动",
+      "code": "600592",
+      "name": "龙溪股份",
+      "score": 83,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603926",
+      "name": "铁流股份",
+      "score": 85,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600103",
+      "name": "青山纸业",
+      "score": 75,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002009",
+      "name": "天奇股份",
+      "score": 75,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "000546",
+      "name": "金圆股份",
+      "score": 67,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603933",
+      "name": "睿能科技",
+      "score": 67,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600793",
+      "name": "宜宾纸业",
+      "score": 77,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002641",
+      "name": "公元股份",
+      "score": 67,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s3": [
+    {
+      "code": "000678",
+      "name": "襄阳轴承",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 638
+    },
+    {
+      "code": "600785",
+      "name": "新华百货",
+      "score": 70,
+      "lb": 1,
+      "zb": 1,
+      "seal_min": 648
+    },
+    {
+      "code": "603080",
+      "name": "新疆火炬",
+      "score": 70,
+      "lb": 1,
+      "zb": 1,
+      "seal_min": 660
+    },
+    {
+      "code": "001382",
+      "name": "新亚电缆",
+      "score": 55,
+      "lb": 1,
+      "zb": 1,
+      "seal_min": 606
+    },
+    {
+      "code": "603051",
+      "name": "鹿山新材",
+      "score": 55,
+      "lb": 1,
+      "zb": 2,
+      "seal_min": 615
+    },
+    {
+      "code": "603169",
+      "name": "兰石重装",
+      "score": 55,
+      "lb": 1,
+      "zb": 1,
+      "seal_min": 649
+    }
+  ],
+  "s4": [
+    {
+      "code": "002212",
+      "name": "天融信",
+      "score": 96,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603926",
+      "name": "铁流股份",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600592",
+      "name": "龙溪股份",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002009",
+      "name": "天奇股份",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600103",
+      "name": "青山纸业",
+      "score": 93,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600793",
+      "name": "宜宾纸业",
+      "score": 88,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s5": [],
+  "s6": [
+    {
+      "code": "002133",
+      "name": "广宇集团",
+      "score": 40,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002692",
+      "name": "远程股份",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "000068",
+      "name": "华控赛格",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "601908",
+      "name": "京运通",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603196",
+      "name": "璞源材料",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603399",
+      "name": "永杉锂业",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "000676",
+      "name": "智度股份",
       "score": 60,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s7": [
+    {
+      "code": "000818",
+      "name": "航锦科技",
+      "score": 60,
+      "lb": 13.9,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s8": [
+    {
+      "code": "000409",
+      "name": "云鼎科技",
+      "score": 80,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002133",
+      "name": "广宇集团",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002692",
+      "name": "远程股份",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "000572",
+      "name": "海马汽车",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600658",
+      "name": "电子城",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "605098",
+      "name": "行动教育",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600793",
+      "name": "宜宾纸业",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002017",
+      "name": "东信和平",
+      "score": 50,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
@@ -71,9 +339,33 @@
   ],
   "s9": [
     {
-      "code": "002017",
-      "name": "东信和平",
-      "score": 10,
+      "code": "001212",
+      "name": "中旗新材",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600719",
+      "name": "大连热电",
+      "score": 45,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603316",
+      "name": "诚邦股份",
+      "score": 35,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603926",
+      "name": "铁流股份",
+      "score": 25,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
@@ -83,7 +375,15 @@
     {
       "code": "600103",
       "name": "青山纸业",
-      "score": 105,
+      "score": 80,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600797",
+      "name": "浙大网新",
+      "score": 80,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
@@ -91,7 +391,23 @@
     {
       "code": "603926",
       "name": "铁流股份",
-      "score": 105,
+      "score": 80,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002009",
+      "name": "天奇股份",
+      "score": 80,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002724",
+      "name": "海洋王",
+      "score": 80,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
