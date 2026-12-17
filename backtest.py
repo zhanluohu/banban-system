@@ -228,16 +228,20 @@ def archive_daily(sent=None, strategies=None, output_path=None):
     """
     把当天 run_all 结果归档到 history/YYYY-MM-DD.json.
     同日重复归档以最新结果为准覆盖; 旧版本转 _reN 备份 (保留追溯, 不参与统计).
+    盘中预览 (hot_boards.session=preview) 拒绝归档并返回 None —— 归档基准是 D0 收盘.
     sent       = run_all analyze_sentiment() 的返回
     strategies = dict {'s1': [...], 's2': [...], ...}
     output_path = 默认 history/YYYY-MM-DD.json
     """
     # 读取 run_all 最新结果 (用户也可以传 sent/strategies 覆盖)
     run_json = os.path.join(_HERE, 'run_all_result.json')
+    explicit_input = sent is not None or strategies is not None
+    source_session = None
     if os.path.exists(run_json):
         try:
             with open(run_json, 'r', encoding='utf-8') as f:
                 raw = json.load(f)
+            source_session = (raw.get('hot_boards') or {}).get('session')
             if sent is None:
                 sent = raw.get('sentiment', {})
             if strategies is None:
@@ -255,6 +259,13 @@ def archive_daily(sent=None, strategies=None, output_path=None):
             strategies = {k: [] for k in STRATEGY_KEYS}
         if sent is None:
             sent = {}
+
+    # 盘中预览不归档: 归档口径的 D0 必须真是收盘价. 引擎在 15:05 前把
+    # hot_boards.session 标成 preview (盘中实时价冒充收盘价会让日后的 d1_gain 全部偏).
+    # 显式传 sent/strategies 的调用 (回测/用例) 由调用方保证口径, 不走这道闸门.
+    if source_session == 'preview' and not explicit_input:
+        print("  ⏸️ 盘中预览 (hot_boards.session=preview) → 跳过归档; 收盘后 (>=15:05) 再归档")
+        return None
 
     # 归档字段精简: 只留 code/name/score/lb/zb/seal_min
     slim = {}

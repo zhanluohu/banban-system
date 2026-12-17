@@ -112,8 +112,9 @@ T1_DROP7_LINE = T1_RULES['跌7线']
 T1_LIMITDOWN_LINE = T1_RULES['跌停线']
 # 各策略真实入场基准 (SPEC §1.3): d0_close=D0 收盘买; d1_open=D+1 开盘买; none=无可比基准.
 # 归档回填的 d1_gain 基准一律是 D0 收盘 → 只有 d0_close 的策略能用它做熔断, 其余标 unknown.
+# s3: D0 收盘=封板涨停价, 按它成交等于假设买得到涨停 (60 日 737 笔可成交 0 笔) → 真实入场按 D+1 开盘.
 T1_ENTRY_BASIS = {
-    's1': 'd1_open', 's2': 'none', 's3': 'd0_close', 's4': 'none',
+    's1': 'd1_open', 's2': 'none', 's3': 'd1_open', 's4': 'none',
     's5': 'd1_open', 's6': 'd0_close', 's7': 'none', 's8': 'd1_open',
     's9': 'd1_open', 's10': 'd1_open', 's11': 'none',
 }
@@ -361,6 +362,7 @@ def scan_charge_watch():
     except Exception:
         return []
     out = []
+    pre = []
     for p in pool:
         code = str(p.get('c', ''))
         name = p.get('n', '')
@@ -376,21 +378,34 @@ def scan_charge_watch():
         hs = p.get('hs', 0) or 0
         amt = p.get('amount', 0) or 0
         if hs < 4 or amt < 1e8: continue            # 换手/成交太低=没量, 封不住
-        gap = (ztp / price - 1) * 100
-        lb = p.get('lb', 0) or 0                    # 量比
+        pre.append({'code': code, 'name': name, 'zdp': zdp, 'hs': hs, 'amt': amt,
+                    'mv': mv, 'gap': (ztp / price - 1) * 100})
+    # 量比只认腾讯 f[49]: QSPool 的 lb 既不是量比也不是连板数 (lessons #65),
+    # 拿它套 1.5/2.0 阈值等于把量能分打偏 → 池门槛过后再批量取真量比
+    rt = {}
+    codes = [x['code'] for x in pre]
+    for i in range(0, len(codes), HOT_QUOTE_BATCH):
+        rt.update(fetch_realtime(codes[i:i + HOT_QUOTE_BATCH]))
+    for it in pre:
+        gap = it['gap']
+        lb = (rt.get(it['code']) or {}).get('vol_ratio')     # 缺量比 → 不加分, 也不按 0 猜
+        if lb is None:
+            log.warning(f'  ⚠️ s7: {it["code"]} 腾讯量比缺失, 量能项不加分')
         score, reasons = 10, []
         if gap <= 1.5:   score += 30; reasons.append(f'距板{gap:.1f}%')
         elif gap <= 3:   score += 15; reasons.append(f'距板{gap:.1f}%')
-        if lb >= 2:      score += 20; reasons.append(f'量比{lb:.1f}')
-        elif lb >= 1.5:  score += 10
-        if 5 <= hs <= 15: score += 15; reasons.append(f'换手{hs:.1f}%')
-        if 25 <= mv / 1e8 <= 80: score += 15
+        if lb is not None:
+            if lb >= 2:      score += 20; reasons.append(f'量比{lb:.1f}')
+            elif lb >= 1.5:  score += 10
+        if 5 <= it['hs'] <= 15: score += 15; reasons.append(f'换手{it["hs"]:.1f}%')
+        if 25 <= it['mv'] / 1e8 <= 80: score += 15
         if score < 55: continue
         out.append({
-            'code': code, 'name': name,
-            'pct': round(zdp, 2), 'to': round(hs, 1),
-            'gap': round(gap, 2), 'lb': round(lb, 1),   # QSPool 无量比连板字段 lbc, lb 才是真实量比
-            'mv': round(mv / 1e8), 'amt': round(amt / 1e8, 2),
+            'code': it['code'], 'name': it['name'],
+            'pct': round(it['zdp'], 2), 'to': round(it['hs'], 1),
+            'gap': round(gap, 2),
+            'lb': round(lb, 1) if lb is not None else None,   # 量比 (腾讯 f[49]), 不是连板数
+            'mv': round(it['mv'] / 1e8), 'amt': round(it['amt'] / 1e8, 2),
             'score': min(score, 100), 'reasons': reasons[:2],
         })
     out.sort(key=lambda x: (-x['score'], x['gap']))
@@ -543,7 +558,8 @@ def fetch_realtime(codes):
     腾讯批量行情 (GBK 编码, 教训 #40). 教训 #51: 旧版 except: return {} 静默吞异常
     → 全部 key 没价格 → s1 gap_up 过滤到 0 只还 exit 0. 新版加重试 + 连接超时保护.
     
-    ⚠️ 返回字段不含换手率/量比 (lessons #49), 只提供 gap_up/amp/buy_power/sealed/touched_high.
+    ⚠️ 字段口径: 换手率=`f[38]`, 量比=`f[49]`, 流通市值=`f[44]`, 总市值=`f[45]`, 涨停价=`f[47]`
+       (#49「无换手/量比」只对当时解析的字段集成立, 见 #65).
     """
     if not codes: return {}
     tcodes = [tc(c) for c in codes]
@@ -907,8 +923,7 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
             gave_way += 1
             continue
         pre.append({'code': code, 'name': name, 'pct': pct, 'hs': hs,
-                    'amount': amount, 'price': price, 'hybk': hb,
-                    'lb': p.get('lb', 0) or 0})
+                    'amount': amount, 'price': price, 'hybk': hb})
     if bad_zttj:
         log.warning(f'  ⚠️ s11: {bad_zttj} 只 QSPool 行缺 zttj 涨停统计, 按「未知」剔除')
     if not pre:
@@ -942,15 +957,20 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         if pct_rt <= 5: score += SCORE_W_S11['low_pct']; reasons.append(f'低吸{pct_rt:.1f}%')
         if 5 <= hs <= 12: score += SCORE_W_S11['hs_mid']; reasons.append(f'换手{hs:.1f}%')
         if amount >= 2e8: score += SCORE_W_S11['amt_big']
-        if it['lb'] >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{it["lb"]:.1f}')
-        elif it['lb'] >= 1.0: score += SCORE_W_S11['lb_mid']
+        # 量比只认腾讯 f[49] (2026-12-17 实测: QSPool 的 lb 与 f49 相关仅 0.17, 不是量比, lessons #65).
+        # 跨日池的 f49 是 D+1 盘中口径, 与 D 信号不同源 → 记 None, 不拿池内 lb 顶替.
+        lb = q.get('vol_ratio') if pool_is_current else None
+        if lb is not None:
+            if lb >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{lb:.1f}')
+            elif lb >= 1.0: score += SCORE_W_S11['lb_mid']
         if pool_is_current and q.get('touched_high'):
             score += SCORE_W_S11['touched_penalty']; reasons.append('⚠️触板回落')
 
         out.append({
             'code': it['code'], 'name': it['name'], 'hybk': hb,
             'pct': round(pct_rt, 2), 'hs': round(hs, 1),
-            'amt': round(amount / 1e8, 2), 'mv': round(mv, 1), 'lb': round(it['lb'], 1),
+            'amt': round(amount / 1e8, 2), 'mv': round(mv, 1),
+            'lb': round(lb, 1) if lb is not None else None,   # 量比 (腾讯 f[49]), 不是连板数
             'score': max(score, 1), 'reasons': reasons[:3],   # reasons 一律 list (lessons #56)
             # D+1 五档挂单计划: 基准 = D 收盘 P0, 涨跌停由 P0 推 (不能用腾讯 f47/prev 的 D 日口径)
             'plan': s11_build_plan(p0, limit_up=s11_price(p0 * 1.10),
@@ -1136,6 +1156,27 @@ def fetch_em_flow_history(code):
     return [str(r).split(',') for r in rows if r]
 
 
+_SINA_MARKET_API = ('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
+                    'Market_Center.')
+
+
+def _sina_market_total(timeout=HOT_HTTP_TIMEOUT):
+    """新浪 hs_a 全市场 A 股总数 (getHQNodeStockCount, 实测 "5581"); 拿不到返回 None.
+
+    只用来判断「应收几页」: 空页在两个接口里都长成 [], 没有总数就无法区分
+    「真末页」和「中途抽风」→ 会把半份池当全市场.
+    """
+    raw = http_get_bytes(_SINA_MARKET_API + 'getHQNodeStockCount?node=hs_a',
+                         headers={'User-Agent': 'Mozilla/5.0',
+                                  'Referer': 'https://finance.sina.com.cn/'},
+                         timeout=timeout)
+    if not raw: return None
+    try:
+        return int(raw.decode('gbk', 'ignore').strip().strip('"'))
+    except (TypeError, ValueError):
+        return None
+
+
 def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
     """新浪全市场 A 股快照 —— 全市场主板池的唯一来源 (东财 ZT/QS 池只有几十只, 撑不起扫描).
 
@@ -1145,25 +1186,43 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
       code=6位代码 / name / trade=现价(元) / changepercent=涨跌幅(%) / amount=成交额(元)
       turnoverratio=换手(%) / mktcap=总市值(万元) / nmc=流通市值(万元) / ticktime=HH:MM:SS(无日期)
     单位在入口归一: 成交额 元→亿元, 市值 万元→亿元. 任一页失败返回 {} (不拿半份数据出榜).
+    翻页终止: 先用 getHQNodeStockCount 算应收页数; 应收页内出现空 [] 是异常 (末页与抽风同形),
+    重试一次仍空就整份作废 —— 不能把空 data 当末页, 否则静默少几千只票.
     """
     out, t0 = {}, time.time()
+    total = _sina_market_total(timeout)
+    if total:
+        expected_pages = min(max(1, -(-total // 100)), max_pages)
+    else:
+        expected_pages = None      # 总数拿不到 → 退回「满 100 条才翻下一页」的旧判定 (只降级)
+        log.warning('  ⚠️ 全市场列表总数不可用 → 按页长判定末页 (可能少票, 已在结果里标降级)')
     for page in range(1, max_pages + 1):
-        url = ('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
-               f'Market_Center.getHQNodeData?page={page}&num=100&sort=symbol&asc=1&node=hs_a')
-        raw = http_get_bytes(url, headers={'User-Agent': 'Mozilla/5.0',
-                                           'Referer': 'https://finance.sina.com.cn/'},
-                             timeout=timeout)
-        if raw is None:
-            log.warning(f'  ⚠️ 全市场列表第 {page} 页失败 → 整份列表作废 (不拿半份出榜)')
+        if expected_pages is not None and page > expected_pages: break
+        url = (_SINA_MARKET_API +
+               f'getHQNodeData?page={page}&num=100&sort=symbol&asc=1&node=hs_a')
+        for attempt in range(2):
+            raw = http_get_bytes(url, headers={'User-Agent': 'Mozilla/5.0',
+                                               'Referer': 'https://finance.sina.com.cn/'},
+                                 timeout=timeout)
+            if raw is None:
+                log.warning(f'  ⚠️ 全市场列表第 {page} 页失败 → 整份列表作废 (不拿半份出榜)')
+                return {}
+            try:
+                rows = json.loads(raw.decode('gbk', 'ignore'))
+            except (ValueError, UnicodeDecodeError) as e:
+                log.warning(f'  ⚠️ 全市场列表解析失败 page={page}: {type(e).__name__}: {e}')
+                return {}
+            if not isinstance(rows, list):
+                log.warning(f'  ⚠️ 全市场列表返回非数组 page={page}: {type(rows).__name__}')
+                return {}
+            # 应收页内空页 = 中途抽风; 末页/总数未知时空页按正常结束处理
+            if rows or expected_pages is None or page >= expected_pages: break
+            if attempt == 0:
+                time.sleep(0.3)
+                continue
+            log.warning(f'  ⚠️ 全市场列表第 {page}/{expected_pages} 页为空 → 整份列表作废 (不拿半份出榜)')
             return {}
-        try:
-            rows = json.loads(raw.decode('gbk', 'ignore'))
-        except (ValueError, UnicodeDecodeError) as e:
-            log.warning(f'  ⚠️ 全市场列表解析失败 page={page}: {type(e).__name__}: {e}')
-            return {}
-        if not isinstance(rows, list):
-            log.warning(f'  ⚠️ 全市场列表返回非数组 page={page}: {type(rows).__name__}')
-            return {}
+        if not rows: break
         for r in rows:
             code = str(r.get('code') or '')
             if not code or code in out: continue
@@ -1176,7 +1235,9 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
                              'total_mv': round(float(r.get('mktcap') or 0) / 1e4, 2)}
             except (TypeError, ValueError):
                 continue
-        if len(rows) < 100: break
+        if expected_pages is None and len(rows) < 100: break
+    if total and len(out) < total:
+        log.warning(f'  ⚠️ 全市场列表 {len(out)}/{total} 只 (差额为字段异常行, 未补 0)')
     print(f'  📡 全市场列表: {len(out)} 只 (新浪 hs_a 快照, {time.time() - t0:.1f}s)')
     return out
 
@@ -1282,7 +1343,8 @@ def _hot_ma_block(closes):
             cross_days = d
             break
     days_above = 0
-    for i in range(today, 19, -1):
+    # i=19 是 20 日均线的最早可用下标 (closes[0:20]), 下界必须含 19, 否则少算 1 天
+    for i in range(today, 18, -1):
         m = ma_at(i, 20)
         if m is not None and closes[i] > m: days_above += 1
         else: break

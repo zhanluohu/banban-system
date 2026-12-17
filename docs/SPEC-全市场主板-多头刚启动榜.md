@@ -59,7 +59,8 @@ GET https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/
 | 时间格式 | `ticktime="HH:MM:SS"`（快照时间，**无日期**） |
 | 关键字段 | `code`(6 位) / `name` / `trade`=现价(元) / `changepercent`=涨跌幅(%) / `amount`=成交额(**元**) / `turnoverratio`=换手(%) / `mktcap`=总市值(**万元**) / `nmc`=流通市值(万元) |
 | 单位归一 | 成交额 元→亿元、市值 万元→亿元，都在 `fetch_sina_market_list()` 入口完成 |
-| 失败策略 | 任一页失败 → 整份列表作废（返回 `{}`）→ 空榜 + `meta.reason=universe_unavailable`，不拿半份数据出榜 |
+| 分页终止 | 先取 `Market_Center.getHQNodeStockCount?node=hs_a`（实测 `"5581"`）算应收页数（56）；**空 `[]` 不是末页**——应收页内出现空页重试一次，仍空则整份作废（末页与中途抽风同形，见 lessons #67） |
+| 失败策略 | 任一页请求/解析失败 → 整份列表作废（返回 `{}`）→ 空榜 + `meta.reason=universe_unavailable`，不拿半份数据出榜；总数接口不可用才退回「满 100 条才翻下一页」并打 WARNING |
 
 > 为什么不用东财 `push2 clist`：本沙箱 TLS `unexpected eof`（lessons #58）。为什么不用 `ZTPool ∪ QSPool`：
 > 两池合计只有几十~一百多只，且 QSPool 漏 19/32 涨停（lessons #62），撑不起全市场扫描。
@@ -130,7 +131,7 @@ GET https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/
 设 `closes` 末位为今日：
 - `MA5 > MA10 > MA20`（简单平均，不复权）
 - **MA5 上穿 MA10 在 3 日内**：存在 `d ∈ {0,1,2}`，`MA5[t-d] > MA10[t-d]` 且 `MA5[t-d-1] <= MA10[t-d-1]`（`cross_days=d`）
-- **站上 MA20 ≤10 日**：从今日往前连续 `close > MA20` 的天数 ∈ [1, 10]
+- **站上 MA20 ≤10 日**：从今日往前连续 `close > MA20` 的天数 ∈ [1, 10]；下界是**最早可算 MA20 的下标 19**（`i >= 19`），漏掉 i=19 会少算 1 天（lessons #67）
 - **MA20 近 3 日上行**：`MA20[t] > MA20[t-3]`
 
 任一条不满足即淘汰；`ma.status='insufficient'` 表示 K 数不足（不是「没有启动」）。
@@ -236,10 +237,13 @@ GET https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/
 
 `tests/test_hot_boards.py`：
 - `ClosesTest`：当日根剔除 + 实时价补齐、脏字段整段作废
-- `MaBlockTest`：多头成立 / K 数不足 / 无近期金叉 / MA20 走平 / 站上 MA20 上限参与 / 金叉窗口参与 / 排列错误
+- `MaBlockTest`：多头成立 / K 数不足 / 无近期金叉 / MA20 走平 / 站上 MA20 上限参与 / **站上天数下界含 i=19** / 金叉窗口参与 / 排列错误
 - `ZtCountTest`：涨停计数、K 数不足 → null、阈值 9.8%
 - `ScanHotBoardsTest`：**涨停剔除三判各自独立生效**、池内 `p>=ztp`、基础门槛六项、量比门槛（1.19 vs 1.2）、量比缺失不按 0、**防追高两类**（r5 真实样本 + dist 阈值收紧）、**首次启动**（近 5 日涨停剔除）、K 数不足、总市值回退/缺失、资金流失败 null、不足 5 只如实少、确定性排序、JSON 契约、session
 - `NotAStrategyTest` / `FrontendContractTest`：不污染策略注册表、前端字段与列名契约
+
+`tests/test_pool_pagination.py::SinaMarketPaginationTest`：按总数算应收页数、中途空页重试、应收页内持续空 → 整份作废、总数不可用退回短页判定。
+`tests/test_backtest_stats.py::ArchiveIntradayGuardTest`：`hot_boards.session=preview` 时拒绝归档且不改当日主档。
 
 ---
 
