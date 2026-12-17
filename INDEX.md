@@ -55,6 +55,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | **震荡** | 炸板率 **61~67%** → 严格纪律，总仓 ≤20% |
 | **回暖/主升** | 炸板率 <61%：最高板<7=回暖、≥7=主升；仓位一律 **20% 封顶**（shadow 目标 25/30，观察 20 个交易日） |
 | **11策略** | ①竞价追板 ③尾盘选票 ⑤2板接力 ②盘中预判 ④尾盘预判 ⑥龙回头 ⑦冲板预警 ⑧T-1埋伏 ⑨弱转强 ⑩龙虎榜 ⑪提前埋伏(影子) |
+| **🧪 观察模式** | **2026-12-17 起全部 11 策略 `push:false` + `positioning:"观察 · 不占仓位"`；`PUSH_KEYS` 空、`_calc_position` 输出 `executable:false` / `total_pos_pct:0` / `per_stock_pct:0`，`sentiment.trading_status="observe_only"`。依据 250 日可成交回测 + 基准对照（策略全部负期望（7/7，最好 s8 −0.29%），`docs/基准对照-20261217.md`）。数据抓取/情绪/归档/回测/妖股榜/可买清单计算全不动，只是不推送、不给仓位** |
 | **停推·观察** | ①竞价追板 / ⑤2板接力 / ⑦冲板预警 / ⑨弱转强 / ⑩龙虎榜（2026-12-17 业务批准，原因各异：①⑩ D+1 期望为负、⑤扣费后中性、⑨持有期错配、⑦盘中实时无收盘快照→不可回测，详见口径文档 §6）→ 只停推送（`push:false` + `push_status:observe`），代码/门槛/看板全保留；**仍推送 = ③尾盘选票（D+1 开盘买）/ ⑧T-1埋伏（`PUSH_KEYS` = s3/s8）；⑥龙回头「少做」但未开 push，不进 webhook** |
 | **后端** | Flask `server.py` port **5055**（启动完整刷新+盘中5min轻量+15:05收盘完整；内存态`_MEM`互斥锁） |
 | **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章+刷新时间；「🔄 刷新快照」按钮本地走后端、静态站重读 JSON（见 §部署 & 线上页面） |
@@ -66,7 +67,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 197K / 3995 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `run_all.py` | 199K / 4012 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 30K / 712 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 72K / 1641 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
@@ -74,9 +75,9 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
-| `agents/PROMPT.md` | 12K / 150 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
+| `agents/PROMPT.md` | 12K / 154 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 85K / 1124 行 | 历史教训 **64 条**（编号 #1–#69；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 56,831 字节（约 55K，`stat -c %s` 现算） / 1015 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
+| `pages/index.html` | 57,927 字节（约 57K，`stat -c %s` 现算） / 1029 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
 | `run_all_result.json` | 77,085 字节（约 75K，`stat -c %s` 现算） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 26 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |

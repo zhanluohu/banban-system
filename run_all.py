@@ -37,6 +37,13 @@ CONSOLE_ORDER = MANIFEST.get('console_order') or CANON_SHORTS
 STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
 PUSH_KEYS = [s['key'] for s in STRATS if s.get('push')]
 
+# 🧪 观察模式 (2026-12-17 产品定位调整): manifest 11 策略 push 全 false → PUSH_KEYS 为空,
+#    仓位一律 0. 依据 = 250 日可成交回测 + 基准对照: 7 策略全部负期望, 最好 s8 −0.29%.
+#    数据抓取/情绪指标/归档/回测/妖股榜/可买清单计算全都不动, 只是不推送、不给仓位.
+OBSERVE_STATUS = 'observe_only'
+OBSERVE_REASON = ('250 日可成交回测 + 基准对照: 7 策略全部负期望 (最好 s8 −0.29%), '
+                  '进入观察模式 → 不推送、不给仓位; 详见 docs/基准对照-20261217.md')
+
 # 每策略输出上限 (只截断输出条数, 不改任何筛选门槛); 与冰点清空/权重截断取更严者
 MAX_PER_STRATEGY = 5
 
@@ -2696,7 +2703,11 @@ def print_summary(sent, counts, pos_info=None):
         ms = pos_info.get('max_stocks', 0)
         act = pos_info.get('active_strategies', [])
         fuse = pos_info.get('fused', False)
-        print(f"  📐 实算: 总仓 {tp:.0f}% / 单日新开 {mnp:.0f}% / 单票 {sp:.1f}% / 最多买 {ms} 只")
+        if pos_info.get('trading_status') == OBSERVE_STATUS:
+            print(f"  🧪 观察模式: 仓位 {tp:.0f}% / 单票 {sp:.0f}% / 最多买 {ms} 只 "
+                  f"(不推送, 不构成仓位建议; phase 目标仓位 {pos_info.get('pos_phase_target', 0):.0f}% 仅展示)")
+        else:
+            print(f"  📐 实算: 总仓 {tp:.0f}% / 单日新开 {mnp:.0f}% / 单票 {sp:.1f}% / 最多买 {ms} 只")
         if act:
             print(f"     分配来源: {', '.join(act)}")
         if fuse:
@@ -2705,23 +2716,27 @@ def print_summary(sent, counts, pos_info=None):
 
 def _calc_position(sent, s1, s3, s5, history_path=None):
     """
-    仓位分配 (方案 C, phase 为唯一真值):
-      - 总仓 = RULES['情绪仓位'][phase] (冰点0/分歧15/震荡20/回暖20/主升20; 回暖/主升 shadow 目标 25/30 尚未放开)
-      - 单日新开上限 = min(总仓, 18)
-      - 单票 = min(总仓/3, 6) (铁律3, 不按候选数缩小分母); 最多买 min(候选数, 3) 只
-      - 连亏熔断: history/ 里最近 2 天所有已回填的票 d1_gain 全负 → 总仓 0
-    返回 dict: total_pos_pct, max_new_pos_pct(daily_new_pos_pct), per_stock_pct, max_stocks, active_strategies, fused
+    仓位分配 —— 2026-12-17 起进入「观察模式」: 保留 phase 表仅用于展示, 输出一律 0 仓位.
+
+    观察模式 (trading_status=observe_only) 依据: 250 日可成交回测 + 基准对照
+    (docs/基准对照-20261217.md) —— 7 策略全部负期望, 最好 s8 −0.29%.
+    因此:
+      - executable=False, total_pos_pct=0, per_stock=0, max_stocks=0 (下游不得当可下单仓位)
+      - phase 查表结果只写进 pos_phase_target / pos_shadow / pos_target_shadow (纯展示)
+    返回 dict: trading_status, executable, observe_reason, total_pos_pct,
+              max_new_pos_pct(daily_new_pos_pct), per_stock_pct, max_stocks,
+              active_strategies, fused, pos_phase_target, pos_shadow, pos_target_shadow
     """
-    # === 1. phase 查表 → 总仓目标 (回暖/主升 先按 20 封顶, shadow 记原目标 25/30) ===
+    # === 1. phase 查表 → 仅作展示口径 (回暖/主升 shadow 原目标 25/30) ===
     phase = sent.get('phase')
-    total_pos_pct = float(POS_BY_PHASE.get(phase, 0))
+    phase_target = float(POS_BY_PHASE.get(phase, 0))
     shadow_target = float(POS_SHADOW.get(phase, 0) or 0)
 
-    # === 2. 连亏熔断 ===
+    # === 2. 连亏熔断 (观察模式下仍计算, 只用于展示历史状态) ===
     fused = False
     if history_path is None:
         history_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
-    if os.path.isdir(history_path) and total_pos_pct > 0:
+    if os.path.isdir(history_path):
         import glob as _glob
         files = sorted(_glob.glob(os.path.join(history_path, '*.json')), reverse=True)
         files = [f for f in files if '_re' not in os.path.basename(f)][:2]  # 最近 2 天
@@ -2739,37 +2754,25 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
                 except Exception:
                     pass
             if recent_gains and all(g < 0 for g in recent_gains):
-                total_pos_pct = 0
                 fused = True
 
-    # === 3. 分配给胜率最高的 3 个策略 ===
+    # === 3. 观察模式: 仓位一律 0 (不改任何选股/回测逻辑) ===
     pos_info = {
-        'total_pos_pct': total_pos_pct,
-        'max_new_pos_pct': round(min(total_pos_pct, MAX_NEW_POS_PCT), 1),
+        'trading_status': OBSERVE_STATUS,
+        'executable': False,
+        'observe_reason': OBSERVE_REASON,
+        'total_pos_pct': 0.0,
+        'max_new_pos_pct': 0.0,
         'per_stock_pct': 0.0,
         'max_stocks': 0,
         'active_strategies': [],
         'fused': fused,
+        'pos_phase_target': phase_target,
         'pos_shadow': bool(shadow_target),
         'pos_target_shadow': shadow_target,
     }
     # 同义字段 (回测/验收用例按 daily_new_pos_pct 取值)
     pos_info['daily_new_pos_pct'] = pos_info['max_new_pos_pct']
-    if total_pos_pct <= 0:
-        return pos_info
-
-    strategy_map = [('s1', s1), ('s3', s3), ('s5', s5)]
-    active = [(k, lst) for k, lst in strategy_map if len(lst) > 0]
-    if not active:
-        return pos_info
-
-    total_candidates = sum(len(lst) for _, lst in active)
-    max_stocks = min(total_candidates, 3)
-    per_stock = min(total_pos_pct / 3, 6.0)   # 铁律3: 总仓/3, 单票 ≤6%
-
-    pos_info['per_stock_pct'] = round(per_stock, 2)
-    pos_info['max_stocks'] = max_stocks
-    pos_info['active_strategies'] = [k for k, _ in active]
     return pos_info
 
 # ============================================================
@@ -3207,11 +3210,16 @@ def attach_suggest_pos(strategy_vars, pos_info):
         per = float((pos_info or {}).get('per_stock_pct') or 0)
     except (TypeError, ValueError):
         per = 0.0
-    if per <= 0:
+    observe = (pos_info or {}).get('trading_status') == OBSERVE_STATUS
+    if per <= 0 and not observe:
         return
     for short in ('s1', 's3', 's5'):
         for row in (strategy_vars.get(short) or []):
             if not isinstance(row, dict):
+                continue
+            if observe:
+                # 观察模式: 显式写 0, 页面显示「建议仓位 0%」而不是留空 (避免被当成"未计算")
+                row['suggest_pos_pct'] = 0.0
                 continue
             # 60 日 >80% 与 20 日 ≥80% 共用同一个折半: 两条同时命中也只折一次
             hot = any(('60日涨幅' in f or '20日涨幅' in f)
@@ -3563,6 +3571,12 @@ def run():
     
     # 6. 仓位分配 (铁律3: 单票≤6%, 总仓随情绪闸门)
     pos_info = _calc_position(sent, s1, s3, s5)
+    # 🧪 观察模式: sentiment 显式声明不可下单, 下游不得把它当仓位建议
+    sent['trading_status'] = pos_info['trading_status']
+    sent['trading_status_note'] = pos_info['observe_reason']
+    sent['executable'] = pos_info['executable']
+    sent['position_pct'] = pos_info['total_pos_pct']
+    sent['position_phase_target'] = pos_info.get('pos_phase_target', 0)
     # 💹 60 日涨幅 >80% 的票: 建议仓位在单票基准上折半 (只改展示字段, 不改总仓计算)
     attach_suggest_pos(strategy_vars, pos_info)
     counts = [len(strategy_vars[short]) for short in CANON_SHORTS]
@@ -3672,6 +3686,9 @@ def push_notify(out, sent, sb):
     webhook = os.environ.get('BANBAN_WEBHOOK') or os.environ.get('WEBHOOK_URL')
     if not webhook:
         print("  📡 推送跳过 (未设置 BANBAN_WEBHOOK 环境变量)")
+        return
+    if not PUSH_KEYS:
+        print("  🧪 观察模式: 11 策略 push 全 false → 今日不推送 (只发布看板)")
         return
     try:
         date = out['date']

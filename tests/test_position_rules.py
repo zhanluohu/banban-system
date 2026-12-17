@@ -1,6 +1,11 @@
-"""仓位规则验收用例（按目标规格先写，允许暂时失败）.
+"""仓位规则验收用例 —— 2026-12-17 起为「观察模式」口径.
 
-规格:
+规格 (2026-12-17 产品定位调整, 覆盖此前的方案 C 仓位公式):
+  0. 观察模式: _calc_position 保留 phase 表仅作展示 (pos_phase_target), 但输出
+     executable=False / total_pos_pct=0 / per_stock_pct=0 / max_stocks=0;
+     sentiment 带 trading_status="observe_only" 与一句话原因.
+     依据 = 250 日可成交回测 + 基准对照: 7 策略全部负期望 (最好 s8 −0.29%).
+  以下为方案 C 时期的原始规格, 现仅保留 phase 表的数值校验:
   1. RULES 增加「情绪仓位」表: 冰点 0 / 分歧 15 / 震荡 20 / 回暖 25 / 主升 30
   2. 单日新开上限 = min(总仓, 18)，单票 = min(总仓/3, 6)，max_stocks 仍为 3
   3. _calc_position 按 phase 查表，决策分支不再读 blow_up_rate / max_lianban
@@ -119,13 +124,14 @@ class EmotionPositionTableTest(unittest.TestCase):
 
 
 class PositionFormulaTest(unittest.TestCase):
-    def test_daily_new_cap_is_min_total_18(self):
+    def test_daily_new_is_zero_in_observe_mode(self):
+        """观察模式: 单日新开一律 0 (原 min(总仓,18) 公式不再外露)."""
         cases = [
             ("冰点/退潮", 0.0),
-            ("分歧期", 15.0),
-            ("震荡期", 18.0),
-            ("回暖期", 18.0),
-            ("主升期", 18.0),
+            ("分歧期", 0.0),
+            ("震荡期", 0.0),
+            ("回暖期", 0.0),
+            ("主升期", 0.0),
         ]
         issues = []
         for phase, expected in cases:
@@ -141,12 +147,12 @@ class PositionFormulaTest(unittest.TestCase):
             "待 _calc_position 输出单日新开上限 min(total_pos_pct, 18): " + "; ".join(issues),
         )
 
-    def test_per_stock_uses_total_divided_by_three(self):
+    def test_per_stock_is_zero_in_observe_mode(self):
+        """观察模式: 单票仓位一律 0, 与候选数、phase 均无关."""
         cases = [
-            # (phase, 候选数, 期望单票%) —— 总仓/3 再封顶 6%，不按候选数缩小分母
-            ("分歧期", 1, 5.0),
-            ("震荡期", 3, 6.0),
-            ("主升期", 3, 6.0),
+            ("分歧期", 1, 0.0),
+            ("震荡期", 3, 0.0),
+            ("主升期", 3, 0.0),
             ("冰点/退潮", 3, 0.0),
         ]
         issues = []
@@ -163,27 +169,29 @@ class PositionFormulaTest(unittest.TestCase):
             "待单票公式改为 min(total_pos_pct/3, 6): " + "; ".join(issues),
         )
 
-    def test_max_stocks_cap_still_three(self):
+    def test_max_stocks_is_zero_in_observe_mode(self):
         for phase in ("分歧期", "震荡期", "回暖期", "主升期"):
             with self.subTest(phase=phase):
                 info = _calc(phase, candidate_count=3)
-                self.assertEqual(info.get("max_stocks"), 3, f"{phase} 的 max_stocks 上限应为 3")
+                self.assertEqual(info.get("max_stocks"), 0, f"{phase} 观察模式不分配持仓只数")
 
 
 class PhaseDrivenDecisionTest(unittest.TestCase):
-    def test_calc_position_matches_phase_table(self):
+    def test_calc_position_zeroes_but_keeps_phase_table_for_display(self):
+        """观察模式: 可执行仓位恒 0; phase 查表值只留在 pos_phase_target 供展示."""
         issues = []
         for phase, expected in EXPECTED_POSITIONS.items():
-            # 故意把旧字段设成极端值：若决策仍读旧字段，结果会与查表不符
+            # 故意把旧字段设成极端值：若决策仍读旧字段，展示值也会与查表不符
             info = _calc(phase, candidate_count=3, blow_up_rate=99.9, max_lianban=99)
-            actual = info.get("total_pos_pct")
-            if actual is None or abs(actual - expected) > 0.01:
-                issues.append(f"{phase}: total={actual!r}，期望 {expected}")
-        self.assertEqual(
-            issues,
-            [],
-            "待 _calc_position 改为按 sent['phase'] 查 RULES['情绪仓位']: " + "; ".join(issues),
-        )
+            if info.get("total_pos_pct") != 0:
+                issues.append(f"{phase}: total_pos_pct={info.get('total_pos_pct')!r}，观察模式必须 0")
+            if info.get("per_stock_pct") != 0:
+                issues.append(f"{phase}: per_stock_pct={info.get('per_stock_pct')!r}，观察模式必须 0")
+            if info.get("executable") is not False:
+                issues.append(f"{phase}: executable={info.get('executable')!r}，必须 False")
+            if abs(float(info.get("pos_phase_target", -1)) - expected) > 0.01:
+                issues.append(f"{phase}: pos_phase_target={info.get('pos_phase_target')!r}，期望 {expected}")
+        self.assertEqual(issues, [], "观察模式输出不合规: " + "; ".join(issues))
         for phase, target in EXPECTED_SHADOW.items():
             info = _calc(phase, candidate_count=3)
             self.assertTrue(info.get("pos_shadow"), f"{phase} 必须标 shadow")

@@ -31,6 +31,13 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
 #banner .stats{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap;font-size:11px;color:#7f8d9c}
 #banner .stats b{color:#dbe6f0;font-size:13px;font-weight:600}
 #banner .stats .fx{color:#5d6d7e;font-size:9px;margin-left:4px;white-space:nowrap}
+/* 🧪 观察模式常驻横幅: 与 #banner 同一套配色, 弱化边框不抢视觉 */
+#observe_banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:10px;
+  padding:10px 14px;margin-bottom:12px;border:1px solid #2a3442;
+  background:linear-gradient(135deg,#141a22,#101620);font-size:12px;color:#a7b5c4;line-height:1.6}
+#observe_banner .ob-tag{font-size:11px;font-weight:600;color:#e0c46c;background:#2a2413;
+  border:1px solid #4a3f1c;border-radius:4px;padding:1px 7px;white-space:nowrap}
+#observe_banner .ob-txt b{color:#dbe6f0;font-weight:600}
 .off{color:#ff6b6b !important}
 .on{color:#3ddc84 !important}
 section{margin-bottom:14px;border:1px solid #1c2531;border-radius:10px;overflow:hidden;background:#0e131a}
@@ -142,6 +149,12 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <div id="legend"></div>
 
+<!-- 🧪 观察模式: 常驻提示 (不可折叠), 不随数据/折叠状态消失, 不做成可关的提示条 -->
+<div id="observe_banner">
+  <span class="ob-tag">🧪 观察期</span>
+  <span class="ob-txt">策略处于观察期 · <b>不构成买入建议</b> · 250 日回测全部负期望（最好 −0.29%）· 详见 docs/基准对照-20261217.md</span>
+</div>
+
 <div id="banner" style="display:none">
   <div class="phase" id="bPhase"></div>
   <div class="advice" id="bAdvice"></div>
@@ -207,6 +220,7 @@ function posCls(p){
   if(p==='可做') return 'pos-ok';
   if(p==='少做') return 'pos-mid';
   if(p==='停推·观察') return 'pos-off';
+  if(String(p||'').indexOf('观察')===0) return 'pos-off';   // 观察模式: 11 策略统一「观察 · 不占仓位」
   return 'pos-na';
 }
 function posTagHtml(p){
@@ -311,7 +325,7 @@ function renderLadder(pl){
   const neg = ['L1','L2','L3'].map(cell).join(' · ');
   const pos = ['M1','M2'].map(cell).join(' · ');
   const per = asNum(sz.L1);
-  const size = per!==null ? `仓位${per}%/档 满配6%` : '';
+  const size = per!==null ? `参考每档${per}% 满配6% (观察期不占仓位)` : '';
   const skipped = Array.isArray(pl.skipped) && pl.skipped.length
     ? ` · 跳档 ${pl.skipped.map(x=>x&&x.tier).filter(Boolean).join('/')}` : '';
   return `<div class="meta">D+1 五档: 基准${pl.p}${pl.p0_date?`(${pl.p0_date}收盘)`:''} · 负档 ${neg} · 正档 ${pos}${size?` · ${size}`:''}${skipped}</div>`;
