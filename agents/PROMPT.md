@@ -57,7 +57,7 @@
 
 > **60 日回测样本**：s1/s3/s5/s6/s8/s10 为 20260915~20261216（60 个交易日）；**s9 因 QS 池只回溯约 15 日，实际样本为 20261126~20261216（15 个交易日）**。胜率/gap 口径、区间与 n 见 [docs/口径-gap与胜率归因.md](../docs/口径-gap与胜率归因.md)。
 
-> **停推清单（2026-12-17 业务批准）**：①竞价追板 / ⑤2板接力 / ⑨弱转强 / ⑩龙虎榜 **T+1 负期望 → 停推观察**（`strategy_manifest.json` 记 `push:false` + `push_status:observe`）；策略逻辑、筛选门槛、归档与看板全部保留，页面照常出票并标「停推·观察」，只是不再进 webhook 推送。③尾盘买入可做、⑥龙回头 / ⑧T-1埋伏「少做」仍推送（`PUSH_KEYS` = s3/s7/s8）。依据 [docs/SPEC-T1-risk-gate-v1.md](../docs/SPEC-T1-risk-gate-v1.md)，回归 `tests/test_push_policy.py`。
+> **停推清单（2026-12-17 业务批准）**：①竞价追板 / ⑤2板接力 / ⑨弱转强 / ⑩龙虎榜 → 停推观察（`push:false` + `push_status:observe`）；理由逐策略不同：**①⑩ D+1 期望为负**、**⑤扣费后中性**、**⑨持有期错配**（详见 `docs/口径-gap与胜率归因.md` §6）。策略逻辑、门槛、归档与看板全部保留，页面照常出票并标「停推·观察」，只是不再进 webhook。**仍推送 = ③尾盘买入 / ⑦冲板预警 / ⑧T-1埋伏（`PUSH_KEYS` = s3/s7/s8）；⑥龙回头「少做」但 `push:false`，不进 webhook**。依据 [docs/SPEC-T1-risk-gate-v1.md](../docs/SPEC-T1-risk-gate-v1.md)，回归 `tests/test_push_policy.py`。
 
 > **🔥 妖股榜 · 全市场主板多头刚启动（纯展示，不是策略）**：`run_all_result.json` 顶层 `hot_boards` 只有一张表 `bull_start_top5`（上限 5 只）。旧 `small_cap_yaogu_top5` / `strong_yaogu_top6` 均已下线不再输出。
 > 池用**新浪全市场主板快照**（`Market_Center.getHQNodeData?node=hs_a`，5581 只 → 主板 3193 → 非 ST 3053），东财池只用于涨停剔除；
@@ -102,7 +102,7 @@ cd "$(git rev-parse --show-toplevel)" && bash start.sh
 
 # 六、教训索引（改代码前先搜）
 
-`lessons.md` 已 **61 条**（编号 #1–#66；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。关键词快速定位：
+`lessons.md` 已 **62 条**（编号 #1–#67；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。关键词快速定位：
 
 | 要避免 | 搜 |
 |--------|----|

@@ -3,7 +3,7 @@
 > **每次 Executor 或 Reviewer 发现新坑，必须补一条**
 > 索引: lessons.md#1 就是这条
 > 最近更新: 2026-12-17
-> 条目数: **共 61 条**（编号 #1–#66；#24 已作废不计数，#52 拆 A/B 各计 1 条；以本文件实际编号为准，不照抄其他文档里的条数）
+> 条目数: **共 62 条**（编号 #1–#67；#24 已作废不计数，#52 拆 A/B 各计 1 条；以本文件实际编号为准，不照抄其他文档里的条数）
 > 编号说明: #9 / #12 历史上各有重复行，已删除重复行；#52 含两个不同主题，拆为 **#52-A**（s10 龙虎榜 + 三层记忆闭环 + rule-diff）与 **#52-B**（多持有期回测 + 新浪 K 线 + 熔断）
 > 作废标记: 标「已作废」的条目只作历史记录，**不得作为设计依据**（当前：#24 已作废，见 #48）
 
@@ -1059,3 +1059,17 @@ Unhandled Promise rejection: (it.reasons || []).map is not a function
 - 冰点期（`strategies_on=False`）不出预判（`status=blocked`），与「冰点 0 仓」一致。
 
 **顺手补的事实**: 腾讯 `qt.gtimg.cn` `f[38]` = 换手率（%），`fetch_realtime` 已输出 `turnover`；s8/s10/s11 行内没有换手字段时用它补，缺数据仍记 `None`，不按 0 判。
+
+---
+
+## #67 PR 合并后主线行号漂移，文档锚点必须在合并后的 main 上重算 (2026-12-17)
+
+**现象**: PR #19（妖股榜 v2，净增 71 行）、#25（T+1 闸门 + s3 双段，净增约 468 行）合并后，`SPEC-T1-risk-gate-v1.md` / `HANDOFF.md` / `INDEX.md` 里的 `run_all.py:NNNN` 全部失效；同一批锚点在分支上现算是对的，合入 main 就错。本轮为此外补了 #21、#22 两个 PR。
+
+**规则**:
+- 任何含 `文件:行号` 的文档，最后一步固定为：`git fetch origin && git switch main && git pull`，在**合并后的 main** 上 `grep -n "<符号>"` 重算，不用分支基线的数字。
+- 一个 PR 改多份 md 时先算完再统一落笔；中途 main 前进就重算，不赌「应该没动」。
+- 验收：`python3 tools/check_doc_numbers.py`（已含 HANDOFF）+ 抽 3~5 个锚点 `sed -n "<行>p"` 比对行首符号（如 `def run(`、`weights = load_strategy_weights()`）。
+- 已漂移项记 `docs/文档漂移台账.md`，同类合并成一条，不逐条开 PR。
+
+**阈值**: 单次改动 ≥30 行就默认锚点会漂，不必等 CI 报错；`run_all.py` 的行号类文档（SPEC/HANDOFF/INDEX）尤其容易成批失效。
