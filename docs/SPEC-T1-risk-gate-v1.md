@@ -1,7 +1,7 @@
 # SPEC — 全策略 T+1 风险闸门 v1（方案，未实现）
 
-> **状态（2026-12-17 更新）**：**已按用户拍板的「个股级 + 极宽松熔断」落地**，实现与原设计稿的偏离见文末 **§10 实施记录**（替代 §2.2 的独立统计文件方案）。§1–§9 保留为设计依据与背景。
-> **同日业务决定（PR #23，已落地推送层）**：按 T+1 结论把 4 个策略 **停推观察**（`strategy_manifest.json` `push:false` + `push_status:"observe"`），`PUSH_KEYS` 只剩 s3/s7/s8；理由逐策略不同——**s1/s10 D+1 期望为负**（44.2%/0.72、41.4%/0.84）、**s5 扣费后接近中性**（41.3%/1.05）、**s9 持有期错配**（D+1 51.5%/1.64，但 D+3 胜率 35.7%，T+1 无法兑现）。策略逻辑、门槛、归档与看板保留。
+> **状态（2026-12-17 更新）**：已按用户拍板的「个股级 + 极宽松熔断」落地；**同日复盘后策略级熔断停用**（归档桶 n=0 不可达），T+1 拦截只由个股级闸门承担，见 **§10.7**。实现与原设计稿的偏离见文末 **§10 实施记录**（替代 §2.2 的独立统计文件方案）。§1–§9 保留为设计依据与背景。
+> **同日业务决定（PR #23 + 2026-12-17 复核）**：按 T+1 结论把 5 个策略 **停推观察**（`strategy_manifest.json` `push:false` + `push_status:"observe"`），`PUSH_KEYS` 只剩 **s3/s8**；理由逐策略不同——**s1/s10 D+1 期望为负**（44.2%/0.72、41.4%/0.84）、**s5 扣费后接近中性**（41.3%/1.05）、**s9 持有期错配**（D+1 51.5%/1.64，但 D+3 胜率 35.7%，T+1 无法兑现）、**s7 盘中实时无收盘快照/归档不存预警价 → 无法回测**。策略逻辑、门槛、归档与看板保留。
 > **基线**：`main` @ `0325948`（2026-12-17，PR #25 合入 T+1 闸门与 s3 双段后），所有行号在该提交的干净工作区用 `grep -n` / `wc -l` 现算；**每次合并后必须重算**（lessons #67）。
 > **需求原话**：「所有策略都必须体现 T+1 现实——今天买、明天到未来 5 天亏钱的概率，不能出现『今天推荐、明天跌停或跌 7% 以上』。」
 > **业务前提**：本系统只做主板（10% 涨跌幅），ST/退已过滤；D0=今天收盘，D+1=下一交易日。所有概率都是**历史频率**，不是预测，也不是实盘承诺（见 §2.5）。
@@ -12,8 +12,8 @@
 
 1. 现有 JSON 里每个候选只有 `score + reasons + 行情字段`，**没有任何 T+1 风险量**；选股逻辑只回答「明天会不会涨」，不回答「明天最差会亏多少」。这是缺口，不是 bug。
 2. 仓库已经有能算出风险量的原始数据：`backtest.py --backfill` 会给每条归档写 `d1_gain/d3_gain/d5_gain`（`backtest.py:429-464`），`backtest_history.py` 的 replay 也有 `exits.d1/d3/d5.ret`（`backtest_history.py:1079-1134`）。**不需要新数据源**。
-3. 方案分四层：候选输出标注 → 排序 → 推送硬拦 → 前端标注。**只有推送层做硬拦截**（`run_all.py:3340` `push_notify`），候选输出层 v1 只标注不删票（保留观察与回测样本）。
-   **实现状态（2026-12-17，PR #25）**：个股级字段 + 极宽松熔断已落地为 `apply_t1_risk()`（`run_all.py:2865`，`run()` 里 `:3239` 调用），推送跳过在 `:3367-3380`；本文其余部分（三套阈值、60 日统计表 `strategy_t1_risk.json`、排序层）仍是待落地设计。
+3. 方案分四层：候选输出标注 → 排序 → 推送硬拦 → 前端标注。**只有推送层做硬拦截**（`run_all.py:3367` `push_notify`），候选输出层 v1 只标注不删票（保留观察与回测样本）。
+   **实现状态（2026-12-17，PR #25）**：个股级字段 + 极宽松熔断已落地为 `apply_t1_risk()`（`run_all.py:2896`，`run()` 里 `:3266` 调用），推送跳过在 `:3391-3394`；本文其余部分（三套阈值、60 日统计表 `strategy_t1_risk.json`、排序层）仍是待落地设计。
 4. 统计落盘复用「权重文件」模式：新增 `backtest.py --risk` → `strategy_t1_risk.json`（入库、`run_all.py` 启动加载），口径与 `strategy_weights.json` 完全同构（`backtest.py:615-672` 是模板）。
 5. 阈值不定死：保守/中性/宽松三套写在 `RULES['T1风险']`，先只标注（三套都不启用拦截），等 60 日 replay + 归档样本出来，按 §4.2 的选择规则二选一。
 6. **最大坑不是算法，是口径**：归档回填的 `d1_gain` 基准是 **D0 收盘**（`backtest.py:437-456`），而 replay 的 s1/s5/s8/s9/s10 是 **D+1 开盘入场**（`backtest_history.py:82` `ENTRY_KIND`）。两套收益不可混桶，必须用 `risk_basis` 字段隔离，否则「跌 7% 概率」会系统性偏差——详见 §1.3。
@@ -168,21 +168,21 @@ bash start.sh（full 模式，start.sh:44-66）
 ### 3.0 总顺序（`run_all.py` `run()`，行号现算）
 
 ```
-3013       run()
-3139-3144  strategy_vars（3139-3142）/ assert（3143）/ mapping（3144）
-3145       weights = load_strategy_weights()
-3146-3166  三层记忆截断/熔断（保持原样，权重逻辑不动）
-3168-3173  冰点期清空（保持原样，仍清 11 个策略）
-3177       [已落地] apply_t1_risk()：标注 + 个股/策略熔断，不删票
-3179-3189  控制台打印
-3193      counts
-3239-3265 写 JSON（含 t1_risk / t1_block）
-3276      push_notify（硬拦截在 3303-3319）
+3102       run()
+3228-3233  strategy_vars（3228-3231）/ assert（3232）/ mapping（3233）
+3234       weights = load_strategy_weights()
+3235-3257  三层记忆截断/熔断（保持原样，权重逻辑不动）
+3259-3262  冰点期清空（保持原样，仍清 11 个策略）
+3266       [已落地] apply_t1_risk()：标注 + 个股级拦截，不删票（策略级熔断已停用）
+3268-3278  控制台打印
+3282      counts
+3328-3351 写 JSON（含 t1_risk / t1_block / danger_stats）
+3367      push_notify（个股级拦截在 3391-3394）
 ```
 
 ### 3.1 第一层：候选输出（只标注，不删票）
 
-- 位置：`run_all.py:3239` 的 `apply_t1_risk()` 调用处（`strategy_vars` 在 3201-3205、`mapping` 在 3206；权重截断 `3208`、`load_strategy_weights()` `3207` 都在它之前），新增 `annotate_t1_risk(strategy_vars, sent.get('phase'), risk_table)`。**已落地版本**是 `apply_t1_risk()`（定义 `:2865`，调用 `:3239`），落在冰点清空之后。
+- 位置：`run_all.py:3266` 的 `apply_t1_risk()` 调用处（`strategy_vars` 在 3228-3232、`mapping` 在 3233；权重截断 `3235-3257`、`load_strategy_weights()` `3234` 都在它之前），新增 `annotate_t1_risk(strategy_vars, sent.get('phase'), risk_table)`。**已落地版本**是 `apply_t1_risk()`（定义 `:2896`，调用 `:3266`），落在冰点清空之后。
 - 行为：给**每一条**候选写 §1.1 的全部字段；**不删除、不截断**任何候选。
 - 理由：删票会同时污染回测样本与观察名单；s11 是影子策略，删了就没有观察数据。
 - JSON：字段直接挂在候选上（与 `score` 同级），`risk_meta` 放顶层：`{asof, threshold_scheme, threshold_h, blocked_count, blocked_by_strategy, disclaimer}`。
@@ -190,7 +190,7 @@ bash start.sh（full 模式，start.sh:44-66）
 
 ### 3.2 第二层：排序（风险做次级键，不改各策略主排序）
 
-- 位置：`run_all.py:3239` 之后、`print_strategy()` 之前（**尚未实现**；注意权重截断 `3208` 早于标注，要按本条实现需把截断逻辑后移），一次稳定排序：
+- 位置：`run_all.py:3266` 之后、`print_strategy()` 之前（**尚未实现**；注意权重截断 `3235-3257` 早于标注，要按本条实现需把截断逻辑后移），一次稳定排序：
   `lst.sort(key=lambda r: RISK_RANK[r['risk_grade']])`，`RISK_RANK = {low:0, mid:1, unknown:2, high:3}`。
 - 稳定排序 + 低阶键 = 同 grade 内保持各策略原有顺序（`s1` score 排序 `run_all.py:2334`、`s3` `2304`、`s5` seal_min `2329`、`s7` `411`、`s8` `550`、`s10` `759`、`s11` `981`、`s9` `weak_turn.py:174`），**不要在各 scan 函数里重复插风险逻辑**（11 处重复必然漂）。
 - 效果：高风险沉底，权重截断（`2729-2734` 只留 top1/top2）优先保留低风险票——这一层对实盘影响最大，但不需要新阈值。
@@ -198,11 +198,11 @@ bash start.sh（full 模式，start.sh:44-66）
 
 ### 3.3 第三层：推送（唯一硬拦截）
 
-- 位置：`run_all.py:3402` `push_notify()`，拦截点 `3365-3381` 的循环内（**已落地**：`t1_danger` 剔除 + 策略级熔断停推）：
+- 位置：`run_all.py:3367` `push_notify()`，拦截点 `3391-3394` 的循环内（**已落地**：`t1_danger` 剔除 + 策略级熔断停推）：
 
 ```python
 for short in CANON_SHORTS:
-    if not BY_SHORT[short].get('push'):   # 原逻辑: push=true 才推 (2026-12-17 起 = s3/s7/s8; s1/s5/s9/s10 已停推)
+    if not BY_SHORT[short].get('push'):   # 原逻辑: push=true 才推 (2026-12-17 起 = s3/s8; s1/s5/s7/s9/s10 已停推)
         continue
     arr = out.get(key, [])
     kept = [x for x in arr if not blocked(x, rules)]      # 新增
@@ -222,7 +222,7 @@ for short in CANON_SHORTS:
 | 位置 | 改动 | 注意 |
 |---|---|---|
 | `pages/index.html:312-360` `renderRow()` | 候选行加一个 chip：`high` 红「D+1≤-7% 11.5%(n=52)」；`mid` 黄「亏损 60%」；`unknown` 灰「样本不足」；`null` 显示 `—` | 用 `asNum()` 判空（`:379`），不拼 `undefined%` |
-| `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3493`）与 `start.sh:141-152` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
+| `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3515`）与 `start.sh:141-152` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
 | `pages/index.html:381-400` `renderAll()` | 卡片标题旁汇总「本卡 3 只中 1 只样本不足」 | 不要自动折叠/隐藏高风险票，避免用户以为没推荐 |
 | `pages/index.html:11-123` CSS | 新增 `.risk-high/.risk-mid/.risk-unknown` 三个标签样式 | 与现有 `.tag` 一致，不引框架 |
 | `pages/index.html:793-822` `fetchLive7()` | s7 实时 JSONP **没有风险字段**：显式渲染「实时数据无 T+1 样本」 | 不能默认显示「低风险」；静态快照的 s7 才带字段 |
@@ -230,14 +230,14 @@ for short in CANON_SHORTS:
 
 ### 3.5 计数与可观测
 
-- `risk_meta.blocked_count / blocked_by_strategy` 写进 JSON（`out` 构造处 `run_all.py:3301-3324`，已落地字段为 `t1_risk` / `t1_block`），并在控制台打印一行 `🛡️ T+1 风险闸门: 拦截 N 只（s8 2 / s10 1）`。
-- `counts`（`run_all.py:3255`）统计的是**拦截前**的候选数，保持与看板卡片一致；推送条数与 `counts` 的差额由 `risk_meta` 解释，避免「页面 8 只、推送 5 只」被当成 bug。
+- `risk_meta.blocked_count / blocked_by_strategy` 写进 JSON（`out` 构造处 `run_all.py:3328-3351`，已落地字段为 `t1_risk` / `t1_block`），并在控制台打印一行 `🛡️ T+1 风险闸门: 拦截 N 只（s8 2 / s10 1）`。
+- `counts`（`run_all.py:3282`）统计的是**拦截前**的候选数，保持与看板卡片一致；推送条数与 `counts` 的差额由 `risk_meta` 解释，避免「页面 8 只、推送 5 只」被当成 bug。
 
 ---
 
 ## 4. 阈值怎么定
 
-### 4.1 三套方案（写进 `RULES['T1风险']`，现行默认是「极宽松熔断」，三套尚未启用）
+### 4.1 三套方案（写进 `RULES['T1风险']`，三套均未启用；原 25%/10% 默认已于 2026-12-17 停用）
 
 | 方案 | `H`（d1_down7_prob 拦截线） | `LD`（跌停线） | 附加条件 | 预期影响（**估算，待数据校准**） |
 |---|---|---|---|---|
@@ -257,7 +257,7 @@ for short in CANON_SHORTS:
 
 ### 4.3 参数落点
 
-- `RULES` 已存在 `'T1风险'`（`run_all.py:43` 起），运行时读成 `T1_RULES`（`run_all.py:106-112`）；**现行默认是「极宽松熔断」**：策略级 `熔断跌7%` / `熔断跌停%` + 个股 `t1_danger`，上表三套候选阈值仍作为后续分档参数，未替换现行默认。
+- `RULES` 已存在 `'T1风险'`（`run_all.py:43` 起），运行时读成 `T1_RULES`（`run_all.py:106-113`）；**2026-12-17 起策略级熔断停用**（`策略熔断='disabled'`，25/10 进 `未启用`），现行生效的只有个股级 `t1_danger`；上表三套候选阈值仍作为后续分档参数，未启用。
 - `assert_rules_ready()`（`run_all.py:168-181`）加断言：`conservative.H <= neutral.H <= loose.H`、`LD` 同序、`min_samples >= 10`。
 - 阈值是业务规则，改动要走评审并同步 §8 清单；**不要**在 `push_notify` 里写死数字。
 
@@ -377,34 +377,33 @@ bash start.sh && python3 tools/validate_result.py
 
 > 本节是**已实现的事实**，优先于 §1–§9 的设计稿。代码：`run_all.py` 的 `RULES['T1风险']`、`t1_stock_flags()`、`load_archive_t1_stats()`、`compute_strategy_t1_risk()`、`apply_t1_risk()`、`build_s3_preview()`；前端 `renderT1Risk()` / `renderS3Preview()`。
 
-### 10.1 已启用的阈值（`RULES['T1风险']`）
+### 10.1 现行阈值（`RULES['T1风险']`，v2 2026-12-17）
 
 | 层级 | 条件 | 动作 |
 |---|---|---|
-| 个股级 | `距MA20 > 15%` **且**（龙虎榜净卖 **或** `换手 > 15%`） | `t1_danger=true`，**不推送**；页面标红「高危·出货嫌疑」，附「D+5 中位 -8.8%、跌停率 11.1%」 |
-| 策略级 | 该 phase `P(D+1 ≤ -7%) ≥ 25%` **或** `P(D+1 跌停 ≤ -9.8%) ≥ 10%`，且 `n ≥ 30` | 整策略停推（`t1_risk.circuit`），页面横幅提示 |
+| 个股级 | `距MA20 > 15%` **且**（龙虎榜净卖 **或** `换手 > 15%`） | `t1_danger=true`，**不推送**；页面标红「高危·出货嫌疑」，就近标口径：60 日回放 `20260915-20261216`、`n=196`（去重）/`236`（候选行）、s3/s1/s5/s8/s9/s10 按 D+1 开盘、s6 按 D0 收盘买入 → **D+5 中位 -7.23%、D+1 跌停率 8.5%** |
+| 策略级 | 原 `P(D+1≤-7%) ≥ 25%` 或 `P(跌停) ≥ 10%`（`n≥30`） | **已停用**（2026-12-17）：归档桶 `n=0`，阈值永远不可达 → 由个股级闸门替代；25/10 进 `disabled_thresholds` 留档 |
 | 样本不足 | `n < 30` 或基准不可比 | `risk_grade=unknown`：**不拦**、页面写「样本不足」，不当 0 |
 
-### 10.2 为什么不采用 18%/5% 与 8%/2%（原 §4.1 的宽松/保守两套）
+### 10.2 为什么不采用 18%/5%、8%/2%，以及 25%/10% 为什么也停用
 
-- 实测**精确率 11.9%**：被这两套阈值拦下的候选里，只有约 1/8 在 D+1 真的跌破 -7%，其余是误杀。
-- 实测**误杀 88%**：拦 100 只，约 88 只本来不该拦；对只推少数策略的系统等同于随机停推。
-- 结论：18%/5%（宽松）与 8%/2%（保守）**不启用**，只在 `t1_risk.disabled_thresholds` 留档（`RULES['T1风险']['未启用']`，`assert_rules_ready()` 断言必须保留），避免后人再按旧稿拍数字。
-- 保留的唯一策略级拦截 = 极宽松 25%/10%，只砍「历史上 1/4 样本击穿止损线」或「1/10 样本吃到跌停」的策略。PR #23 已另行把 s1/s5/s9/s10 停推观察（`push:false`），当前 `PUSH_KEYS` = s3/s7/s8；本闸门对这三个策略继续生效。
+- 18%/5%、8%/2% 实测**精确率 11.9%**：被拦候选里只有约 1/8 在 D+1 真的跌破 -7%，其余是误杀；**误杀 88%**。两套直接进 `disabled_thresholds`（`RULES['T1风险']['未启用']`，`assert_rules_ready()` 断言必须保留）。
+- 25%/10% 是 PR #25 落地的「极宽松熔断」，但它的前提是「某策略该 phase 已回填样本 `n≥30`」。事实是：`history/` 只有 2 份合格归档（2026-12-16/17），`d1_gain` 从未成功回填（`backtest.py --backfill` 要求归档 ≥5 天），且归档基准 D0 收盘只对 s6 可比（s3 已改 D+1 开盘） → 每个桶 `n=0`。**降阈值百分比解决不了 `n=0`**，所以 2026-12-17 起策略级熔断停用，T+1 拦截只走个股级闸门（§10.7 有 60 日回放样本支撑）。`circuit` 字段保留为空 list 以维持 JSON 契约，页面横幅明示「策略级熔断已停用」。
 
 ### 10.3 统计口径（与 §2.2 的偏离，务必看清）
 
 - **不新增 `strategy_t1_risk.json`、不改 `backtest.py`**：`run_all.py` 启动时扫 `history/*.json`（排除 `_re` 备份）里已回填的 `d1_gain`，按 `(策略, phase)` 聚合出 `sample_n / d1_loss_prob / d1_down7_prob / d1_limitdown_prob / worst5d / sample_range`。
-- **归档基准 = 归档日 D0 收盘**（`backtest.py --archive/--backfill` 口径），因此只有真实入场也是 D0 收盘的 **s3 / s6** 允许触发熔断；s1/s5/s8/s9/s10（真实入场 D+1 开盘）与 s2/s4/s7/s11（无收盘快照）一律 `unknown`，`risk_note` 写明「基准不可比」，**不混桶**（§1.3 的纪律）。
-- 当前 `history/` 里 4 份归档**全部没有 `d1_gain`**（从未成功回填），所以线上全部 `unknown`、熔断空转——这是诚实状态；等 `backtest.py --backfill` 跑出样本后才可能触发，不需要也不允许手填概率。
-- `assert_rules_ready()` 锁定 15%/15%、25%/10%、最小样本 30，并断言未启用的 18/8 阈值仍在档。
+- **归档基准 = 归档日 D0 收盘**（`backtest.py --archive/--backfill` 口径），因此只有真实入场也是 D0 收盘的 **s6** 可展示概率；s1/s3/s5/s8/s9/s10（真实入场 D+1 开盘）与 s2/s4/s7/s11（无收盘快照）一律 `unknown`，`risk_note` 写明「基准不可比」，**不混桶**（§1.3 的纪律）。
+- 当前 `history/` 只有 2 份合格归档（2026-12-16/17），**全部没有 `d1_gain`**（2026-12-17 未满 5 天、从未成功回填），所以线上全部 `unknown`、策略级熔断 `n=0`——这是诚实状态；等 `backtest.py --backfill` 跑出样本后才可能展示概率，不需要也不允许手填概率。
+- `assert_rules_ready()` 锁定个股 15%/15%、`策略熔断='disabled'`、最小样本 30、个股级复算常数（n=196/236、D+5 中位 -7.23%、D+1 跌停率 8.5%），并断言未启用的 18/8/25 阈值仍在档。
 
 ### 10.4 JSON 契约与前端
 
-- 顶层 `t1_risk`：`version/asof/phase/thresholds/disabled_thresholds/by_strategy/circuit/stocks{total,checked,unknown,danger,danger_codes}`。
-- 每条候选：`ma20/ma20_dev/turnover/lhb_net/t1_danger/t1_flags(list)/t1_status` + `risk`（策略级概率与 `risk_grade/risk_note`）。
-- `tools/validate_result.py` 校验 `t1_danger` 为 bool、`risk` 为 dict、`t1_risk.circuit` 为 list。
-- 推送：`push_notify` 跳过 `t1_danger` 行；`circuit` 里的策略整块改发「⛔ T+1 熔断停推」，不静默消失。
+- 顶层 `t1_risk`：`version/asof/phase/thresholds/disabled_thresholds/by_strategy/circuit/circuit_status/danger_stats{range,n_unique,n_rows,d1_loss,d3_loss,d5_loss,d5_median,d1_limitdown,basis,source,command}/stocks{total,checked,unknown,danger,danger_codes}`。
+- 每条候选：`ma20/ma20_dev/turnover/lhb_net/t1_danger/t1_flags(list)/t1_status` + `risk`（策略概率只展示与 `risk_grade/risk_note/circuit_status`）。
+- 前端 `dangerStatsText()` 必须同时渲染「样本区间 + n(去重/候选行) + 买入价口径」；`danger_stats` 缺失时退回「口径见 T+1 风险闸门」，**不许只裸报一个百分比**。数字统一走 `asNum()` 判空，`null` 不当 0。
+- `tools/validate_result.py` 校验 `t1_danger` 为 bool、`risk` 为 dict、`t1_risk.circuit` 为 list、`danger_stats` 的 n 为 int 且两个数字为 number。
+- 推送：`push_notify` 只跳过 `t1_danger` 行；`circuit` 字段保留但恒为空（策略级熔断已停用）。
 
 ### 10.5 s3 尾盘时间窗（随本闸门同 PR 落地）
 
@@ -414,6 +413,31 @@ bash start.sh && python3 tools/validate_result.py
 
 ### 10.6 待办（不阻塞本次）
 
-1. `backtest.py --backfill` 首次成功回填后，复核 s3 的 `sample_n` 与熔断是否需要调整（阈值改动必须留对照报告，§5）。
-2. 若要给 s1/s5/s8/s9/s10 做策略级熔断，需要 replay 基准（`risk_basis=d1_open`）的统计表，属 §2.2 的独立文件方案，另开任务。
-3. 用户提到的 `docs/T1闸门-洗盘与出货反推-20261217.md` 在仓库中不存在，已记入 `docs/文档漂移台账.md`；个股级数字（-8.8% / 11.1%）按用户口径写死在页面说明里。
+1. `backtest.py --backfill` 首次成功回填后，复核 s3 的 `sample_n`（策略级熔断已停用，只影响页面展示）。
+2. 若未来要做策略级熔断，必须先解决「归档基准 vs 真实入场」与「每桶 n≥30」两件事，属 §2.2 的独立文件方案，另开任务；在此之前不得把 25/10 重新打开。
+3. 用户提到的 `docs/T1闸门-洗盘与出货反推-20261217.md` 在仓库中不存在，已记入 `docs/文档漂移台账.md`；个股级数字已由 §10.7 的实测复算替代（-8.8% / 11.1% 作废）。
+
+### 10.7 个股级闸门的数据依据与复算（2026-12-17）
+
+**结论（页面/JSON 同源，`RULES['T1风险']['个股高危样本']`）**
+
+| 口径 | 样本 | 结果 |
+|---|---|---|
+| D+5 中位（去重） | `n=196`（同日同代码跨策略只计一次；D+5 已到期 `n=178`） | **-7.23%** |
+| D+1 跌停率（候选行） | `n=236`（同票出现在两张卡 = 两次独立推送） | **8.5%**（20/236） |
+| D+1 / D+3 / D+5 亏损率（去重） | `n=196 / 188 / 178` | **48.5% / 62.2% / 65.2%** |
+| D+1 / D+3 / D+5 ≤-7% 比例（去重） | 同上 | 17.9% / 43.6% / 50.6% |
+
+- **样本区间**：`20260915-20261216`（60 日回放，数据源 ths）。
+- **形态**：距 MA20 > 15% 且（换手 > 15% 或 龙虎榜净卖）；换手优先用同花顺涨停池 `turnover_rate`，池外票用新浪日 K `volume / 流通股本` 近似（单位入口归一为 %）。
+- **买入价口径**：s1/s3/s5/s8/s9/s10 = D+1 开盘，s6 = D0 收盘（与 `backtest_history.ENTRY_KIND` 一致；s3 的 D0 收盘是封板涨停价，不可成交）；卖出价 = D+1/D+3/D+5 收盘。**不许按涨停价成交**。
+- **复算命令**（需要网络，首次拉 800+ 只日 K 约 2~4 分钟，缓存 `.cache/`）：
+
+```bash
+python3 tools/t1_danger_stats.py --start 20260915 --end 20261216 --check
+# 输出：样本 候选行 236 / 去重 196；D+5 中位 -7.23%；候选行 D+1 跌停率 8.5%
+# --check 与 RULES['T1风险']['个股高危样本'] 不一致时 exit 1
+```
+
+- **出处**：`backtest_out/hb_20260915_20261216.md`（回放出票）+ 新浪日 K（`money.finance.sina.com.cn`）+ 同花顺 `limit_up_pool`（换手）+ 东财 `RPT_DAILYBILLBOARD_DETAILSNEW`（龙虎榜净买）。
+- **口径限制**：流通股本用复算当日新浪快照，若期间送转/增发，重跑会有小幅漂移；漂移 > 0.05pp 时先核对股本变动，再决定是否更新常数，**不许直接手改页面数字**。

@@ -144,6 +144,22 @@ def validate(doc, strategy_keys):
             raise SchemaError("t1_risk.stocks", "dict", _describe(t1["stocks"]))
         if "by_strategy" in t1 and not isinstance(t1["by_strategy"], dict):
             raise SchemaError("t1_risk.by_strategy", "dict", _describe(t1["by_strategy"]))
+        if "circuit_status" in t1 and not isinstance(t1["circuit_status"], str):
+            raise SchemaError("t1_risk.circuit_status", "str", _describe(t1["circuit_status"]))
+        # 个股级依据 (页面就近标注口径): 区间/n/买入价/两个数字必须齐全且为数字
+        if "danger_stats" in t1:
+            ds = _require_dict(t1, "danger_stats", "dict")
+            for key in ("range", "basis"):
+                if not isinstance(ds.get(key), str) or not ds.get(key):
+                    raise SchemaError(f"t1_risk.danger_stats.{key}", "非空 str", _describe(ds.get(key)))
+            for key in ("n_unique", "n_rows"):
+                v = ds.get(key)
+                if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                    raise SchemaError(f"t1_risk.danger_stats.{key}", "int >= 0", _describe(v))
+            for key in ("d5_median", "d1_limitdown", "d1_loss", "d3_loss", "d5_loss"):
+                v = ds.get(key)
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    raise SchemaError(f"t1_risk.danger_stats.{key}", "number", _describe(v))
 
     # 🕒 s3 尾盘时间窗: 预判版只在这里, 必须是 dict + rows list
     if "s3_preview_1445" in doc:

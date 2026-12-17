@@ -1,16 +1,16 @@
 """T+1 风险闸门回归 (docs/SPEC-T1-risk-gate-v1.md).
 
-覆盖用户拍板口径:
+覆盖 2026-12-17 拍板口径 (v2):
   - 个股级: 距 MA20 >15% 且 (龙虎榜净卖 或 换手 >15%) → t1_danger, 不推送
-  - 策略级: 极宽松熔断 P(D+1≤-7%)≥25% 或 P(跌停)≥10% 才整策略停推
+  - 策略级熔断已停用 (归档桶 n=0 不可达) → T+1 拦截只由个股级承担
   - n<30 一律 unknown: 不拦、不当 0
   - 归档基准 D0 收盘与 D+1 开盘入场的策略不可混桶 (s1/s5/s8/s9/s10 → unknown)
-  - 未启用的 18%/5%、8%/2% 只留档, 不参与计算
+  - 未启用的 18%/5%、8%/2%、25%/10% 只留档, 不参与计算
+  - 个股级依据 (D+5 中位 -7.23% / D+1 跌停率 8.5%) 与复算常数一致
 """
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -89,17 +89,15 @@ class StrategyRiskTest(unittest.TestCase):
         self.assertEqual(r["sample_n"], 29)
         self.assertIn("样本不足", r["risk_note"])
 
-    def test_loose_circuit_on_down7(self):
-        stats = {"s6": {"震荡期": _bucket(40, 25.0, 2.0)}}
+    def test_strategy_circuit_is_disabled(self):
+        """策略级熔断 n=0 不可达 → 停用; 概率再高也不产生 high/熔断."""
+        stats = {"s6": {"震荡期": _bucket(40, 90.0, 50.0)}}
         r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
-        self.assertEqual(r["risk_grade"], "high")
+        self.assertEqual(r["risk_grade"], "high")          # 评级保留, 只是不熔断
+        self.assertEqual(r["circuit_status"], "disabled")
+        self.assertIn("停用", r["risk_note"])
 
-    def test_loose_circuit_on_limitdown(self):
-        stats = {"s6": {"震荡期": _bucket(40, 10.0, 10.0)}}
-        r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
-        self.assertEqual(r["risk_grade"], "high")
-
-    def test_below_loose_thresholds_not_high(self):
+    def test_below_thresholds_not_high(self):
         stats = {"s6": {"震荡期": _bucket(40, 24.9, 9.9, loss=50.0)}}
         r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
         self.assertEqual(r["risk_grade"], "low")
@@ -128,9 +126,19 @@ class StrategyRiskTest(unittest.TestCase):
         self.assertIn("不可比", r["risk_note"])
 
     def test_disabled_thresholds_are_documented_not_used(self):
-        self.assertEqual([x[1] for x in run_all.T1_RULES["未启用"]], [18, 8])
-        self.assertEqual(run_all.T1_CIRCUIT_DOWN7, 25)
-        self.assertEqual(run_all.T1_CIRCUIT_LIMITDOWN, 10)
+        self.assertEqual([x[1] for x in run_all.T1_RULES["未启用"]], [18, 8, 25])
+        self.assertEqual(run_all.T1_STRATEGY_CIRCUIT, "disabled")
+
+    def test_stock_level_evidence_matches_recompute(self):
+        st = run_all.T1_RULES["个股高危样本"]
+        self.assertEqual(st["n_unique"], 196)
+        self.assertEqual(st["n_rows"], 236)
+        self.assertEqual(round(st["d5_median"], 2), -7.23)
+        self.assertEqual(round(st["d1_limitdown"], 1), 8.5)
+        self.assertEqual(st["range"], "20260915-20261216")
+        self.assertIn("D0 收盘", st["basis"])
+        self.assertIn("D+1 开盘", st["basis"])
+        self.assertIn("tools/t1_danger_stats.py", st["command"])
 
 
 def _bars(n=20, close=10.0):
@@ -145,25 +153,33 @@ def _vars(rows, short="s3"):
 
 
 class ApplyT1RiskTest(unittest.TestCase):
-    def test_annotate_and_circuit(self):
-        """熔断机制本身: 有 d0_close 基准的可推策略样本时才触发 (s3 现已改 d1_open, 用桩还原)."""
+    def test_annotate_stock_danger_without_strategy_circuit(self):
         rows = [{"code": "600001", "name": "甲", "score": 80, "to": 20.0, "reasons": []},
                 {"code": "600002", "name": "乙", "score": 70, "to": 3.0, "reasons": []}]
-        stats = {"s3": {"震荡期": _bucket(40, 30.0, 12.0)}}
+        stats = {"s6": {"震荡期": _bucket(40, 90.0, 50.0)}}
         rt = {"600001": {"price": 12.0}, "600002": {"price": 10.5}}
-        with mock.patch.dict(run_all.T1_ENTRY_BASIS, {"s3": "d0_close"}):
-            block, danger = run_all.apply_t1_risk(
-                _vars(rows), {"phase": "震荡期"}, "20261217", stats_map=stats,
-                rt_map=rt, kline_fetch=lambda code: _bars(), lhb_map={})
+        block, danger = run_all.apply_t1_risk(
+            _vars(rows, "s6"), {"phase": "震荡期"}, "20261217", stats_map=stats,
+            rt_map=rt, kline_fetch=lambda code: _bars(), lhb_map={})
         self.assertEqual(danger, {"600001"})
         self.assertTrue(rows[0]["t1_danger"])
         self.assertFalse(rows[1]["t1_danger"])
-        self.assertEqual(block["circuit"], ["s3"])
+        # 策略级熔断停用: 概率再高也不整策略停推
+        self.assertEqual(block["circuit"], [])
+        self.assertEqual(block["circuit_status"], "disabled")
+        self.assertEqual(rows[0]["risk"]["risk_grade"], "high")  # 评级保留, 只是不熔断
         self.assertEqual(block["stocks"]["danger"], 1)
         self.assertEqual(block["stocks"]["unknown"], 0)
         # 每条候选都带策略级风险字段 (SPEC §1.1), 不删票
-        self.assertEqual(rows[0]["risk"]["risk_grade"], "high")
+        self.assertEqual(rows[0]["risk"]["circuit_status"], "disabled")
         self.assertEqual(block["stocks"]["total"], 2)
+        # 个股级依据随 JSON 输出, 页面才能就近标口径
+        ds = block["danger_stats"]
+        self.assertEqual(ds["n_unique"], 196)
+        self.assertEqual(ds["n_rows"], 236)
+        self.assertEqual(round(ds["d5_median"], 2), -7.23)
+        self.assertEqual(round(ds["d1_limitdown"], 1), 8.5)
+        self.assertNotIn("circuit_down7_pct", block["thresholds"])
 
     def test_non_push_strategy_never_circuits(self):
         """s6 是 d0_close 但不推送 → 熔断对它没意义, 不进 circuit 列表."""

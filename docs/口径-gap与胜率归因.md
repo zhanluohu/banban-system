@@ -35,7 +35,7 @@
 |---|---|---|
 | 公式 | `gap = bars[i+1].open / bars[i].close - 1`，`i` = D 日索引；D+1 无 K 线 → `None` | `backtest_history.py:934-958` |
 | 过滤 | `None` 保留；否则 `2 ≤ gap ≤ 7`（阈值与实盘同源，均为 2~7） | `backtest_history.py:1049-1054` |
-| 入场 | `ENTRY_KIND`：s1/s5/s8/s9/s10 = D+1 开盘，s3/s6 = D 收盘；gap 只对 s1 生效 | `backtest_history.py:80` |
+| 入场 | `ENTRY_KIND`：s1/s3/s5/s8/s9/s10 = D+1 开盘，s6 = D 收盘（s3 的 D0 收盘是封板价，不可成交）；gap 只对 s1 生效 | `backtest_history.py:80` |
 | 未成交处理 | `None` 保留 → 记 `pending_entry`/`no_kline`；统计只收 `exits.dh.status == ok`，**不进胜率分母** | `backtest_history.py:1077-1113`、`1116-1132` |
 
 **净结果**：回测 gap = `D+1 开盘 / D 收盘 - 1`，即**入场日隔夜竞价**（PR #7 修的就是这里）。
@@ -83,7 +83,7 @@
 
 | 来源 | 命令 | 样本 | 入场/出场 | 当前可用性 |
 |---|---|---|---|---|
-| **A 历史 replay** | `python3 backtest_history.py --source ths --start 20260915 --end 20261216` | 60 个交易日（缺数 33 日；ths ZT/ZB/QS + 东财龙虎榜）；**s9 仅 20261126~20261216（15 日，QS 池只回溯约 15 日）** | s3/s6 = D 收盘；其余 D+1 开盘；出场 D+1/D+3/D+5 收盘 | ✅ 唯一可引用的 7 策略胜率 |
+| **A 历史 replay** | `python3 backtest_history.py --source ths --start 20260915 --end 20261216` | 60 个交易日（缺数 33 日；ths ZT/ZB/QS + 东财龙虎榜）；**s9 仅 20261126~20261216（15 日，QS 池只回溯约 15 日）** | s3/s1/s5/s8/s9/s10 = D+1 开盘；s6 = D 收盘（s3 的 D0 收盘是封板涨停价，不可成交）；出场 D+1/D+3/D+5 收盘 | ✅ 唯一可引用的 7 策略胜率 |
 | **B 归档回填** | `python3 backtest.py --backfill` → `--stats` | 合格归档（`caliber=zb_pool_abcd_v1`） | 归档日收盘买入 | ⚠️ 2026-12-17 实测：合格归档 1 份、已回填 0 → 胜率全 `--`（持有期未满 5 日） |
 | **C 三层记忆权重** | `python3 backtest.py --weight` → `strategy_weights.json` | 归档回填的 `d*_gain` | 同上 | ⚠️ 现存文件是旧档遗留，`samples` 仅 1~2 → win_rate 0/1 无统计意义，**不得引用** |
 
@@ -212,7 +212,7 @@ python3 -m pytest -q                                                       # 文
 
 ## 6. 停推清单与逐策略理由（2026-12-17 业务批准）
 
-> 口径原则：**不要用「T+1 负期望」概括四个策略**——s5 扣费后接近中性、s9 是持有期错配而非期望为负，混写会误导后续是否复推的判断。数字均来自 §2.2（replay A），n 与区间见该表。
+> 口径原则：**不要用「T+1 负期望」概括全部停推策略**——s5 扣费后接近中性、s9 是持有期错配、s7 是无法回测，混写会误导后续是否复推的判断。数字均来自 §2.2（replay A），n 与区间见该表。
 
 | 策略 | 推送状态 | 理由（逐策略） | 数据依据（D+1） |
 |---|---|---|---|
@@ -221,9 +221,9 @@ python3 -m pytest -q                                                       # 文
 | s5 2板接力 | 停推·观察 | **扣费后接近中性**：毛期望在 0 附近，叠加双边成本与滑点后不具优势，先观察不推 | 胜率 41.3%、盈亏比 1.05，n=121 |
 | s9 弱转强 | 停推·观察 | **持有期错配**：D+1 表现最好，但系统 T+1 只能持 1 日、无法吃到后续，且 D+3 衰减最快 | 胜率 51.5%、盈亏比 1.64；**D+3 胜率 35.7%**，n=66（仅 15 日样本） |
 | s3 尾盘买入 | 推送 | 待定：旧「7 策略最高」依据已作废（入场=D0 封板价，可成交 0 笔），D+1 开盘口径待重跑；重跑前不据此加仓 | 旧 56.5%/1.79 作废，见 §2.3 |
-| s7 冲板预警 | 推送 | 实时预警，无 D+1 回测样本，定位为盘中提示而非买入信号 | — |
+| s7 冲板预警 | **停推·观察** | **无法回测**：盘中实时信号无收盘快照，归档 slim 只存 code/name/score/lb/zb/seal_min，不存预警价/涨幅/换手/成交额 → 无法按可执行价算 D+1 风险 | —（无样本，不编造） |
 | s8 T-1埋伏 | 推送 | 「少做」但样本为正，保留推送 | 胜率 46.3%、盈亏比 1.23，n=436 |
 | s6 龙回头 | **不推送** | 「少做」，但 manifest `push:false`，**不进 webhook**（此前 INDEX/PROMPT 误写为「仍推送」） | 胜率 40.3%、盈亏比 0.68，n=868 |
 | s2 / s4 / s11 | 不推送 | s2/s4 盘中预判无收盘快照；s11 为影子策略（`shadow:true`） | — |
 
-落点与回归：`strategy_manifest.json`（`push` / `push_status` / `push_note`）→ `run_all.py` `PUSH_KEYS`（= s3/s7/s8）→ `push_notify()`；测试 `tests/test_push_policy.py`。改任一状态必须同时更新本表、INDEX「停推·观察」行与 PROMPT 停推段。
+落点与回归：`strategy_manifest.json`（`push` / `push_status` / `push_note`）→ `run_all.py` `PUSH_KEYS`（= s3/s8）→ `push_notify()`；测试 `tests/test_push_policy.py`。改任一状态必须同时更新本表、INDEX「停推·观察」行与 PROMPT 停推段。
