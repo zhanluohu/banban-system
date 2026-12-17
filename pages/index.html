@@ -38,6 +38,23 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
 #observe_banner .ob-tag{font-size:11px;font-weight:600;color:#e0c46c;background:#2a2413;
   border:1px solid #4a3f1c;border-radius:4px;padding:1px 7px;white-space:nowrap}
 #observe_banner .ob-txt b{color:#dbe6f0;font-weight:600}
+/* 🌡️ 今日环境: 一行式, 与 #banner 同色系但更轻 */
+#env_bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #1c2531;border-radius:10px;
+  padding:9px 14px;margin-bottom:12px;background:#0e131a;font-size:11px;color:#8b9aab}
+#env_bar .env-t{font-weight:600;color:#c9d6e2;font-size:12px}
+#env_bar .env-i b{color:#dbe6f0;font-size:13px;font-weight:600;margin-left:3px}
+#env_bar .env-i b.env-hot{color:#ff8a5c}
+#env_bar .env-i b.env-cold{color:#5fa8d3}
+#env_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
+#env_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
+/* 📉 历史结论（250 日）: 底部可折叠, 默认展开 */
+#hist_conclusion{margin:14px 0 6px;border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
+#hist_conclusion summary{cursor:pointer;padding:10px 14px;background:#121922;border-bottom:1px solid #1c2531;
+  font-size:12px;color:#c9d6e2;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#hist_conclusion .hc-tip{font-size:10px;color:#5d6d7e;font-weight:400}
+#hist_conclusion .hc-list{margin:0;padding:10px 14px 4px 30px;font-size:11.5px;color:#a7b5c4;line-height:1.85}
+#hist_conclusion .hc-list b{color:#dbe6f0}
+#hist_conclusion .hc-src{padding:4px 14px 12px;font-size:10px;color:#5d6d7e}
 .off{color:#ff6b6b !important}
 .on{color:#3ddc84 !important}
 section{margin-bottom:14px;border:1px solid #1c2531;border-radius:10px;overflow:hidden;background:#0e131a}
@@ -161,6 +178,9 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
   <div class="stats" id="bStats"></div>
 </div>
 
+<!-- 🌡️ 今日环境: 只读展示, 数据全取 JSON 的 env 字段 (页面不硬编码任何数字) -->
+<div id="env_bar" style="display:none"></div>
+
 <div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
 
 <div id="sector" style="display:none"></div>
@@ -170,6 +190,19 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div id="t1_banner" style="display:none"></div>
 
 <div id="strategies"></div>
+
+<!-- 📉 历史结论 (250 日): 固定文字, 默认展开; 数字来自 docs 复盘报告, 不随每日数据变化 -->
+<details id="hist_conclusion" open>
+  <summary><span>📉 历史结论（250 日 · 固定文字，非今日信号）</span><span class="hc-tip">点此收起/展开</span></summary>
+  <ul class="hc-list">
+    <li><b>策略全部负期望</b> — 7 个策略在可成交价、扣 0.3% 双边成本后全部为负，最好 s8 −0.29%</li>
+    <li><b>合成组合大幅跑输基准</b> — 打板合成 250 日 −66.9%，同期沪深 300 −13.2%</li>
+    <li><b>出场越久越差</b> — 隔日卖（D+1）优于持有到 D+3 / D+5，持有期越长回撤越大</li>
+    <li><b>成本可致命</b> — 日换仓 0.3% 双边成本，可把「打平」做成「腰斩」</li>
+    <li><b>本系统不提供买入建议</b> — 只做观察与研究，任何名单都不构成买入建议</li>
+  </ul>
+  <div class="hc-src">依据：docs/基准对照-20261217.md · 闸门叠加回测 / 策略出场规则回测（详见复盘报告，待入库）</div>
+</details>
 
 <footer>
   只做主板 · 创业板/科创板/北交所已过滤<br>
@@ -471,6 +504,9 @@ function renderAll(){
   if(asNum(s.lianban_count)!==null) stats.push(`<div>连板数 <b>${s.lianban_count}</b></div>`);
   document.getElementById('bStats').innerHTML = stats.join('');
 
+  // ===== 🌡️ 今日环境 (一行式; 全部读 d.env, 缺字段显示 —, 不猜) =====
+  renderEnv(d.env || {}, s);
+
   // ===== 板块热榜 =====
   renderSector(d.sector || {});
 
@@ -770,6 +806,47 @@ function renderS3Preview(pv){
 // ===== 板块热榜 =====
 // 🍂 退潮 = 东财 hybk 行业口径: 今日涨停家数 < 上一交易日同池口径; 只做展示提示,
 // 不改任何选股阈值/共振门槛 (题材持续性结论来自同花顺涨停原因, 两套分类不能互相套阈值)
+// ===== 🌡️ 今日环境: 情绪档位 / 真实炸板率 / 最高板 / 涨停 / 炸板 / 跌停 / 涨停家数热度 =====
+// 只读展示: 全部取 JSON env(缺字段回退 sentiment), 页面不硬编码任何数字, 不产生买卖建议
+function renderEnv(env, sent){
+  const box = document.getElementById('env_bar');
+  if(!box) return;
+  const s = sent || {};
+  const e = env || {};
+  const pick = (k, ...alts) => {
+    for(const src of [e, s]) for(const key of [k, ...alts]){
+      const v = asNum(src[key]);
+      if(v!==null) return v;
+    }
+    return null;
+  };
+  const cell = (label, val, extra) =>
+    `<span class="env-i">${label} <b class="${extra&&extra.cls||''}">${val===null?'—':val}</b>${extra&&extra.note?`<i>${extra.note}</i>`:''}</span>`;
+  const heat = (e.zt_heat && typeof e.zt_heat==='object') ? e.zt_heat : null;
+  let heatCell;
+  if(!heat){
+    heatCell = cell('涨停家数热度', null, {note:'未计算'});
+  } else if(!heat.available){
+    heatCell = cell('涨停家数热度', null, {note:`历史不足 ${asNum(heat.n)!==null?heat.n:0}/${asNum(heat.window)||60} 日`});
+  } else {
+    const lv = String(heat.level||'');
+    const cls = lv==='偏热' ? 'env-hot' : (lv==='偏冷' ? 'env-cold' : '');
+    heatCell = cell('涨停家数热度', lv||'—',
+      {cls, note:`${asNum(heat.ratio)!==null?heat.ratio+'× 中位':'—'}`});
+  }
+  const dt = asNum(e.dt_count);
+  box.innerHTML = `<span class="env-t">🌡️ 今日环境</span>`
+    + cell('情绪档位', e.phase || s.phase || null)
+    + cell('真实炸板率', pick('blow_up_true_rate'), {note:'%'})
+    + cell('最高板', pick('max_board','max_lianban'))
+    + cell('涨停家数', pick('zt_count','limit_up_count'))
+    + cell('炸板家数', pick('zb_count','blow_up_count'))
+    + cell('跌停家数', dt, {note: dt===null?'未采集':''})
+    + heatCell
+    + `<span class="env-note">只读展示 · 不构成买卖建议</span>`;
+  box.style.display = 'block';
+}
+
 function renderSector(sb){
   const el = document.getElementById('sector');
   const cold = sb.observation_only;

@@ -132,6 +132,13 @@ RULES = {
     '20日涨幅%': 80,
     '仓位折半': 2,
   },
+  # 🌡️ 涨停家数热度 (纯展示, 不进任何筛选/仓位): 今日涨停家数 ÷ 近 60 个交易日涨停家数中位数
+  #    ≥1.2 倍 = 偏热, ≤0.8 倍 = 偏冷, 其余 = 中性; 历史不足 60 日 → 显示「历史不足」不猜
+  '涨停家数热度': {
+    '窗口': 60,
+    '偏热倍数': 1.2,
+    '偏冷倍数': 0.8,
+  },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
     ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
@@ -2775,6 +2782,68 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
     pos_info['daily_new_pos_pct'] = pos_info['max_new_pos_pct']
     return pos_info
 
+
+# ============================================================
+# 🌡️ 涨停家数热度 (纯展示): 今日涨停家数 ÷ 近 60 个交易日涨停家数中位数
+#    口径: 只用 history/ 归档的 sentiment.limit_up_count (与今日同一口径),
+#    不足 60 个交易日 → available=False, 页面显示「历史不足」, 不按 0 或估算值猜
+#    阈值唯一来源 RULES['涨停家数热度']; 只展示, 不进任何筛选/仓位/推送
+# ============================================================
+ZT_HEAT_WINDOW = RULES['涨停家数热度']['窗口']
+ZT_HEAT_HOT = RULES['涨停家数热度']['偏热倍数']
+ZT_HEAT_COLD = RULES['涨停家数热度']['偏冷倍数']
+
+
+def load_zt_count_history(history_dir=None):
+    """读归档里的每日涨停家数 {日期: 家数}; 同一天只取主档 (跳过 _reN 备份)."""
+    history_dir = history_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
+    out = {}
+    if not os.path.isdir(history_dir):
+        return out
+    import glob as _glob
+    for fp in sorted(_glob.glob(os.path.join(history_dir, '*.json'))):
+        base = os.path.basename(fp)
+        if '_re' in base:
+            continue
+        try:
+            with open(fp, 'r', encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        sent = d.get('sentiment') or {}
+        n = sent.get('limit_up_count')
+        date = str(d.get('date') or base[:8])
+        if isinstance(n, int) and n >= 0 and len(date) == 8:
+            out[date] = n
+    return out
+
+
+def build_zt_heat(history_dir=None, today_count=None, date_str=None):
+    """涨停家数热度: {available, n, window, median, today, ratio, level, thresholds, note}."""
+    counts = load_zt_count_history(history_dir)
+    if date_str and isinstance(today_count, int):
+        counts[str(date_str)] = today_count          # 今日以本次运行值为准
+    dates = sorted(counts)[-ZT_HEAT_WINDOW:]
+    n = len(dates)
+    block = {'window': ZT_HEAT_WINDOW, 'n': n, 'available': False, 'median': None,
+             'today': today_count, 'ratio': None, 'level': '历史不足',
+             'thresholds': {'hot': ZT_HEAT_HOT, 'cold': ZT_HEAT_COLD},
+             'basis': '今日涨停家数 ÷ 近 60 个交易日涨停家数中位数 (同口径: 全市场涨停家数)'}
+    if n < ZT_HEAT_WINDOW or not isinstance(today_count, int):
+        block['note'] = f'历史不足: 仅 {n}/{ZT_HEAT_WINDOW} 个交易日归档, 不估热度'
+        return block
+    vals = sorted(counts[d] for d in dates)
+    mid = len(vals) // 2
+    median = float(vals[mid]) if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
+    if median <= 0:
+        block['note'] = '近 60 日涨停家数中位数为 0, 不标热度'
+        return block
+    ratio = round(today_count / median, 2)
+    level = '偏热' if ratio >= ZT_HEAT_HOT else ('偏冷' if ratio <= ZT_HEAT_COLD else '中性')
+    block.update({'available': True, 'median': median, 'ratio': ratio, 'level': level,
+                  'note': f'今日 {today_count} / 中位 {median:g} = {ratio:g} 倍'})
+    return block
+
 # ============================================================
 # 🚀 main
 # ============================================================
@@ -3626,6 +3695,18 @@ def run():
 
     # 输出 JSON: 策略 key 由 manifest 派生, 保持 10 个 key 及顺序
     out = {'date': date_str, 'time': now, 'sentiment': sent,
+           # 🌡️ 今日环境 (页面「今日环境」区块的唯一数据源; 只读展示, 不产生买卖建议)
+           'env': {
+               'phase': sent.get('phase'),
+               'blow_up_true_rate': sent.get('blow_up_true_rate'),
+               'max_board': sent.get('max_board'),
+               'zt_count': sent.get('limit_up_count'),
+               'zb_count': sent.get('blow_up_count'),
+               'dt_count': sent.get('dt_count'),          # 跌停家数: 当前数据源不采集 → None
+               'zt_heat': build_zt_heat(today_count=sent.get('limit_up_count'),
+                                        date_str=date_str),
+               'observe_only': True,
+           },
            'blow_up_detail': {
                'zt_count': sent.get('limit_up_count'),
                'zt_zbc_count': sent.get('blow_up_count'),
