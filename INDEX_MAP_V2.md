@@ -17,7 +17,7 @@
 | 哪些数据源不能依赖？ | `push2.eastmoney.com`、`push2his.eastmoney.com` 沙箱 **不可达**；`ifzq.gtimg.cn` 已被 WAF 封（501） |
 | 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；60 日回测必须走同花顺 `--source ths` 或 tushare |
 | 资金流怎么取多日？ | 用 **emdatah5** 的 `getDBHistoryData`，不要等 push2his；东财与新浪资金流**不可混用**；已接入今日妖股榜 |
-| 怎么验收？ | `python3 -m pytest -q`（当前 192 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
+| 怎么验收？ | `python3 -m pytest -q`（当前 194 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
 
 ---
 
@@ -204,13 +204,13 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 回测 | `test_backtest_stats.py`、`test_backtest_history_fixes.py` | `--stats` 九列表头/数据行、历史回测修复 |
 | API 集成 | `test_dashboard_api.py` | `/api/dashboard` phase 与 JSON 一致；默认跳过，手动 `BANBAN_RUN_INTEGRATION=1` |
 
-**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **192 passed, 5 skipped, 4 subtests passed**（含 `test_start_modes.py` 的 6 条模式回归与 `test_validate_result.py` / `test_doc_numbers.py` 的结构/文档闸门回归）。
+**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **194 passed, 5 skipped, 4 subtests passed**（含 `test_start_modes.py` 的 6 条模式回归与 `test_validate_result.py` / `test_doc_numbers.py` / `test_review_stats.py` 的闸门回归）。
 
 ### CI workflow
 
-`.github/workflows/tests.yml`：`push` / `pull_request` 触发；`ubuntu-latest` + Python 3.11；`pip install -r requirements-dev.txt`；独立 step 先跑 `python3 tools/check_doc_numbers.py` 文档数字闸门，再跑 `python -m pytest -q`；环境变量 `BANBAN_SKIP_FRESHNESS=1`（CI 检出历史快照，关闭本地新鲜度语义；`start.sh` 本身仍强制闸门）。
+`.github/workflows/tests.yml`：`push` / `pull_request` 触发；`ubuntu-latest` + Python 3.11；`pip install -r requirements-dev.txt`；独立 step 依次跑 `python3 tools/check_doc_numbers.py` 文档数字闸门、`python3 tools/review_stats.py`（文本 + `--markdown`，真执行不是只 import）、`python -m pytest -q`；环境变量 `BANBAN_SKIP_FRESHNESS=1`（CI 检出历史快照，关闭本地新鲜度语义；`start.sh` 本身仍强制闸门）。
 
-### start.sh 四步（实际顺序）
+### start.sh 五步（实际顺序）
 
 | 步骤 | 代码位置 | 内容 |
 |------|----------|------|
@@ -258,7 +258,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 | 文件 | 过期点 | 建议 |
 |------|--------|------|
-| [tests/README.md](tests/README.md) | 仍写“43 tests / 10 failures / 不接 CI”；实际以 `pytest -q` 实跑为准，且已有 `.github/workflows/tests.yml` | 下次改测试文档时同步 |
+| [tests/README.md](tests/README.md) | 已于 2026-12-17 同步：基线改为 `pytest -q` 实跑数字、补全 21 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
 | [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 59 条，已与 INDEX/PROMPT 对齐） |

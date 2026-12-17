@@ -146,9 +146,9 @@ python3 -m pytest -q
 | `memory/lessons.md` | 1012 行 | 59 条有效教训（编号 #1–#64；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
 | `INDEX.md` | 356 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 279 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
-| `agents/PROMPT.md` | 143 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
+| `agents/PROMPT.md` | 145 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
 | `docs/` | 6 文件 | gap 与胜率归因、漂移台账、s11 五档 spec、妖股榜 spec、T+1 风险闸门方案、评审记录.jsonl | 见 §11 |
-| `tools/` | 3 脚本 | `validate_result.py`（JSON 契约闸门，184 行）、`check_doc_numbers.py`（文档数字比对，163 行）、`review_stats.py`（评审统计，168 行） | 见 §10 |
+| `tools/` | 3 脚本 | `validate_result.py`（JSON 契约闸门，184 行）、`check_doc_numbers.py`（文档数字比对，163 行）、`review_stats.py`（评审统计，172 行） | 见 §10 |
 
 ### 4.2 `run_all.py` 函数锚点
 

@@ -51,6 +51,10 @@ def _pct(value):
     return "—" if value is None else f"{value * 100:.1f}%"
 
 
+def _avg(value):
+    return "—" if value is None else f"{value:.1f}"
+
+
 def _week(record):
     day = date.fromisoformat(record["date"])
     year, week, _ = day.isocalendar()
@@ -108,7 +112,7 @@ def render_text(stats):
         f"{'—' if stats['issues_total'] is None else stats['issues_total']}"
         f"（有数 {stats['issues_known']} 条） | 阻断率 {_pct(stats['blocking_rate'])} | "
         f"驳回率 {_pct(stats['rejection_rate'])} | 平均问题数 "
-        f"{'—' if stats['average_issues'] is None else f'{stats['average_issues']:.1f}'}",
+        f"{_avg(stats['average_issues'])}",
     ]
     lines.append("按周趋势:")
     for week in stats["trend"]:
@@ -131,7 +135,7 @@ def render_markdown(stats):
         f"| issue 总数 | {'—' if stats['issues_total'] is None else stats['issues_total']} |",
         f"| 阻断率 | {_pct(stats['blocking_rate'])} |",
         f"| 驳回率（verdict=需修改） | {_pct(stats['rejection_rate'])} |",
-        f"| 平均问题数 | {'—' if stats['average_issues'] is None else f'{stats['average_issues']:.1f}'} |",
+        f"| 平均问题数 | {_avg(stats['average_issues'])} |",
         "",
         "## 按周趋势",
         "",
