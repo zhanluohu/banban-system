@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 18:02:06",
+  "time": "2026-12-17 18:28:37",
   "sentiment": {
     "phase": "震荡期",
     "advice": "真实炸板66.67% (61~67%)(涨停48炸23+炸板池新增27) → 严格纪律, 炸板立即清",
@@ -642,7 +642,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 18:02:20",
+    "generated_at": "20261217 18:28:52",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "震荡期",
@@ -701,7 +701,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 18:02:19",
+    "asof": "2026-12-17 18:28:52",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1150,7 +1150,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-17",
-      "elapsed_ms": 5825
+      "elapsed_ms": 7674
     }
   },
   "t1_risk": {
@@ -1386,8 +1386,8 @@
       }
     },
     "stocks": {
-      "total": 32,
-      "checked": 32,
+      "total": 34,
+      "checked": 34,
       "unknown": 0,
       "danger": 4,
       "danger_codes": [
@@ -1416,10 +1416,10 @@
           "unknown": 0
         },
         "s2": {
-          "checked": 7,
-          "passed": 3,
-          "rejected": 4,
-          "not_first_board": 0,
+          "checked": 0,
+          "passed": 0,
+          "rejected": 0,
+          "not_first_board": 7,
           "unknown": 0
         },
         "s7": {
@@ -1442,7 +1442,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-17 18:02:20",
+    "generated_at": "2026-12-17 18:28:52",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
@@ -1451,6 +1451,64 @@
   },
   "s1_chase_next_day": [],
   "s2_intraday_predict": [
+    {
+      "rank": 1,
+      "code": "002212",
+      "name": "天融信",
+      "pct": 1.72,
+      "buy_power": 1.39,
+      "gap_up": 0.29,
+      "vol_yi": 19.49,
+      "total_mv": 83.62,
+      "hit6": 6,
+      "weak": {
+        "W1": true,
+        "W2": true,
+        "W3": true,
+        "W4": true,
+        "W5": true,
+        "W6": true
+      },
+      "ever_sealed": true,
+      "lb": 2,
+      "score": 73,
+      "reasons": [
+        "弱转强6/6",
+        "不低开",
+        "站上开盘价",
+        "D-1涨停"
+      ],
+      "r20": 27.29,
+      "r60": 1.43,
+      "risk_flags": [],
+      "ma20": 6.05,
+      "ma20_dev": 17.2,
+      "turnover": 23.2,
+      "lhb_net": null,
+      "t1_danger": true,
+      "t1_flags": [
+        "距MA20 +17.2%",
+        "换手 23.2%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "none",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
     {
       "rank": 2,
       "code": "600103",
@@ -1470,6 +1528,7 @@
         "W6": true
       },
       "ever_sealed": true,
+      "lb": 2,
       "score": 83,
       "reasons": [
         "弱转强6/6",
@@ -1487,6 +1546,120 @@
       "t1_danger": false,
       "t1_flags": [
         "换手 25.6%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "none",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
+    {
+      "rank": 3,
+      "code": "603926",
+      "name": "铁流股份",
+      "pct": 2.85,
+      "buy_power": 1.22,
+      "gap_up": 5.02,
+      "vol_yi": 7.4,
+      "total_mv": 60.62,
+      "hit6": 5,
+      "weak": {
+        "W1": true,
+        "W2": true,
+        "W3": false,
+        "W4": true,
+        "W5": true,
+        "W6": true
+      },
+      "ever_sealed": true,
+      "lb": 3,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "D-1涨停",
+        "成交7.4亿"
+      ],
+      "r20": 84.8,
+      "r60": 58.66,
+      "risk_flags": [],
+      "ma20": 20.41,
+      "ma20_dev": 27.5,
+      "turnover": 12.3,
+      "lhb_net": null,
+      "t1_danger": false,
+      "t1_flags": [
+        "距MA20 +27.5%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "none",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
+    {
+      "rank": 4,
+      "code": "600592",
+      "name": "龙溪股份",
+      "pct": 1.48,
+      "buy_power": 0.99,
+      "gap_up": 0.3,
+      "vol_yi": 8.42,
+      "total_mv": 68.4,
+      "hit6": 5,
+      "weak": {
+        "W1": false,
+        "W2": true,
+        "W3": true,
+        "W4": true,
+        "W5": true,
+        "W6": true
+      },
+      "ever_sealed": true,
+      "lb": 2,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "站上开盘价",
+        "D-1涨停"
+      ],
+      "r20": 24.33,
+      "r60": 18.72,
+      "risk_flags": [],
+      "ma20": 14.44,
+      "ma20_dev": 18.6,
+      "turnover": 12.2,
+      "lhb_net": null,
+      "t1_danger": false,
+      "t1_flags": [
+        "距MA20 +18.6%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -1526,6 +1699,7 @@
         "W6": true
       },
       "ever_sealed": true,
+      "lb": 2,
       "score": 67,
       "reasons": [
         "弱转强4/6",
@@ -1539,60 +1713,6 @@
       "ma20": 3.57,
       "ma20_dev": 13.2,
       "turnover": 14.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 6,
-      "code": "600793",
-      "name": "宜宾纸业",
-      "pct": 1.06,
-      "buy_power": 0.81,
-      "gap_up": -0.73,
-      "vol_yi": 3.24,
-      "total_mv": 27.0,
-      "hit6": 4,
-      "weak": {
-        "W1": false,
-        "W2": false,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 67,
-      "reasons": [
-        "弱转强4/6",
-        "站上开盘价",
-        "D-1涨停",
-        "成交3.2亿"
-      ],
-      "r20": 11.71,
-      "r60": -6.72,
-      "risk_flags": [],
-      "ma20": 13.36,
-      "ma20_dev": 14.2,
-      "turnover": 12.0,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -2954,6 +3074,11 @@
   ],
   "s11_pre_ambush": [],
   "strategy_truncation": {
+    "s2_intraday_predict": {
+      "limit": 5,
+      "before": 7,
+      "after": 5
+    },
     "s3_eod_buy": {
       "limit": 5,
       "before": 10,
@@ -2977,7 +3102,7 @@
   },
   "counts": {
     "s1_chase_next_day": 0,
-    "s2_intraday_predict": 3,
+    "s2_intraday_predict": 5,
     "s3_eod_buy": 5,
     "s4_eod_predict_next": 5,
     "s5_two_board_relay": 0,

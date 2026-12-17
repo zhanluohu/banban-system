@@ -106,11 +106,14 @@ RULES = {
   #    <0% +0.72% (n=858) / 0~15% -2.33% / 15~30% -4.18% / 30~50% -5.72%;
   #    砍掉 >15% 保留 77% 样本, D+5 均值 -1.81% → -1.01%.
   #    「20日涨幅」= 20 个交易日涨幅 (现价 ÷ 20 个交易日前收盘 - 1), 与妖股榜 r20 同口径.
-  #    只对首板/冲板定位的策略生效: s1 仅首板子集 (连板数=1), s2 盘中预判, s7 冲板预警;
-  #    s5 二板接力不加这条门槛 (只加 60 日涨幅风险标记).
+  #    只对首板子集生效: s1 (连板数=1) / s2 (接力板数=1, 连板接力放行) / s7 (冲板预警口径);
+  #    s3 尾盘、s5 二板接力不加这条门槛 (只加 60 日涨幅风险标记).
+  #    s2 的候选池是 D-1 涨停池, 今天再冲板本质是连板接力, 而依据只有首板口径的单调性,
+  #    连板未验证 (s5 反向证明不适用) → 只对 s2 的首板子集生效.
   '首板追高': {
     '20日涨幅上限': 15,
     '适用策略': ['s1', 's2', 's7'],
+    '不适用': ['s3', 's5'],
     '依据': 'docs/题材持续性验证-20261217.md',
   },
   # 💹 高涨幅风险标记: 60 个交易日涨幅 >80% → 打标记 + 建议仓位折半 (不删票, 不改筛选门槛)
@@ -203,8 +206,8 @@ def print_rules_banner():
     print('  🛡️ T+1 闸门: 个股距MA20>%d%% 且(龙虎榜净卖 或 换手>%d%%) → 不推送; '
           '策略级熔断已停用 (n=0 不可达), 拦截只走个股级; n<%d 一律 unknown'
           % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'], T1_MIN_SAMPLE))
-    print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (s1 首板子集 / s2 / s7; s5 不加); '
-          '60 日涨幅 >%d%% → 风险标记 + 建议仓位折半'
+    print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (只对首板子集: s1 lb==1 / s2 接力板数==1 / s7; '
+          's3、s5 不适用); 60 日涨幅 >%d%% → 风险标记 + 建议仓位折半'
           % (RET20_LIMIT, RET60_RISK))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
@@ -239,7 +242,7 @@ def assert_rules_ready():
         '个股级依据必须是复算值 -7.23% / 8.5% (tools/t1_danger_stats.py)'
     assert RET20_LIMIT == 15, '首板追高门槛必须是 20 个交易日涨幅 ≤15%'
     assert RET20_STRATEGIES == ('s1', 's2', 's7'), \
-        '首板追高只对 s1(首板子集)/s2/s7 生效; s5 二板接力不加该门槛'
+        '首板追高只对首板子集生效 (s1 lb==1 / s2 接力板数==1 / s7); s3、s5 不加该门槛'
     assert RET60_RISK == 80, '60 日涨幅风险线必须是 80%'
     assert RET60_POS_DIVISOR == 2, '60 日涨幅 >80% 的建议仓位必须折半 (÷2)'
 
@@ -2477,6 +2480,9 @@ SCORE_W_S6 = {'base': 30, 'pullback': 15, 'amp_tight': 15, 'mv_mid': 10,
 def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
     """D-1 涨停池 + 活跃主板中小盘 → 今日 0~5% 弱转强信号≥4 → 盘中可能涨停"""
     d1_codes = {z['代码'] for z in d1_zt}
+    # 接力板数 (给首板追高门槛与展示用): D-1 已涨停 → 今日封板就是 lbc+1 板 = 连板接力;
+    # 不在 D-1 池的活跃票 → 1 = 首板候选. s2 候选池就是 D-1 涨停池, 多数是连板。
+    d1_lb = {z['代码']: int(z.get('连板数') or 1) for z in d1_zt}
     pool_codes = list(d1_codes)
     if rt_today:
         pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
@@ -2526,6 +2532,7 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
             'buy_power':q['buy_power'],'gap_up':q['gap_up'],
             'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
             'hit6':hit6,'weak':w,'ever_sealed':code in d1_codes,
+            'lb': (d1_lb.get(code, 1) + 1) if code in d1_codes else 1,
             'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:-x['hit6'])
@@ -3107,7 +3114,8 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
 
     口径:
       - r20/r60 = 现价 ÷ 20/60 个交易日前收盘 - 1 (日K 由 _hot_closes 丢掉今日根再补现价)
-      - 首板追高 (RULES['首板追高']): r20 > 15% → 剔除; 只对 s1(首板子集 lb==1)/s2/s7 生效
+      - 首板追高 (RULES['首板追高']): r20 > 15% → 剔除; 只对首板子集生效
+        (s1 lb==1 / s2 接力板数==1 / s7 冲板预警), 连板候选放行, s3/s5 不适用
       - 高涨幅风险 (RULES['高涨幅风险']): r60 > 80% → risk_flags 打标记 (不删票, 仓位折半在 attach_suggest_pos)
       - r20 缺失 (日K 不足/取数失败) 不按 0 猜: 需要门槛的策略不收该票, 并计入 gate['unknown']
     返回 {'rt': rt_map, 'gate': {short: {checked/passed/rejected/not_first_board/unknown}},
@@ -3152,9 +3160,9 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
             if not isinstance(row, dict):
                 kept.append(row)
                 continue
-            if short == 's1' and row.get('lb') != 1:
+            if short in ('s1', 's2') and row.get('lb') != 1:
                 gate[short]['not_first_board'] += 1
-                kept.append(row)          # s1 的 2~3 板候选不是首板, 不加此门槛
+                kept.append(row)          # s1 的 2~3 板 / s2 的连板接力: 不是首板, 不加此门槛
                 continue
             gate[short]['checked'] += 1
             r20 = row.get('r20')

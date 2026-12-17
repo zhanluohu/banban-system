@@ -1,7 +1,7 @@
 """首板追高门槛 (20 个交易日涨幅 ≤15%) / 60 日涨幅风险 / 板块退潮 回归.
 
 口径来源: RULES['首板追高'] / RULES['高涨幅风险'] / sector.sector_decline (2026-12-17):
-  - 首板追高只对 s1 首板子集(连板数=1)/s2/s7 生效, s5 二板接力不加;
+  - 首板追高只对首板子集生效: s1 (连板数=1) / s2 (接力板数=1) / s7; 连板放行, s3/s5 不加;
   - r20/r60 = 现价 ÷ 20/60 个交易日前收盘 - 1; 日K 缺失 → None, 不按 0 猜;
   - 60 日涨幅 >80% → risk_flags 标记 + 建议仓位折半 (只对占仓位的 s1/s3/s5);
   - 退潮 = 东财 hybk 行业口径今日涨停家数 < 上一交易日, 只展示不改门槛.
@@ -66,22 +66,42 @@ class AttachPriceReturnsTest(unittest.TestCase):
         self.assertEqual(ctx["gate"]["s1"]["not_first_board"], 1)
         self.assertAlmostEqual(sv["s1"][0]["r20"], 20.0)
 
-    def test_s2_and_s7_are_gated(self):
+    def test_s2_gate_only_on_first_board_subset(self):
+        """s2 候选池是 D-1 涨停池: 连板接力 (lb>1) 放行, 只拦首板子集 (lb==1)."""
         sv, ctx = self._run(
-            {"s2": [_row("600001"), _row("600002")], "s7": [_row("600003")]},
-            prices={"600001": 12.0, "600002": 10.5, "600003": 9.0})
-        self.assertEqual([r["code"] for r in sv["s2"]], ["600002"])
-        self.assertEqual([r["code"] for r in sv["s7"]], ["600003"])
+            {"s2": [_row("600001", lb=1), _row("600002", lb=2), _row("600003", lb=3)]},
+            prices={"600001": 12.0, "600002": 12.0, "600003": 12.0})
+        self.assertEqual([r["code"] for r in sv["s2"]], ["600002", "600003"])
         self.assertEqual(ctx["gate"]["s2"]["rejected"], 1)
+        self.assertEqual(ctx["gate"]["s2"]["not_first_board"], 2)
+
+    def test_s7_are_gated(self):
+        sv, ctx = self._run({"s7": [_row("600003")]}, prices={"600003": 9.0})
+        self.assertEqual([r["code"] for r in sv["s7"]], ["600003"])
         self.assertEqual(ctx["gate"]["s7"]["passed"], 1)
+
+    def test_s3_not_gated(self):
+        sv, _ctx = self._run({"s3": [_row("600001", lb=1)]}, prices={"600001": 12.0})
+        self.assertEqual(len(sv["s3"]), 1, "s3 尾盘买入不加首板追高门槛")
+
+    def test_s2_row_lb_is_relay_board_count(self):
+        """s2 的 lb = 接力板数: D-1 涨停票 lbc+1, 活跃池新票 1 (首板)."""
+        q = {'name': 'X', 'pct': 3.0, 'buy_power': 1.6, 'gap_up': 1.0, 'price': 11.0,
+             'open': 10.5, 'total_mv': 50.0, 'vol_yi': 0.8}
+        rt = {'600001': dict(q), '600002': dict(q)}
+        d1_zt = [{'代码': '600001', '连板数': 2}]
+        rows = run_all.strategy2_盘中预判(rt, d1_zt)
+        by_code = {r['code']: r for r in rows}
+        self.assertEqual(by_code['600001']['lb'], 3)
+        self.assertEqual(by_code['600002']['lb'], 1)
 
     def test_s5_not_gated(self):
         sv, _ctx = self._run({"s5": [_row("600001", lb=2)]}, prices={"600001": 12.0})
         self.assertEqual(len(sv["s5"]), 1, "s5 二板接力不加首板追高门槛")
 
     def test_missing_kline_does_not_pass_gate(self):
-        """日K缺失 → r20=None: 需要门槛的策略不收 (不按 0 猜), 计入 unknown."""
-        sv, ctx = self._run({"s2": [_row("600001")]},
+        """日K缺失 → r20=None: 需要门槛的首板候选不收 (不按 0 猜), 计入 unknown."""
+        sv, ctx = self._run({"s2": [_row("600001", lb=1)]},
                             kline=lambda code: [], prices={"600001": 10.0})
         self.assertEqual(sv["s2"], [])
         self.assertEqual(ctx["gate"]["s2"]["unknown"], 1)

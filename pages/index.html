@@ -483,9 +483,10 @@ function renderAll(){
         ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
         : '今日无符合条件的票';
     const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
-    // ⑦ 实时名单来自浏览器 JSONP 直连东财 (无日K), 拿不到 r20 → 首板追高门槛只作用于后端快照/归档
+    // ⑦ 实时名单来自浏览器 JSONP 直连东财 (无日K), 拿不到 r20 → 本实时名单不经过首板追高门槛,
+    //    门槛只作用于后端快照与归档 (推送/回测口径)
     const liveNote = (st.live && STATE.live7 && list.length)
-      ? `<div class="st-desc">⚠️ 实时 JSONP 名单无日K → 20日涨幅显示 —；“首板追高 ≤15%” 门槛只作用于后端快照/归档名单（推送与回测口径）</div>`
+      ? `<div class="st-desc">⚠️ 实时 JSONP 名单无日K → 20日涨幅显示 —；「首板追高 20日涨幅 ≤15%」（仅首板子集）不作用于本实时名单，只作用于后端快照与归档（推送/回测口径）</div>`
       : '';
     // 实时 s7 走 SSE/JSONP 快照, 与后端截断信息不同源 → 不标注; 冰点清空后长度对不上也不标注
     const trunc = (!(st.live && STATE.live7) && truncMap[st.key] && list.length === truncMap[st.key].after)
