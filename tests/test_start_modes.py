@@ -29,7 +29,7 @@ out = {
     'time': now.strftime('%Y-%m-%d %H:%M:%S'),
     'sentiment': {'phase': '震荡期', 'blow_up_true_rate': 63.0,
                   'max_lianban': 4, 'strategies_on': True},
-    'hot_boards': {'session': 'preview', 'small_cap_yaogu_top5': []},
+    'hot_boards': {'session': 'preview', 'bull_start_top5': []},
 }
 for s in manifest['strategies']:
     out[s['key']] = []

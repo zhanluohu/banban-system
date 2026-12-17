@@ -331,9 +331,9 @@ function renderAll(){
   renderStatusBar();
 }
 
-// ===== 🔥 今日妖股榜: 只剩小市值 Top5 (纯展示, 不改 counts/仓位/权重) =====
-// 后端字段: hot_boards.{small_cap_yaogu_top5, meta, session, asof}
-// 强势妖股 Top6 已于 2026-12-17 下线 (全是涨停票, 买入不了), JSON 不再输出该字段
+// ===== 🔥 妖股榜: 全市场主板 · 多头刚启动 (纯展示, 不改 counts/仓位/权重) =====
+// 后端字段: hot_boards.{bull_start_top5, meta, session, asof}
+// 池 = 新浪全市场主板快照; 门槛 = 涨停剔除三判 → 基础门槛 → 量比 → 多头刚启动 → 防追高 → 首次启动
 // 资金流为日频: 盘中 session=preview 时整块截至上一交易日, 今日未定格值只在 today_partial
 function hbNum(v, d, signed){
   const n = asNum(v);
@@ -356,15 +356,17 @@ function hbStreak(flow){
   return flow.divergence ? `${txt} <span title="大单与特大单方向相反且差≥1亿">⚠️</span>` : txt;
 }
 function hbTable(rows, emptyHint){
-  // 两行表头必须按 20 列对齐: 前 7 列与后 3 列 rowspan=2, 中间两组各 colspan=5,
+  // 两行表头必须按 22 列对齐: 前 8 列与后 4 列 rowspan=2, 中间两组各 colspan=5,
   // 第二行只放 10 个「1/2/3/5/10 日」, 否则第二行会从第 1 列开始排, 整张表错位。
   const head = `<thead>
     <tr>
       <th class="l" rowspan="2">#</th><th class="l" rowspan="2">名称/代码</th>
-      <th rowspan="2">现价</th><th rowspan="2">涨幅%</th>
+      <th rowspan="2">现价</th><th rowspan="2">涨幅%</th><th rowspan="2">量比</th>
       <th rowspan="2">总市值(亿)</th><th rowspan="2">换手%</th><th rowspan="2">成交额(亿)</th>
       <th colspan="5">特大单净额(亿)</th><th colspan="5">大单净额(亿)</th>
-      <th rowspan="2">区间净额(亿)</th><th rowspan="2">连续净流入</th><th rowspan="2">妖股分</th>
+      <th rowspan="2">区间净额(亿)</th><th rowspan="2">连续净流入</th>
+      <th rowspan="2" title="MA5&gt;MA10&gt;MA20; 金叉=MA5上穿MA10距今天数 / 站上=连续站上MA20天数 / 距MA20=现价偏离%">MA状态</th>
+      <th rowspan="2">妖股分</th>
     </tr>
     <tr>
       <th>1日</th><th>2日</th><th>3日</th><th>5日</th><th>10日</th>
@@ -374,28 +376,35 @@ function hbTable(rows, emptyHint){
   const body = rows.length ? rows.map(r=>{
     const tags = Array.isArray(r.tags) ? r.tags.map(t=>`<span class="tag tl">${t}</span>`).join('') : '';
     const flow = (r.flow && typeof r.flow==='object') ? r.flow : null;
-    const shape = (r.shape && typeof r.shape==='object') ? r.shape : null;
-    // 降级逐行显式标注: 空值不是「没有数据」而是「数据源缺失/降级」(spec §11)
+    const ma = (r.ma && typeof r.ma==='object') ? r.ma : null;
+    // 降级逐行显式标注: 空值不是「没有数据」而是「数据源缺失/降级」
     const dg = [];
     if(!flow) dg.push('<span class="tag tw" title="资金流缺失: 特大单/大单 1/2/3/5/10 日、区间净额、连续净流入显示 —, 资金类评分按 0">资金流缺失</span>');
-    if(shape && shape.src==='none') dg.push('<span class="tag tw" title="形态源不可用(src=none): 多头向上/底部刚启动标签与形态分不可用">形态源缺失</span>');
-    else if(shape && shape.degraded) dg.push('<span class="tag tw" title="形态降级: 用 emdatah5 收盘序列, 底部刚启动去掉量能条件">形态降级</span>');
+    if(ma && ma.status!=='ok') dg.push('<span class="tag tw" title="日K不足 26 根, MA 状态不可用">日K不足</span>');
     const cells = ['d1','d2','d3','d5','d10'].map(d=>hbFlowCell(flow,'xl',d)).join('')
                 + ['d1','d2','d3','d5','d10'].map(d=>hbFlowCell(flow,'lg',d)).join('');
+    const cross = ma && ma.cross_days!==null && ma.cross_days!==undefined
+      ? (ma.cross_days===0 ? '今日金叉' : `金叉${ma.cross_days}日`) : '—';
+    const above = ma && ma.days_above_ma20!==null && ma.days_above_ma20!==undefined
+      ? `站上${ma.days_above_ma20}日` : '—';
+    const dist = ma && ma.dist_ma20!==null && ma.dist_ma20!==undefined
+      ? `${ma.dist_ma20>0?'+':''}${ma.dist_ma20.toFixed(1)}%` : '—';
     return `<tr>
       <td class="l">${r.rank||''}</td>
       <td class="l">${r.name||''} <span class="cd">${r.code||''}</span>${(tags||dg.length)?`<div class="sub">${tags}${dg.join('')}</div>`:''}</td>
       <td>${hbNum(r.price,2)}</td>
       <td class="${hbCls(r.pct)}">${hbNum(r.pct,2,true)}</td>
+      <td>${hbNum(r.vol_ratio,2)}</td>
       <td>${hbNum(r.total_mv,2)}</td>
       <td>${hbNum(r.turnover,1)}</td>
       <td>${hbNum(r.amount,2)}</td>
       ${cells}
       <td class="${hbCls(flow?flow.range10_main:null)}">${hbNum(flow?flow.range10_main:null,2,true)}</td>
       <td>${hbStreak(flow)}</td>
+      <td class="l"><span class="sub">${cross} · ${above} · 距MA20 ${dist}</span></td>
       <td>${hbNum(r.score,1)}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="20" class="empty">${emptyHint}</td></tr>`;
+  }).join('') : `<tr><td colspan="22" class="empty">${emptyHint}</td></tr>`;
   return `<table class="hb">${head}<tbody>${body}</tbody></table>`;
 }
 // 降级原因 + 影响字段: 空值必须能解释, 不能静默显示 —
@@ -408,28 +417,33 @@ function hbDegradeNotes(rows, meta){
     reason: `${meta.flow_degraded?'资金流接口失败率>50%':'资金流缺失'}（${flowMissing} 只）`,
     fields: '特大单/大单 1/2/3/5/10 日、区间净额、连续净流入（显示 —）；资金类评分按 0'
   });
-  const shapeNone = uniq.filter(r=>r.shape && r.shape.src==='none').length;
-  if(shapeNone) notes.push({
-    reason: `形态源不可用（${shapeNone} 只，src=none）`,
-    fields: '多头向上/底部刚启动标签、形态分（按 0）'
+  const klineFailed = Array.isArray(meta.kline_failed_codes) ? meta.kline_failed_codes.length : 0;
+  if(klineFailed) notes.push({
+    reason: `日K不可用（${klineFailed} 只）`,
+    fields: 'MA 状态、MA/防追高门槛无法判断 → 不上榜'
   });
-  const shapeDeg = uniq.filter(r=>r.shape && r.shape.degraded && r.shape.src!=='none').length;
-  if(shapeDeg) notes.push({
-    reason: `形态降级（${shapeDeg} 只，emdatah5 收盘序列）`,
-    fields: '底部刚启动去掉量能条件，形态分可能偏乐观'
+  const insufficient = Array.isArray(meta.insufficient_bars_codes) ? meta.insufficient_bars_codes.length : 0;
+  if(insufficient) notes.push({
+    reason: `日K不足 26 根（${insufficient} 只）`,
+    fields: 'MA/涨停统计算不出 → 不上榜（不按 0 猜）'
   });
   const mvUnknown = Array.isArray(meta.mv_unknown_codes) ? meta.mv_unknown_codes.length : 0;
   if(mvUnknown) notes.push({
     reason: `总市值缺失（${mvUnknown} 只）`,
-    fields: '无法判断小市值门槛 → 不上榜（不按 0 猜）'
+    fields: '无法判断市值门槛 → 不上榜（不按 0 猜）'
+  });
+  const volUnknown = Array.isArray(meta.vol_ratio_unknown_codes) ? meta.vol_ratio_unknown_codes.length : 0;
+  if(volUnknown) notes.push({
+    reason: `量比缺失（${volUnknown} 只）`,
+    fields: '放量门槛无法判断 → 不上榜'
   });
   const zt10Unknown = asNum(meta.zt10_unknown) || 0;
   if(zt10Unknown > 0) notes.push({
     reason: `近 10 日涨停次数未知（${zt10Unknown} 只）`,
-    fields: '妖股基因按不通过处理，可能漏票'
+    fields: '涨停基因评分按 0（不影响入榜）'
   });
-  if(meta.reason==='qspool_unavailable') notes.push({
-    reason: 'QSPool 不可用，榜单为空', fields: '不读旧 JSON、不用昨日数据补位'
+  if(meta.reason==='universe_unavailable') notes.push({
+    reason: '全市场列表不可用，榜单为空', fields: '不读旧 JSON、不用昨日数据补位'
   });
   else if(meta.reason==='scan_failed') notes.push({
     reason: '榜单生成失败已隔离', fields: '其他策略不受影响'
@@ -439,33 +453,36 @@ function hbDegradeNotes(rows, meta){
 function renderBoards(hb){
   const el = document.getElementById('hot_boards');
   if(!el) return;                                        // 先判空再赋值 (lessons #56 同类)
-  const small = Array.isArray(hb.small_cap_yaogu_top5) ? hb.small_cap_yaogu_top5 : [];
-  if(!hb.session && !small.length){                      // 老快照没有 hot_boards → 整块隐藏
+  const top = Array.isArray(hb.bull_start_top5) ? hb.bull_start_top5 : [];
+  if(!hb.session && !top.length){                        // 老快照没有 hot_boards → 整块隐藏
     el.style.display = 'none';
     el.innerHTML = '';
     return;
   }
   const meta = (hb.meta && typeof hb.meta==='object') ? hb.meta : {};
   const flowOf = r => (r && r.flow && typeof r.flow==='object') ? r.flow : null;
-  const asofFlow = (flowOf(small[0])||{}).asof || '—';
+  const asofFlow = (flowOf(top[0])||{}).asof || '—';
   const badges = [];
   badges.push(hb.session==='preview'
     ? `<span class="hb-badge">盘中预览 · 资金流截至 ${asofFlow}</span>`
     : `<span class="hb-badge">收盘定稿 · ${hb.asof||'—'}</span>`);
-  if(meta.partial) badges.push('<span class="hb-badge warn">涨停池缺失，榜单可能不完整</span>');
-  // 已封板剔除数必须显式回显, 不能静默少几只 (用户口径 2026-12-17)
-  const sealed = Array.isArray(meta.sealed_excluded_codes) ? meta.sealed_excluded_codes.length : 0;
-  if(sealed) badges.push(`<span class="hb-badge">已封板 ${sealed} 只已剔除</span>`);
-  const notes = hbDegradeNotes(small, meta);
-  const emptyHint = '今日无符合条件的标的（阈值未放宽）';
+  const f = (meta.funnel && typeof meta.funnel==='object') ? meta.funnel : {};
+  if(asNum(meta.universe)) badges.push(`<span class="hb-badge">全市场 ${asNum(meta.universe)} 只</span>`);
+  if(meta.partial) badges.push('<span class="hb-badge warn">涨停池缺失，涨停剔除可能不完整</span>');
+  // 涨停剔除数必须显式回显, 不能静默少几只
+  const zt = Array.isArray(meta.zt_excluded_codes) ? meta.zt_excluded_codes.length : 0;
+  if(zt) badges.push(`<span class="hb-badge">涨停剔除 ${zt} 只</span>`);
+  const notes = hbDegradeNotes(top, meta);
+  const emptyHint = '今日无符合条件的标的（阈值未放宽，不足 5 只如实少于 5 只）';
   el.style.display = 'block';
   el.innerHTML = `<section>
-    <h2>🔥 今日妖股榜 <span class="cnt">${badges.join('')}</span></h2>
+    <h2>🔥 妖股榜 · 全市场主板多头刚启动 <span class="cnt">${badges.join('')}</span></h2>
     ${notes.length?`<div class="hb-notes">${notes.map(n=>
       `<div>⚠️ ${n.reason} · <span class="fields">影响字段：${n.fields}</span></div>`).join('')}</div>`:''}
     <div class="hb-scroll">
-      <div class="hb-title">🐣 小市值妖股 Top5（总市值15~100亿 · 已剔除今日封板票，只留盘中能买的）</div>
-      ${hbTable(small, emptyHint)}
+      <div class="hb-title">🚀 全市场主板 Top5（60/00 开头 · 已剔除涨停票 · MA5&gt;MA10&gt;MA20 且 3 日内金叉 · 近 5 日无涨停 · 放量 ≥1.2 倍 · 总市值 15~100 亿）
+        漏斗：主板 ${asNum(f.mainboard)||0} → 非ST ${asNum(f.non_st)||0} → 未涨停 ${asNum(f.not_limit_up)||0} → 涨0~9.5% ${asNum(f.pct)||0} → 换手≥3% ${asNum(f.turnover)||0} → 成交≥1.5亿 ${asNum(f.amount)||0} → 市值 ${asNum(f.mv)||0} → 量比≥1.2 ${asNum(f.vol_ratio)||0} → 多头 ${asNum(f.ma_bull)||0} → 防追高 ${asNum(f.no_chase)||0} → 首次启动 ${asNum(f.zt5_zero)||0}</div>
+      ${hbTable(top, emptyHint)}
     </div>
   </section>`;
 }

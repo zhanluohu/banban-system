@@ -542,6 +542,12 @@ def fetch_realtime(codes):
             # 腾讯 qt 市值字段 (lessons #60): f[44]=流通市值, f[45]=总市值, 单位都是亿元
             # 2026-12-16 实测: 兆威机电 f44=228.91/f45=294.54, 与东财 QSPool ltsz/tshare 一一对应
             total_mv = float(f[45]) if len(f)>45 and f[45] else 0
+            # 真实量比 = 腾讯 f[49] (2026-12-17 实测: 茅台 0.65 / 平安银行 1.36);
+            # 东财 QSPool 的 lb 不是量比, 不能替代 (lessons #62)
+            try:
+                vol_ratio = round(float(f[49]), 2) if len(f) > 49 and f[49] else None
+            except (TypeError, ValueError):
+                vol_ratio = None
             pct = (price/prev - 1)*100 if prev>0 else 0
             # 真实涨停价: 优先腾讯 f47 (盘口自带, 与交易所口径一致), 拿不到才按规则算
             limit_up = limit_up_price(code, f[1], prev,
@@ -554,6 +560,7 @@ def fetch_realtime(codes):
                 'amp': round((high-low)/prev*100,2) if prev>0 else 0,
                 'vol_yi': round(turnover_wan/1e4,2),
                 'total_mv': round(total_mv,2),
+                'vol_ratio': vol_ratio,
                 'limit_up': limit_up,
                 'sealed': price >= limit_up*0.995,
                 'touched_high': high >= limit_up*0.995,
@@ -905,42 +912,48 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
 
 
 # ============================================================
-# 🔥 今日妖股榜 (纯展示, spec docs/SPEC-今日榜单-妖股Top5-Top6.md)
-#   只剩一张表: 小市值妖股 Top5 (总市值 15~100亿)
-#   强势妖股 Top6 已于 2026-12-17 下线 (原因: 榜单几乎全是当日涨停票, 买不进去),
-#     后端不再计算、JSON 不再输出 strong_yaogu_top6; 正文规格保留作历史追溯
-#   候选池: 东财 push2ex ZTPool ∪ QSPool 按代码去重 —— QSPool 不是涨停池超集
-#     (2026-12-16 实测 ZT 32 只里 19 只不在 QSPool), 只用 QSPool 会漏掉一半涨停妖股
-#   已封板剔除: 用户口径 2026-12-17 —— 只留还没涨停、盘中能买的票;
-#     p >= ztp (池内价格单位厘) 或腾讯 sealed 即视为已封板, 剔除数写 meta.sealed_excluded_codes
+# 🔥 妖股榜 (纯展示, spec docs/SPEC-全市场主板-多头刚启动榜.md)
+#   2026-12-17 升级: 单榜「全市场主板 · 多头刚启动」(小市值榜与强势榜合并后的唯一榜单)
+#   全市场池: 新浪 Market_Center.getHQNodeData node=hs_a (56 页 ≈5581 只, 主板 3193)
+#     现有 ZTPool∪QSPool 只有几十只、且 QSPool 漏 19/32 涨停, 撑不起全市场扫描
+#   硬过滤: 主板 600/601/603/605/000/001/002/003, 排除 300/301/688/8xx/4xx 与 ST/退
+#   涨停剔除三判: p >= ztp / 腾讯 sealed / code ∈ ZTPool, 任一命中即剔除, 名单与计数写 meta
+#   基础门槛: 涨幅 0~9.5% / 换手 ≥3% / 成交额 ≥1.5 亿 / 总市值 15~100 亿
+#   多头刚启动: MA5>MA10>MA20 + MA5 上穿 MA10 在 3 日内 + 站上 MA20 ≤10 日 + MA20 近 3 日上行
+#   防追高: 距 MA20 ≤20% 且近 5 日涨幅 ≤15%
+#   首次启动: 近 5 日无涨停 (zt5=0), 硬条件
+#   放量: 量比 ≥1.2 (腾讯 f[49] 实时量比; QSPool 的 lb 不是量比, lessons #62)
 #   资金流: 东财 emdatah5 getDBHistoryData 日序列合成 1/2/3/5/10 日 + 连续净流入天数
 #     (push2his 在本环境 TLS 断, 不可用; 新浪资金流口径不同, 禁止混用/相加, lessons #58)
-#   总市值: QSPool tshare/1e8, 回退腾讯 f[45]; 禁止用 ltsz 或腾讯 f[44] (都是流通市值)
-#   形态/涨停基因: 新浪日 K 60 根不复权, 降级用 emdatah5 收盘序列, 再降级显式标「不可用」
+#   总市值: 新浪 mktcap(万元→亿) 优先, 回退腾讯 f[45]; 禁止用 ltsz / 腾讯 f[44] (流通市值)
+#   日 K: 新浪 60 根不复权 (唯一可用历史源, ifzq 已 WAF 501), 复用 .cache/kline (1h TTL)
 #   定位: 不进 counts / 仓位 / 推送 / 权重 / 回测归档; 失败只 warning, 不阻塞 run_all
 # ============================================================
-HOT_TOP_SMALL = 5              # 小市值妖股上限 (不足 5 只如实少于 5, 不放宽门槛凑数)
-HOT_MIN_PCT = 5.0              # 今日涨幅下限 (%)
-HOT_MIN_TURNOVER = 5.0         # 换手下限 (%)
-HOT_MIN_AMOUNT_YI = 2.0        # 成交额下限 (亿元)
+HOT_TOP_N = 5                  # 榜单上限 (不足 5 只如实少于 5, 不放宽门槛凑数)
+HOT_MIN_PCT = 0.0              # 今日涨幅下限 (%)
+HOT_MAX_PCT = 9.5              # 今日涨幅上限 (%): 逼近涨停的追高票不进榜
+HOT_MIN_TURNOVER = 3.0         # 换手下限 (%)
+HOT_MIN_AMOUNT_YI = 1.5        # 成交额下限 (亿元)
 HOT_MV_MIN_YI = 15.0           # 总市值下限 (亿元, 剔除迷你壳)
-HOT_SMALL_MV_MAX_YI = 100.0    # 小市值表总市值上限 (亿元, 与全市场 MAX_MV 同量级)
-HOT_ZT10_MIN = 1               # 近 10 日涨停次数下限
-HOT_LBC_MIN = 2                # 连板数下限 (与 zt10 二选一 → 妖股基因)
+HOT_MV_MAX_YI = 100.0          # 总市值上限 (亿元)
+HOT_MIN_VOL_RATIO = 1.2        # 量比下限 (倍, 腾讯 f[49])
+HOT_MA_CROSS_DAYS = 3          # MA5 上穿 MA10 必须发生在近 N 日内 (含今日)
+HOT_MA20_ABOVE_MAX = 10        # 站上 MA20 的天数上限 (超过=已走一段, 不追)
+HOT_MA20_SLOPE_DAYS = 3        # MA20 上行观察期 (今日 vs 3 日前)
+HOT_MAX_DIST_MA20_PCT = 20.0   # 距 MA20 上限 (%)
+HOT_MAX_R5_PCT = 15.0          # 近 5 日涨幅上限 (%)
+HOT_ZT5_LOOKBACK = 5           # 首次启动: 近 N 日涨停次数必须 = 0
+HOT_KLINE_BARS = 60            # 新浪日 K 长度 (够 MA20 + 3 日斜率 + 10 日涨停统计)
+HOT_MIN_BARS = 26              # 算 MA20 三日前值 + 近 5 日涨幅的最少 K 数
 HOT_FLOW_WINDOWS = (1, 2, 3, 5, 10)   # 资金流窗口 (交易日)
 HOT_RANGE_DAYS = 10            # 区间净额窗口
 HOT_STREAK_TAG_MIN = 3         # 连续净流入标签阈值 (日)
-HOT_BOTTOM_POS60_MAX = 35.0    # 底部位置上限 (%)
-HOT_BOTTOM_R5_MIN = 8.0        # 底部启动 5 日涨幅下限 (%)
-HOT_BOTTOM_VOL_X = 1.5         # 底部启动量比下限 (倍)
-HOT_BOTTOM_DAYS_SINCE_LOW = 10 # 距 60 日最低点上限 (交易日)
-HOT_BULL_SLOPE_DAYS = 3        # MA20 斜率观察期
-HOT_KLINE_BARS = 60            # 新浪日 K 长度 (够 MA20 + 60 日分位)
-HOT_MIN_BULL_BARS = 23         # 多头向上最少 K 数 (MA20 + 3 日斜率)
-HOT_MIN_BOTTOM_BARS = 60       # 底部刚启动最少 K 数
-HOT_FLOW_WORKERS = 6           # 资金流/日 K 并发
+HOT_WORKERS = 8                # 资金流/日K 并发
+HOT_QUOTE_WORKERS = 6          # 腾讯批量行情并发批数
+HOT_QUOTE_BATCH = 80           # 腾讯单批上限 (实测 ≤80 稳妥)
+HOT_LIST_PAGES = 80            # 全市场列表翻页上限 (实测 56 页, 留冗余)
 HOT_HTTP_TIMEOUT = 8           # 单请求超时 (秒)
-HOT_TOTAL_BUDGET_MS = 20000    # 榜单总预算 (毫秒)
+HOT_TOTAL_BUDGET_MS = 25000    # 榜单总预算 (毫秒)
 HOT_SESSION_FINAL = '15:05'    # 收盘定稿时点
 HOT_SCORE_CAP = 100            # 妖股分上限
 HOT_ZT10_RATE = 9.8            # 涨停判定: 收盘涨幅 ≥9.8% (主板 10% 的舍入容差)
@@ -949,12 +962,6 @@ HOT_FLOW_UT = 'b2884a393a59ad64002292a3e90d46a5'
 #   f57~f61 占比 / f62 收盘 / f63 涨跌幅 → 索引 0/1/4/5/11
 HOT_FLOW_FIELDS2 = 'f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63'
 HOT_IDX_DATE, HOT_IDX_MAIN, HOT_IDX_LG, HOT_IDX_XL, HOT_IDX_CLOSE = 0, 1, 4, 5, 11
-
-
-def _hot_ma(values, n):
-    """收盘价简单平均, 不复权 (spec §8.1)."""
-    if len(values) < n: return None
-    return sum(values[-n:]) / n
 
 
 def _hot_yi(row, idx):
@@ -1064,29 +1071,49 @@ def fetch_em_flow_history(code):
     return [str(r).split(',') for r in rows if r]
 
 
-def _hot_merge_pools(zt_pool, qs_pool):
-    """ZTPool ∪ QSPool 按代码去重 (spec §3.2).
+def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
+    """新浪全市场 A 股快照 —— 全市场主板池的唯一来源 (东财 ZT/QS 池只有几十只, 撑不起扫描).
 
-    同码: QSPool 字段更全 (c/n/p/zdp/amount/ltsz/tshare/hs/hybk/zttj) 优先;
-    lbc/zbc/fbt/fund 只有 ZTPool 有 → 从 ZTPool 覆盖; QSPool 缺 tshare 用 ZTPool 补.
-    不在 ZTPool 的票 lbc=0, 不得默认成 1 (spec §3.2-3).
+    接口: `Market_Center.getHQNodeData?node=hs_a&num=100&page=N` (num 服务端封顶 100).
+    实测 2026-12-17: 56 页 / 5581 只 / 串行 3.7s; 主板 3193 只, 非 ST 3053 只.
+    字段 (GBK 编码; JSON 里是 \\u 转义, 按 gbk 解不报错):
+      code=6位代码 / name / trade=现价(元) / changepercent=涨跌幅(%) / amount=成交额(元)
+      turnoverratio=换手(%) / mktcap=总市值(万元) / nmc=流通市值(万元) / ticktime=HH:MM:SS(无日期)
+    单位在入口归一: 成交额 元→亿元, 市值 万元→亿元. 任一页失败返回 {} (不拿半份数据出榜).
     """
-    zt_map = {str(r.get('c') or ''): r for r in (zt_pool or []) if r.get('c')}
-    merged = {}
-    for r in (qs_pool or []):
-        code = str(r.get('c') or '')
-        if not code: continue
-        row = dict(r)
-        z = zt_map.get(code) or {}
-        row['lbc'] = z.get('lbc', 0) or 0
-        for k in ('zbc', 'fbt', 'fund'):
-            if z and k in z: row[k] = z.get(k)
-        if not row.get('tshare'): row['tshare'] = z.get('tshare', 0) or 0
-        merged[code] = row
-    for code, z in zt_map.items():
-        if code in merged: continue
-        merged[code] = dict(z)
-    return merged
+    out, t0 = {}, time.time()
+    for page in range(1, max_pages + 1):
+        url = ('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
+               f'Market_Center.getHQNodeData?page={page}&num=100&sort=symbol&asc=1&node=hs_a')
+        raw = http_get_bytes(url, headers={'User-Agent': 'Mozilla/5.0',
+                                           'Referer': 'https://finance.sina.com.cn/'},
+                             timeout=timeout)
+        if raw is None:
+            log.warning(f'  ⚠️ 全市场列表第 {page} 页失败 → 整份列表作废 (不拿半份出榜)')
+            return {}
+        try:
+            rows = json.loads(raw.decode('gbk', 'ignore'))
+        except (ValueError, UnicodeDecodeError) as e:
+            log.warning(f'  ⚠️ 全市场列表解析失败 page={page}: {type(e).__name__}: {e}')
+            return {}
+        if not isinstance(rows, list):
+            log.warning(f'  ⚠️ 全市场列表返回非数组 page={page}: {type(rows).__name__}')
+            return {}
+        for r in rows:
+            code = str(r.get('code') or '')
+            if not code or code in out: continue
+            try:
+                out[code] = {'code': code, 'name': str(r.get('name') or '').strip(),
+                             'price': float(r.get('trade') or 0),
+                             'pct': float(r.get('changepercent') or 0),
+                             'turnover': float(r.get('turnoverratio') or 0),
+                             'amount': round(float(r.get('amount') or 0) / 1e8, 4),
+                             'total_mv': round(float(r.get('mktcap') or 0) / 1e4, 2)}
+            except (TypeError, ValueError):
+                continue
+        if len(rows) < 100: break
+    print(f'  📡 全市场列表: {len(out)} 只 (新浪 hs_a 快照, {time.time() - t0:.1f}s)')
+    return out
 
 
 def _hot_flow_block(rows, session='final', today=None):
@@ -1141,79 +1168,81 @@ def _hot_flow_block(rows, session='final', today=None):
     return flow, closes
 
 
-def _hot_shape_block(bars, em_closes, session='final', today=None):
-    """形态 (spec §8): L1 新浪日K → L2 emdatah5 收盘(去量能条件) → L3 显式不可用.
+def _hot_closes(bars, price, today):
+    """日 K → 收盘序列: 丢掉 >= today 的当日/未完成根, 再用实时价补今日一根.
 
-    不足 23 根 → bull_align=null; 不足 60 根 → bottom_start=null (不是 false).
+    新浪 getKLineData 盘中不含今日 K (实测 2026-12-17 12:58 末根仍是 12-16),
+    收盘后可能含今日 K; 统一归一成「历史收盘 + 今日实时价」, 避免同一天算两次或被漏掉.
     """
-    today = today or time.strftime('%Y-%m-%d')
-    bars = list(bars or [])
-    if session == 'preview' and bars and str(bars[-1].get('day') or '') >= today:
-        bars = bars[:-1]                       # 盘中今日 K 未完成, 按上一交易日算
-    closes, volumes, src, degraded = [], [], 'none', True
-    try:
-        if bars:
-            closes = [float(b['close']) for b in bars]
-            volumes = [float(b.get('volume') or 0) for b in bars]
-            src, degraded = 'sina', False
-    except (KeyError, TypeError, ValueError) as e:
-        log.warning(f'  ⚠️ 日K形态字段异常, 降级到 emdatah5 收盘: {type(e).__name__}: {e}')
-        closes, volumes, src, degraded = [], [], 'none', True
-    if not closes and em_closes:
-        closes, volumes = list(em_closes), []
-        src, degraded = 'emdatah5_close', True
-    shape = {'bull_align': None, 'bottom_start': None, 'src': src,
-             'degraded': degraded, 'pos60': None, 'r5': None, 'vol_ratio5': None}
-    if len(closes) >= HOT_MIN_BULL_BARS:
-        ma5, ma10, ma20 = _hot_ma(closes, 5), _hot_ma(closes, 10), _hot_ma(closes, 20)
-        ma20_prev = _hot_ma(closes[:-HOT_BULL_SLOPE_DAYS], 20)
-        shape['bull_align'] = bool(ma5 > ma10 > ma20 and closes[-1] > ma5 and ma20 > ma20_prev)
-    if len(closes) >= HOT_MIN_BOTTOM_BARS:
-        win = closes[-HOT_MIN_BOTTOM_BARS:]
-        lo, hi = min(win), max(win)
-        pos60 = (closes[-1] - lo) / (hi - lo) * 100 if hi > lo else 0.0
-        r5 = (closes[-1] / closes[-6] - 1) * 100 if closes[-6] else None
-        ma5, ma10, ma20 = _hot_ma(closes, 5), _hot_ma(closes, 10), _hot_ma(closes, 20)
-        vol_ok = True
-        if len(volumes) >= 6:
-            base = sum(volumes[-6:-1]) / 5
-            shape['vol_ratio5'] = round(volumes[-1] / base, 2) if base > 0 else None
-            vol_ok = (shape['vol_ratio5'] or 0) >= HOT_BOTTOM_VOL_X
-        shape['pos60'] = round(pos60, 1)
-        shape['r5'] = round(r5, 1) if r5 is not None else None
-        shape['bottom_start'] = bool(
-            pos60 <= HOT_BOTTOM_POS60_MAX and r5 is not None and r5 >= HOT_BOTTOM_R5_MIN
-            and closes[-1] > ma20 and ma5 > ma10 and vol_ok
-            and win.index(lo) >= len(win) - 1 - HOT_BOTTOM_DAYS_SINCE_LOW)
-    return shape
-
-
-def _hot_zt10(bars, pool_row, session='final', today=None):
-    """近 10 日涨停次数 (spec §4.2): 优先日 K 统计; 不足 11 根降级 zttj.ct (仅 days≤10)."""
-    today = today or time.strftime('%Y-%m-%d')
-    bars = list(bars or [])
-    if session == 'preview' and bars and str(bars[-1].get('day') or '') >= today:
-        bars = bars[:-1]
-    try:
-        closes = [float(b['close']) for b in bars]
-    except (KeyError, TypeError, ValueError):
-        closes = []
-    if len(closes) >= 11:
-        n = 0
-        for i in range(len(closes) - 10, len(closes)):
-            prev = closes[i - 1]
-            if prev > 0 and (closes[i] / prev - 1) * 100 >= HOT_ZT10_RATE:
-                n += 1
-        return n
-    zttj = (pool_row or {}).get('zttj')
-    if isinstance(zttj, dict) and zttj.get('ct') is not None:
+    closes = []
+    for b in bars or []:
         try:
-            days = int(zttj.get('days') or 0)
-            if 0 < days <= HOT_RANGE_DAYS:
-                return int(zttj.get('ct'))
-        except (TypeError, ValueError):
-            return None
-    return None
+            if str(b.get('day') or '') >= today: continue
+            closes.append(float(b['close']))
+        except (KeyError, TypeError, ValueError):
+            return []
+    if price and price > 0: closes.append(float(price))
+    return closes
+
+
+def _hot_ma_block(closes):
+    """多头刚启动判定 (spec §4.4), 返回 (是否满足, 明细 dict).
+
+    条件: MA5>MA10>MA20; MA5 上穿 MA10 在 HOT_MA_CROSS_DAYS 日内 (含今日);
+      站上 MA20 1~HOT_MA20_ABOVE_MAX 日; MA20 近 HOT_MA20_SLOPE_DAYS 日上行.
+    明细字段单位: ma*=元, cross_days=金叉距今交易日 (0=今日), dist_ma20/r5=%.
+    K 数不足 → status='insufficient' 且一律不通过 (不猜).
+    """
+    detail = {'status': 'insufficient', 'ma5': None, 'ma10': None, 'ma20': None,
+              'cross_days': None, 'days_above_ma20': None, 'ma20_up': None,
+              'dist_ma20': None, 'r5': None}
+    n = len(closes)
+    if n < HOT_MIN_BARS: return False, detail
+
+    def ma_at(end, k):
+        w = closes[end - k + 1:end + 1]
+        return sum(w) / k if len(w) == k else None
+
+    today = n - 1
+    ma5, ma10, ma20 = ma_at(today, 5), ma_at(today, 10), ma_at(today, 20)
+    ma20_prev = ma_at(today - HOT_MA20_SLOPE_DAYS, 20)
+    if None in (ma5, ma10, ma20, ma20_prev): return False, detail
+    cross_days = None
+    for d in range(HOT_MA_CROSS_DAYS):
+        i = today - d
+        a5, a10 = ma_at(i, 5), ma_at(i, 10)
+        p5, p10 = ma_at(i - 1, 5), ma_at(i - 1, 10)
+        if None in (a5, a10, p5, p10): continue
+        if a5 > a10 and p5 <= p10:
+            cross_days = d
+            break
+    days_above = 0
+    for i in range(today, 19, -1):
+        m = ma_at(i, 20)
+        if m is not None and closes[i] > m: days_above += 1
+        else: break
+    dist = (closes[today] / ma20 - 1) * 100
+    r5 = (closes[today] / closes[today - 5] - 1) * 100
+    detail.update({'status': 'ok', 'ma5': round(ma5, 3), 'ma10': round(ma10, 3),
+                   'ma20': round(ma20, 3), 'cross_days': cross_days,
+                   'days_above_ma20': days_above, 'ma20_up': bool(ma20 > ma20_prev),
+                   'dist_ma20': round(dist, 2), 'r5': round(r5, 2)})
+    ok = (ma5 > ma10 > ma20
+          and cross_days is not None
+          and 1 <= days_above <= HOT_MA20_ABOVE_MAX
+          and ma20 > ma20_prev)
+    return ok, detail
+
+
+def _hot_zt_count(closes, n):
+    """近 n 个交易日涨停次数 (单日涨幅 ≥ HOT_ZT10_RATE): K 数不足返回 None (不按 0 猜)."""
+    if len(closes) < n + 1: return None
+    cnt = 0
+    for i in range(len(closes) - n, len(closes)):
+        prev = closes[i - 1]
+        if prev > 0 and (closes[i] / prev - 1) * 100 >= HOT_ZT10_RATE:
+            cnt += 1
+    return cnt
 
 
 def _hot_score(row):
@@ -1246,12 +1275,12 @@ def _hot_score(row):
 
 
 def _hot_tags(row):
-    """标签 (spec §10.4): 顺序固定, 最多 4 个; 一律 list."""
+    """标签 (spec §6): 顺序固定, 最多 4 个; 一律 list (lessons #56)."""
     tags = []
-    shape = row.get('shape') or {}
     flow = row.get('flow') or {}
-    if shape.get('bull_align') is True: tags.append('多头向上')
-    if shape.get('bottom_start') is True: tags.append('底部刚启动')
+    ma = row.get('ma') or {}
+    if ma.get('cross_days') is not None:
+        tags.append('MA5今日金叉' if ma['cross_days'] == 0 else f'MA5金叉{ma["cross_days"]}日')
     streak = flow.get('streak_main')
     if streak is not None and streak >= HOT_STREAK_TAG_MIN:
         tags.append(f'连续{streak}日主力净流入')
@@ -1276,24 +1305,29 @@ def _hot_sort_key(row):
             str(row.get('code') or ''))
 
 
-def _hot_empty_board(session='final', reason='qspool_unavailable', t0=None):
+HOT_FUNNEL_KEYS = ('universe', 'mainboard', 'non_st', 'not_limit_up', 'pct',
+                   'turnover', 'amount', 'mv', 'vol_ratio', 'ma_bull', 'no_chase', 'zt5_zero')
+
+
+def _hot_empty_board(session='final', reason='universe_unavailable', t0=None):
     """空榜 (接口失败/无合格标的): 结构与正常榜一致, 不读旧 JSON、不用昨日数据."""
     elapsed = int((time.time() - t0) * 1000) if t0 else 0
     return {'asof': time.strftime('%Y-%m-%d %H:%M:%S'), 'session': session,
             'unit': {'price': '元', 'pct': '%', 'total_mv': '亿元',
-                     'amount': '亿元', 'flow': '亿元'},
-            'caliber': {'pool': 'eastmoney_push2ex_ZT_union_QS',
+                     'amount': '亿元', 'flow': '亿元', 'vol_ratio': '倍'},
+            'caliber': {'pool': 'sina_hs_a_full_market',
                         'flow': 'eastmoney_emdatah5_getDBHistoryData',
                         'kline': 'sina_daily_unadjusted'},
-            'small_cap_yaogu_top5': [],
-            'meta': {'pool_zt': 0, 'pool_qs': 0, 'pool_union': 0,
-                     'funnel': {'mainboard': 0, 'non_st': 0, 'pct': 0, 'turnover': 0,
-                                'amount': 0, 'mv': 0, 'zt_gene': 0},
-                     'shortfall': {'small_cap': HOT_TOP_SMALL},
+            'bull_start_top5': [],
+            'meta': {'universe': 0, 'pool_zt': 0,
+                     'funnel': {k: 0 for k in HOT_FUNNEL_KEYS},
+                     'shortfall': HOT_TOP_N,
                      'flow_failed_codes': [], 'kline_failed_codes': [],
-                     'shape_degraded_codes': [], 'dropped_codes': [],
-                     'sealed_excluded_codes': [],
-                     'mv_unknown_codes': [], 'zt10_unknown': 0,
+                     'insufficient_bars_codes': [], 'dropped_codes': [],
+                     'zt_excluded_codes': [],
+                     'zt_excluded_detail': {'p_gte_ztp': 0, 'sealed': 0, 'in_ztpool': 0},
+                     'no_chase_rejected_codes': [], 'zt5_rejected_codes': [],
+                     'mv_unknown_codes': [], 'vol_ratio_unknown_codes': [], 'zt10_unknown': 0,
                      'flow_degraded': False, 'partial': False, 'degraded': True,
                      'degraded_reasons': [reason], 'reason': reason,
                      'session': session, 'data_date': None, 'elapsed_ms': elapsed}}
@@ -1304,111 +1338,128 @@ def _hot_fetch_one(code):
     return code, fetch_em_flow_history(code), fetch_sina_kline(code)
 
 
-def scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
-    """今日妖股榜入口: 异常隔离 — 整榜失败只 warning 并返回空榜, 不阻塞 run_all (spec §13)."""
+def scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
+    """妖股榜入口: 异常隔离 — 整榜失败只 warning 并返回空榜, 不阻塞 run_all (spec §7)."""
     try:
-        return _scan_hot_boards(date_str, zt_pool, qs_pool, now)
+        return _scan_hot_boards(date_str, zt_pool, market, now)
     except Exception as e:
-        log.warning(f'  ❌ 今日妖股榜失败, 输出空榜 (其他策略不受影响): '
+        log.warning(f'  ❌ 妖股榜失败, 输出空榜 (其他策略不受影响): '
                     f'{type(e).__name__}: {e}')
         return _hot_empty_board(reason='scan_failed')
 
 
-def _scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
-    """两张妖股榜 (spec §2~§10): 纯展示, 不进 counts/仓位/推送/权重/归档."""
+def _scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
+    """全市场主板 · 多头刚启动单榜 (spec §2~§6): 纯展示, 不进 counts/仓位/推送/权重/归档."""
     t0 = time.time()
     date_str = date_str or time.strftime('%Y%m%d')
-    qdates = []
-    if zt_pool is None:
-        zt_pool, q_zt = fetch_push2ex_pool('ZT', date_str)
-        qdates.append(q_zt)
-    if qs_pool is None:
-        qs_pool, q_qs = fetch_push2ex_pool('QS', date_str)
-        qdates.append(q_qs)
-    data_date = next((str(q) for q in qdates if q), date_str)   # 池内 qdate = 实际数据日
-    today = (f'{data_date[:4]}-{data_date[4:6]}-{data_date[6:]}'
-             if len(data_date) == 8 and data_date.isdigit() else time.strftime('%Y-%m-%d'))
-    # 盘中/收盘口径: 相对「数据日」判断, 不是相对自然日 —— 盘中 (数据日当天 15:05 前) 才是 preview;
-    # 次日凌晨跑昨日数据、或数据日已收盘都算 final (否则会丢掉已收盘的那根 K 与当日资金流)
+    today = (f'{date_str[:4]}-{date_str[4:6]}-{date_str[6:]}'
+             if len(date_str) == 8 and date_str.isdigit() else time.strftime('%Y-%m-%d'))
+    # 盘中/收盘: 15:05 前是 preview (资金流截至上一交易日), 收盘后 final
     now_str = now or time.strftime('%Y-%m-%d %H:%M')
     session = ('final' if (now_str[:10] > today
                            or (now_str[:10] == today and now_str[11:16] >= HOT_SESSION_FINAL))
                else 'preview')
-    if not qs_pool:
-        log.warning('  ⚠️ 妖股榜: QSPool 为空/不可用 → 两张表返回空 (不读旧 JSON/不用昨日数据)')
-        return _hot_empty_board(session=session, reason='qspool_unavailable', t0=t0)
-    degraded_reasons = []
+    if market is None:
+        market = fetch_sina_market_list()
+    if not market:
+        log.warning('  ⚠️ 妖股榜: 全市场列表不可用 → 空榜 (不读旧 JSON/不用昨日数据)')
+        return _hot_empty_board(session=session, reason='universe_unavailable', t0=t0)
+
+    degraded_reasons, partial = [], False
+    if zt_pool is None:
+        zt_pool, _qdate = fetch_push2ex_pool('ZT', date_str)
     if not zt_pool:
         degraded_reasons.append('ztpool_unavailable')
-        log.warning('  ⚠️ 妖股榜: ZTPool 缺失, 榜单可能不完整 (并集缺涨停池一半以上)')
+        partial = True      # 三判少一判 → 榜单可能含涨停票, 必须标不完整
+        log.warning('  ⚠️ 妖股榜: ZTPool 不可用 → 涨停剔除第三判(∈ZTPool)失效, 榜单可能含涨停票')
+    zt_rows = {str(r.get('c') or ''): r for r in (zt_pool or []) if r.get('c')}
 
-    merged = _hot_merge_pools(zt_pool, qs_pool)
-    codes = list(merged.keys())
-    rt = {}
-    for i in range(0, len(codes), 80):
-        rt.update(fetch_realtime(codes[i:i + 80]))
-
-    funnel = {'mainboard': 0, 'non_st': 0, 'pct': 0, 'turnover': 0,
-              'amount': 0, 'mv': 0, 'zt_gene': 0}
-    dropped, mv_unknown, sealed_codes, cand = [], [], [], []
-    for code, row in merged.items():
+    funnel = {k: 0 for k in HOT_FUNNEL_KEYS}
+    funnel['universe'] = len(market)
+    mb = []
+    for code, row in market.items():
         if not is_mainboard(code): continue
         funnel['mainboard'] += 1
-        name = str(row.get('n') or '')
-        if is_st_or_delist(name): continue
+        if is_st_or_delist(row.get('name')): continue
         funnel['non_st'] += 1
+        mb.append(row)
+
+    # 腾讯批量行情: 量比 f[49] / sealed / 总市值 f[45]; 80 只/批, 6 批并发 (实测 39 批 1.4s)
+    rt = {}
+    batches = [mb[i:i + HOT_QUOTE_BATCH] for i in range(0, len(mb), HOT_QUOTE_BATCH)]
+    exq = ThreadPoolExecutor(max_workers=HOT_QUOTE_WORKERS)
+    try:
+        for got in exq.map(lambda chunk: fetch_realtime([r['code'] for r in chunk]), batches):
+            rt.update(got)
+    finally:
+        exq.shutdown(wait=False, cancel_futures=True)
+
+    dropped, mv_unknown, vol_unknown, cand = [], [], [], []
+    zt_excluded = []
+    zt_detail = {'p_gte_ztp': 0, 'sealed': 0, 'in_ztpool': 0}
+    for row in mb:
+        code = row['code']
         q = rt.get(code) or {}
-        price = q.get('price') or ((row.get('p') or 0) / 1000)   # 池内价格单位=厘
+        price = q.get('price') or row.get('price') or 0
         if not price or price <= 0:
             dropped.append(code); continue
-        pct = row.get('zdp')
-        if pct is None: pct = q.get('pct')
+        # 涨停剔除三判 (任一命中即剔除, 计数写 meta):
+        #   ① p >= ztp: 池内价格≥池内涨停价, 或现价≥腾讯 f47 涨停价 (非池票的等价形态)
+        #   ② 腾讯 sealed (现价 ≥ 涨停价×0.995)
+        #   ③ code ∈ ZTPool
+        hit = []
+        try:
+            zr = zt_rows.get(code) or {}
+            p_pool, ztp_pool = float(zr.get('p') or 0), float(zr.get('ztp') or 0)
+        except (TypeError, ValueError):
+            p_pool = ztp_pool = 0.0
+        ztp_hit = p_pool > 0 and ztp_pool > 0 and p_pool >= ztp_pool
+        try:
+            limit_up = float(q.get('limit_up') or 0)
+        except (TypeError, ValueError):
+            limit_up = 0.0
+        if not ztp_hit and limit_up > 0 and price >= limit_up:
+            ztp_hit = True
+        if ztp_hit: hit.append('p_gte_ztp')
+        if q.get('sealed'): hit.append('sealed')
+        if code in zt_rows: hit.append('in_ztpool')
+        if hit:
+            zt_excluded.append(code)
+            for k in hit: zt_detail[k] += 1
+            continue
+        funnel['not_limit_up'] += 1
+        pct = q.get('pct') if q.get('pct') is not None else row.get('pct')
         try:
             pct = float(pct)
         except (TypeError, ValueError):
             dropped.append(code); continue
-        if pct < HOT_MIN_PCT: continue
+        if not (HOT_MIN_PCT <= pct <= HOT_MAX_PCT): continue
         funnel['pct'] += 1
-        try:
-            turnover = float(row.get('hs'))
-        except (TypeError, ValueError):
-            turnover = None
+        turnover = row.get('turnover')
         if turnover is None or turnover < HOT_MIN_TURNOVER: continue
         funnel['turnover'] += 1
-        try:
-            amount_yi = float(row.get('amount')) / 1e8
-        except (TypeError, ValueError):
-            continue
-        if amount_yi < HOT_MIN_AMOUNT_YI: continue
+        amount_yi = row.get('amount')
+        if amount_yi is None or amount_yi < HOT_MIN_AMOUNT_YI: continue
         funnel['amount'] += 1
-        # 总市值 = QSPool tshare/1e8, 回退腾讯 f[45]; 禁止用 ltsz / f[44] (都是流通市值)
-        try:
-            mv = float(row.get('tshare')) / 1e8 if row.get('tshare') else None
-        except (TypeError, ValueError):
-            mv = None
-        if not mv: mv = q.get('total_mv') or None
-        if mv is None:
-            mv_unknown.append(code)          # 缺失: 无法判断小市值门槛 → 不上榜 (不补 0 不猜)
+        # 总市值: 新浪 mktcap(万元→亿) 优先, 回退腾讯 f[45]; 禁止用 nmc/流通市值 (lessons #62)
+        mv = row.get('total_mv') or q.get('total_mv') or None
+        if not mv:
+            mv_unknown.append(code)          # 缺失: 无法判断市值门槛 → 不上榜 (不补 0 不猜)
             continue
-        if not (HOT_MV_MIN_YI <= mv <= HOT_SMALL_MV_MAX_YI):
-            continue
+        if not (HOT_MV_MIN_YI <= mv <= HOT_MV_MAX_YI): continue
         funnel['mv'] += 1
-        # 已封板剔除 (用户口径 2026-12-17): 只留还没涨停、盘中能买的票.
-        # 池内 p/ztp 单位厘, p>=ztp 即封板; 腾讯实时 sealed 优先, 拿不到才退回池价格
-        try:
-            p_pool, ztp_pool = float(row.get('p') or 0), float(row.get('ztp') or 0)
-        except (TypeError, ValueError):
-            p_pool = ztp_pool = 0.0
-        if q.get('sealed') or (p_pool > 0 and ztp_pool > 0 and p_pool >= ztp_pool):
-            sealed_codes.append(code)
-            continue
-        cand.append({'code': code, 'name': name, 'price': price, 'pct': pct,
-                     'turnover': turnover, 'amount': amount_yi, 'mv': mv,
-                     'lbc': int(row.get('lbc') or 0), 'zttj': row.get('zttj')})
+        vol_ratio = q.get('vol_ratio')       # 真实量比 = 腾讯 f[49]; QSPool lb 不是量比 (#62)
+        if vol_ratio is None:
+            vol_unknown.append(code); continue
+        if vol_ratio < HOT_MIN_VOL_RATIO: continue
+        funnel['vol_ratio'] += 1
+        cand.append({'code': code, 'name': row.get('name') or '', 'price': price,
+                     'pct': pct, 'turnover': turnover, 'amount': amount_yi,
+                     'mv': mv, 'vol_ratio': vol_ratio})
 
-    # 资金流 + 日K 并发 (门槛后约 13~20 只); 总预算超时返回已完成部分
-    results, partial = {}, False
-    ex = ThreadPoolExecutor(max_workers=HOT_FLOW_WORKERS)
+    # 资金流 + 日K 并发 (门槛后实测约 100 只); 总预算超时返回已完成部分
+    results, timeout_hit = {}, False
+    ex = ThreadPoolExecutor(max_workers=HOT_WORKERS)
     try:
         futs = [ex.submit(_hot_fetch_one, c['code']) for c in cand]
         deadline = t0 + HOT_TOTAL_BUDGET_MS / 1000.0
@@ -1417,72 +1468,92 @@ def _scan_hot_boards(date_str=None, zt_pool=None, qs_pool=None, now=None):
                 code, flow_rows, bars = fut.result()
                 results[code] = (flow_rows, bars)
         except FutureTimeout:
-            partial = True
+            timeout_hit = True
             log.warning(f'  ⚠️ 妖股榜超出 {HOT_TOTAL_BUDGET_MS}ms 预算, 返回已完成部分')
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
 
-    rows, failed_flow, failed_kline, shape_degraded = [], [], [], []
+    rows, failed_flow, failed_kline = [], [], []
+    insufficient, no_chase_rejected, zt5_rejected = [], [], []
     zt10_unknown = 0
     for c in cand:
         got = results.get(c['code'])
         flow_rows, bars = got if got else ([], [])
         if not flow_rows: failed_flow.append(c['code'])
         if not bars: failed_kline.append(c['code'])
-        flow, em_closes = _hot_flow_block(flow_rows, session, today)
-        shape = _hot_shape_block(bars, em_closes, session, today)
-        if shape['degraded']: shape_degraded.append(c['code'])
-        zt10 = _hot_zt10(bars, {'zttj': c['zttj']}, session, today)
+        flow, _em_closes = _hot_flow_block(flow_rows, session, today)
+        closes = _hot_closes(bars, c['price'], today)
+        if len(closes) < HOT_MIN_BARS:
+            insufficient.append(c['code']); continue
+        ma_ok, ma = _hot_ma_block(closes)
+        if not ma_ok: continue
+        funnel['ma_bull'] += 1
+        # 防追高: 距 MA20 ≤20% 且近 5 日涨幅 ≤15%
+        if ma['dist_ma20'] > HOT_MAX_DIST_MA20_PCT or ma['r5'] > HOT_MAX_R5_PCT:
+            no_chase_rejected.append(c['code']); continue
+        funnel['no_chase'] += 1
+        # 首次启动: 近 5 日无涨停 (硬条件); zt5 未知不按 0 猜 → 剔除
+        zt5 = _hot_zt_count(closes, HOT_ZT5_LOOKBACK)
+        if zt5 is None:
+            insufficient.append(c['code']); continue
+        if zt5 != 0:
+            zt5_rejected.append(c['code']); continue
+        funnel['zt5_zero'] += 1
+        zt10 = _hot_zt_count(closes, 10)
         if zt10 is None: zt10_unknown += 1
-        # 妖股基因: zt10≥1 或 连板≥2; zt10 未知且连板<2 按不通过 (spec §4.2)
-        if not ((zt10 is not None and zt10 >= HOT_ZT10_MIN) or c['lbc'] >= HOT_LBC_MIN):
-            continue
-        funnel['zt_gene'] += 1
         row = {'rank': 0, 'code': c['code'], 'name': c['name'],
                'price': round(c['price'], 2), 'pct': round(c['pct'], 2),
-               'total_mv': round(c['mv'], 2) if c['mv'] is not None else None,
-               'turnover': round(c['turnover'], 1),
-               'amount': round(c['amount'], 2),
-               'flow': flow, 'shape': shape, 'zt10': zt10, 'lbc': c['lbc'],
-               'score': 0.0, 'tags': []}
+               'total_mv': round(c['mv'], 2), 'turnover': round(c['turnover'], 1),
+               'amount': round(c['amount'], 2), 'vol_ratio': round(c['vol_ratio'], 2),
+               'ma': ma, 'shape': {'bull_align': True, 'bottom_start': False,
+                                   'src': 'sina' if bars else 'none',
+                                   'degraded': not bars},
+               'zt5': zt5, 'zt10': zt10, 'flow': flow, 'score': 0.0, 'tags': []}
         row['score'] = _hot_score(row)
         row['tags'] = _hot_tags(row)
         rows.append(row)
 
     ordered = sorted(rows, key=_hot_sort_key)
-    small = []
-    for i, r in enumerate(ordered[:HOT_TOP_SMALL]):
-        item = dict(r); item['rank'] = i + 1; small.append(item)
+    top = []
+    for i, r in enumerate(ordered[:HOT_TOP_N]):
+        item = dict(r); item['rank'] = i + 1; top.append(item)
 
     meta = {
-        'pool_zt': len(zt_pool or []), 'pool_qs': len(qs_pool or []), 'pool_union': len(merged),
+        'universe': len(market), 'pool_zt': len(zt_pool or []),
         'funnel': funnel,
-        'shortfall': {'small_cap': HOT_TOP_SMALL - len(small)},
+        'shortfall': HOT_TOP_N - len(top),
+        'zt_excluded_codes': zt_excluded, 'zt_excluded_detail': zt_detail,
+        'mv_unknown_codes': mv_unknown, 'vol_ratio_unknown_codes': vol_unknown,
+        'dropped_codes': dropped,
         'flow_failed_codes': failed_flow, 'kline_failed_codes': failed_kline,
-        'shape_degraded_codes': shape_degraded, 'dropped_codes': dropped,
-        'sealed_excluded_codes': sealed_codes,
-        'mv_unknown_codes': mv_unknown, 'zt10_unknown': zt10_unknown,
+        'insufficient_bars_codes': insufficient,
+        'no_chase_rejected_codes': no_chase_rejected,
+        'zt5_rejected_codes': zt5_rejected, 'zt10_unknown': zt10_unknown,
         'flow_degraded': bool(cand and len(failed_flow) * 2 > len(cand)),
-        # ZTPool 缺失 = 并集不完整 → partial (spec §11), 超时返回已完成部分同样 partial
-        'partial': bool(partial or degraded_reasons),
-        'degraded': bool(degraded_reasons or shape_degraded),
+        # ZTPool 缺失 / 超时返回已完成部分 → partial (不写成完整榜)
+        'partial': bool(partial or timeout_hit),
+        'degraded': bool(degraded_reasons or failed_kline),
         'degraded_reasons': degraded_reasons, 'session': session,
-        'data_date': today,          # 池内 qdate = 实际数据日 (可能早于自然日, 盘前拉昨日池)
+        'data_date': today,
         'elapsed_ms': int((time.time() - t0) * 1000),
     }
     tail = f' | 降级: {",".join(degraded_reasons)}' if degraded_reasons else ''
-    print(f'  🔥 今日妖股榜: 并集 {len(merged)} → 主板{funnel["mainboard"]} '
-          f'非ST{funnel["non_st"]} 涨≥{HOT_MIN_PCT:g}%{funnel["pct"]} '
-          f'换手{funnel["turnover"]} 成交{funnel["amount"]} '
-          f'市值{funnel["mv"]} 已封板剔除{len(sealed_codes)} '
-          f'妖股基因{funnel["zt_gene"]} → 小市值{len(small)}只{tail}')
+    print(f'  🔥 妖股榜(全市场主板·多头刚启动): 全市场{funnel["universe"]} '
+          f'→ 主板{funnel["mainboard"]} 非ST{funnel["non_st"]} '
+          f'涨停剔除{len(zt_excluded)}(p≥ztp{zt_detail["p_gte_ztp"]}/'
+          f'sealed{zt_detail["sealed"]}/∈ZT{zt_detail["in_ztpool"]}) '
+          f'涨{HOT_MIN_PCT:g}~{HOT_MAX_PCT:g}%{funnel["pct"]} 换手{funnel["turnover"]} '
+          f'成交{funnel["amount"]} 市值{funnel["mv"]} 量比{funnel["vol_ratio"]} '
+          f'→ 多头{funnel["ma_bull"]} 防追高{funnel["no_chase"]} '
+          f'首次启动{funnel["zt5_zero"]} → 出{len(top)}只 '
+          f'| {meta["elapsed_ms"] / 1000:.1f}s{tail}')
     return {'asof': time.strftime('%Y-%m-%d %H:%M:%S'), 'session': session,
             'unit': {'price': '元', 'pct': '%', 'total_mv': '亿元',
-                     'amount': '亿元', 'flow': '亿元'},
-            'caliber': {'pool': 'eastmoney_push2ex_ZT_union_QS',
+                     'amount': '亿元', 'flow': '亿元', 'vol_ratio': '倍'},
+            'caliber': {'pool': 'sina_hs_a_full_market',
                         'flow': 'eastmoney_emdatah5_getDBHistoryData',
                         'kline': 'sina_daily_unadjusted'},
-            'small_cap_yaogu_top5': small, 'meta': meta}
+            'bull_start_top5': top, 'meta': meta}
 
 
 # ============================================================
@@ -2635,7 +2706,7 @@ def run():
     s11_give_way = {r.get('code') for r in (s8 or [])} | {r.get('code') for r in (s_weak or [])}
     s11 = scan_pre_ambush(date_str, dedupe_codes=s11_give_way, zt_list=zt)
 
-    # --- 🔥 今日妖股榜 (纯展示, spec docs/SPEC-今日榜单-妖股Top5-Top6.md) ---
+    # --- 🔥 妖股榜: 全市场主板 · 多头刚启动 (纯展示, spec docs/SPEC-全市场主板-多头刚启动榜.md) ---
     # 不进 counts/仓位/推送/权重/回测归档; 失败只 warning, 不阻塞主流程
     hot_boards = scan_hot_boards(date_str)
 
