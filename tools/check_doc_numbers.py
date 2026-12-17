@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """文档数字比对 — 把 md 里「文件名 + 行数」「lessons 条数」「策略数」与磁盘实际对齐.
 
-扫描范围: INDEX.md / INDEX_MAP_V2.md / agents/PROMPT.md
+扫描范围: INDEX.md / INDEX_MAP_V2.md / agents/PROMPT.md / HANDOFF.md
 比对口径:
   - 行数: `wc -l`（换行符个数）
   - lessons 条数: `## #N` 标题数, 去作废条目, #52-A/#52-B 各计 1 条
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ["INDEX.md", "INDEX_MAP_V2.md", "agents/PROMPT.md"]
+DOCS = ["INDEX.md", "INDEX_MAP_V2.md", "agents/PROMPT.md", "HANDOFF.md"]
 LESSONS = ROOT / "memory" / "lessons.md"
 MANIFEST = ROOT / "strategy_manifest.json"
 
