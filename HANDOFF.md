@@ -139,9 +139,9 @@ python3 -m pytest -q
 | `backtest.py` | 701 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:667` |
 | `backtest_history.py` | 1639 行 | 60 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略） | `main()` `backtest_history.py:1598`；`run()` `:1166` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
-| `start.sh` | 208 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
+| `start.sh` | 210 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 733 行 | 唯一前端产物 | `loadStatic()` `:643`；`renderAll()` `:236`；`renderBoards()` `:453` |
+| `pages/index.html` | 840 行 | 唯一前端产物 | `loadStatic()` `:748`；`renderAll()` `:341`；`renderBoards()` `:558` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1039 行 | 60 条有效教训（编号 #1–#65；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
 | `INDEX.md` | 357 行 | 事实上的 README（含过期数字，见 §12） | — |

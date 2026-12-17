@@ -12,6 +12,7 @@ public/
 flask.pid
 # pages/ 下是 start.sh 从根目录 cp 的部署副本, 唯一源 = 根目录 run_all_result.json
 pages/run_all_result.json
+pages/strategy_manifest.json
 # backtest --archive 同名重复运行时生成的快照 (正式样本 = history/YYYY-MM-DD.json)
 history/*_re*.json
 # 回测 K 线缓存 (已迁出 history/, 旧文件防回流)
