@@ -2,7 +2,7 @@
   "meta": {
     "schema_version": "watchlist-1-20d-v1",
     "title": "1–20 天持有观察名单 · 逐日跟踪台账",
-    "purpose": "冻结 2026-12-17 收盘基线，之后按同一结构逐交易日追加观测；用于判断这套触发/失效规则值不值得往前向验证推进。不做胜率结论。",
+    "purpose": "冻结 2026-12-17 收盘基线，之后按同一结构逐交易日追加观测；用于判断这套触发/失效规则值不值得往前向验证推进。不做胜率结论。口径已于 2026-12-17 由量化策略负责人定死见 meta.caliber_frozen，后续不再逐条等待确认。",
     "baseline_date": "2026-12-17",
     "baseline_session": "close",
     "created_by": "交易复盘员",
@@ -10,6 +10,20 @@
       "data_time": "2026-12-17 收盘",
       "execution": "合法 T+1（D+1 开盘买、D+2 收盘卖；本表是 1–20 天持有观察，未按 T+1 计胜率）",
       "disclaimer": "观察名单，不构成买入建议。今天真实炸板率 66.67%、震荡期，仓位规则本身是 0 仓观察状态。"
+    },
+    "caliber_frozen": {
+      "status": "locked",
+      "applies_to": "本文件后续全部逐日记录的唯一口径；不再等待逐条确认",
+      "decided_by": "量化策略负责人",
+      "decided_at": "2026-12-17",
+      "source": "用户 2026-12-17 转述负责人确认（本会话）；仓库内无该口径文件，故本对象即为台账口径出处",
+      "rules": {
+        "trigger": "当日收盘价 ≥ 触发价才算触发；盘中触及不算。",
+        "trigger_equals_invalidation": "触发价=失效线的 5 只（小熊002959、罗莱002293、海澜600398、平高600312、伊利600887）：收盘 ≥ MA20 记触发，收盘 < MA20 记失效/未触发。",
+        "window": "D0=触发日，跟踪 D+1–D+20 个交易日；基线日只用来生成名单，不占窗口。",
+        "return": "D0 收盘判定触发 → D+1 开盘买入、D+N 收盘卖出，扣双边合计 0.3%；另记一份从 D0 收盘起算的参考值，不作对外口径。",
+        "adjustment": "统一前复权并标注；不复权值只作审计列，不参与判定。"
+      }
     },
     "list_source": "用户 2026-12-17 提供的 15 只名单，原文照录；仓库内没有生成该名单的代码或数据文件。",
     "rules_found_in_repo": false,
@@ -48,6 +62,7 @@
       "channel": "money.finance.sina.com.cn 日 K（CN_MarketData.getKLineData, scale=240, datalen=80），最后一根 = 2026-12-17",
       "method": "用 2026-12-17 及之前日 K 独立复算：close、MA10（近 10 收盘均值）、MA20（近 20 收盘均值）、距 MA20%、60 交易日涨幅（close / 60 个交易日前 close - 1）、80% 线（60 个交易日前 close × 1.8）、20 日最低价",
       "adjustment_caveat": "新浪日 K 为不复权；原表有 3 只标「除权」，其 60 日涨幅与 80% 线按前复权口径才更高，故差异集中在 60 日涨幅/80% 线两列",
+      "judgment_caliber": "2026-12-17 起统一前复权（表值）为唯一判定口径；下方 independent 为不复权审计列，只核对不判定",
       "summary": {
         "stocks_checked": 15,
         "fully_consistent": 10,
@@ -60,8 +75,9 @@
         "15 只的 2026-12-17 收盘价全部一致。",
         "10 只的 MA10/MA20/20 日低/60 日涨幅/80% 线逐项一致。",
         "5 只的差异只出现在「60 日涨幅」与「80% 线」两列，方向一致（表值更高），与「表用前复权、核验用不复权」的解释一致；其中伊利股份的除权落在近 20 个交易日内，MA20/20 日低/触发价也随之不同。",
-        "原文只对海澜之家、景津装备、伊利股份标了「除权」，但平高电气（1.6pp）、华明装备（1.7pp）的 60 日涨幅同样偏高，未标除权 —— 属标记遗漏，不是数字错误，需确认。",
-        "华明装备表值 60 日涨幅 15.2% 刚好在 15% 下限之上；不复权口径为 13.5%，已低于下限。若按不复权核对，它不满足「15~30%」入选条件 —— 这是唯一会改变入选结论的口径敏感项。",
+        "原文只对海澜之家、景津装备、伊利股份标了「除权」，但平高电气（1.6pp）、华明装备（1.7pp）的 60 日涨幅同样偏高，未标除权 —— 属标记遗漏，不是数字错误；已按定死口径（前复权）记录，不影响判定。",
+        "华明装备：按 2026-12-17 定死口径（前复权）15.2% 有效、保留入选，标「边界样本（不复权 13.5%，低于下限）」；不复权值只进审计列。",
+        "伊利股份：按前复权 MA20 33.31，2026-12-17 收盘 33.38 在线上方，基线日不失效；但不复权审计列显示 MA20 33.68、收盘 33.38 已在其下方，故标「一日内可能失效」，首个收盘跌破 MA20 当天作废。",
         "读表说明称「小熊、罗莱、海澜、平高、伊利离失效线只有 0.2%~3.6%」，但海澜之家表内距 MA20 为 +3.8%，超出该区间上界。",
         "80% 线可用「60 个交易日前收盘 × 1.8」复现：10 只一致者全部对上（如亿嘉和 25.59×1.8=46.06），可确认该列定义。"
       ]
@@ -69,97 +85,162 @@
     "open_questions": [
       {
         "id": "Q1",
-        "question": "「触发」是盘中触及触发价即算，还是收盘站上/回踩不破才算？MA10 与 MA20 两种触发价分别代表回踩买还是突破买？",
+        "question": "「触发」是盘中触及触发价即算，还是收盘站上/回踩不破才算？",
+        "status": "closed",
+        "resolution": "当日收盘价 ≥ 触发价才算触发，盘中触及不算。MA10/MA20 只是触发价来源，不区分回踩买或突破买。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "原文只写「触发价 MA10/MA20」，没有定义触发时点；两种时点会算出不同买入价。"
       },
       {
         "id": "Q2",
-        "question": "触发价与失效线同价时（小熊、罗莱、海澜、平高、伊利：触发价 = MA20 = 失效线），先触发后收盘跌破怎么记？是否视为「触发即失效」？",
+        "question": "触发价与失效线同价时（小熊、罗莱、海澜、平高、伊利：触发价 = MA20 = 失效线），先触发后收盘跌破怎么记？",
+        "status": "closed",
+        "resolution": "收盘 ≥ MA20 记触发，收盘 < MA20 记失效/未触发；同价不设缓冲，按收盘单点判定，不区分先后顺序。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "5 只的触发价就是 MA20，触发与失效零缓冲，判定顺序直接决定记不记这笔。"
       },
       {
         "id": "Q3",
-        "question": "601689 拓普集团触发价 MA10 49.01 低于失效线 MA20 50.02，价格跌到 49.01 时必然已跌破 MA20。哪个优先？是笔误还是触发/失效不是同一套价？",
+        "question": "601689 拓普集团触发价 MA10 49.01 低于失效线 MA20 50.02，价格跌到 49.01 时必然已跌破 MA20。哪个优先？",
+        "status": "closed",
+        "resolution": "触发价改为 MA20 50.02，并标「触发=失效线」；原 MA10 49.01 作废（见该股 baseline.trigger 与 verification.note）。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "同一行内两条规则互斥，按任一顺序执行都会得到相反结论。"
       },
       {
         "id": "Q4",
         "question": "失效判定用收盘价还是盘中价？「收<MA20」写的是收盘，「破 20 日低」是盘中最低还是收盘？",
+        "status": "partially_closed",
+        "resolution": "MA20 失效线已定为收盘价（收 < MA20）；「破 20 日低」用盘中最低还是收盘仍未定，逐日记录时在 daily.notes 写明取值方式，不自行定死。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "盘中破位与收盘破位会漏记或误记失效。"
       },
       {
         "id": "Q5",
         "question": "1–20 天从哪天起算：2026-12-17 基线起算，还是触发日起算？",
+        "status": "closed",
+        "resolution": "D0=触发日，跟踪 D+1–D+20 个交易日；基线日只用来生成名单，不占窗口。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "未触发的票是否也计入 20 天窗口，决定台账何时关闭。"
       },
       {
         "id": "Q6",
-        "question": "持有收益从哪个价起算：触发价、D+1 开盘，还是用户实际成交价？未触发时是否记 0 而不算收益？",
+        "question": "持有收益从哪个价起算：触发价、D+1 开盘，还是用户实际成交价？",
+        "status": "closed",
+        "resolution": "D0 收盘判定触发 → D+1 开盘买入、D+N 收盘卖出，扣双边合计 0.3%；另记一份从 D0 收盘起算的参考值，不作对外口径。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "原文只声明「未按 T+1 计胜率」，没给持有收益的起算价；不同起算价差别很大。"
       },
       {
         "id": "Q7",
         "question": "80% 线越过后是「失效」还是仅风险提示？原文说「越过就进最差的高涨幅区」，与三条失效条件是并列还是提示？",
-        "why": "决定它是否终止跟踪。"
+        "status": "open",
+        "resolution": null,
+        "decided_by": null,
+        "decided_at": null,
+        "why": "决定它是否终止跟踪；本次口径未涉及，保持未定。"
       },
       {
         "id": "Q8",
-        "question": "持有收益是否扣费？仓库回测默认未扣双边 0.3%（docs/待办台账-20261217.md #27）。",
+        "question": "持有收益是否扣费？",
+        "status": "closed",
+        "resolution": "扣双边合计 0.3%，与 docs/基准对照-20261217.md、docs/待办台账-20261217.md #27 一致。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
         "why": "不扣费的持有收益不能作为「值不值得推进前向验证」的依据。"
       },
       {
         "id": "Q9",
-        "question": "台账价格用前复权还是不复权？本次核验用新浪不复权，与原表（疑为前复权）在 5 只上不一致。",
-        "why": "口径不固定，逐日追加后 MA20 与失效判定会漂，且华明装备的入选结论已被口径改写。"
+        "question": "台账价格用前复权还是不复权？",
+        "status": "closed",
+        "resolution": "统一前复权并标注；不复权只作审计列（verification.independent），不参与触发/失效/收益判定。华明装备不复权 13.5% 不再作为剔除依据。",
+        "decided_by": "量化策略负责人",
+        "decided_at": "2026-12-17",
+        "why": "口径不固定，逐日追加后 MA20 与失效判定会漂。"
       },
       {
         "id": "Q10",
-        "question": "「曾破MA20」「行业样本小(14/16)」「20 日回撤>15%」「距60日高>15%」等标签的窗口与算法仓库内没有定义，是否按字面（60 日内收盘破 MA20、行业样本数 N）执行？",
+        "question": "「曾破MA20」「行业样本小(14/16)」「20 日回撤>15%」「距60日高>15%」等标签的窗口与算法仓库内没有定义，是否按字面执行？",
+        "status": "open",
+        "resolution": null,
+        "decided_by": null,
+        "decided_at": null,
         "why": "这些标签只作风险提示，但若以后要复算，缺定义无法复现。"
       },
       {
         "id": "Q11",
         "question": "触发后失效，是停止跟踪该票，还是继续记录「失效后走势」用于对照？",
-        "why": "决定台账散列与后续归因口径。"
+        "status": "open",
+        "resolution": null,
+        "decided_by": null,
+        "decided_at": null,
+        "why": "决定台账散列与后续归因口径；仅伊利股份已单独定「首个收盘跌破 MA20 当天作废」。"
       }
     ],
+    "open_questions_remaining": ["Q4（部分：破20日低取值方式）", "Q7", "Q10", "Q11"],
     "field_contract": {
       "price": "float 或 null；单位元；null = 原文未给 / 当日未取到，不补 0、不估算",
       "pct": "float 或 null；单位百分数，保留正负号（6.4 表示 +6.4%，-0.9 表示 -0.9%）",
       "boolean": "true / false / null；未观测或口径未定一律 null，不写 false",
       "date": "YYYY-MM-DD 字符串或 null",
       "list": "risk_flags / mismatches / notes 等一律 list，元素为 string",
-      "same_name_same_type": "所有个股与逐日记录使用同名同类型字段；新增字段先在 meta.daily_record_schema 登记"
+      "same_name_same_type": "所有个股与逐日记录使用同名同类型字段；新增字段先在 meta.daily_record_schema 登记",
+      "judgment_caliber": "判定列 = 前复权（baseline 与 daily 的 ma10/ma20/close 均按前复权口径记录并标注）",
+      "audit_column": "verification.independent 是不复权审计列，只用于核对，不参与触发/失效/收益判定"
     },
     "daily_record_schema": {
       "date": "string YYYY-MM-DD",
-      "open": "price",
-      "high": "price",
-      "low": "price",
-      "close": "price",
-      "ma10": "price",
-      "ma20": "price",
-      "close_below_ma20": "boolean —— 收盘 < MA20 即当日失效",
-      "broken_20d_low": "boolean",
-      "line80_crossed": "boolean",
-      "triggered": "boolean —— 当日是否触发（触发时点口径待 Q1 确认）",
-      "trigger_date": "date —— 首次触发日，未触发为 null",
+      "open": "price —— 前复权",
+      "high": "price —— 前复权",
+      "low": "price —— 前复权",
+      "close": "price —— 前复权",
+      "ma10": "price —— 前复权，近 10 收盘均值",
+      "ma20": "price —— 前复权，近 20 收盘均值",
+      "close_below_ma20": "boolean —— 收盘 < MA20 即当日失效（收盘口径，已定）",
+      "broken_20d_low": "boolean —— 取值方式（盘中最低/收盘）未定，写值时在 notes 注明",
+      "line80_crossed": "boolean —— 收盘 > 80% 线；作用未定（Q7），只记录不判定",
+      "triggered": "boolean —— 当日收盘价 ≥ 触发价 记 true；盘中触及不算",
+      "trigger_date": "date —— 首次触发日（D0），未触发为 null",
       "trigger_price_ref": "price —— 当日生效的触发价（MA10 或 MA20）",
-      "entry_price_basis": "string 或 null —— D+1_open / close / actual_fill",
-      "entry_price": "price —— 可成交价，禁止填涨停价",
-      "hold_return_pct": "pct —— 触发后至今持有收益；未触发为 null",
+      "entry_price_basis": "string 或 null —— D+1_open（对外口径）/ actual_fill（用户实际成交时）",
+      "entry_price": "price —— 可成交价（D+1 开盘或实际成交价），禁止填涨停价",
+      "hold_return_pct": "pct —— 对外口径：D+1 开盘买入 → D+N 收盘卖出，扣双边合计 0.3%；未触发为 null",
+      "hold_return_ref_from_d0_close_pct": "pct —— 参考值：从 D0 收盘起算、不扣费；只作对照，不对外",
       "invalidated": "boolean —— 是否已失效",
       "invalid_reason": "string 或 null —— 收<MA20 / 破20日低 / 其他（原文）",
       "status": "string —— pending / triggered / invalidated / expired",
       "notes": "string 或 null"
     },
     "tracking_window": {
-      "start": "2026-12-17",
-      "end_rule": null,
-      "end_rule_note": "1–20 天从基线还是从触发日起算未确认（Q5），故留空，不由本台账自行定死",
+      "d0": "2026-12-17",
+      "d0_note": "全部 15 只 2026-12-17 收盘已 ≥ 触发价，故 D0 = 2026-12-17；基线日只生成名单，不占窗口",
+      "start": "D+1（2026-12-17 后的第一个交易日，预期 2026-12-18）",
+      "end_rule": "D+20 个交易日（自 D+1 起计 20 个交易日）",
+      "end_date": null,
+      "end_date_note": "end_date 待 D+1 实际交易日确定后回填，不预估",
       "days_observed": 0,
       "last_observed_date": "2026-12-17",
-      "observation_note": "2026-12-17 之后暂无交易日数据：新浪日 K 最后一根为 2026-12-17。daily 数组留空，待下一交易日按 daily_record_schema 追加。"
+      "observation_note": "2026-12-17 之后暂无交易日数据：新浪日 K 最后一根为 2026-12-17。daily 数组留空，待 D+1 按 daily_record_schema 追加。"
+    },
+    "baseline_trigger_check": {
+      "caliber": "前复权（表内触发价与收盘价）",
+      "checked_at": "2026-12-17 收盘",
+      "all_above_trigger": true,
+      "count_above": 15,
+      "count_total": 15,
+      "gaps_pct": {
+        "603666": 3.38, "601689": 5.12, "002959": 1.49, "002293": 1.93, "600398": 3.74,
+        "600312": 2.58, "002270": 2.38, "603279": 0.22, "002520": 4.18, "605318": 2.08,
+        "601033": 4.39, "001211": 3.79, "002690": 0.69, "002931": 7.00, "600887": 0.21
+      },
+      "gap_note": "gap = 收盘 / 触发价 - 1；缓冲最薄的是伊利 0.21%、景津 0.22%、美亚 0.69%",
+      "note": "按新口径，15 只 2026-12-17 收盘全部 ≥ 触发价 → D0=2026-12-17 全部记为已触发。首个交易日收盘不破线即全部进入观察窗口；任一只首个交易日收盘 < MA20/触发价，则当天记失效、不进窗口。"
     }
   },
   "stocks": [
@@ -186,9 +267,10 @@
         "mismatches": []
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -201,9 +283,9 @@
         "close": 52.58,
         "chg60_pct": 25.4,
         "dist_ma20_pct": 5.1,
-        "trigger": { "rule": "MA10", "price": 49.01 },
+        "trigger": { "rule": "MA20", "price": 50.02 },
         "invalidation": { "close_below_ma20": 50.02, "break_20d_low": 43.53, "line80": 75.47 },
-        "risk_flags": ["20日回撤>15%", "曾破MA20"],
+        "risk_flags": ["20日回撤>15%", "曾破MA20", "触发=失效线"],
         "reason": "汽车行业5日+4.0%/广度88%，涨幅25%在15~30%，MA20上方"
       },
       "verification": {
@@ -213,12 +295,13 @@
           "chg60_pct": 25.4, "base60_close": 41.93, "line80": 75.47, "low20": 43.53
         },
         "mismatches": [],
-        "note": "数值一致，但触发价 MA10 49.01 低于失效线 MA20 50.02，规则自相矛盾（见 Q3）"
+        "note": "数值一致。触发价按 2026-12-17 定死口径改为 MA20 50.02（原 MA10 49.01 作废），触发=失效线；不复权审计值仅供参考。"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -246,9 +329,10 @@
         "note": "MA10 39.40 原文未给；触发价 = 失效线（见 Q2）"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -276,9 +360,10 @@
         "note": "MA10 13.37 原文未给；触发价 = 失效线（见 Q2）"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -309,9 +394,10 @@
         "note": "close/MA20/20日低/距MA20 一致；60 日涨幅差 5.8pp 与原文「除权+5.8pp」完全对应，属前复权 vs 不复权口径差异。另：距 MA20 3.8% 超出读表说明「0.2%~3.6%」上界。"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -342,9 +428,10 @@
         "note": "close/MA20/20日低/距MA20 一致；原文未标除权，但 60 日涨幅偏高 1.6pp，方向与除权调整一致，需确认。"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -359,7 +446,7 @@
         "dist_ma20_pct": 5.8,
         "trigger": { "rule": "MA10", "price": 20.19 },
         "invalidation": { "close_below_ma20": 19.54, "break_20d_low": 17.45, "line80": 32.31 },
-        "risk_flags": ["涨幅近下限", "曾破MA20"],
+        "risk_flags": ["涨幅近下限", "曾破MA20", "边界样本（不复权13.5%，低于下限）"],
         "reason": "输变电设备行业5日+2.6%/广度82%，涨幅15%在15~30%，MA20上方"
       },
       "verification": {
@@ -372,12 +459,13 @@
           { "field": "chg60_pct", "table_value": 15.2, "independent_value": 13.5, "gap_pp": 1.7 },
           { "field": "line80", "table_value": 32.31, "independent_value": 32.78 }
         ],
-        "note": "唯一会改变入选结论的口径敏感项：不复权口径 13.5% 已低于 15% 下限。原文标「涨幅近下限」但未标除权。"
+        "note": "按 2026-12-17 定死口径（前复权）15.2% 有效、保留入选；不复权 13.5% 低于 15% 下限，只进审计列，不作剔除依据。"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -408,9 +496,10 @@
         "note": "close/MA20/20日低/距MA20 一致；60 日涨幅差 5.7pp 与原文「除权+5.7pp」对应。"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -437,9 +526,10 @@
         "mismatches": []
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -466,9 +556,10 @@
         "mismatches": []
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -495,9 +586,10 @@
         "mismatches": []
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -524,9 +616,10 @@
         "mismatches": []
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -553,9 +646,10 @@
         "mismatches": []
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -583,9 +677,10 @@
         "note": "触发价 47.56 与失效线 47.46 只差 0.10 元（0.2%），触发/失效判定顺序敏感（见 Q2）"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
       },
       "daily": []
     },
@@ -600,7 +695,7 @@
         "dist_ma20_pct": 0.2,
         "trigger": { "rule": "MA20", "price": 33.31 },
         "invalidation": { "close_below_ma20": 33.31, "break_20d_low": 31.55, "line80": 46.22 },
-        "risk_flags": ["除权+2.1pp", "曾破MA20"],
+        "risk_flags": ["除权+2.1pp", "曾破MA20", "一日内可能失效"],
         "reason": "食品行业5日+1.2%/广度74%，涨幅29.98%在15~30%，贴MA20"
       },
       "verification": {
@@ -617,12 +712,13 @@
           { "field": "invalidation.break_20d_low", "table_value": 31.55, "independent_value": 31.97 },
           { "field": "invalidation.line80", "table_value": 46.22, "independent_value": 46.98 }
         ],
-        "note": "差异项最多：除权落在近 20 个交易日内，前复权会把 MA20/20日低一并下修。按不复权口径，现价 33.38 已在 MA20 33.68 之下 → 基线日就处于「收<MA20」状态。这是判定「是否已失效」的关键分歧，须先定口径（Q9）。"
+        "note": "按前复权 MA20 33.31，2026-12-17 收盘 33.38 在线上方，基线日不失效；不复权审计列（MA20 33.68）显示收盘 33.38 已在其下方，故标「一日内可能失效」：首个收盘跌破 MA20 当天作废。"
       },
       "tracking": {
-        "status": "pending", "days_observed": 0, "last_observed_date": null,
-        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
+        "note": "D0=2026-12-17（收盘 33.38 ≥ 触发价 33.31，仅高 0.21%）；首个收盘跌破 MA20 当天作废，不进/终止窗口"
       },
       "daily": []
     }
