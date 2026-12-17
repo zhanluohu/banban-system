@@ -134,18 +134,18 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 3148 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、JSON 输出、注册表自检 | `run()` `run_all.py:2590`；`scan_hot_boards()` `:1341`；`__main__` `3145-3148` |
+| `run_all.py` | 3610 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘时间窗、JSON 输出、注册表自检 | `run()` `run_all.py:3013`；`apply_t1_risk()` `:2803`；`build_s3_preview()` `:2965`；`scan_hot_boards()` `:1406`；`__main__` `3607-3610` |
 | `weak_turn.py` | 175 行 | s9 弱转强（独立模块，import `run_all` 工具函数） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 701 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:667` |
 | `backtest_history.py` | 1639 行 | 60 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略） | `main()` `backtest_history.py:1598`；`run()` `:1166` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
 | `start.sh` | 210 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 840 行 | 唯一前端产物 | `loadStatic()` `:748`；`renderAll()` `:341`；`renderBoards()` `:558` |
+| `pages/index.html` | 955 行 | 唯一前端产物（manifest 驱动的策略卡片与速查图例 + T+1 闸门 + s3 双段） | `loadStatic()` `:863`；`renderAll()` `:381`；`renderBoards()` `:603`；`renderT1Risk()` `:643`；`renderS3Preview()` `:665` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
-| `memory/lessons.md` | 1039 行 | 60 条有效教训（编号 #1–#65；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
-| `INDEX.md` | 360 行 | 事实上的 README（含过期数字，见 §12） | — |
-| `INDEX_MAP_V2.md` | 282 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
+| `memory/lessons.md` | 1061 行 | 61 条有效教训（编号 #1–#66；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
+| `INDEX.md` | 369 行 | 事实上的 README（含过期数字，见 §12） | — |
+| `INDEX_MAP_V2.md` | 284 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 148 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
 | `docs/` | 7 文件 | gap 与胜率归因、漂移台账、s11 五档 spec、妖股榜 v2 spec（新）+ 旧妖股榜 spec（已被取代）、T+1 风险闸门方案、评审记录.jsonl | 见 §11 |
 | `tools/` | 3 脚本 | `validate_result.py`（JSON 契约闸门，184 行）、`check_doc_numbers.py`（文档数字比对，163 行）、`review_stats.py`（评审统计，172 行） | 见 §10 |
@@ -554,16 +554,16 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 
 | 文档 | 行数 | 作用 | 什么时候必须改 |
 |---|---|---|---|
-| `INDEX.md` | 360 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
-| `INDEX_MAP_V2.md` | 282 | 速查索引（入口/代码/数据源/策略/测试/lessons 主题） | 与 INDEX 同步；不复述细节 |
+| `INDEX.md` | 369 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
+| `INDEX_MAP_V2.md` | 284 | 速查索引（入口/代码/数据源/策略/测试/lessons 主题） | 与 INDEX 同步；不复述细节 |
 | `agents/PROMPT.md` | 148 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
-| `memory/lessons.md` | 1039 | 60 条有效教训（#1–#65；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
+| `memory/lessons.md` | 1061 | 61 条有效教训（#1–#66；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
 | `docs/口径-gap与胜率归因.md` | 208 行 | **gap/胜率专题唯一来源**：公式、等价性、逐策略 n/胜率、作废数字 | 胜率或 gap 口径变化 |
-| `docs/文档漂移台账.md` | 44 行 | 文档/代码不一致台账（25 条，阻断 0） | 发现漂移先记账；修掉后追加「已修于 <commit>」不删行 |
+| `docs/文档漂移台账.md` | 45 行 | 文档/代码不一致台账（26 条，阻断 0） | 发现漂移先记账；修掉后追加「已修于 <commit>」不删行 |
 | `docs/SPEC-s11-五档埋伏-v4.md` | 474 行 | s11 五档规格 | 改 s11 档位/止损/止盈/撤单 |
 | `docs/SPEC-全市场主板-多头刚启动榜.md` | 251 行 | **妖股榜 v2 现行规格**：数据源实测、12 步漏斗、MA/防追高/首次启动、JSON 契约、性能预算 | 改榜单池/门槛/字段/渲染前必读 |
 | `docs/SPEC-今日榜单-妖股Top5-Top6.md` | 800 行 | 旧妖股榜规格（顶部已标「被 v2 取代」，仅历史追溯） | 不要再按本文实现 |
-| `docs/SPEC-T1-risk-gate-v1.md` | 372 行 | **T+1 风险闸门方案（未实现）**：风险字段、统计表、四层拦截、阈值三方案、验收设计；2026-12-17 已按结论落地推送层「停推观察」 | 落地风险字段/推送拦截前先读 |
+| `docs/SPEC-T1-risk-gate-v1.md` | 419 行 | **T+1 风险闸门规格（已落地）**：§1–§9 设计稿 + **§10 实施记录**（个股 15%/15%、极宽松熔断 25%/10%、18/5 与 8/2 不启用、runtime 统计口径、s3 时间窗）；与 #23 的停推观察同源 | 改阈值/字段/闸门前必读 |
 | [SKILL.md](SKILL.md) | 10 行 | 入口占位，指向 `INDEX.md` | 不需维护内容 |
 
 ### 11.2 事实源优先级

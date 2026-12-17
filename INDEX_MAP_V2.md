@@ -13,6 +13,8 @@
 | 入口读哪个？ | 先 [INDEX.md](INDEX.md)；行为准则看 [agents/PROMPT.md](agents/PROMPT.md)；[SKILL.md](SKILL.md) 只是 10 行跳转页 |
 | 现在几个策略？ | **11 个**，key 由 [strategy_manifest.json](strategy_manifest.json) 派生；s9 在 [weak_turn.py](weak_turn.py)，s11 为影子版（不占仓位/不推送/不进权重） |
 | 妖股榜在哪？ | [run_all.py](run_all.py) 的 `scan_hot_boards()` → JSON 顶层 `hot_boards`；前端 `renderBoards()` 一张表 `bull_start_top5`（全市场主板 · 多头刚启动 Top5），纯展示不进 counts/仓位/权重/归档。旧 `small_cap_yaogu_top5` / `strong_yaogu_top6` 已下线 |
+| T+1 风险闸门在哪？ | [run_all.py](run_all.py) 的 `apply_t1_risk()` → JSON 顶层 `t1_risk`（个股 `t1_danger` + 策略 `circuit`）与每条候选 `risk`；前端 `renderT1Risk()` 横幅 + `renderRow()` 标红；口径 [docs/SPEC-T1-risk-gate-v1.md](docs/SPEC-T1-risk-gate-v1.md)，坑位 lessons #66 |
+| s3 14:45 预判在哪？ | [run_all.py](run_all.py) 的 `build_s3_preview()` → JSON `s3_preview_1445`（不归档不进回测）；前端 `renderS3Preview()` 嵌在 s3 卡片底部，15:05 后显示与确认版的差异 |
 | 60 日回测怎么定位？ | **s8 主** / **s3 仅尾盘** / **s9 观察** / **s5 试错** / **s1、s6、s10 回避**；s2/s4/s7 未回测；s11 仅影子观察（回测 0 可用样本，见 §8） |
 | 哪些数据源不能依赖？ | `push2.eastmoney.com`、`push2his.eastmoney.com` 沙箱 **不可达**；`ifzq.gtimg.cn` 已被 WAF 封（501） |
 | 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；60 日回测必须走同花顺 `--source ths` 或 tushare |
@@ -56,7 +58,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 
 | 文件 | 职责边界 | 关键入口 / 耦合 |
 |------|----------|----------------|
-| [run_all.py](run_all.py) | 主引擎与编排：读 manifest → 抓东财/腾讯 → 情绪闸门 → 11 策略 → 仓位 → 写 JSON → data_freshness → 可选推送；含妖股榜 `scan_hot_boards()`（全市场主板 · 多头刚启动） | `run()`、`RULES`、`scan_*` 系列、`scan_hot_boards()` / `fetch_sina_market_list()`；导入 `weak_turn.scan_weak_turn` |
+| [run_all.py](run_all.py) | 主引擎与编排：读 manifest → 抓东财/腾讯 → 情绪闸门 → 11 策略 → 仓位 → 写 JSON → data_freshness → 可选推送；含妖股榜 `scan_hot_boards()`（全市场主板 · 多头刚启动）、T+1 闸门 `apply_t1_risk()`、s3 时间窗 `build_s3_preview()` | `run()`、`RULES`、`scan_*` 系列、`apply_t1_risk()` / `build_s3_preview()`、`scan_hot_boards()` / `fetch_sina_market_list()`；导入 `weak_turn.scan_weak_turn` |
 | [weak_turn.py](weak_turn.py) | s9 弱转强独立模块：D-1 强 ∩ 今日 -5~+5%，真实量比 + 绿盘 + 板块共振打分，top5 | `scan_weak_turn()`（L15）；从 `run_all` 复用 `http_get`/`fetch_realtime`/`fetch_push2ex_pool` |
 | [backtest.py](backtest.py) | 每日回测闭环：归档快照、回填 D+1/D+3/D+5 新浪收盘、信号健康度、rule-diff、三层记忆权重导出 | CLI `--archive/--backfill/--stats/--rule-diff/--weight/--all`；读 `history/`，写 `strategy_weights.json` |
 | [backtest_history.py](backtest_history.py) | 独立历史回测：ZT/ZB/QS/龙虎榜按 `tc` 翻页缓存，replay 7 策略，D+1/D+3/D+5 收盘出场，自检报告 | CLI `--days/--start/--end/--source/--report-only/--strict-qdate`；不参与每日流程 |
@@ -244,7 +246,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **60 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **61 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
@@ -263,8 +265,8 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | [tests/README.md](tests/README.md) | 已于 2026-12-17 同步：基线改为 `pytest -q` 实跑数字、补全 21 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
-| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 60 条，已与 INDEX/PROMPT 对齐） |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、lessons 60 条 | 本轮已完成 |
+| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 61 条，已与 INDEX/PROMPT 对齐） |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、lessons 61 条 | 本轮已完成 |
 | [HANDOFF.md](HANDOFF.md) | §妖股榜相关行（`small_cap_yaogu_top5`、漏斗、`run_all.py:1479-1485`、`index.html:439-471`）仍是 v1 快照口径 | 下次交接时整体重写；事实以 INDEX.md + 代码为准 |
 
 ---

@@ -1,7 +1,7 @@
 # SPEC — 全策略 T+1 风险闸门 v1（方案，未实现）
 
-> **状态**：设计稿，仅方案。本文件不改任何业务逻辑，实现由开发同事按 §7 分步落地。
-> **2026-12-17 业务决定（已落地，仅推送层）**：按本 spec 的 T+1 结论先行处理期望为负的策略——s1 竞价追板 / s5 2板接力 / s9 弱转强 / s10 龙虎榜 **停推观察**：`strategy_manifest.json` 四个策略 `push:false` + `push_status:"observe"` + `push_note`，`PUSH_KEYS` 只剩 s3/s7/s8；策略逻辑、筛选门槛、归档与看板全部保留，前端卡片标「停推·观察」。§3.3 的逐票风险硬拦截（`d1_down7_prob` 阈值）仍未实现，本次不动。归口：[INDEX.md](../INDEX.md)「停推清单」、回归 `tests/test_push_policy.py`。
+> **状态（2026-12-17 更新）**：**已按用户拍板的「个股级 + 极宽松熔断」落地**，实现与原设计稿的偏离见文末 **§10 实施记录**（替代 §2.2 的独立统计文件方案）。§1–§9 保留为设计依据与背景。
+> **同日业务决定（PR #23，已落地推送层）**：按 T+1 结论把期望为负的 s1 竞价追板 / s5 2板接力 / s9 弱转强 / s10 龙虎榜 **停推观察**（`strategy_manifest.json` `push:false` + `push_status:"observe"`），`PUSH_KEYS` 只剩 s3/s7/s8；策略逻辑、门槛、归档与看板保留。
 > **基线**：`main` @ `e91f94b`（2026-12-17），所有行号在该提交的干净工作区用 `grep -n` / `wc -l` 现算；文件一改行号就漂，落地前必须重算。
 > **需求原话**：「所有策略都必须体现 T+1 现实——今天买、明天到未来 5 天亏钱的概率，不能出现『今天推荐、明天跌停或跌 7% 以上』。」
 > **业务前提**：本系统只做主板（10% 涨跌幅），ST/退已过滤；D0=今天收盘，D+1=下一交易日。所有概率都是**历史频率**，不是预测，也不是实盘承诺（见 §2.5）。
@@ -370,3 +370,50 @@ bash start.sh && python3 tools/validate_result.py
 2. 是否允许「推送全被拦」时改发一条空结果通知——当前方案是发「全部被拦」文案，silent skip 会让用户以为系统没跑。
 3. s2/s4/s7 永久 `unknown` 是否可接受；若不可接受，需要先给这三类盘中策略建收盘快照（属于新功能，不在本 spec 范围）。
 4. 冰点期清空与风险闸门的先后：当前设计是「先标注/排序/推送拦截，最后冰点清零」，冰点期推送本来就不发策略（`strategies_on=False` 时 `push_notify` 仍会推空数组），落地时确认冰点期是否连「全部被拦」提示都不发。
+
+---
+
+## 10. 实施记录（2026-12-17 已落地，用户拍板口径）
+
+> 本节是**已实现的事实**，优先于 §1–§9 的设计稿。代码：`run_all.py` 的 `RULES['T1风险']`、`t1_stock_flags()`、`load_archive_t1_stats()`、`compute_strategy_t1_risk()`、`apply_t1_risk()`、`build_s3_preview()`；前端 `renderT1Risk()` / `renderS3Preview()`。
+
+### 10.1 已启用的阈值（`RULES['T1风险']`）
+
+| 层级 | 条件 | 动作 |
+|---|---|---|
+| 个股级 | `距MA20 > 15%` **且**（龙虎榜净卖 **或** `换手 > 15%`） | `t1_danger=true`，**不推送**；页面标红「高危·出货嫌疑」，附「D+5 中位 -8.8%、跌停率 11.1%」 |
+| 策略级 | 该 phase `P(D+1 ≤ -7%) ≥ 25%` **或** `P(D+1 跌停 ≤ -9.8%) ≥ 10%`，且 `n ≥ 30` | 整策略停推（`t1_risk.circuit`），页面横幅提示 |
+| 样本不足 | `n < 30` 或基准不可比 | `risk_grade=unknown`：**不拦**、页面写「样本不足」，不当 0 |
+
+### 10.2 为什么不采用 18%/5% 与 8%/2%（原 §4.1 的宽松/保守两套）
+
+- 实测**精确率 11.9%**：被这两套阈值拦下的候选里，只有约 1/8 在 D+1 真的跌破 -7%，其余是误杀。
+- 实测**误杀 88%**：拦 100 只，约 88 只本来不该拦；对只推少数策略的系统等同于随机停推。
+- 结论：18%/5%（宽松）与 8%/2%（保守）**不启用**，只在 `t1_risk.disabled_thresholds` 留档（`RULES['T1风险']['未启用']`，`assert_rules_ready()` 断言必须保留），避免后人再按旧稿拍数字。
+- 保留的唯一策略级拦截 = 极宽松 25%/10%，只砍「历史上 1/4 样本击穿止损线」或「1/10 样本吃到跌停」的策略。PR #23 已另行把 s1/s5/s9/s10 停推观察（`push:false`），当前 `PUSH_KEYS` = s3/s7/s8；本闸门对这三个策略继续生效。
+
+### 10.3 统计口径（与 §2.2 的偏离，务必看清）
+
+- **不新增 `strategy_t1_risk.json`、不改 `backtest.py`**：`run_all.py` 启动时扫 `history/*.json`（排除 `_re` 备份）里已回填的 `d1_gain`，按 `(策略, phase)` 聚合出 `sample_n / d1_loss_prob / d1_down7_prob / d1_limitdown_prob / worst5d / sample_range`。
+- **归档基准 = 归档日 D0 收盘**（`backtest.py --archive/--backfill` 口径），因此只有真实入场也是 D0 收盘的 **s3 / s6** 允许触发熔断；s1/s5/s8/s9/s10（真实入场 D+1 开盘）与 s2/s4/s7/s11（无收盘快照）一律 `unknown`，`risk_note` 写明「基准不可比」，**不混桶**（§1.3 的纪律）。
+- 当前 `history/` 里 4 份归档**全部没有 `d1_gain`**（从未成功回填），所以线上全部 `unknown`、熔断空转——这是诚实状态；等 `backtest.py --backfill` 跑出样本后才可能触发，不需要也不允许手填概率。
+- `assert_rules_ready()` 锁定 15%/15%、25%/10%、最小样本 30，并断言未启用的 18/8 阈值仍在档。
+
+### 10.4 JSON 契约与前端
+
+- 顶层 `t1_risk`：`version/asof/phase/thresholds/disabled_thresholds/by_strategy/circuit/stocks{total,checked,unknown,danger,danger_codes}`。
+- 每条候选：`ma20/ma20_dev/turnover/lhb_net/t1_danger/t1_flags(list)/t1_status` + `risk`（策略级概率与 `risk_grade/risk_note`）。
+- `tools/validate_result.py` 校验 `t1_danger` 为 bool、`risk` 为 dict、`t1_risk.circuit` 为 list。
+- 推送：`push_notify` 跳过 `t1_danger` 行；`circuit` 里的策略整块改发「⛔ T+1 熔断停推」，不静默消失。
+
+### 10.5 s3 尾盘时间窗（随本闸门同 PR 落地）
+
+- `build_s3_preview()`：14:35~15:05 用**实时价**跑 s3 门槛并确认仍封板，输出挂单区间 `price×0.998 ~ price×1.002`（允许 15:00 前下单）；15:05 之后从**上一份 `run_all_result.json`** 继承预判名单，与确认版算 `added/removed/changed/same`。
+- 预判版**只写 JSON 字段 `s3_preview_1445`**：不写 `history/`、不进回测（归档只读 manifest 的 11 个策略键）；冰点期 `status=blocked` 不出预判。
+- 页面：s3 卡片底部同时显示 14:45 预判表（现价/涨幅/挂单区间/换手/评分/封板）与 15:05 差异（新增/落空/变化/一致）。
+
+### 10.6 待办（不阻塞本次）
+
+1. `backtest.py --backfill` 首次成功回填后，复核 s3 的 `sample_n` 与熔断是否需要调整（阈值改动必须留对照报告，§5）。
+2. 若要给 s1/s5/s8/s9/s10 做策略级熔断，需要 replay 基准（`risk_basis=d1_open`）的统计表，属 §2.2 的独立文件方案，另开任务。
+3. 用户提到的 `docs/T1闸门-洗盘与出货反推-20261217.md` 在仓库中不存在，已记入 `docs/文档漂移台账.md`；个股级数字（-8.8% / 11.1%）按用户口径写死在页面说明里。

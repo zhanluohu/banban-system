@@ -111,6 +111,12 @@ def _check_item(strategy_key, index, item):
     if plan is not None:
         _check_plan(base, plan)
 
+    # T+1 风险闸门字段 (SPEC-T1-risk-gate-v1.md): 类型必须稳定, 缺失允许 (旧快照)
+    if "t1_danger" in item and not isinstance(item["t1_danger"], bool):
+        raise SchemaError(f"{base}.t1_danger", "bool", _describe(item["t1_danger"]))
+    if "risk" in item and not isinstance(item["risk"], dict):
+        raise SchemaError(f"{base}.risk", "dict", _describe(item["risk"]))
+
 
 def load_manifest(path):
     with open(path, encoding="utf-8") as f:
@@ -128,6 +134,24 @@ def validate(doc, strategy_keys):
     _require_dict(doc, "hot_boards", "dict")
     if "counts" in doc and not isinstance(doc["counts"], dict):
         raise SchemaError("counts", "dict", _describe(doc["counts"]))
+
+    # 🛡️ T+1 闸门: 熔断列表与个股统计必须可渲染
+    if "t1_risk" in doc:
+        t1 = _require_dict(doc, "t1_risk", "dict")
+        if "circuit" in t1 and not isinstance(t1["circuit"], list):
+            raise SchemaError("t1_risk.circuit", "list", _describe(t1["circuit"]))
+        if "stocks" in t1 and not isinstance(t1["stocks"], dict):
+            raise SchemaError("t1_risk.stocks", "dict", _describe(t1["stocks"]))
+        if "by_strategy" in t1 and not isinstance(t1["by_strategy"], dict):
+            raise SchemaError("t1_risk.by_strategy", "dict", _describe(t1["by_strategy"]))
+
+    # 🕒 s3 尾盘时间窗: 预判版只在这里, 必须是 dict + rows list
+    if "s3_preview_1445" in doc:
+        pv = _require_dict(doc, "s3_preview_1445", "dict")
+        if not isinstance(pv.get("rows", []), list):
+            raise SchemaError("s3_preview_1445.rows", "list", _describe(pv.get("rows")))
+        if "status" in pv and not isinstance(pv["status"], str):
+            raise SchemaError("s3_preview_1445.status", "str", _describe(pv["status"]))
 
     if "strategies" in doc:
         container = _require_dict(doc, "strategies", "dict")
