@@ -154,6 +154,11 @@ PY
 then
     exit 1
 fi
+# 部署前自检 3: JSON 结构闸门 (tools/validate_result.py, 只报第一处错误; 契约见 INDEX.md §防幻觉工具)
+if ! python3 tools/validate_result.py; then
+    echo "❌ run_all_result.json 结构校验失败 — 拒绝部署"
+    exit 1
+fi
 # 部署 CLI 解析顺序: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ 共享目录副本
 CLI_BUILTIN="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
 CLI_SHARED="/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy"

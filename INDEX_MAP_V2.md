@@ -198,6 +198,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 |----|------|------|
 | 发布闸门 | `test_start_gates.py`、`test_release_checklist.py`、`test_start_modes.py` | 新鲜度/硬编码双闸门、`start.sh --weight`、`flask.pid` 卫生；`--intraday` 不调 `backtest.py`/不改 `history/` 主档、两种模式退出码 |
 | 文档一致性 | `test_doc_index.py` | lessons 编号唯一/条数、INDEX vs PROMPT 版本、skills 清单 vs 目录/版本 |
+| 防幻觉工具 | `test_validate_result.py`、`test_doc_numbers.py` | `run_all_result.json` 结构闸门（正常/缺字段/类型错）、文档数字与磁盘一致 |
 | 策略与口径 | `test_phase_v2.py`、`test_sentiment_zb_pool.py`、`test_mainboard_filter.py`、`test_position_rules.py`、`test_lessons_regressions.py` | 情绪 v2 五档、归档字段、主板过滤、仓位规格、#36/#43/#56 回归 |
 | 数据源 | `test_pool_pagination.py`、`test_ths_source.py`、`test_tushare_source.py`、`test_s10_lhb_fields.py` | 池翻页去重、THS/tushare 源、s10 龙虎榜字段 |
 | 回测 | `test_backtest_stats.py`、`test_backtest_history_fixes.py` | `--stats` 九列表头/数据行、历史回测修复 |
@@ -207,7 +208,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ### CI workflow
 
-`.github/workflows/tests.yml`：`push` / `pull_request` 触发；`ubuntu-latest` + Python 3.11；`pip install -r requirements-dev.txt`；`python -m pytest -q`；环境变量 `BANBAN_SKIP_FRESHNESS=1`（CI 检出历史快照，关闭本地新鲜度语义；`start.sh` 本身仍强制闸门）。
+`.github/workflows/tests.yml`：`push` / `pull_request` 触发；`ubuntu-latest` + Python 3.11；`pip install -r requirements-dev.txt`；独立 step 先跑 `python3 tools/check_doc_numbers.py` 文档数字闸门，再跑 `python -m pytest -q`；环境变量 `BANBAN_SKIP_FRESHNESS=1`（CI 检出历史快照，关闭本地新鲜度语义；`start.sh` 本身仍强制闸门）。
 
 ### start.sh 四步（实际顺序）
 
@@ -218,7 +219,8 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 1.1~1.4 回测闭环 | `start.sh:42-66` | `--archive` → `--backfill` → `--stats` → `--weight`（权重会刷新）；**仅 `MODE=full`，`--intraday` 整段跳过** |
 | 2. 新鲜度闸门 | `start.sh:68-76` | `JSON.date != 今天` → `exit 1` |
 | 3. 页面双自检 | `start.sh:127-156` | ① 无 `"cd">6位代码<`；② `STRATS` 顺序 == manifest `front.order` |
-| 4. 部署 | `start.sh:157-191` | `cp` JSON 到 `pages/` → static-web → `trae-deploy`；`full` 模式 CLI 缺失/失败只打印“部署跳过”不 `exit 1`；`--intraday` 一律 `exit 1` |
+| 4. JSON 结构闸门 | `start.sh:157-161` | `python3 tools/validate_result.py`：顶层字段 + manifest 派生策略键 + 候选 `code/reasons/score/plan` 类型；失败 `exit 1` |
+| 5. 部署 | `start.sh:162-196` | `cp` JSON 到 `pages/` → static-web → `trae-deploy`；`full` 模式 CLI 缺失/失败只打印“部署跳过”不 `exit 1`；`--intraday` 一律 `exit 1` |
 
 > **模式取舍**：`--intraday` 盘中每小时发布只做「引擎 → 闸门 → 部署」，不碰 `backtest.py`，因此 `history/` 当日主档不会被覆盖（不是靠 `_re` 备份兜底）；收盘后仍用完整链路 `bash start.sh`。详见 [INDEX.md](INDEX.md) §启动流程。
 
@@ -227,14 +229,14 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 变量 | 作用 | 默认 / 说明 |
 |------|------|------------|
 | `BANBAN_SITE_ID` | 覆盖部署站点 | 默认 `37q43okmd7zywz20dm3` |
-| `BANBAN_DEPLOY_CLI` | 指定部署 CLI | 未设时依次找插件内置路径（`start.sh:158`）、共享目录副本（`start.sh:159`）；默认模式都没有则跳过部署，`--intraday` 则 `exit 1` |
+| `BANBAN_DEPLOY_CLI` | 指定部署 CLI | 未设时依次找插件内置路径（`start.sh:163`）、共享目录副本（`start.sh:164`）；默认模式都没有则跳过部署，`--intraday` 则 `exit 1` |
 | `BANBAN_PORT` | Flask 端口 | 默认 `5055` |
 | `BANBAN_WEBHOOK` | 可选推送（企业微信/飞书） | 未设则静默跳过 |
 | `BANBAN_SKIP_FRESHNESS` | CI 测试用 | CI 设为 `1`；`start.sh` 不读取，闸门仍生效 |
 | `BANBAN_RUN_INTEGRATION` / `BANBAN_INTEGRATION_TIMEOUT` | 手动跑 `/api/dashboard` 集成用例 | 默认跳过；超时默认 240s |
 | `TUSHARE_TOKEN` | `backtest_history.py --source tushare` | 只读环境变量，不落盘、不进日志 |
 
-> **已知环境约束**：`start.sh:10` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:158-159` 的固定路径查找，缺失时默认模式只跳过部署、`--intraday` 报错退出。
+> **已知环境约束**：`start.sh:10` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:163-164` 的固定路径查找，缺失时默认模式只跳过部署、`--intraday` 报错退出。
 
 ---
 

@@ -29,6 +29,7 @@ out = {
     'time': now.strftime('%Y-%m-%d %H:%M:%S'),
     'sentiment': {'phase': '震荡期', 'blow_up_true_rate': 63.0,
                   'max_lianban': 4, 'strategies_on': True},
+    'hot_boards': {'session': 'preview', 'small_cap_yaogu_top5': []},
 }
 for s in manifest['strategies']:
     out[s['key']] = []
@@ -52,6 +53,8 @@ class StartModeTest(unittest.TestCase):
         self.root = Path(self._tmp.name)
         shutil.copy(START_SH, self.root / "start.sh")
         shutil.copy(MANIFEST, self.root / "strategy_manifest.json")
+        # start.sh 的 JSON 结构闸门调用 tools/validate_result.py, 临时目录要带上
+        shutil.copytree(ROOT / "tools", self.root / "tools")
         (self.root / "pages").mkdir()
         shutil.copy(INDEX_HTML, self.root / "pages" / "index.html")
         (self.root / "run_all.py").write_text(FAKE_RUN_ALL, encoding="utf-8")
