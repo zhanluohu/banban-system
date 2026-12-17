@@ -71,7 +71,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 ```text
 $ python3 -m pytest -q
-235 passed, 5 skipped, 4 subtests passed in 274.29s
+235 passed, 5 skipped, 4 subtests passed in 242.46s (0:04:02)
 ```
 
 - 24 个 `test_*.py`，共 **240 项**（235 passed + 5 skipped，0 failed），另有 4 个 subtests。
