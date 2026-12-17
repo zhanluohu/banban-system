@@ -1,6 +1,7 @@
 # SPEC — 全策略 T+1 风险闸门 v1（方案，未实现）
 
 > **状态**：设计稿，仅方案。本文件不改任何业务逻辑，实现由开发同事按 §7 分步落地。
+> **2026-12-17 业务决定（已落地，仅推送层）**：按本 spec 的 T+1 结论先行处理期望为负的策略——s1 竞价追板 / s5 2板接力 / s9 弱转强 / s10 龙虎榜 **停推观察**：`strategy_manifest.json` 四个策略 `push:false` + `push_status:"observe"` + `push_note`，`PUSH_KEYS` 只剩 s3/s7/s8；策略逻辑、筛选门槛、归档与看板全部保留，前端卡片标「停推·观察」。§3.3 的逐票风险硬拦截（`d1_down7_prob` 阈值）仍未实现，本次不动。归口：[INDEX.md](../INDEX.md)「停推清单」、回归 `tests/test_push_policy.py`。
 > **基线**：`main` @ `e91f94b`（2026-12-17），所有行号在该提交的干净工作区用 `grep -n` / `wc -l` 现算；文件一改行号就漂，落地前必须重算。
 > **需求原话**：「所有策略都必须体现 T+1 现实——今天买、明天到未来 5 天亏钱的概率，不能出现『今天推荐、明天跌停或跌 7% 以上』。」
 > **业务前提**：本系统只做主板（10% 涨跌幅），ST/退已过滤；D0=今天收盘，D+1=下一交易日。所有概率都是**历史频率**，不是预测，也不是实盘承诺（见 §2.5）。
@@ -201,7 +202,7 @@ bash start.sh（full 模式，start.sh:44-66）
 
 ```python
 for short in CANON_SHORTS:
-    if not BY_SHORT[short].get('push'):   # 原逻辑: push=true 才推 (s1/s3/s5/s7/s8)
+    if not BY_SHORT[short].get('push'):   # 原逻辑: push=true 才推 (2026-12-17 起 = s3/s7/s8; s1/s5/s9/s10 已停推)
         continue
     arr = out.get(key, [])
     kept = [x for x in arr if not blocked(x, rules)]      # 新增

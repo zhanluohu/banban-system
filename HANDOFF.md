@@ -134,7 +134,7 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 3142 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、JSON 输出、注册表自检 | `run()` `run_all.py:2590`；`scan_hot_boards()` `:1341`；`__main__` `3139-3142` |
+| `run_all.py` | 3148 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、JSON 输出、注册表自检 | `run()` `run_all.py:2590`；`scan_hot_boards()` `:1341`；`__main__` `3145-3148` |
 | `weak_turn.py` | 175 行 | s9 弱转强（独立模块，import `run_all` 工具函数） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 701 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:667` |
 | `backtest_history.py` | 1639 行 | 60 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略） | `main()` `backtest_history.py:1598`；`run()` `:1166` |
@@ -144,9 +144,9 @@ python3 -m pytest -q
 | `pages/index.html` | 840 行 | 唯一前端产物 | `loadStatic()` `:748`；`renderAll()` `:341`；`renderBoards()` `:558` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1039 行 | 60 条有效教训（编号 #1–#65；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
-| `INDEX.md` | 357 行 | 事实上的 README（含过期数字，见 §12） | — |
+| `INDEX.md` | 360 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 282 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
-| `agents/PROMPT.md` | 146 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
+| `agents/PROMPT.md` | 148 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
 | `docs/` | 7 文件 | gap 与胜率归因、漂移台账、s11 五档 spec、妖股榜 v2 spec（新）+ 旧妖股榜 spec（已被取代）、T+1 风险闸门方案、评审记录.jsonl | 见 §11 |
 | `tools/` | 3 脚本 | `validate_result.py`（JSON 契约闸门，184 行）、`check_doc_numbers.py`（文档数字比对，163 行）、`review_stats.py`（评审统计，172 行） | 见 §10 |
 
@@ -176,9 +176,9 @@ python3 -m pytest -q
 | 2096-2371 | 六个策略函数 | s1/s3/s5/s2/s4/s6 |
 | 2374-2505 | 打印 + 仓位 | `print_header/print_sent/print_strategy/print_summary`、`_calc_position()` |
 | 2513-2586 | `build_data_freshness()` | `data_freshness` 报告 |
-| 2590-2821 | `run()` | 总编排（步骤见 4.4） |
-| 2822-2961 | `push_notify()` | 企业微信/飞书 Webhook（未设 `BANBAN_WEBHOOK` 静默跳过） |
-| 2963-3137 | `check_registry()` | manifest 与 14 个注册点比对 |
+| 2590-2826 | `run()` | 总编排（步骤见 4.4） |
+| 2827-2967 | `push_notify()` | 企业微信/飞书 Webhook（未设 `BANBAN_WEBHOOK` 静默跳过；只推 manifest `push=true` = s3/s7/s8） |
+| 2969-3143 | `check_registry()` | manifest 与 14 个注册点比对 |
 
 ### 4.3 其他文件关键锚点
 
@@ -209,7 +209,7 @@ start.sh:38  python3 run_all.py
     ├─ _calc_position 2765
     ├─ build_data_freshness 2778
     ├─ 写 run_all_result.json 2790-2816
-    └─ push_notify 2820
+    └─ push_notify 2825
 start.sh:48/52/57/63  backtest.py --archive/--backfill/--stats/--weight（仅 full）
   archive → history/YYYY-MM-DD.json；weight → strategy_weights.json
 start.sh:69-75 新鲜度闸门；128-156 页面双自检；157-161 JSON 结构闸门；181 部署（/tmp/banban-deploy/public）；--intraday 跳过 44-66
@@ -291,18 +291,20 @@ Flask server.py
 
 **注册表**：`strategy_manifest.json`（version `v3.3`）。`order` = 1..11；`front.order` = 看板展示顺序；`console_order` = 控制台打印顺序（`s1,s3,s5,s2,s4,s6,s7,s8,s9,s10,s11`）。
 
+**停推·观察（2026-12-17 业务批准）**：s1 竞价追板 / s5 2板接力 / s9 弱转强 / s10 龙虎榜 的 T+1 期望为负 → manifest 记 `push:false` + `push_status:"observe"` + `push_note`，`PUSH_KEYS` 只剩 `s3/s7/s8`；策略逻辑、门槛、归档与看板全部不动，卡片标「停推·观察」。依据 `docs/SPEC-T1-risk-gate-v1.md`，回归 `tests/test_push_policy.py`。
+
 | # | short / JSON key | 名称 | 硬门槛（代码锚点） | 输出 | hold | shadow / push |
 |---|---|---|---|---|---|---|
-| ① | `s1` / `s1_chase_next_day` | 竞价追板 | 主板；炸≤2；连板≤3；封板 10:00~14:40；换手≥5%；成交≥1亿；非「炸0+首板+换手<8」；双红旗剔除；`score≥50`（`run_all.py:2096-2147`）；另在 `run()` 用腾讯 gap 2~7 二次过滤（`2629-2638`） | `code/name/seal_min/zb/lb/to/mv/amt/score/reasons` | 1 | push ✅ |
+| ① | `s1` / `s1_chase_next_day` | 竞价追板 | 主板；炸≤2；连板≤3；封板 10:00~14:40；换手≥5%；成交≥1亿；非「炸0+首板+换手<8」；双红旗剔除；`score≥50`（`run_all.py:2096-2147`）；另在 `run()` 用腾讯 gap 2~7 二次过滤（`2629-2638`） | `code/name/seal_min/zb/lb/to/mv/amt/score/reasons` | 1 | **停推·观察**（T+1 负期望） |
 | ② | `s2` / `s2_intraday_predict` | 盘中 0~5% 预判 | 主板；今日 pct 0~5；弱 6 信号命中 ≥4（`2150-2204`） | `pct/buy_power/gap_up/vol_yi/total_mv/hit6/weak/score/reasons` | 1 | 不 push |
 | ③ | `s3` / `s3_eod_buy` | 尾盘买入 | 主板；封板 <14:00 且 ≥9:55；流通 mv≤100 亿；`score≥50`；换手 6~20% **仅加分**（`2081-2110`）；**无换手硬门槛** | `code/name/seal_min/zb/lb/to/mv/amt/score/reasons` | 3 | push ✅ |
 | ④ | `s4` / `s4_eod_predict_next` | 尾盘 0~5% 预判 | 主板；pct 0~5；未封过（`sealed`/`touched_high` 均 False）；弱 8 信号命中 ≥5（`2211-2259`） | `pct/vol_yi/total_mv/hit/weak/score/reasons` | 3 | 不 push |
-| ⑤ | `s5` / `s5_two_board_relay` | 2 板接力 | 主板；连板=2；炸≥1；换手≥8%；封板≤10:30；流通 mv≤100 亿（`2113-2131`）；**无 score** | `code/name/seal_min/zb/lb/to/mv/amt` | 1 | push ✅ |
+| ⑤ | `s5` / `s5_two_board_relay` | 2 板接力 | 主板；连板=2；炸≥1；换手≥8%；封板≤10:30；流通 mv≤100 亿（`2113-2131`）；**无 score** | `code/name/seal_min/zb/lb/to/mv/amt` | 1 | **停推·观察**（T+1 负期望） |
 | ⑥ | `s6` / `s6_dragon_pullback` | 龙回头 | D-1 涨停池；今日 pct≤0；振幅≤12%；函数内无缩量/市值门槛（输入池已 ltsz≤100 亿）（`2266-2297`）；score 仅展示 | `pct/vol_yi/lb/mv/score/reasons` | 5 | 不 push |
 | ⑦ | `s7` / `s7_charge_alert` | 冲板预警 | QSPool；主板非 ST；7%≤涨幅<9.5%；未封板；流通 mv≤100 亿；换手≥4%；成交≥1 亿；`score≥55`；top5（`314-359`） | `pct/to/gap/lb(量比)/mv/amt/score/reasons` | 1 | push ✅；前端 JSONP 实时 |
 | ⑧ | `s8` / `s8_prev_day_setup` | T-1 埋伏 | 四形态 A/B/C/D 至少 1 个；`score≥45`；mv≤100 亿；剔除今日已涨≥9%；top8（`367-499`） | `pct/mv/flag/score/reasons/vol_ratio` | 3 | push ✅ |
-| ⑨ | `s9` / `s_weak_turn` | 弱转强精选 | (D-1 涨停 ∪ D-1 涨≥3%) ∩ 今日 QSPool -5~+5%；主板；今日未封过；换手≥3%；ltsz≤100 亿；top5（`weak_turn.py:15-174`） | `pct/d1_pct/hs/mv/score/reasons/hybk/vol_ratio` | 3 | 不 push |
-| ⑩ | `s10` / `s10_dragon_tiger` | 龙虎榜异动 | 上榜；主板；腾讯总市值≤100 亿；不强制 ∩ ZT/QS；净买/买占比≥60%/触板放量仅加分；无 score 门槛；top5（`571-675`） | `code/name/score/pct/mv/reasons/lhb*/lhb_net_buy` | 3 | 不 push |
+| ⑨ | `s9` / `s_weak_turn` | 弱转强精选 | (D-1 涨停 ∪ D-1 涨≥3%) ∩ 今日 QSPool -5~+5%；主板；今日未封过；换手≥3%；ltsz≤100 亿；top5（`weak_turn.py:15-174`） | `pct/d1_pct/hs/mv/score/reasons/hybk/vol_ratio` | 3 | **停推·观察**（T+1 负期望） |
+| ⑩ | `s10` / `s10_dragon_tiger` | 龙虎榜异动 | 上榜；主板；腾讯总市值≤100 亿；不强制 ∩ ZT/QS；净买/买占比≥60%/触板放量仅加分；无 score 门槛；top5（`571-675`） | `code/name/score/pct/mv/reasons/lhb*/lhb_net_buy` | 3 | **停推·观察**（T+1 负期望） |
 | ⑪ | `s11` / `s11_pre_ambush` | 提前埋伏（影子） | QSPool；主板非 ST；1%≤pct≤9.5%；未封板；换手≥5%；成交≥1 亿；板块热榜共振；`zttj.ct=0`（缺失剔除）；让位 s8/s9；腾讯总市值≤100 亿；top6（`775-904`） | 上述 + `plan{p,levels,stops,tp_pct,skipped,p0_date}` | 3 | **shadow ✅ / 不 push** |
 
 **评分口径**：s5 不输出 score；s2/s4/s6 的 score 仅展示；s1/s3/s7/s8 的 score 参与硬门槛；s9/s10/s11 无 score 门槛但参与排序与 top N（各函数注释与 §6 表一致）。
@@ -552,16 +554,16 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 
 | 文档 | 行数 | 作用 | 什么时候必须改 |
 |---|---|---|---|
-| `INDEX.md` | 357 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
+| `INDEX.md` | 360 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
 | `INDEX_MAP_V2.md` | 282 | 速查索引（入口/代码/数据源/策略/测试/lessons 主题） | 与 INDEX 同步；不复述细节 |
-| `agents/PROMPT.md` | 144 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
+| `agents/PROMPT.md` | 148 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
 | `memory/lessons.md` | 1039 | 60 条有效教训（#1–#65；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
 | `docs/口径-gap与胜率归因.md` | 208 行 | **gap/胜率专题唯一来源**：公式、等价性、逐策略 n/胜率、作废数字 | 胜率或 gap 口径变化 |
 | `docs/文档漂移台账.md` | 44 行 | 文档/代码不一致台账（25 条，阻断 0） | 发现漂移先记账；修掉后追加「已修于 <commit>」不删行 |
 | `docs/SPEC-s11-五档埋伏-v4.md` | 474 行 | s11 五档规格 | 改 s11 档位/止损/止盈/撤单 |
 | `docs/SPEC-全市场主板-多头刚启动榜.md` | 251 行 | **妖股榜 v2 现行规格**：数据源实测、12 步漏斗、MA/防追高/首次启动、JSON 契约、性能预算 | 改榜单池/门槛/字段/渲染前必读 |
 | `docs/SPEC-今日榜单-妖股Top5-Top6.md` | 800 行 | 旧妖股榜规格（顶部已标「被 v2 取代」，仅历史追溯） | 不要再按本文实现 |
-| `docs/SPEC-T1-risk-gate-v1.md` | 371 行 | **T+1 风险闸门方案（未实现）**：风险字段、统计表、四层拦截、阈值三方案、验收设计 | 落地风险字段/推送拦截前先读 |
+| `docs/SPEC-T1-risk-gate-v1.md` | 372 行 | **T+1 风险闸门方案（未实现）**：风险字段、统计表、四层拦截、阈值三方案、验收设计；2026-12-17 已按结论落地推送层「停推观察」 | 落地风险字段/推送拦截前先读 |
 | [SKILL.md](SKILL.md) | 10 行 | 入口占位，指向 `INDEX.md` | 不需维护内容 |
 
 ### 11.2 事实源优先级
