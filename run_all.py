@@ -131,7 +131,7 @@ def print_rules_banner():
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #60)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #64)')
     print()
 
 def assert_rules_ready():
@@ -2671,12 +2671,12 @@ def run():
                 del lst[2:]
                 print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
-    # Part B-1: 冰点期强制清空所有策略候选 — 铁律要求冰点 0 仓, 任何策略都不输出 (lessons #63)
-    # 影子策略 (shadow=true) 也不清空, 所有策略都 0 仓
+    # Part B-1: 冰点期强制清空所有策略候选 — 铁律要求冰点 0 仓, 任何策略都不输出 (lessons #63/#64)
+    # 清空范围 = mapping 全部 11 个短码, 含影子 s11; 不区分 shadow (影子跳过只在权重截断段, lessons #64)
     if sent.get('strategies_on') is False:
         for short, lst in mapping:
             lst.clear()
-        print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 10 策略全部清空, 严格 0 仓')
+        print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 11 策略全部清空, 严格 0 仓')
     
     # 5. 打印 (顺序 = manifest console_order, icon/title/cols 来自 manifest)
     for short in CONSOLE_ORDER:
