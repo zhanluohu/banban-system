@@ -352,7 +352,7 @@ function renderRow(it, i, key){
   }
   const t1Flags = Array.isArray(it.t1_flags) ? it.t1_flags : [];
   const t1Note = danger
-    ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态 D+5 中位 -8.8%、跌停率 11.1%，今日不推送</div>`
+    ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态${dangerStatsText(STATE.dangerStats)}，今日不推送</div>`
     : '';
   return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
@@ -373,14 +373,29 @@ function renderRow(it, i, key){
 
 // 统一刷新状态 (两处刷新共用同一个 state)
 const STATE = { last:null, live7:null, live7_at:'', seq:0, stale_alerted:false,
-                ds:null, health:null, lightAt:null, fullAt:null, manifest:null };
+                ds:null, health:null, lightAt:null, fullAt:null, manifest:null,
+                dangerStats:null };
 
 // 缺值统一判空: 只接受有限数字, 避免渲染 "-%" 这类误导
 function asNum(v){ return (typeof v==='number' && isFinite(v)) ? v : null; }
 
+// T+1 个股级依据: 数字来自后端 t1_risk.danger_stats (复算命令见 SPEC-T1-risk-gate-v1.md §10.7)
+// 口径必须一起展示: 样本区间 + n(去重/候选行) + 买入价, 缺一项就退回「口径见闸门」, 不裸报数字
+function dangerStatsText(ds){
+  if(!ds || typeof ds!=='object') return '（口径见 T+1 风险闸门）';
+  const med = asNum(ds.d5_median), ld = asNum(ds.d1_limitdown);
+  const nu = asNum(ds.n_unique), nr = asNum(ds.n_rows);
+  const range = String(ds.range||'');
+  const basis = String(ds.basis||'');
+  if(med===null || ld===null || nu===null) return '（样本口径见 T+1 风险闸门）';
+  const nTxt = nr!==null ? `n=${nu}（去重）/ ${nr}（候选行）` : `n=${nu}`;
+  return `（60 日回放 ${range}，${nTxt}，${basis}）D+5 中位 ${med}%、D+1 跌停率 ${ld}%`;
+}
+
 function renderAll(){
   const d = STATE.last;
   if(!d) return;
+  STATE.dangerStats = (d.t1_risk && typeof d.t1_risk==='object' && d.t1_risk.danger_stats) || null;
   const s = d.sentiment || {};
   const b = document.getElementById('banner');
   b.style.display='block';
@@ -637,20 +652,22 @@ function renderBoards(hb){
   </section>`;
 }
 
-// ===== 🛡️ T+1 风险闸门 (个股高危 + 策略熔断 + 样本不足) =====
-// 后端字段: t1_risk.{stocks, circuit, by_strategy, thresholds, disabled_thresholds}
-// 个股高危已在后端从推送中剔除, 这里只做标注与熔断说明, 不改名单
+// ===== 🛡️ T+1 风险闸门 (个股级 + 样本不足; 策略级熔断已停用) =====
+// 后端字段: t1_risk.{stocks, circuit, circuit_status, danger_stats, by_strategy, thresholds, disabled_thresholds}
+// 个股高危已在后端从推送中剔除, 这里只做标注与口径说明, 不改名单
 function renderT1Risk(t1){
   const el = document.getElementById('t1_banner');
   if(!el) return;
   if(!t1 || typeof t1!=='object'){ el.style.display='none'; el.innerHTML=''; return; }
   const circ = Array.isArray(t1.circuit) ? t1.circuit : [];
+  const ds = (t1.danger_stats && typeof t1.danger_stats==='object') ? t1.danger_stats : null;
   const stk = (t1.stocks && typeof t1.stocks==='object') ? t1.stocks : {};
   const danger = asNum(stk.danger) || 0;
   const unknown = asNum(stk.unknown) || 0;
   const parts = [];
-  if(circ.length) parts.push(`<div class="off">⛔ T+1 熔断停推: ${circ.join(' / ')} — 该 phase P(D+1≤-7%) ≥25% 或 P(跌停) ≥10%</div>`);
-  if(danger) parts.push(`<div>🚨 高危·出货嫌疑 ${danger} 只（距MA20&gt;15% 且 龙虎榜净卖/换手&gt;15%）→ 已从推送剔除，仅页面标注</div>`);
+  if(circ.length) parts.push(`<div class="off">⛔ T+1 熔断停推: ${circ.join(' / ')}</div>`);
+  if(danger) parts.push(`<div>🚨 高危·出货嫌疑 ${danger} 只（距MA20&gt;15% 且 龙虎榜净卖/换手&gt;15%）→ 已从推送剔除，仅页面标注；策略级熔断已停用，拦截只走个股级</div>`);
+  if(danger && ds) parts.push(`<div>📐 个股级依据: ${dangerStatsText(ds)}</div>`);
   if(unknown) parts.push(`<div style="color:#8b9aab">样本不足 ${unknown} 条: T+1 概率按 unknown 处理（不拦，不按 0 算）</div>`);
   if(!parts.length){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display = 'block';
