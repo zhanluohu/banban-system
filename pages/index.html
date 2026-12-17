@@ -365,10 +365,10 @@ function renderRow(it, i, key){
   const t1Note = danger
     ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态${dangerStatsText(STATE.dangerStats)}，今日不推送</div>`
     : '';
-  // 💹 高涨幅风险 (60 日涨幅 >80%): 后端 risk_flags 标记 + 建议仓位折半 (s1/s3/s5 才占仓位)
+  // 💹 高涨幅风险 (60 日 >80% 或 20 日 ≥80%, 同一折半逻辑): risk_flags 标记 + 建议仓位折半 (s1/s3/s5 才占仓位)
   const riskFlags = Array.isArray(it.risk_flags) ? it.risk_flags.filter(f=>typeof f==='string') : [];
   const posPct = asNum(it.suggest_pos_pct);
-  const halved = riskFlags.some(f=>f.indexOf('60日涨幅')>=0);
+  const halved = riskFlags.some(f=>f.indexOf('60日涨幅')>=0 || f.indexOf('20日涨幅')>=0);
   const hotHtml = (riskFlags.length || posPct!==null)
     ? `<div class="reasons">${riskFlags.map(f=>`<span class="rs rt">⚠️ ${esc(f)}</span>`).join('')}
         ${posPct!==null?`<span class="rs">建议仓位 ${posPct}%${halved?'（已折半）':''}</span>`:''}</div>`

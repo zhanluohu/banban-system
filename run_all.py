@@ -3212,7 +3212,9 @@ def attach_suggest_pos(strategy_vars, pos_info):
         for row in (strategy_vars.get(short) or []):
             if not isinstance(row, dict):
                 continue
-            hot = any('60日涨幅' in f for f in (row.get('risk_flags') or []) if isinstance(f, str))
+            # 60 日 >80% 与 20 日 ≥80% 共用同一个折半: 两条同时命中也只折一次
+            hot = any(('60日涨幅' in f or '20日涨幅' in f)
+                      for f in (row.get('risk_flags') or []) if isinstance(f, str))
             row['suggest_pos_pct'] = round(per / RET60_POS_DIVISOR, 2) if hot else round(per, 2)
 
 
@@ -3619,6 +3621,9 @@ def run():
                        'counts': ret_ctx['gate']},
                'r60': {'limit_pct': RET60_RISK, 'position_divisor': RET60_POS_DIVISOR,
                        'codes': ret_ctx['r60_codes']},
+               # 20 日涨幅巨大 ≥80%: 与 r60 同一折半逻辑, 两条同时命中只折一次
+               'r20_extreme': {'limit_pct': RET20_RISK, 'position_divisor': RET60_POS_DIVISOR,
+                               'codes': ret_ctx.get('r20_risk_codes') or []},
            },
            # 🕒 s3 尾盘时间窗: 预判版只在这里, 不写归档不进回测
            's3_preview_1445': s3_preview}

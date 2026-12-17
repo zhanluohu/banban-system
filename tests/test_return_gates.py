@@ -113,6 +113,20 @@ class AttachPriceReturnsTest(unittest.TestCase):
         self.assertTrue(any("60日涨幅" in f for f in row["risk_flags"]))
         self.assertEqual(ctx["r60_codes"], ["600001"])
 
+    def test_r20_over_80_flagged_without_r60(self):
+        """20 日涨幅 ≥80% 也算涨幅巨大: 60 日不达标时单独吃 r20_extreme."""
+        # 前 40 根 20 元 → 60 日基准高; 后 30 根 10 元 → 20 日基准 10 元
+        bars = _bars([20.0] * 40 + [10.0] * 30)
+        sv, ctx = self._run({"s2": [_row("600001", lb=2)]},
+                            kline=lambda code: bars, prices={"600001": 18.5})
+        row = sv["s2"][0]
+        self.assertAlmostEqual(row["r20"], 85.0)
+        self.assertLess(row["r60"], 0)
+        self.assertTrue(any("20日涨幅" in f for f in row["risk_flags"]))
+        self.assertFalse(any("60日涨幅" in f for f in row["risk_flags"]))
+        self.assertEqual(ctx["r20_risk_codes"], ["600001"])
+        self.assertEqual(ctx["r60_codes"], [])
+
     def test_flags_are_list_not_string(self):
         """数据类型契约 (lessons #56): risk_flags 一律 list."""
         sv, _ctx = self._run({"s3": [_row("600001")]}, prices={"600001": 10.0})
@@ -127,6 +141,22 @@ class SuggestPosTest(unittest.TestCase):
         run_all.attach_suggest_pos(sv, {"per_stock_pct": 6.0})
         self.assertEqual(rows[0]["suggest_pos_pct"], 6.0)
         self.assertEqual(rows[1]["suggest_pos_pct"], 3.0)
+
+    def test_hot_r20_halves_position(self):
+        rows = [_row("600001", risk_flags=["20日涨幅 +84.80% (>= 80%)"])]
+        sv = _empty_vars()
+        sv["s3"] = rows
+        run_all.attach_suggest_pos(sv, {"per_stock_pct": 6.0})
+        self.assertEqual(rows[0]["suggest_pos_pct"], 3.0)
+
+    def test_both_flags_halve_only_once(self):
+        """60 日与 20 日两条同时命中 → 只折半一次 (3%, 不是 1.5%)."""
+        rows = [_row("600001", risk_flags=["60日涨幅 +100.00% (> 80%)",
+                                          "20日涨幅 +84.80% (>= 80%)"])]
+        sv = _empty_vars()
+        sv["s1"] = rows
+        run_all.attach_suggest_pos(sv, {"per_stock_pct": 6.0})
+        self.assertEqual(rows[0]["suggest_pos_pct"], 3.0)
 
     def test_no_position_means_no_field(self):
         rows = [_row("600001")]
@@ -173,6 +203,9 @@ class GateRulesTest(unittest.TestCase):
         self.assertEqual(run_all.RULES["首板追高"]["20日涨幅上限"], 15)
         self.assertEqual(run_all.RULES["首板追高"]["适用策略"], ["s1", "s2", "s7"])
         self.assertEqual(run_all.RULES["高涨幅风险"]["60日涨幅%"], 80)
+        self.assertEqual(run_all.RULES["高涨幅风险"]["20日涨幅%"], 80)
+        self.assertEqual(run_all.RET20_RISK, 80)
+        self.assertEqual(run_all.RET60_POS_DIVISOR, 2)
         self.assertEqual(run_all.RULES["高涨幅风险"]["仓位折半"], 2)
 
 

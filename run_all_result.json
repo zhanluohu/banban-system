@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 18:28:37",
+  "time": "2026-12-17 18:39:03",
   "sentiment": {
     "phase": "震荡期",
     "advice": "真实炸板66.67% (61~67%)(涨停48炸23+炸板池新增27) → 严格纪律, 炸板立即清",
@@ -642,7 +642,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 18:28:52",
+    "generated_at": "20261217 18:39:20",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "震荡期",
@@ -701,7 +701,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 18:28:52",
+    "asof": "2026-12-17 18:39:19",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1150,7 +1150,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-17",
-      "elapsed_ms": 7674
+      "elapsed_ms": 8808
     }
   },
   "t1_risk": {
@@ -1437,12 +1437,19 @@
       "codes": [
         "000678"
       ]
+    },
+    "r20_extreme": {
+      "limit_pct": 80,
+      "position_divisor": 2,
+      "codes": [
+        "603926"
+      ]
     }
   },
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-17 18:28:52",
+    "generated_at": "2026-12-17 18:39:20",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
@@ -1595,7 +1602,9 @@
       ],
       "r20": 84.8,
       "r60": 58.66,
-      "risk_flags": [],
+      "risk_flags": [
+        "20日涨幅 +84.80% (>= 80%)"
+      ],
       "ma20": 20.41,
       "ma20_dev": 27.5,
       "turnover": 12.3,
@@ -2098,7 +2107,9 @@
       ],
       "r20": 84.8,
       "r60": 58.66,
-      "risk_flags": [],
+      "risk_flags": [
+        "20日涨幅 +84.80% (>= 80%)"
+      ],
       "ma20": 20.41,
       "ma20_dev": 27.5,
       "turnover": 12.3,
@@ -2495,45 +2506,6 @@
       }
     },
     {
-      "code": "000409",
-      "name": "云鼎科技",
-      "pct": -3.87,
-      "mv": 58.1,
-      "flag": "D",
-      "score": 80,
-      "reasons": [
-        "温和回调D-1跌-1.9%缩量"
-      ],
-      "vol_ratio": 0.67,
-      "r20": 19.17,
-      "r60": 7.02,
-      "risk_flags": [],
-      "ma20": 9.18,
-      "ma20_dev": 2.9,
-      "turnover": 11.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
       "code": "000572",
       "name": "海马汽车",
       "pct": -1.24,
@@ -2633,6 +2605,47 @@
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "d1_open",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
+    {
+      "code": "603088",
+      "name": "宁波精达",
+      "pct": 0.83,
+      "mv": 47.7,
+      "flag": "D",
+      "score": 65,
+      "reasons": [
+        "温和回调D-1跌-1.3%缩量"
+      ],
+      "vol_ratio": 0.78,
+      "r20": 27.79,
+      "r60": 7.64,
+      "risk_flags": [],
+      "ma20": 9.29,
+      "ma20_dev": 18.3,
+      "turnover": 3.0,
+      "lhb_net": null,
+      "t1_danger": false,
+      "t1_flags": [
+        "距MA20 +18.3%"
+      ],
       "t1_status": "ok",
       "risk": {
         "d1_loss_prob": null,
@@ -2806,7 +2819,9 @@
       "vol_ratio": 1.41,
       "r20": 84.8,
       "r60": 58.66,
-      "risk_flags": [],
+      "risk_flags": [
+        "20日涨幅 +84.80% (>= 80%)"
+      ],
       "ma20": 20.41,
       "ma20_dev": 27.5,
       "turnover": 12.3,
@@ -3096,7 +3111,7 @@
     },
     "s8_prev_day_setup": {
       "limit": 5,
-      "before": 8,
+      "before": 7,
       "after": 5
     }
   },

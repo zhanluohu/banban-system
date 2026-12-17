@@ -66,7 +66,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 195K / 3959 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `run_all.py` | 197K / 3976 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 30K / 712 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 72K / 1641 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
@@ -76,7 +76,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 12K / 150 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 85K / 1124 行 | 历史教训 **64 条**（编号 #1–#69；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 56,718 字节（约 55K，`stat -c %s` 现算） / 1015 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
+| `pages/index.html` | 56,774 字节（约 55K，`stat -c %s` 现算） / 1015 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
 | `run_all_result.json` | 77,085 字节（约 75K，`stat -c %s` 现算） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 26 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
@@ -111,6 +111,8 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 > **胜率/gap 口径唯一来源**：[docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)——含每个数字的数据源、样本区间、筛选条件与 n；**实盘 s1 仍用 D0 gap，与回测 D+1 gap 不等价**，引用前必读。
 
 **🎯 首板追高门槛（2026-12-17，`RULES['首板追高']` + `attach_price_returns()`）**: **20 个交易日涨幅 >15% 的首板/冲板候选剔除**（`r20 = 现价 ÷ 20 个交易日前收盘 - 1`，与妖股榜 r20 同口径）。生效范围：**s1 连板数=1、s2 接力板数=1（连板接力放行）、s7**；**s3 尾盘与 s5 二板接力不加**（s2 候选池是 D-1 涨停池，依据只有首板口径单调性，连板未验证）。依据 `docs/题材持续性验证-20261217.md` 首板口径 D+5 均值严格单调（<0% +0.72% n=858 / 0~15% −2.33% / 15~30% −4.18% / 30~50% −5.72%；砍 >15% 保留 77% 样本，D+5 −1.81% → −1.01%）。日K缺失（`r20=null`）不放行也不按 0 猜，逐策略计数写 JSON `return_gates.r20.counts`（`checked/passed/rejected/not_first_board/unknown`）；`backtest.rule_diff` 从 `RULES` 读同一阈值。
+
+**💹 高涨幅风险（`RULES['高涨幅风险']`，不删票）**: **60 日涨幅 >80%** 或 **20 日涨幅 ≥80%** → 候选带 `risk_flags`（`60日涨幅 …` / `20日涨幅 …`）+ `r60`/`r20`；占仓位的 s1/s3/s5 落 `suggest_pos_pct`，按 `仓位折半=2` 折半，**两条同时命中只折一次**。20 日那条补 60 日漏掉的「刚启动但斜率极陡」票（依据：2026-12-17 铁流股份 3 板 / 20 日 +84.8%）。审计字段 `return_gates.r20_extreme.codes`。
 **💹 高涨幅风险（`RULES['高涨幅风险']` + `attach_suggest_pos()`）**: **60 个交易日涨幅 >80%** → 候选加 `risk_flags` 标记并把**建议仓位折半**（`suggest_pos_pct`，只对占仓位的 s1/s3/s5 生效；不删票、不改筛选门槛），JSON 汇总在 `return_gates.r60`。
 **🍂 板块退潮（`sector.sector_decline`，纯展示）**: 东财 `hybk` 行业口径，今日涨停家数 < 上一交易日（`d1_zt` 同池口径：主板≤100亿非ST）→ 页面标「退潮」。**注：题材持续性结论来自同花顺「涨停原因」，与 hybk 分类不通 → 退潮只做提示，不改任何选股阈值/共振门槛**；上一交易日池缺失时 `available=false`（不按 0 家猜）。
 
