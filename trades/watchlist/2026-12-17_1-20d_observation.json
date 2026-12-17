@@ -1,0 +1,630 @@
+{
+  "meta": {
+    "schema_version": "watchlist-1-20d-v1",
+    "title": "1–20 天持有观察名单 · 逐日跟踪台账",
+    "purpose": "冻结 2026-12-17 收盘基线，之后按同一结构逐交易日追加观测；用于判断这套触发/失效规则值不值得往前向验证推进。不做胜率结论。",
+    "baseline_date": "2026-12-17",
+    "baseline_session": "close",
+    "created_by": "交易复盘员",
+    "caliber_verbatim": {
+      "data_time": "2026-12-17 收盘",
+      "execution": "合法 T+1（D+1 开盘买、D+2 收盘卖；本表是 1–20 天持有观察，未按 T+1 计胜率）",
+      "disclaimer": "观察名单，不构成买入建议。今天真实炸板率 66.67%、震荡期，仓位规则本身是 0 仓观察状态。"
+    },
+    "list_source": "用户 2026-12-17 提供的 15 只名单，原文照录；仓库内没有生成该名单的代码或数据文件。",
+    "rules_found_in_repo": false,
+    "rules_search": [
+      {
+        "scope": "grep '触发价|80%线|1–20 天|20 天持有|持有观察|观察名单'",
+        "result": "0 命中（本台账以外的文件均无）"
+      },
+      {
+        "scope": "grep '603666|亿嘉和|605318|法狮龙|002959|小熊电器'",
+        "result": "仅命中 backtest_out/hb_20260915_20261216.md、backtest_out/hb_20261126_20261216.md —— 这些个股是历史回测样本行，不是本名单"
+      },
+      {
+        "scope": "run_all.py RULES['首板追高']（:113-118）",
+        "result": "20 日涨幅 ≤15% 硬门槛，适用 s1/s2/s7；与本名单「60 日涨幅 15~30%」不是同一口径，不能当成本名单的触发/失效规则"
+      },
+      {
+        "scope": "run_all.py RULES['高涨幅风险']（:119-127）",
+        "result": "60 日涨幅 >80% 或 20 日涨幅 ≥80% → 打标 + 建议仓位折半（不删票）；与本名单「80% 线」相关但不等价：仓库是风险标记，名单是「越过进入最差高涨幅区」"
+      },
+      {
+        "scope": "docs/题材持续性验证-20261217.md（15~30% 档）",
+        "result": "给出 15~30% 档 D+5 -3.96%、跌7% 66.7% 的统计；是本名单「涨幅在 15~30%」的依据之一，但没有定义触发价、失效判定与持有收益起算价"
+      },
+      {
+        "scope": "docs/基准对照-20261217.md（§1 基准 4）",
+        "result": "出现「60 日 >80% / 20 日 ≥80% 排除」；是合成组合的排除口径，不是本名单 80% 线的算法"
+      },
+      {
+        "scope": "backtest.py / weak_turn.py / pages/index.html / server.py",
+        "result": "无该名单字段、无 MA10 触发、无「破 20 日低」失效判定"
+      }
+    ],
+    "verification": {
+      "performed": true,
+      "channel": "money.finance.sina.com.cn 日 K（CN_MarketData.getKLineData, scale=240, datalen=80），最后一根 = 2026-12-17",
+      "method": "用 2026-12-17 及之前日 K 独立复算：close、MA10（近 10 收盘均值）、MA20（近 20 收盘均值）、距 MA20%、60 交易日涨幅（close / 60 个交易日前 close - 1）、80% 线（60 个交易日前 close × 1.8）、20 日最低价",
+      "adjustment_caveat": "新浪日 K 为不复权；原表有 3 只标「除权」，其 60 日涨幅与 80% 线按前复权口径才更高，故差异集中在 60 日涨幅/80% 线两列",
+      "summary": {
+        "stocks_checked": 15,
+        "fully_consistent": 10,
+        "partially_inconsistent": 5,
+        "not_verified": 0
+      },
+      "consistent_codes": ["603666", "601689", "002959", "002293", "002520", "605318", "601033", "001211", "002690", "002931"],
+      "inconsistent_codes": ["600398", "600312", "002270", "603279", "600887"],
+      "notes": [
+        "15 只的 2026-12-17 收盘价全部一致。",
+        "10 只的 MA10/MA20/20 日低/60 日涨幅/80% 线逐项一致。",
+        "5 只的差异只出现在「60 日涨幅」与「80% 线」两列，方向一致（表值更高），与「表用前复权、核验用不复权」的解释一致；其中伊利股份的除权落在近 20 个交易日内，MA20/20 日低/触发价也随之不同。",
+        "原文只对海澜之家、景津装备、伊利股份标了「除权」，但平高电气（1.6pp）、华明装备（1.7pp）的 60 日涨幅同样偏高，未标除权 —— 属标记遗漏，不是数字错误，需确认。",
+        "华明装备表值 60 日涨幅 15.2% 刚好在 15% 下限之上；不复权口径为 13.5%，已低于下限。若按不复权核对，它不满足「15~30%」入选条件 —— 这是唯一会改变入选结论的口径敏感项。",
+        "读表说明称「小熊、罗莱、海澜、平高、伊利离失效线只有 0.2%~3.6%」，但海澜之家表内距 MA20 为 +3.8%，超出该区间上界。",
+        "80% 线可用「60 个交易日前收盘 × 1.8」复现：10 只一致者全部对上（如亿嘉和 25.59×1.8=46.06），可确认该列定义。"
+      ]
+    },
+    "open_questions": [
+      {
+        "id": "Q1",
+        "question": "「触发」是盘中触及触发价即算，还是收盘站上/回踩不破才算？MA10 与 MA20 两种触发价分别代表回踩买还是突破买？",
+        "why": "原文只写「触发价 MA10/MA20」，没有定义触发时点；两种时点会算出不同买入价。"
+      },
+      {
+        "id": "Q2",
+        "question": "触发价与失效线同价时（小熊、罗莱、海澜、平高、伊利：触发价 = MA20 = 失效线），先触发后收盘跌破怎么记？是否视为「触发即失效」？",
+        "why": "5 只的触发价就是 MA20，触发与失效零缓冲，判定顺序直接决定记不记这笔。"
+      },
+      {
+        "id": "Q3",
+        "question": "601689 拓普集团触发价 MA10 49.01 低于失效线 MA20 50.02，价格跌到 49.01 时必然已跌破 MA20。哪个优先？是笔误还是触发/失效不是同一套价？",
+        "why": "同一行内两条规则互斥，按任一顺序执行都会得到相反结论。"
+      },
+      {
+        "id": "Q4",
+        "question": "失效判定用收盘价还是盘中价？「收<MA20」写的是收盘，「破 20 日低」是盘中最低还是收盘？",
+        "why": "盘中破位与收盘破位会漏记或误记失效。"
+      },
+      {
+        "id": "Q5",
+        "question": "1–20 天从哪天起算：2026-12-17 基线起算，还是触发日起算？",
+        "why": "未触发的票是否也计入 20 天窗口，决定台账何时关闭。"
+      },
+      {
+        "id": "Q6",
+        "question": "持有收益从哪个价起算：触发价、D+1 开盘，还是用户实际成交价？未触发时是否记 0 而不算收益？",
+        "why": "原文只声明「未按 T+1 计胜率」，没给持有收益的起算价；不同起算价差别很大。"
+      },
+      {
+        "id": "Q7",
+        "question": "80% 线越过后是「失效」还是仅风险提示？原文说「越过就进最差的高涨幅区」，与三条失效条件是并列还是提示？",
+        "why": "决定它是否终止跟踪。"
+      },
+      {
+        "id": "Q8",
+        "question": "持有收益是否扣费？仓库回测默认未扣双边 0.3%（docs/待办台账-20261217.md #27）。",
+        "why": "不扣费的持有收益不能作为「值不值得推进前向验证」的依据。"
+      },
+      {
+        "id": "Q9",
+        "question": "台账价格用前复权还是不复权？本次核验用新浪不复权，与原表（疑为前复权）在 5 只上不一致。",
+        "why": "口径不固定，逐日追加后 MA20 与失效判定会漂，且华明装备的入选结论已被口径改写。"
+      },
+      {
+        "id": "Q10",
+        "question": "「曾破MA20」「行业样本小(14/16)」「20 日回撤>15%」「距60日高>15%」等标签的窗口与算法仓库内没有定义，是否按字面（60 日内收盘破 MA20、行业样本数 N）执行？",
+        "why": "这些标签只作风险提示，但若以后要复算，缺定义无法复现。"
+      },
+      {
+        "id": "Q11",
+        "question": "触发后失效，是停止跟踪该票，还是继续记录「失效后走势」用于对照？",
+        "why": "决定台账散列与后续归因口径。"
+      }
+    ],
+    "field_contract": {
+      "price": "float 或 null；单位元；null = 原文未给 / 当日未取到，不补 0、不估算",
+      "pct": "float 或 null；单位百分数，保留正负号（6.4 表示 +6.4%，-0.9 表示 -0.9%）",
+      "boolean": "true / false / null；未观测或口径未定一律 null，不写 false",
+      "date": "YYYY-MM-DD 字符串或 null",
+      "list": "risk_flags / mismatches / notes 等一律 list，元素为 string",
+      "same_name_same_type": "所有个股与逐日记录使用同名同类型字段；新增字段先在 meta.daily_record_schema 登记"
+    },
+    "daily_record_schema": {
+      "date": "string YYYY-MM-DD",
+      "open": "price",
+      "high": "price",
+      "low": "price",
+      "close": "price",
+      "ma10": "price",
+      "ma20": "price",
+      "close_below_ma20": "boolean —— 收盘 < MA20 即当日失效",
+      "broken_20d_low": "boolean",
+      "line80_crossed": "boolean",
+      "triggered": "boolean —— 当日是否触发（触发时点口径待 Q1 确认）",
+      "trigger_date": "date —— 首次触发日，未触发为 null",
+      "trigger_price_ref": "price —— 当日生效的触发价（MA10 或 MA20）",
+      "entry_price_basis": "string 或 null —— D+1_open / close / actual_fill",
+      "entry_price": "price —— 可成交价，禁止填涨停价",
+      "hold_return_pct": "pct —— 触发后至今持有收益；未触发为 null",
+      "invalidated": "boolean —— 是否已失效",
+      "invalid_reason": "string 或 null —— 收<MA20 / 破20日低 / 其他（原文）",
+      "status": "string —— pending / triggered / invalidated / expired",
+      "notes": "string 或 null"
+    },
+    "tracking_window": {
+      "start": "2026-12-17",
+      "end_rule": null,
+      "end_rule_note": "1–20 天从基线还是从触发日起算未确认（Q5），故留空，不由本台账自行定死",
+      "days_observed": 0,
+      "last_observed_date": "2026-12-17",
+      "observation_note": "2026-12-17 之后暂无交易日数据：新浪日 K 最后一根为 2026-12-17。daily 数组留空，待下一交易日按 daily_record_schema 追加。"
+    }
+  },
+  "stocks": [
+    {
+      "code": "603666",
+      "name": "亿嘉和",
+      "industry": "机械设备-机器人",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 31.49,
+        "chg60_pct": 23.1,
+        "dist_ma20_pct": 6.4,
+        "trigger": { "rule": "MA10", "price": 30.46 },
+        "invalidation": { "close_below_ma20": 29.59, "break_20d_low": 22.26, "line80": 46.06 },
+        "risk_flags": ["行业样本小(14)", "距MA20>6%", "曾破MA20"],
+        "reason": "机器人行业5日+4.7%/广度100%，涨幅23%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 31.49, "ma10": 30.46, "ma20": 29.59, "dist_ma20_pct": 6.4,
+          "chg60_pct": 23.1, "base60_close": 25.59, "line80": 46.06, "low20": 22.26
+        },
+        "mismatches": []
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "601689",
+      "name": "拓普集团",
+      "industry": "交运设备-汽车",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 52.58,
+        "chg60_pct": 25.4,
+        "dist_ma20_pct": 5.1,
+        "trigger": { "rule": "MA10", "price": 49.01 },
+        "invalidation": { "close_below_ma20": 50.02, "break_20d_low": 43.53, "line80": 75.47 },
+        "risk_flags": ["20日回撤>15%", "曾破MA20"],
+        "reason": "汽车行业5日+4.0%/广度88%，涨幅25%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 52.58, "ma10": 49.01, "ma20": 50.02, "dist_ma20_pct": 5.1,
+          "chg60_pct": 25.4, "base60_close": 41.93, "line80": 75.47, "low20": 43.53
+        },
+        "mismatches": [],
+        "note": "数值一致，但触发价 MA10 49.01 低于失效线 MA20 50.02，规则自相矛盾（见 Q3）"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "002959",
+      "name": "小熊电器",
+      "industry": "家电-小家电",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 38.02,
+        "chg60_pct": 20.7,
+        "dist_ma20_pct": 1.5,
+        "trigger": { "rule": "MA20", "price": 37.46 },
+        "invalidation": { "close_below_ma20": 37.46, "break_20d_low": 31.61, "line80": 56.72 },
+        "risk_flags": ["曾破MA20"],
+        "reason": "小家电行业5日+4.4%/广度88%，涨幅21%在15~30%，贴MA20"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 38.02, "ma10": 39.4, "ma20": 37.46, "dist_ma20_pct": 1.5,
+          "chg60_pct": 20.7, "base60_close": 31.51, "line80": 56.72, "low20": 31.61
+        },
+        "mismatches": [],
+        "note": "MA10 39.40 原文未给；触发价 = 失效线（见 Q2）"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "002293",
+      "name": "罗莱生活",
+      "industry": "纺织服装-服装家纺",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 13.21,
+        "chg60_pct": 21.8,
+        "dist_ma20_pct": 1.9,
+        "trigger": { "rule": "MA20", "price": 12.96 },
+        "invalidation": { "close_below_ma20": 12.96, "break_20d_low": 11.57, "line80": 19.53 },
+        "risk_flags": ["曾破MA20"],
+        "reason": "服装家纺行业5日+1.9%/广度83%，涨幅22%在15~30%，贴MA20"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 13.21, "ma10": 13.37, "ma20": 12.96, "dist_ma20_pct": 1.9,
+          "chg60_pct": 21.8, "base60_close": 10.85, "line80": 19.53, "low20": 11.57
+        },
+        "mismatches": [],
+        "note": "MA10 13.37 原文未给；触发价 = 失效线（见 Q2）"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "600398",
+      "name": "海澜之家",
+      "industry": "纺织服装-服装家纺",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 6.94,
+        "chg60_pct": 25.0,
+        "dist_ma20_pct": 3.8,
+        "trigger": { "rule": "MA20", "price": 6.69 },
+        "invalidation": { "close_below_ma20": 6.69, "break_20d_low": 6.07, "line80": 9.99 },
+        "risk_flags": ["除权+5.8pp", "曾破MA20"],
+        "reason": "服装家纺行业5日+1.9%/广度83%，涨幅25%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "部分不一致",
+        "independent": {
+          "close": 6.94, "ma10": 6.95, "ma20": 6.69, "dist_ma20_pct": 3.8,
+          "chg60_pct": 19.2, "base60_close": 5.82, "line80": 10.48, "low20": 6.07
+        },
+        "mismatches": [
+          { "field": "chg60_pct", "table_value": 25.0, "independent_value": 19.2, "gap_pp": 5.8 },
+          { "field": "line80", "table_value": 9.99, "independent_value": 10.48 }
+        ],
+        "note": "close/MA20/20日低/距MA20 一致；60 日涨幅差 5.8pp 与原文「除权+5.8pp」完全对应，属前复权 vs 不复权口径差异。另：距 MA20 3.8% 超出读表说明「0.2%~3.6%」上界。"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "600312",
+      "name": "平高电气",
+      "industry": "电气设备-输变电设备",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 23.83,
+        "chg60_pct": 26.6,
+        "dist_ma20_pct": 2.6,
+        "trigger": { "rule": "MA20", "price": 23.23 },
+        "invalidation": { "close_below_ma20": 23.23, "break_20d_low": 21.28, "line80": 33.89 },
+        "risk_flags": ["曾破MA20"],
+        "reason": "输变电设备行业5日+2.6%/广度82%，涨幅27%在15~30%，贴MA20"
+      },
+      "verification": {
+        "status": "部分不一致",
+        "independent": {
+          "close": 23.83, "ma10": 24.13, "ma20": 23.23, "dist_ma20_pct": 2.6,
+          "chg60_pct": 25.0, "base60_close": 19.07, "line80": 32.78, "low20": 21.28
+        },
+        "mismatches": [
+          { "field": "chg60_pct", "table_value": 26.6, "independent_value": 25.0, "gap_pp": 1.6 },
+          { "field": "line80", "table_value": 33.89, "independent_value": 32.78 }
+        ],
+        "note": "close/MA20/20日低/距MA20 一致；原文未标除权，但 60 日涨幅偏高 1.6pp，方向与除权调整一致，需确认。"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "002270",
+      "name": "华明装备",
+      "industry": "电气设备-输变电设备",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 20.67,
+        "chg60_pct": 15.2,
+        "dist_ma20_pct": 5.8,
+        "trigger": { "rule": "MA10", "price": 20.19 },
+        "invalidation": { "close_below_ma20": 19.54, "break_20d_low": 17.45, "line80": 32.31 },
+        "risk_flags": ["涨幅近下限", "曾破MA20"],
+        "reason": "输变电设备行业5日+2.6%/广度82%，涨幅15%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "部分不一致",
+        "independent": {
+          "close": 20.67, "ma10": 20.19, "ma20": 19.54, "dist_ma20_pct": 5.8,
+          "chg60_pct": 13.5, "base60_close": 18.21, "line80": 32.78, "low20": 17.45
+        },
+        "mismatches": [
+          { "field": "chg60_pct", "table_value": 15.2, "independent_value": 13.5, "gap_pp": 1.7 },
+          { "field": "line80", "table_value": 32.31, "independent_value": 32.78 }
+        ],
+        "note": "唯一会改变入选结论的口径敏感项：不复权口径 13.5% 已低于 15% 下限。原文标「涨幅近下限」但未标除权。"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "603279",
+      "name": "景津装备",
+      "industry": "机械设备-通用设备",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 13.47,
+        "chg60_pct": 26.7,
+        "dist_ma20_pct": 3.2,
+        "trigger": { "rule": "MA10", "price": 13.44 },
+        "invalidation": { "close_below_ma20": 13.06, "break_20d_low": 12.0, "line80": 19.13 },
+        "risk_flags": ["成交额<1亿", "除权+5.7pp", "曾破MA20"],
+        "reason": "通用设备行业5日+2.9%/广度82%，涨幅27%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "部分不一致",
+        "independent": {
+          "close": 13.47, "ma10": 13.44, "ma20": 13.06, "dist_ma20_pct": 3.2,
+          "chg60_pct": 21.0, "base60_close": 11.13, "line80": 20.03, "low20": 12.0
+        },
+        "mismatches": [
+          { "field": "chg60_pct", "table_value": 26.7, "independent_value": 21.0, "gap_pp": 5.7 },
+          { "field": "line80", "table_value": 19.13, "independent_value": 20.03 }
+        ],
+        "note": "close/MA20/20日低/距MA20 一致；60 日涨幅差 5.7pp 与原文「除权+5.7pp」对应。"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "002520",
+      "name": "日发精机",
+      "industry": "机械设备-通用设备",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 7.23,
+        "chg60_pct": 19.3,
+        "dist_ma20_pct": 6.4,
+        "trigger": { "rule": "MA10", "price": 6.94 },
+        "invalidation": { "close_below_ma20": 6.79, "break_20d_low": 5.67, "line80": 10.91 },
+        "risk_flags": ["距MA20>6%", "换手>10%", "曾破MA20"],
+        "reason": "通用设备行业5日+2.9%/广度82%，涨幅19%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 7.23, "ma10": 6.94, "ma20": 6.79, "dist_ma20_pct": 6.4,
+          "chg60_pct": 19.3, "base60_close": 6.06, "line80": 10.91, "low20": 5.67
+        },
+        "mismatches": []
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "605318",
+      "name": "法狮龙",
+      "industry": "建材-其他建材",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 93.95,
+        "chg60_pct": 25.0,
+        "dist_ma20_pct": 8.0,
+        "trigger": { "rule": "MA10", "price": 92.04 },
+        "invalidation": { "close_below_ma20": 87.01, "break_20d_low": 73.09, "line80": 135.23 },
+        "risk_flags": ["距MA20>6%", "曾破MA20"],
+        "reason": "其他建材行业5日+1.8%/广度76%，涨幅25%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 93.95, "ma10": 92.04, "ma20": 87.01, "dist_ma20_pct": 8.0,
+          "chg60_pct": 25.0, "base60_close": 75.13, "line80": 135.23, "low20": 73.09
+        },
+        "mismatches": []
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "601033",
+      "name": "永兴股份",
+      "industry": "公用事业-环保",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 16.64,
+        "chg60_pct": 15.2,
+        "dist_ma20_pct": 7.0,
+        "trigger": { "rule": "MA10", "price": 15.94 },
+        "invalidation": { "close_below_ma20": 15.55, "break_20d_low": 14.8, "line80": 26.01 },
+        "risk_flags": ["涨幅近下限", "距MA20>6%", "曾破MA20"],
+        "reason": "环保行业5日+1.8%/广度75%，涨幅15%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 16.64, "ma10": 15.94, "ma20": 15.55, "dist_ma20_pct": 7.0,
+          "chg60_pct": 15.2, "base60_close": 14.45, "line80": 26.01, "low20": 14.8
+        },
+        "mismatches": []
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "001211",
+      "name": "双枪科技",
+      "industry": "轻工制造-其他轻工",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 27.96,
+        "chg60_pct": 15.4,
+        "dist_ma20_pct": 5.7,
+        "trigger": { "rule": "MA10", "price": 26.94 },
+        "invalidation": { "close_below_ma20": 26.46, "break_20d_low": 22.22, "line80": 43.61 },
+        "risk_flags": ["行业样本小(16)", "涨幅近下限", "流通<30亿", "曾破MA20"],
+        "reason": "其他轻工行业5日+3.2%/广度75%，涨幅15%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 27.96, "ma10": 26.94, "ma20": 26.46, "dist_ma20_pct": 5.7,
+          "chg60_pct": 15.4, "base60_close": 24.23, "line80": 43.61, "low20": 22.22
+        },
+        "mismatches": []
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "002690",
+      "name": "美亚光电",
+      "industry": "机械设备-专用设备",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 19.09,
+        "chg60_pct": 23.2,
+        "dist_ma20_pct": 4.6,
+        "trigger": { "rule": "MA10", "price": 18.96 },
+        "invalidation": { "close_below_ma20": 18.26, "break_20d_low": 16.9, "line80": 27.9 },
+        "risk_flags": ["曾破MA20"],
+        "reason": "专用设备行业5日+2.2%/广度75%，涨幅23%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 19.09, "ma10": 18.96, "ma20": 18.26, "dist_ma20_pct": 4.6,
+          "chg60_pct": 23.2, "base60_close": 15.5, "line80": 27.9, "low20": 16.9
+        },
+        "mismatches": []
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "002931",
+      "name": "锋龙股份",
+      "industry": "机械设备-专用设备",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 50.89,
+        "chg60_pct": 24.2,
+        "dist_ma20_pct": 7.2,
+        "trigger": { "rule": "MA10", "price": 47.56 },
+        "invalidation": { "close_below_ma20": 47.46, "break_20d_low": 38.6, "line80": 73.76 },
+        "risk_flags": ["距MA20>6%", "20日回撤>15%", "距60日高>15%", "换手>10%", "曾破MA20"],
+        "reason": "专用设备行业5日+2.2%/广度75%，涨幅24%在15~30%，MA20上方"
+      },
+      "verification": {
+        "status": "一致",
+        "independent": {
+          "close": 50.89, "ma10": 47.56, "ma20": 47.46, "dist_ma20_pct": 7.2,
+          "chg60_pct": 24.2, "base60_close": 40.98, "line80": 73.76, "low20": 38.6
+        },
+        "mismatches": [],
+        "note": "触发价 47.56 与失效线 47.46 只差 0.10 元（0.2%），触发/失效判定顺序敏感（见 Q2）"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    },
+    {
+      "code": "600887",
+      "name": "伊利股份",
+      "industry": "食品饮料-食品",
+      "baseline": {
+        "date": "2026-12-17",
+        "close": 33.38,
+        "chg60_pct": 30.0,
+        "dist_ma20_pct": 0.2,
+        "trigger": { "rule": "MA20", "price": 33.31 },
+        "invalidation": { "close_below_ma20": 33.31, "break_20d_low": 31.55, "line80": 46.22 },
+        "risk_flags": ["除权+2.1pp", "曾破MA20"],
+        "reason": "食品行业5日+1.2%/广度74%，涨幅29.98%在15~30%，贴MA20"
+      },
+      "verification": {
+        "status": "部分不一致",
+        "independent": {
+          "close": 33.38, "ma10": 34.36, "ma20": 33.68, "dist_ma20_pct": -0.9,
+          "chg60_pct": 27.9, "base60_close": 26.1, "line80": 46.98, "low20": 31.97
+        },
+        "mismatches": [
+          { "field": "chg60_pct", "table_value": 30.0, "independent_value": 27.9, "gap_pp": 2.1 },
+          { "field": "dist_ma20_pct", "table_value": 0.2, "independent_value": -0.9, "gap_pp": 1.1 },
+          { "field": "ma20", "table_value": 33.31, "independent_value": 33.68 },
+          { "field": "trigger.price", "table_value": 33.31, "independent_value": 33.68 },
+          { "field": "invalidation.break_20d_low", "table_value": 31.55, "independent_value": 31.97 },
+          { "field": "invalidation.line80", "table_value": 46.22, "independent_value": 46.98 }
+        ],
+        "note": "差异项最多：除权落在近 20 个交易日内，前复权会把 MA20/20日低一并下修。按不复权口径，现价 33.38 已在 MA20 33.68 之下 → 基线日就处于「收<MA20」状态。这是判定「是否已失效」的关键分歧，须先定口径（Q9）。"
+      },
+      "tracking": {
+        "status": "pending", "days_observed": 0, "last_observed_date": null,
+        "triggered": null, "trigger_date": null, "invalidated": null, "invalid_reason": null,
+        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null
+      },
+      "daily": []
+    }
+  ]
+}
