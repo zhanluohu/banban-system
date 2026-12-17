@@ -1,10 +1,13 @@
-"""start.sh 两种运行模式的回归基线.
+"""start.sh 两种运行模式 + 部署退出码语义的回归基线.
 
   bash start.sh              → full: 引擎 + archive/backfill/stats/weight + 闸门 + 部署
   bash start.sh --intraday   → intraday: 引擎 + 闸门 + 部署, 整段跳过回测闭环
+  --no-deploy / BANBAN_SKIP_DEPLOY=1 → 主动跳过部署 (exit 0), 不调部署 CLI
+  部署真实失败 (CLI 非 0 退出 或 返回缺 "ok":true) → 两种模式都 exit 非 0, 并打印原因
 
 这里把 start.sh 复制到临时目录, 用桩 run_all.py / backtest.py / 部署 CLI 执行,
-既验证模式分支又不触发线上部署; 重点防「盘中模式误跑 --archive 覆盖 history/ 主档」。
+既验证模式分支与部署判定又不触发线上部署; 重点防「部署假成功」与
+「盘中模式误跑 --archive 覆盖 history/ 主档」。
 """
 import json
 import os
@@ -43,8 +46,18 @@ with open('backtest_calls.log', 'a', encoding='utf-8') as f:
     f.write(' '.join(sys.argv[1:]) + '\\n')
 """
 
+# 成功: 退出 0 + ok:true
 DEPLOY_OK = '#!/bin/bash\nprintf \'%s\\n\' \'{"ok":true,"log_id":"test"}\'\n'
-DEPLOY_FAIL = '#!/bin/bash\nprintf \'%s\\n\' \'{"ok":false,"error":{"code":"TEST"}}\'\nexit 2\n'
+# 真实失败①: 非 0 退出 + ok:false (线上部署冲突等)
+DEPLOY_FAIL = '#!/bin/bash\nprintf \'%s\\n\' \'{"ok":false,"error":{"code":"ACTIVE_DEPLOYMENT","message":"site has active deployment"}}\'\nexit 2\n'
+# 真实失败②: 退出 0 但 ok:false —— 旧版 start.sh 只检查 grep "ok":true, 这里同样必须非 0
+DEPLOY_OKFALSE = '#!/bin/bash\nprintf \'%s\\n\' \'{"ok":false,"error":{"code":"SITE_BUSY"}}\'\n'
+# 被调用就记账的成功 CLI: 用来断言「显式跳过时根本没调 CLI」
+DEPLOY_SPY = (
+    '#!/bin/bash\n'
+    'printf \'%s\\n\' "$*" >> deploy_calls.log\n'
+    'printf \'%s\\n\' \'{"ok":true,"log_id":"spy"}\'\n'
+)
 
 
 class StartModeTest(unittest.TestCase):
@@ -65,6 +78,10 @@ class StartModeTest(unittest.TestCase):
         self.main_archive.write_text('{"date":"20261217","marker":"main"}\n', encoding="utf-8")
         self.ok_cli = self._write_cli("deploy_ok.sh", DEPLOY_OK)
         self.fail_cli = self._write_cli("deploy_fail.sh", DEPLOY_FAIL)
+        self.okfalse_cli = self._write_cli("deploy_okfalse.sh", DEPLOY_OKFALSE)
+        self.spy_cli = self._write_cli("deploy_spy.sh", DEPLOY_SPY)
+        # 指向不存在的路径 = 「找不到部署 CLI」的主动跳过分支
+        self.missing_cli = self.root / "no_such_trae_deploy"
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -75,9 +92,13 @@ class StartModeTest(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def _run(self, args, deploy_cli):
+    def _run(self, args, deploy_cli, extra_env=None):
         env = dict(os.environ)
         env["BANBAN_DEPLOY_CLI"] = str(deploy_cli)
+        # 宿主环境若设了跳过开关会污染断言, 显式归零
+        env["BANBAN_SKIP_DEPLOY"] = "0"
+        if extra_env:
+            env.update(extra_env)
         return subprocess.run(
             ["bash", str(self.root / "start.sh"), *args],
             cwd=str(self.root),
@@ -90,6 +111,10 @@ class StartModeTest(unittest.TestCase):
     def _backtest_calls(self):
         log = self.root / "backtest_calls.log"
         return log.read_text(encoding="utf-8").split() if log.is_file() else []
+
+    def _deploy_calls(self):
+        log = self.root / "deploy_calls.log"
+        return log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
 
     def test_intraday_skips_backtest_chain_and_deploys(self):
         """--intraday: exit 0, 只跑引擎+部署, 一次 backtest.py 都不调."""
@@ -130,11 +155,57 @@ class StartModeTest(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
         self.assertIn("部署失败", proc.stdout)
 
-    def test_full_mode_deploy_failure_keeps_legacy_skip(self):
-        """默认模式保持旧语义: 部署失败只告警, 不影响 exit 0."""
+    def test_full_mode_deploy_failure_exits_nonzero(self):
+        """回归「部署假成功」: full 模式真实部署失败必须非 0, 不能再 exit 0."""
         proc = self._run([], self.fail_cli)
+        self.assertNotEqual(
+            proc.returncode, 0,
+            "full 模式部署失败却 exit 0（部署假成功）:\n" + proc.stdout,
+        )
+        self.assertIn("部署失败", proc.stdout)
+        # 文案必须给出实际原因, 不能再误报「CLI 不可用」
+        self.assertIn("部署 CLI 退出码 2", proc.stdout)
+        self.assertNotIn("CLI 不可用", proc.stdout)
+        self.assertNotIn("部署跳过", proc.stdout)
+        self.assertEqual(self._backtest_calls(), ["--archive", "--backfill", "--stats", "--weight"])
+
+    def test_deploy_failure_prints_error_object_from_cli(self):
+        """失败输出要带 CLI 返回的 error 对象 + 日志尾, 便于定位站点冲突等原因."""
+        proc = self._run([], self.fail_cli)
+        self.assertNotEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("ACTIVE_DEPLOYMENT", proc.stdout)
+        self.assertIn("/tmp/banban_deploy.log", proc.stdout)
+
+    def test_deploy_okfalse_with_zero_exit_fails(self):
+        """CLI 退出 0 但 ok:false (如站点有活跃部署) 同样算失败."""
+        proc = self._run([], self.okfalse_cli)
+        self.assertNotEqual(proc.returncode, 0, f"ok:false 被当成成功:\n{proc.stdout}")
+        self.assertIn("部署失败", proc.stdout)
+        self.assertIn("SITE_BUSY", proc.stdout)
+
+    def test_no_deploy_flag_skips_cli_and_exits_zero(self):
+        """--no-deploy: 主动跳过, exit 0, 且根本不调用部署 CLI."""
+        proc = self._run(["--no-deploy"], self.spy_cli)
+        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertEqual(self._deploy_calls(), [], "--no-deploy 仍然调用了部署 CLI")
+        self.assertIn("部署跳过", proc.stdout)
+        self.assertIn("显式开关", proc.stdout)
+        self.assertNotIn("部署失败", proc.stdout)
+
+    def test_env_skip_deploy_equals_flag(self):
+        """BANBAN_SKIP_DEPLOY=1 与 --no-deploy 等价."""
+        proc = self._run([], self.spy_cli, {"BANBAN_SKIP_DEPLOY": "1"})
+        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertEqual(self._deploy_calls(), [], "BANBAN_SKIP_DEPLOY=1 仍然调用了部署 CLI")
+        self.assertIn("显式开关", proc.stdout)
+
+    def test_missing_cli_is_active_skip_not_failure(self):
+        """CLI 不可用 = 主动跳过 (exit 0), 且文案说明是「未找到 CLI」而非部署失败."""
+        proc = self._run([], self.missing_cli)
         self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
         self.assertIn("部署跳过", proc.stdout)
+        self.assertIn("未找到部署 CLI", proc.stdout)
+        self.assertNotIn("部署失败", proc.stdout)
 
     def test_unknown_argument_is_rejected(self):
         """未知参数不能悄悄落回完整链路(那会顺手归档)."""

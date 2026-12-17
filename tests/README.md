@@ -35,7 +35,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 可选环境变量：`BANBAN_INTEGRATION_TIMEOUT=300`（等待服务就绪，默认 240 秒）。
 
-## 覆盖内容（24 个 `test_*.py` / 240 项）
+## 覆盖内容（24 个 `test_*.py` / 245 项：`pytest -q` 实跑 240 passed + 5 skipped + 4 subtests）
 
 | 文件 | 验收线 | 用例数 |
 | --- | --- | --- |
@@ -58,8 +58,8 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_s10_lhb_fields.py` | s10 龙虎榜字段：东财真实字段是 `BILLBOARD_*` / `SUM_*`，净买与买占比加分按实际字段计算 | 7 |
 | `test_s11_shadow.py` | s11 影子策略：只出名单，不占仓、不推送、不进权重，同票让位 s8/s9 | 28 |
 | `test_sentiment_zb_pool.py` | 炸板率口径 `(A+B)/(C+D)`：12-16 原始池基准 + 降级路径（离线） | 34 |
-| `test_start_gates.py` | start.sh 闸门：`run_all_result.json.date` 是系统当天；`pages/index.html` 无 `"cd">6位代码<` 硬编码行（正则与 `start.sh:128` 一致） | 4 |
-| `test_start_modes.py` | start.sh 两种模式：`full` 跑 archive/backfill/stats/weight；`--intraday` 跳过回测闭环并保留闸门 | 6 |
+| `test_start_gates.py` | start.sh 闸门：`run_all_result.json.date` 是系统当天；`pages/index.html` 无 `"cd">6位代码<` 硬编码行（正则与 `start.sh:143` 一致） | 4 |
+| `test_start_modes.py` | start.sh 两种模式 + 部署三态：`full` 跑 archive/backfill/stats/weight；`--intraday` 跳过回测闭环；**真实部署失败（非 0 退出 / ok:false）两种模式都 exit 非 0 并打印原因**；`--no-deploy`、`BANBAN_SKIP_DEPLOY=1`、无 CLI 三种主动跳过 exit 0 且不调 CLI | 11 |
 | `test_ths_source.py` | 同花顺涨停池适配器：按 total 翻页、`high_days` 解析、unix→HHMMSS、截断判 degraded | 3 |
 | `test_tushare_source.py` | tushare `limit_list_d`：字段映射、分页、区间切日、token 缺失回退（全部 mock，不联网） | 10 |
 | `test_validate_result.py` | `tools/validate_result.py` 三例：正常 / 缺字段 / 类型错；锁 exit code、「路径: … 期望: … 实际: …」文案且只报第一处 | 3 |
@@ -101,9 +101,10 @@ JSON sentiment 补 `blow_up_basis`、归档补 `blow_up_true_rate` / `zbd_count`
 1. **日期闸门依赖当天数据**：`run_all_result.json` 的 `date` 必须是系统当天；
    隔天未跑 `bash start.sh` 时相关用例会失败，这是闸门本意，不能改断言。
    CI 检出的是历史快照，因此 workflow 设 `BANBAN_SKIP_FRESHNESS=1` 只关掉本地新鲜度语义。
-2. **start.sh 按脚本目录定位**：`start.sh:10` 是 `cd "$(dirname "$0")"`，任意检出目录都能跑；
-   写死路径只剩完成回显（`start.sh:204-206`）与部署 CLI 内置路径（`start.sh:163`，可用 `BANBAN_DEPLOY_CLI` 覆盖），
-   缺失时默认模式只跳过部署、`--intraday` 报错退出。
+2. **start.sh 按脚本目录定位**：`start.sh:15` 是 `cd "$(dirname "$0")"`，任意检出目录都能跑；
+   写死路径只剩完成回显（`start.sh:250-252`）与部署 CLI 内置路径（`start.sh:178`，可用 `BANBAN_DEPLOY_CLI` 覆盖）；
+   部署三态：三种 CLI 路径都没有 = 主动跳过（exit 0），CLI 存在但执行失败 = exit 1（两种模式一致）；
+   本地只想跑闸门用 `--no-deploy` 或 `BANBAN_SKIP_DEPLOY=1`。
 3. **依赖**：`requirements-dev.txt` 提供 pytest 与 Flask；未装 Flask 时 `/api/dashboard` 集成用例跳过。
 4. **网络与 refresh-light 抖动**：默认套件零网络。集成用例需要东财/腾讯/新浪，且
    server 启动会跑 `run_all.py`；12~18 秒的 refresh-light 抖动为已知波动项。

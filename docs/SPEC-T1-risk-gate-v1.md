@@ -140,10 +140,10 @@ worst5d           = min(gain_1, gain_3, gain_5)           # 三者都存在时�
 ### 2.4 每日增量更新
 
 ```
-bash start.sh（full 模式，start.sh:44-66）
+bash start.sh（full 模式，start.sh:57-79）
   run_all.py
   backtest.py --archive        # 新增当天候选
-  backtest.py --backfill       # 回填 D+1/D+3/D+5（start.sh:52）
+  backtest.py --backfill       # 回填 D+1/D+3/D+5（start.sh:65）
   backtest.py --stats
   backtest.py --risk           # 新增：重算 strategy_t1_risk.json（放在 --backfill 之后）
   backtest.py --weight
@@ -151,7 +151,7 @@ bash start.sh（full 模式，start.sh:44-66）
 
 - **幂等全量重算，不做增量 diff**：读 `history/*.json`（排除 `_re`，`backtest.py:356`）全量重算。理由：当前归档 < 100 份 × 每份几十条，成本可忽略；增量合并的状态错一次会污染所有后续决策，收益不抵风险。
 - **失败不覆盖**：无合格归档 / 回填样本为 0 时保留旧文件并打印原因（照抄 `export_weights` 的 `--weight` 语义，`backtest.py:652-655`）。
-- `--all` 从四连变五连（`backtest.py:674` 注释与 `INDEX.md:247-250` 同步改），`--intraday` 整段跳过（不改，`start.sh:44` 的条件分支天然覆盖）。
+- `--all` 从四连变五连（`backtest.py:674` 注释与 `INDEX.md:247-250` 同步改），`--intraday` 整段跳过（不改，`start.sh:57` 的条件分支天然覆盖）。
 - 统计表自带 `asof`；`run_all.py` 加载时若 `asof` 距今 > 5 个交易日，打 warning「统计过期」但继续用（不阻断出票，避免把数据问题变成停更）。
 
 ### 2.5 「统计结果不是预测」的落地写法
@@ -221,7 +221,7 @@ for short in CANON_SHORTS:
 | 位置 | 改动 | 注意 |
 |---|---|---|
 | `pages/index.html:312-360` `renderRow()` | 候选行加一个 chip：`high` 红「D+1≤-7% 11.5%(n=52)」；`mid` 黄「亏损 60%」；`unknown` 灰「样本不足」；`null` 显示 `—` | 用 `asNum()` 判空（`:379`），不拼 `undefined%` |
-| `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3431`）与 `start.sh:141-152` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
+| `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3431`）与 `start.sh:148-168` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
 | `pages/index.html:381-400` `renderAll()` | 卡片标题旁汇总「本卡 3 只中 1 只样本不足」 | 不要自动折叠/隐藏高风险票，避免用户以为没推荐 |
 | `pages/index.html:11-123` CSS | 新增 `.risk-high/.risk-mid/.risk-unknown` 三个标签样式 | 与现有 `.tag` 一致，不引框架 |
 | `pages/index.html:793-822` `fetchLive7()` | s7 实时 JSONP **没有风险字段**：显式渲染「实时数据无 T+1 样本」 | 不能默认显示「低风险」；静态快照的 s7 才带字段 |

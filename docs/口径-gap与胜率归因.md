@@ -22,7 +22,7 @@
 | 取数 | 腾讯 qt 当日快照；`open_p=f[5]`（今开）、`prev=f[4]`（昨收），GBK 解码 | `run_all.py:538` |
 | 公式 | `gap_up = (今开 / 昨收 - 1) × 100`，保留 2 位 | `run_all.py:553` |
 | 过滤 | `2 ≤ gap_up ≤ 7`；缺 key 时 `.get('gap_up', 0)` → 0 → **被剔除** | `run_all.py:2521-2528` |
-| 运行时刻 | D0 收盘后（注释「run_all.py 通常 15:00 后跑, 是收盘状态」；`start.sh` 先 run_all 再归档） | `run_all.py:391`、`start.sh:19-26` |
+| 运行时刻 | D0 收盘后（注释「run_all.py 通常 15:00 后跑, 是收盘状态」；`start.sh` 先 run_all 再归档） | `run_all.py:391`、`start.sh:49-53` |
 | 作用于 | 仅 s1（竞价追板）一处 | `run_all.py:2517-2528` |
 | 是否落 JSON | **否**，仅作过滤器；看板无法回溯当日被剔除的票 | 同上 |
 

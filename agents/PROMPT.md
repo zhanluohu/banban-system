@@ -74,7 +74,7 @@
 cd "$(git rev-parse --show-toplevel)" && bash start.sh
 ```
 
-五步顺序，第 1~4 步失败即 `exit 1`；第 5 步部署在 CLI 不可用时默认模式只警告跳过（`--intraday` 仍 `exit 1`）：
+五步顺序，第 1~4 步失败即 `exit 1`；第 5 步只区分「主动跳过」与「真实失败」：主动跳过（`--no-deploy` / `BANBAN_SKIP_DEPLOY=1` / 找不到部署 CLI）`exit 0`，真实失败（CLI 非 0 退出，或退出 0 但缺 `"ok":true`）两种模式都 `exit 1`：
 
 ```
 1. python3 run_all.py        → 拉涨停池 → 情绪闸门 → 11策略 → 写 run_all_result.json
@@ -83,10 +83,12 @@ cd "$(git rev-parse --show-toplevel)" && bash start.sh
 4. JSON 结构闸门            → tools/validate_result.py（manifest 派生策略键 + 候选字段类型）→ 拒绝
 5. 部署 traesite            → https://37q43okmd7zywz20dm3.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
                                CLI 解析: BANBAN_DEPLOY_CLI → 插件写死路径 → /trae/shared 副本
-                               默认模式都没有/失败则跳过 (不 exit 1); --intraday 失败 exit 1
+                               主动跳过 (--no-deploy / BANBAN_SKIP_DEPLOY=1 / 都没有) → exit 0 + 打印原因
+                               真实失败 (调了 CLI 却非 0 或 ok!=true) → exit 1 + 打印退出码/error/日志尾
 ```
 
-**只跑不部署**（盘中快速看）：`python3 run_all.py`
+**只跑闸门不部署**（本地验收）：`bash start.sh --no-deploy`（或 `BANBAN_SKIP_DEPLOY=1 bash start.sh`）。
+**只跑引擎**（盘中快速看）：`python3 run_all.py`
 
 ---
 

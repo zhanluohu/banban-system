@@ -1,25 +1,38 @@
 #!/bin/bash
 # 🚀 banban-system 一键启动
 # 用法:
-#   bash start.sh              # 收盘后完整链路: 引擎 + 归档/回填/统计/权重 + 闸门 + 部署
-#   bash start.sh --intraday   # 盘中发布: 引擎 + 闸门 + 部署 (跳过 archive/backfill/stats/weight, 不写 history/)
+#   bash start.sh                        # 收盘后完整链路: 引擎 + 归档/回填/统计/权重 + 闸门 + 部署
+#   bash start.sh --intraday             # 盘中发布: 引擎 + 闸门 + 部署 (跳过 archive/backfill/stats/weight, 不写 history/)
+#   bash start.sh --no-deploy            # 只跑引擎 + 闸门, 不部署 (本地验收用, 可与 --intraday 组合)
+#   BANBAN_SKIP_DEPLOY=1 bash start.sh   # 同上, 环境变量开关 (两者等价)
+# 部署退出码语义 (两种模式一致):
+#   主动跳过 (--no-deploy / BANBAN_SKIP_DEPLOY=1 / 找不到部署 CLI) → exit 0
+#   真实部署失败 (CLI 非 0 退出 或 返回缺 "ok":true)              → exit 1, 并打印实际原因
 # 等价: run_all.py + 部署 + 打印核心结论
 
 set -e
 # 固定在脚本所在目录执行: 从任意 cwd 调用都不会跑错目录; cd 失败由 set -e 直接退出
 cd "$(dirname "$0")"
 
-# 模式: 默认 full (收盘后完整链路, 行为与旧版一致); --intraday = 盘中发布
+# 模式: 默认 full (收盘后完整链路); --intraday = 盘中发布; --no-deploy = 显式跳过部署
 MODE="full"
-case "${1:-}" in
-    --intraday) MODE="intraday" ;;
-    "") ;;
-    *)
-        echo "❌ 未知参数: $1"
-        echo "   用法: bash start.sh [--intraday]"
-        exit 2
-        ;;
-esac
+SKIP_DEPLOY=0
+for ARG in "$@"; do
+    case "$ARG" in
+        --intraday) MODE="intraday" ;;
+        --no-deploy) SKIP_DEPLOY=1 ;;
+        "") ;;
+        *)
+            echo "❌ 未知参数: $ARG"
+            echo "   用法: bash start.sh [--intraday] [--no-deploy]"
+            exit 2
+            ;;
+    esac
+done
+# 环境变量开关与 --no-deploy 等价: BANBAN_SKIP_DEPLOY=1
+if [ "${BANBAN_SKIP_DEPLOY:-0}" = "1" ]; then
+    SKIP_DEPLOY=1
+fi
 
 echo ""
 echo "════════════════════════════════════════════════════════════"
@@ -178,23 +191,54 @@ SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
 echo "🔗 站点: $SITE_ID"
 echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
 echo '{}' > /tmp/exec_cfg.json
-DEPLOY_OK=0
 DEPLOY_LOG=/tmp/banban_deploy.log
-if [ -n "$CLI" ] && bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" > "$DEPLOY_LOG" 2>&1 && grep -q '"ok":true' "$DEPLOY_LOG"; then
-    DEPLOY_OK=1
-fi
-if [ "$DEPLOY_OK" = "1" ]; then
-    echo "✅ 部署成功"
-elif [ "$MODE" = "intraday" ]; then
-    # 盘中模式: 部署是唯一产物, 失败必须非 0, 不允许静默跳过
-    echo "❌ 部署失败 (CLI 来源: $CLI_SRC, CLI: ${CLI:-<未找到>}) — 盘中模式不允许跳过部署"
-    tail -5 "$DEPLOY_LOG" 2>/dev/null || true
-    exit 1
+# 部署状态三态: ok=已发布 / skipped=主动跳过(exit 0) / failed=真实失败(exit 1)
+DEPLOY_STATUS="skipped"
+SKIP_REASON=""
+if [ "$SKIP_DEPLOY" = "1" ]; then
+    # 主动跳过①: 显式开关 --no-deploy / BANBAN_SKIP_DEPLOY=1, 不是失败
+    SKIP_REASON="显式开关 (--no-deploy 或 BANBAN_SKIP_DEPLOY=1)"
+elif [ -z "$CLI" ] || [ ! -f "$CLI" ]; then
+    # 主动跳过②: 没有可用部署 CLI (BANBAN_DEPLOY_CLI 指向不存在的文件也归此类), 不是失败
+    SKIP_REASON="未找到部署 CLI (来源: $CLI_SRC${CLI:+, 路径不存在: $CLI})"
 else
-    echo "⚠️ 部署跳过 (CLI 不可用, 来源: $CLI_SRC)"
-    echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
-    echo "   指定方式: BANBAN_DEPLOY_CLI=/path/to/trae-deploy bash start.sh"
+    CLI_EXIT=0
+    # 注意: 这里不能吞掉退出码, 有 CLI 且真的失败必须走 failed 分支
+    bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" > "$DEPLOY_LOG" 2>&1 || CLI_EXIT=$?
+    if [ "$CLI_EXIT" -eq 0 ] && grep -q '"ok":true' "$DEPLOY_LOG"; then
+        DEPLOY_STATUS="ok"
+        echo "✅ 部署成功"
+    else
+        # 真实失败: 两种模式都非 0 退出, 文案给出实际原因 (旧版这里误报「CLI 不可用」且 exit 0)
+        DEPLOY_STATUS="failed"
+        if [ "$CLI_EXIT" -ne 0 ]; then
+            echo "❌ 部署失败 — 原因: 部署 CLI 退出码 $CLI_EXIT (来源: $CLI_SRC)"
+        else
+            echo "❌ 部署失败 — 原因: 部署 CLI 退出码 0, 但输出缺少 \"ok\":true (来源: $CLI_SRC)"
+        fi
+        # 摘出 CLI 返回里的 error 对象, 没有就跳过
+        if grep -q '"error"' "$DEPLOY_LOG"; then
+            echo "   error: $(grep -o '"error"[[:space:]]*:[[:space:]]*{[^}]*}' "$DEPLOY_LOG" | head -1 | sed 's/^"error"[[:space:]]*:[[:space:]]*//')"
+        fi
+        echo "   CLI: ${CLI}"
+        echo "   站点: $SITE_ID"
+        echo "   日志: $DEPLOY_LOG (尾 5 行)"
+        tail -5 "$DEPLOY_LOG" 2>/dev/null || true
+        echo "   只跑闸门不部署: bash start.sh --no-deploy"
+    fi
+fi
+if [ "$DEPLOY_STATUS" = "skipped" ]; then
+    echo "⏭️  部署跳过 — 原因: $SKIP_REASON"
+    if [ "$SKIP_DEPLOY" = "1" ]; then
+        echo "   要发布: 去掉 --no-deploy / BANBAN_SKIP_DEPLOY=0 后重跑 bash start.sh"
+    else
+        echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
+        echo "   指定方式: BANBAN_DEPLOY_CLI=/path/to/trae-deploy bash start.sh"
+    fi
     echo "   站点覆盖: BANBAN_SITE_ID=<site-id> bash start.sh (当前 $SITE_ID)"
+fi
+if [ "$DEPLOY_STATUS" = "failed" ]; then
+    exit 1
 fi
 
 # 4. 完成
@@ -202,6 +246,7 @@ echo ""
 echo "════════════════════════════════════════════════════════════"
 echo " 🎉 完成!"
 echo " 🧭 模式: $MODE (intraday=盘中只发布, full=收盘完整链路)"
+echo " 📤 部署: $DEPLOY_STATUS (ok=已发布, skipped=主动跳过未发布)"
 echo " 📱 线上: https://$SITE_ID.traesite.cn/"
 echo " 📁 结果: /workspace/banban-system/run_all_result.json"
 echo " 📖 手册: /workspace/banban-system/agents/PROMPT.md"
