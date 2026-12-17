@@ -102,6 +102,22 @@ RULES = {
     # 不启用: 18/5、8/2 实测精确率 11.9% / 误杀 88%; 25/10 因 n=0 不可达, 一并留档
     '未启用': [('保守', 18, 5), ('中性', 8, 2), ('极宽松', 25, 10)],
   },
+  # 🎯 首板追高硬门槛 (依据 docs/题材持续性验证-20261217.md 首板口径, D+5 均值严格单调):
+  #    <0% +0.72% (n=858) / 0~15% -2.33% / 15~30% -4.18% / 30~50% -5.72%;
+  #    砍掉 >15% 保留 77% 样本, D+5 均值 -1.81% → -1.01%.
+  #    「20日涨幅」= 20 个交易日涨幅 (现价 ÷ 20 个交易日前收盘 - 1), 与妖股榜 r20 同口径.
+  #    只对首板/冲板定位的策略生效: s1 仅首板子集 (连板数=1), s2 盘中预判, s7 冲板预警;
+  #    s5 二板接力不加这条门槛 (只加 60 日涨幅风险标记).
+  '首板追高': {
+    '20日涨幅上限': 15,
+    '适用策略': ['s1', 's2', 's7'],
+    '依据': 'docs/题材持续性验证-20261217.md',
+  },
+  # 💹 高涨幅风险标记: 60 个交易日涨幅 >80% → 打标记 + 建议仓位折半 (不删票, 不改筛选门槛)
+  '高涨幅风险': {
+    '60日涨幅%': 80,
+    '仓位折半': 2,
+  },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
     ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
@@ -141,6 +157,13 @@ T1_ENTRY_BASIS = {
 }
 # 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
 RATE_FLOOR_DEGRADED = 72.0
+# 🎯 首板追高门槛 / 💹 高涨幅风险 (单一来源 = RULES, backtest.rule_diff 也从这里读)
+RET20_LIMIT = RULES['首板追高']['20日涨幅上限']
+RET20_STRATEGIES = tuple(RULES['首板追高']['适用策略'])
+RET60_RISK = RULES['高涨幅风险']['60日涨幅%']
+RET60_POS_DIVISOR = RULES['高涨幅风险']['仓位折半']
+RET_KLINE_BARS = 70            # 日K 根数: 需 ≥61 根收盘 (60 个交易日前基准 + 今日一根)
+RET_KLINE_MIN_BARS = 61        # 低于此值视为缓存过短 → 不走缓存重取一次
 # 口径版本: v2-fullmarket = 全市场口径 + 72/67/61 阈值; 旧归档 v1 不参与分桶比较
 PHASE_VERSION = 'v2-fullmarket'
 RATE_CALIBER = 'full_market'
@@ -180,6 +203,9 @@ def print_rules_banner():
     print('  🛡️ T+1 闸门: 个股距MA20>%d%% 且(龙虎榜净卖 或 换手>%d%%) → 不推送; '
           '策略级熔断已停用 (n=0 不可达), 拦截只走个股级; n<%d 一律 unknown'
           % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'], T1_MIN_SAMPLE))
+    print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (s1 首板子集 / s2 / s7; s5 不加); '
+          '60 日涨幅 >%d%% → 风险标记 + 建议仓位折半'
+          % (RET20_LIMIT, RET60_RISK))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
     print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
@@ -211,6 +237,11 @@ def assert_rules_ready():
         '个股级样本量必须 >= 最小样本且行口径 >= 去重口径'
     assert round(_st['d5_median'], 2) == -7.23 and round(_st['d1_limitdown'], 1) == 8.5, \
         '个股级依据必须是复算值 -7.23% / 8.5% (tools/t1_danger_stats.py)'
+    assert RET20_LIMIT == 15, '首板追高门槛必须是 20 个交易日涨幅 ≤15%'
+    assert RET20_STRATEGIES == ('s1', 's2', 's7'), \
+        '首板追高只对 s1(首板子集)/s2/s7 生效; s5 二板接力不加该门槛'
+    assert RET60_RISK == 80, '60 日涨幅风险线必须是 80%'
+    assert RET60_POS_DIVISOR == 2, '60 日涨幅 >80% 的建议仓位必须折半 (÷2)'
 
 # ============================================================
 # 🛠️ 工具
@@ -1338,6 +1369,23 @@ def _hot_closes(bars, price, today):
     return closes
 
 
+def price_return(closes, n):
+    """n 个交易日涨幅 (%) = 最新收盘/现价 ÷ n 个交易日前收盘 - 1.
+
+    closes 末尾一根是今日 (实时价或收盘价, 见 _hot_closes), 与妖股榜 r20 同口径.
+    K 数不足 n+1 根 / 基准价非法 → None (缺失一律 null, 不按 0 猜).
+    """
+    if not closes or len(closes) < n + 1:
+        return None
+    try:
+        base, last = float(closes[-(n + 1)]), float(closes[-1])
+    except (TypeError, ValueError):
+        return None
+    if base <= 0:
+        return None
+    return round((last / base - 1) * 100, 2)
+
+
 def _hot_ma_block(closes):
     """多头刚启动判定 (M5 口径, spec 合一 v1 §3), 返回 (是否满足, 明细 dict).
 
@@ -2056,10 +2104,12 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
 # ============================================================
 # 📊 板块热榜扫描 (东财概念+行业涨幅榜 + 涨停板块归因)
 # ============================================================
-def scan_sector_board(zt_list, sent):
+def scan_sector_board(zt_list, sent, prev_zt=None, prev_date=None):
     """
     拉东财概念/行业板块涨幅榜，结合今日涨停池做板块归因。
     冰点期板块只做观察不做推荐 (observation_only=True).
+    prev_zt/prev_date: 上一交易日同口径 ZT 池 (主板≤100亿非ST), 仅用于 hybk 行业「退潮」展示提示;
+    缺失时 declining=None (未知), 不按 0 猜, 也不影响任何选股门槛.
     """
     ut = 'bd1d9ddb04089700cf9c27f6f7426281'
     common = (
@@ -2185,6 +2235,31 @@ def scan_sector_board(zt_list, sent):
         })
     hybk_stats.sort(key=lambda x: (-x['zt_count'], -x['max_lb']))
 
+    # 🍂 退潮提示 (纯展示): 今日 hybk 行业涨停家数 < 上一交易日同池口径 → 标退潮.
+    # 口径提醒: 题材持续性结论来自同花顺「涨停原因」, 与东财 hybk 行业不是一套分类,
+    # 因此这里只做页面提示, 不改任何选股阈值/共振门槛 (引发的结论不跨口径套用).
+    prev_map = None
+    if prev_zt:
+        prev_map = {}
+        for z in prev_zt:
+            hb = z.get('行业') or z.get('hybk') or '未分类'
+            if not hb or hb == '未分类':
+                continue
+            prev_map[hb] = prev_map.get(hb, 0) + 1
+    decline_boards = []
+    for h in hybk_stats:
+        prev_n = None if prev_map is None else prev_map.get(h['name'], 0)
+        h['zt_prev'] = prev_n
+        h['zt_delta'] = None if prev_n is None else h['zt_count'] - prev_n
+        h['declining'] = bool(prev_n is not None and h['zt_count'] < prev_n)
+        if h['declining']:
+            decline_boards.append({'name': h['name'], 'zt_today': h['zt_count'], 'zt_prev': prev_n})
+    if prev_map is not None:
+        today_names = {h['name'] for h in hybk_stats}
+        for name, prev_n in sorted(prev_map.items(), key=lambda x: -x[1]):
+            if name not in today_names and prev_n > 0:
+                decline_boards.append({'name': name, 'zt_today': 0, 'zt_prev': prev_n})
+
     # concept_top / industry_top 每个元素加 watch 和 leader_name 字段 (基于 hybk_stats 聚合后信息)
     # 先构建行业名 → hybk 统计的映射
     hb_by_name = {h['name']: h for h in hybk_stats}
@@ -2205,6 +2280,15 @@ def scan_sector_board(zt_list, sent):
         'industry_top': industry_top,
         'leaders': leaders,
         'hybk_stats': hybk_stats[:12],
+        # 🍂 退潮: 东财 hybk 行业口径, 今日 vs 上一交易日涨停家数; 只做展示提示
+        'sector_decline': {
+            'prev_date': prev_date,
+            'available': prev_map is not None,
+            'boards': decline_boards,
+            'note': ('东财 hybk 行业口径 (今日 vs 上一交易日, 同为主板≤100亿非ST涨停池); '
+                     '仅页面「退潮」提示, 不改选股阈值/共振门槛; '
+                     '题材持续性结论来自同花顺涨停原因, 与 hybk 分类不通, 不跨口径套用'),
+        },
         'observation_only': cold,
         'note': '冰点期仅观察, 不做板块推荐' if cold else '',
     }
@@ -2256,6 +2340,11 @@ def print_sector(sb):
                 print(f"  🔥 可关注龙头:")
                 for hname, ls in watch_leaders:
                     print(f"    · [{hname}] {ls['code']} {ls['name']} ({ls['lb']}板)")
+    dec = sb.get('sector_decline') or {}
+    if dec.get('boards'):
+        names = ' / '.join(f"{b['name']}({b['zt_prev']}→{b['zt_today']})"
+                           for b in dec['boards'][:5])
+        print(f"  🍂 退潮提示 (hybk 口径, 仅展示不改门槛): {names}")
 
 # ============================================================
 # 🔥 策略1: 次日竞价追板 (硬门槛优先 + 基因打分)
@@ -3001,6 +3090,113 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
 
 
 # ============================================================
+# 🎯 首板追高门槛 (20 个交易日涨幅 ≤15%) + 💹 高涨幅风险 (60 日涨幅 >80%)
+#    RULES['首板追高'] / RULES['高涨幅风险'] 是唯一阈值来源;
+#    backtest.rule_diff 也从 RULES 里取这两个阈值 (回测侧重算用).
+# ============================================================
+def _ret_kline(code):
+    """21 根以上收盘才够算 r20, 61 根才够 r60 (lessons #68: 缓存可能是 60 根的旧档)."""
+    bars = fetch_sina_kline(code, RET_KLINE_BARS)
+    if len(bars) < RET_KLINE_MIN_BARS:
+        bars = fetch_sina_kline(code, RET_KLINE_BARS, use_cache=False)
+    return bars
+
+
+def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=None):
+    """补 20/60 个交易日涨幅 + 高涨幅风险标记, 并执行首板追高硬门槛.
+
+    口径:
+      - r20/r60 = 现价 ÷ 20/60 个交易日前收盘 - 1 (日K 由 _hot_closes 丢掉今日根再补现价)
+      - 首板追高 (RULES['首板追高']): r20 > 15% → 剔除; 只对 s1(首板子集 lb==1)/s2/s7 生效
+      - 高涨幅风险 (RULES['高涨幅风险']): r60 > 80% → risk_flags 打标记 (不删票, 仓位折半在 attach_suggest_pos)
+      - r20 缺失 (日K 不足/取数失败) 不按 0 猜: 需要门槛的策略不收该票, 并计入 gate['unknown']
+    返回 {'rt': rt_map, 'gate': {short: {checked/passed/rejected/not_first_board/unknown}},
+          'r60_codes': [...]}
+    """
+    kline_fetch = kline_fetch or _ret_kline
+    today = today or time.strftime('%Y-%m-%d')
+    rows = [(short, row) for short in CANON_SHORTS
+            for row in (strategy_vars.get(short) or []) if isinstance(row, dict)]
+    codes = sorted({str(r.get('code') or '') for _, r in rows if r.get('code')})
+    if rt_map is None:
+        rt_map = fetch_realtime(codes) if codes else {}
+
+    gate = {short: {'checked': 0, 'passed': 0, 'rejected': 0,
+                    'not_first_board': 0, 'unknown': 0} for short in RET20_STRATEGIES}
+    closes_cache, r60_codes = {}, []
+    for short, row in rows:
+        code = str(row.get('code') or '')
+        q = rt_map.get(code) or {}
+        price = q.get('price') or row.get('price') or 0
+        if code and code not in closes_cache:
+            closes_cache[code] = _hot_closes(kline_fetch(code), price, today)
+        closes = closes_cache.get(code) or []
+        # 无现价 (腾讯行情缺失) → 不算涨幅: 日K 可能含今日根被丢, 硬算会少一天
+        if price and price > 0:
+            r20, r60 = price_return(closes, 20), price_return(closes, 60)
+        else:
+            r20 = r60 = None
+        row['r20'], row['r60'] = r20, r60
+        flags = [f for f in row.get('risk_flags') or [] if isinstance(f, str)]
+        if r60 is not None and r60 > RET60_RISK:
+            flags.append(f'60日涨幅 {r60:+.2f}% (> {RET60_RISK}%)')
+            if code not in r60_codes:
+                r60_codes.append(code)
+        row['risk_flags'] = flags
+
+    # 首板追高门槛: 按各策略原顺序过滤, 不重排 (s1 连板票/其余策略不受影响)
+    for short in RET20_STRATEGIES:
+        lst = strategy_vars.get(short) or []
+        kept = []
+        for row in lst:
+            if not isinstance(row, dict):
+                kept.append(row)
+                continue
+            if short == 's1' and row.get('lb') != 1:
+                gate[short]['not_first_board'] += 1
+                kept.append(row)          # s1 的 2~3 板候选不是首板, 不加此门槛
+                continue
+            gate[short]['checked'] += 1
+            r20 = row.get('r20')
+            if r20 is None:
+                gate[short]['unknown'] += 1
+                continue                  # 门槛无法判定 → 不放行 (缺失不按 0 猜), 计数留痕
+            if r20 > RET20_LIMIT:
+                gate[short]['rejected'] += 1
+                continue
+            gate[short]['passed'] += 1
+            kept.append(row)
+        if len(kept) != len(lst):
+            g = gate[short]
+            print(f"  🎯 {short} 首板追高门槛 (20日涨幅 ≤{RET20_LIMIT}%): {len(lst)} → {len(kept)} "
+                  f"(超限 {g['rejected']} / 日K缺失 {g['unknown']})")
+            lst[:] = kept                 # 原地替换: run() 里的局部变量同一列表对象
+    if r60_codes:
+        print(f"  💹 高涨幅风险 (60日涨幅 >{RET60_RISK}%): {len(r60_codes)} 只 → 标记 + 建议仓位折半")
+    return {'rt': rt_map, 'gate': gate, 'r60_codes': r60_codes}
+
+
+def attach_suggest_pos(strategy_vars, pos_info):
+    """把单票建议仓位落到 s1/s3/s5 的每条候选; 60 日涨幅 >80% 的票折半.
+
+    只加展示字段 suggest_pos_pct, 不改 _calc_position 的总仓/单票上限计算;
+    其余策略不占仓位 (s11 影子/观察) → 不写该字段.
+    """
+    try:
+        per = float((pos_info or {}).get('per_stock_pct') or 0)
+    except (TypeError, ValueError):
+        per = 0.0
+    if per <= 0:
+        return
+    for short in ('s1', 's3', 's5'):
+        for row in (strategy_vars.get(short) or []):
+            if not isinstance(row, dict):
+                continue
+            hot = any('60日涨幅' in f for f in (row.get('risk_flags') or []) if isinstance(f, str))
+            row['suggest_pos_pct'] = round(per / RET60_POS_DIVISOR, 2) if hot else round(per, 2)
+
+
+# ============================================================
 # 🕒 ③ 尾盘买入时间窗: 14:45 预判版 + 15:05 确认版
 #    预判版只进 JSON 字段 s3_preview_1445: 不写归档、不进回测
 #    (backtest.archive_daily 只读 manifest 的 11 个策略键, 不会碰到该字段)
@@ -3232,7 +3428,8 @@ def run():
     print_sent(sent)
     
     # 4.3 板块热榜用最终情绪判定冷/热 (冰点期 observation_only=True → 前端只显示 ❄️ 观察)
-    sb = scan_sector_board(zt, sent)
+    #     prev_zt/prev_date = D-1 同口径涨停池, 仅用于 hybk 行业「退潮」展示提示
+    sb = scan_sector_board(zt, sent, prev_zt=d1_zt, prev_date=d1_date)
     print_sector(sb)
     
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
@@ -3267,6 +3464,11 @@ def run():
     }
     assert set(strategy_vars) == set(CANON_SHORTS), '策略变量与 manifest short 集合不一致'
     mapping = [(short, strategy_vars[short]) for short in CANON_SHORTS]
+
+    # 🎯 首板追高门槛 (20 个交易日涨幅 ≤15%) + 💹 20/60 日涨幅与高涨幅风险标记
+    #    必须在权重截断/冰点清空/输出上限之前: 门槛是硬筛选, counts 与页面看到的一致
+    ret_ctx = attach_price_returns(strategy_vars)
+
     weights = load_strategy_weights()
     if weights:
         phase = sent.get('phase', '')
@@ -3303,7 +3505,8 @@ def run():
 
     # Part B-2: T+1 风险闸门 (SPEC-T1-risk-gate-v1.md §10): 个股级标红 + 推送剔除
     # 策略级熔断已停用 (归档桶 n=0); 不删票, t1_danger 只用于 push_notify 跳过
-    t1_block, t1_danger_codes = apply_t1_risk(strategy_vars, sent, date_str, zt_list=zt)
+    t1_block, t1_danger_codes = apply_t1_risk(strategy_vars, sent, date_str, zt_list=zt,
+                                              rt_map=ret_ctx['rt'])
 
     # 5. 打印 (顺序 = manifest console_order, icon/title/cols 来自 manifest)
     for short in CONSOLE_ORDER:
@@ -3319,6 +3522,8 @@ def run():
     
     # 6. 仓位分配 (铁律3: 单票≤6%, 总仓随情绪闸门)
     pos_info = _calc_position(sent, s1, s3, s5)
+    # 💹 60 日涨幅 >80% 的票: 建议仓位在单票基准上折半 (只改展示字段, 不改总仓计算)
+    attach_suggest_pos(strategy_vars, pos_info)
     counts = [len(strategy_vars[short]) for short in CANON_SHORTS]
     print_summary(sent, counts, pos_info)
     
@@ -3387,6 +3592,14 @@ def run():
            'hot_boards': hot_boards,
            # 🛡️ T+1 风险闸门: 个股危险标记 + 策略级熔断 (不改选股, 只拦推送)
            't1_risk': t1_block,
+           # 🎯 首板追高 / 💹 高涨幅风险: 门槛计数 + 口径 (审计用, 页面按条渲染 r20/r60)
+           'return_gates': {
+               'r20': {'limit_pct': RET20_LIMIT, 'strategies': list(RET20_STRATEGIES),
+                       'basis': '20 个交易日涨幅 = 现价 ÷ 20 个交易日前收盘 - 1',
+                       'counts': ret_ctx['gate']},
+               'r60': {'limit_pct': RET60_RISK, 'position_divisor': RET60_POS_DIVISOR,
+                       'codes': ret_ctx['r60_codes']},
+           },
            # 🕒 s3 尾盘时间窗: 预判版只在这里, 不写归档不进回测
            's3_preview_1445': s3_preview}
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):

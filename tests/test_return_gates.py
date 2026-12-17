@@ -1,0 +1,160 @@
+"""首板追高门槛 (20 个交易日涨幅 ≤15%) / 60 日涨幅风险 / 板块退潮 回归.
+
+口径来源: RULES['首板追高'] / RULES['高涨幅风险'] / sector.sector_decline (2026-12-17):
+  - 首板追高只对 s1 首板子集(连板数=1)/s2/s7 生效, s5 二板接力不加;
+  - r20/r60 = 现价 ÷ 20/60 个交易日前收盘 - 1; 日K 缺失 → None, 不按 0 猜;
+  - 60 日涨幅 >80% → risk_flags 标记 + 建议仓位折半 (只对占仓位的 s1/s3/s5);
+  - 退潮 = 东财 hybk 行业口径今日涨停家数 < 上一交易日, 只展示不改门槛.
+"""
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import run_all  # noqa: E402
+
+TODAY = "2026-12-17"
+
+
+def _bars(closes):
+    """远古日期, 保证 _hot_closes 不会因「>= 今天」丢弃 (CI 机器日期不确定)."""
+    return [{"day": "2000-01-01", "close": c} for c in closes]
+
+
+def _row(code, **kw):
+    row = {"code": code, "name": code, "reasons": [], "score": 50}
+    row.update(kw)
+    return row
+
+
+def _empty_vars():
+    return {short: [] for short in run_all.CANON_SHORTS}
+
+
+class PriceReturnTest(unittest.TestCase):
+    def test_n_trading_day_return(self):
+        closes = [float(i) for i in range(1, 32)]      # 1..31, 31 是今日
+        self.assertAlmostEqual(run_all.price_return(closes, 20), round((31 / 11 - 1) * 100, 2))
+
+    def test_insufficient_bars_is_none_not_zero(self):
+        self.assertIsNone(run_all.price_return([10.0] * 20, 20))
+
+    def test_bad_base_price_is_none(self):
+        self.assertIsNone(run_all.price_return([0.0] + [10.0] * 20, 20))
+
+
+class AttachPriceReturnsTest(unittest.TestCase):
+    def _run(self, rows_by_short, kline=None, prices=None):
+        strategy_vars = _empty_vars()
+        strategy_vars.update(rows_by_short)
+        rt = {c: {"price": p} for c, p in (prices or {}).items()}
+        fetch = kline or (lambda code: _bars([10.0] * 70))
+        return strategy_vars, run_all.attach_price_returns(
+            strategy_vars, rt_map=rt, kline_fetch=fetch, today=TODAY)
+
+    def test_s1_gate_only_applies_to_first_board_subset(self):
+        """s1 首板子集超 15% 剔除; 连板票不受首板门槛约束 (但会带 r20)."""
+        rows = [_row("600001", lb=1), _row("600002", lb=2)]
+        # 价格 12 / 基准 10 → r20 = +20% (>15%)
+        sv, ctx = self._run({"s1": rows}, prices={"600001": 12.0, "600002": 12.0})
+        self.assertEqual([r["code"] for r in sv["s1"]], ["600002"])
+        self.assertEqual(ctx["gate"]["s1"]["rejected"], 1)
+        self.assertEqual(ctx["gate"]["s1"]["not_first_board"], 1)
+        self.assertAlmostEqual(sv["s1"][0]["r20"], 20.0)
+
+    def test_s2_and_s7_are_gated(self):
+        sv, ctx = self._run(
+            {"s2": [_row("600001"), _row("600002")], "s7": [_row("600003")]},
+            prices={"600001": 12.0, "600002": 10.5, "600003": 9.0})
+        self.assertEqual([r["code"] for r in sv["s2"]], ["600002"])
+        self.assertEqual([r["code"] for r in sv["s7"]], ["600003"])
+        self.assertEqual(ctx["gate"]["s2"]["rejected"], 1)
+        self.assertEqual(ctx["gate"]["s7"]["passed"], 1)
+
+    def test_s5_not_gated(self):
+        sv, _ctx = self._run({"s5": [_row("600001", lb=2)]}, prices={"600001": 12.0})
+        self.assertEqual(len(sv["s5"]), 1, "s5 二板接力不加首板追高门槛")
+
+    def test_missing_kline_does_not_pass_gate(self):
+        """日K缺失 → r20=None: 需要门槛的策略不收 (不按 0 猜), 计入 unknown."""
+        sv, ctx = self._run({"s2": [_row("600001")]},
+                            kline=lambda code: [], prices={"600001": 10.0})
+        self.assertEqual(sv["s2"], [])
+        self.assertEqual(ctx["gate"]["s2"]["unknown"], 1)
+
+    def test_r60_over_80_flagged(self):
+        sv, ctx = self._run({"s3": [_row("600001")]}, prices={"600001": 20.0})
+        row = sv["s3"][0]
+        self.assertAlmostEqual(row["r60"], 100.0)
+        self.assertTrue(any("60日涨幅" in f for f in row["risk_flags"]))
+        self.assertEqual(ctx["r60_codes"], ["600001"])
+
+    def test_flags_are_list_not_string(self):
+        """数据类型契约 (lessons #56): risk_flags 一律 list."""
+        sv, _ctx = self._run({"s3": [_row("600001")]}, prices={"600001": 10.0})
+        self.assertIsInstance(sv["s3"][0]["risk_flags"], list)
+
+
+class SuggestPosTest(unittest.TestCase):
+    def test_hot_r60_halves_position(self):
+        rows = [_row("600001"), _row("600002", risk_flags=["60日涨幅 +100.00% (> 80%)"])]
+        sv = _empty_vars()
+        sv["s3"] = rows
+        run_all.attach_suggest_pos(sv, {"per_stock_pct": 6.0})
+        self.assertEqual(rows[0]["suggest_pos_pct"], 6.0)
+        self.assertEqual(rows[1]["suggest_pos_pct"], 3.0)
+
+    def test_no_position_means_no_field(self):
+        rows = [_row("600001")]
+        sv = _empty_vars()
+        sv["s2"] = rows
+        run_all.attach_suggest_pos(sv, {"per_stock_pct": 0.0})
+        self.assertNotIn("suggest_pos_pct", rows[0])
+
+
+class SectorDeclineTest(unittest.TestCase):
+    def _scan(self, today_rows, prev_rows):
+        with mock.patch.object(run_all, "http_get", return_value=None):
+            return run_all.scan_sector_board(today_rows, {"strategies_on": True},
+                                             prev_zt=prev_rows, prev_date="20261216")
+
+    def test_declining_board_flagged(self):
+        today = [{"代码": "600001", "名称": "甲", "行业": "汽车零部", "连板数": 1, "涨幅": 10.0, "炸板次数": 0},
+                 {"代码": "600002", "名称": "乙", "行业": "汽车零部", "连板数": 1, "涨幅": 10.0, "炸板次数": 0},
+                 {"代码": "600003", "名称": "丙", "行业": "电池", "连板数": 1, "涨幅": 10.0, "炸板次数": 0}]
+        prev = [{"代码": "600001", "名称": "甲", "行业": "汽车零部"},
+                {"代码": "600004", "名称": "丁", "行业": "汽车零部"},
+                {"代码": "600005", "名称": "戊", "行业": "汽车零部"}]
+        sb = self._scan(today, prev)
+        auto = next(h for h in sb["hybk_stats"] if h["name"] == "汽车零部")
+        self.assertEqual(auto["zt_prev"], 3)
+        self.assertEqual(auto["zt_delta"], -1)
+        self.assertTrue(auto["declining"])
+        battery = next(h for h in sb["hybk_stats"] if h["name"] == "电池")
+        self.assertFalse(battery["declining"])
+        names = {b["name"]: b for b in sb["sector_decline"]["boards"]}
+        self.assertIn("汽车零部", names)
+        self.assertTrue(sb["sector_decline"]["available"])
+
+    def test_missing_prev_pool_is_unavailable_not_zero(self):
+        today = [{"代码": "600001", "名称": "甲", "行业": "汽车零部", "连板数": 1, "涨幅": 10.0, "炸板次数": 0}]
+        sb = self._scan(today, [])
+        self.assertFalse(sb["sector_decline"]["available"])
+        self.assertIsNone(sb["hybk_stats"][0]["zt_prev"])
+        self.assertFalse(sb["hybk_stats"][0]["declining"])
+
+
+class GateRulesTest(unittest.TestCase):
+    def test_rules_constants(self):
+        self.assertEqual(run_all.RULES["首板追高"]["20日涨幅上限"], 15)
+        self.assertEqual(run_all.RULES["首板追高"]["适用策略"], ["s1", "s2", "s7"])
+        self.assertEqual(run_all.RULES["高涨幅风险"]["60日涨幅%"], 80)
+        self.assertEqual(run_all.RULES["高涨幅风险"]["仓位折半"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
