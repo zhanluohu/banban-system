@@ -19,5 +19,9 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Doc numbers gate
         run: python3 tools/check_doc_numbers.py
+      - name: Review stats gate
+        run: |
+          python3 tools/review_stats.py
+          python3 tools/review_stats.py --markdown
       - name: Run regression tests
         run: python -m pytest -q

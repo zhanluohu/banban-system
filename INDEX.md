@@ -73,13 +73,13 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 7.9K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
-| `agents/PROMPT.md` | 8.0K / 143 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
+| `agents/PROMPT.md` | 8.0K / 145 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 75K / 995 行 | 历史教训 **58 条**（编号 #1–#63；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 35K / 716 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜一张表（小市值 Top5）+ 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 33K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / `hot_boards` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
-| `tests/` | 20 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验） | CI: `.github/workflows/tests.yml` |
-| `.github/workflows/tests.yml` | 597B | push/PR 先跑 `tools/check_doc_numbers.py` 文档数字闸门，再跑 `pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
+| `tests/` | 21 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验） | CI: `.github/workflows/tests.yml` |
+| `.github/workflows/tests.yml` | 735B | push/PR 依次跑 `tools/check_doc_numbers.py` 文档数字闸门、实跑 `tools/review_stats.py`（文本 + `--markdown`）、`pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 同日重跑覆盖主档，旧版转 `_reN` 备份（备份不参与统计）；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`degraded`(bool) 齐全，另需 `zb_qdate` 或 `zb_qdate_source`（池 qdate 滞后/缺失时写 `zb_qdate=null` + 来源标注，不静默跳过）才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
 | `backtest_out/` | 自动创建 | 历史回测报告 `hb_*.md` + 自检 `selfcheck_*.md`（JSON 不入库） | 只读产物，可重跑覆盖 |
@@ -203,7 +203,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 ## 🌐 部署 & 线上页面
 
 - **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
-- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:158` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式三者都没有时打印「部署跳过」但不 exit 1，`--intraday` 则 exit 1
+- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:163` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式三者都没有时打印「部署跳过」但不 exit 1，`--intraday` 则 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: `bash start.sh` 收盘后刷新一次；盘中需要更新走 `bash start.sh --intraday`（每小时一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新
@@ -331,7 +331,7 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 | **GitHub** | `https://github.com/zhanluohu/banban-system.git` |
 | **Site ID** | `37q43okmd7zywz20dm3`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
 | **推送** | `BANBAN_WEBHOOK` 环境变量（未设则静默跳过） |
-| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:158` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
+| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:163` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
 | **后端端口** | `BANBAN_PORT`（默认 5055） |
 | **execution-config** | 必须先 `echo '{}' > /tmp/exec_cfg.json`（不能用进程替换） |
 
