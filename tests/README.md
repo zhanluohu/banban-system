@@ -35,7 +35,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 可选环境变量：`BANBAN_INTEGRATION_TIMEOUT=300`（等待服务就绪，默认 240 秒）。
 
-## 覆盖内容（25 个 `test_*.py` / 263 项）
+## 覆盖内容（27 个 `test_*.py` / 279 项）
 
 | 文件 | 验收线 | 用例数 |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_dashboard_api.py` | `/api/dashboard` 顶层 `phase` 与 `run_all_result.json` 的 `sentiment.phase` 一致；嵌套 `result.sentiment.phase` 一致；炸板率用真实口径 | 4（默认跳过） |
 | `test_doc_index.py` | lessons `## #N` / `## #N-A` 编号唯一；INDEX/lessons 头部 `N 条` 与非作废条目数一致；PROMPT 与 INDEX 版本一致；INDEX 的 skills 清单与 `skills/` 目录吻合 | 4 |
 | `test_doc_numbers.py` | `tools/check_doc_numbers.py`：文档里的文件行数、lessons 条数、策略数必须与磁盘一致 | 1 |
-| `test_hot_boards.py` | 今日妖股榜（纯展示）：市值区间、剔除当日封板、资金流/形态降级链、区间字段契约 | 42 |
+| `test_hot_boards.py` | 今日妖股榜（纯展示）：市值区间、剔除当日封板、资金流/形态降级链、区间字段契约 | 50 |
 | `test_lessons_regressions.py` | #36 D-1 候选池（功能 + run() 接线 + 产物涨幅区间）、#43 gap 字段契约、#56 reasons 一律 list + 前端 `Array.isArray` 防御 | 14 |
 | `test_mainboard_filter.py` | `is_mainboard` 只放行沪深主板：300/301/688/8xx/4xx/920/900/200 全部拦下 | 7 |
 | `test_phase_v2.py` | 情绪闸门 v2（全市场口径 + 72/67/61/7）五档判定与 59 日回放摘要 | 6 |
@@ -56,6 +56,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_s7_charge.py` | s7 冲板预警：量比只认腾讯 `f[49]`（QSPool `lb` 不当量比）、缺量比不加分、池内票批量取行情 | 4 |
 | `test_s3_window.py` | s3 尾盘时间窗：14:35~15:05 预判版（实时价+挂单区间）、15:05 继承预判并与确认版算差异、冰点不出预判、预判字段不进归档 | 8 |
 | `test_t1_risk_gate.py` | T+1 风险闸门：个股 15%/15% 三判、n<30 一律 unknown、策略级熔断停用（评级保留不拦）、s3 入场 D+1 开盘、个股级复算 -7.23%/8.5% | 23 |
+| `test_strategy_cap.py` | 每策略输出上限 5 只：`cap_strategy_output()` 截断语义 + 前端「已截取前 5」标注 + 不污染 counts/推送 | 8 |
 | `test_t1_danger_stats.py` | 个股级复算纯函数：严格 >15%/MA20 先 round、去重口径中位、候选行跌停率、缺失持有期不当 0 | 4 |
 | `test_s10_lhb_fields.py` | s10 龙虎榜字段：东财真实字段是 `BILLBOARD_*` / `SUM_*`，净买与买占比加分按实际字段计算 | 7 |
 | `test_s11_shadow.py` | s11 影子策略：只出名单，不占仓、不推送、不进权重，同票让位 s8/s9；量比取腾讯 `f[49]`（不用池 `lb`，跨日记 None） | 31 |
@@ -73,10 +74,10 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 ```text
 $ python3 -m pytest -q
-253 passed, 6 skipped, 4 subtests passed in 370.24s (0:06:10)
+273 passed, 6 skipped, 4 subtests passed in 305.60s (0:05:05)
 ```
 
-- 25 个 `test_*.py`，共 **263 项**（258 passed + 5 skipped，0 failed），另有 4 个 subtests。
+- 27 个 `test_*.py`，共 **279 项**（273 passed + 6 skipped，0 failed），另有 4 个 subtests。
 - 6 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条
   `backtest.py --stats` 合计行断言（当前无已回填样本）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）。
 - `python3 -m pytest -q` 退出码 0 即基线通过；CI 用 Python 3.11 跑同一套（见

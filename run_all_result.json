@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 16:44:14",
+  "time": "2026-12-17 16:57:02",
   "sentiment": {
     "phase": "震荡期",
     "advice": "真实炸板66.67% (61~67%)(涨停48炸23+炸板池新增27) → 严格纪律, 炸板立即清",
@@ -539,7 +539,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 16:44:28",
+    "generated_at": "20261217 16:57:19",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "震荡期",
@@ -598,7 +598,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 16:44:27",
+    "asof": "2026-12-17 16:57:17",
     "session": "final",
     "unit": {
       "price": "元",
@@ -616,6 +616,75 @@
     "bull_start_top5": [
       {
         "rank": 1,
+        "code": "603276",
+        "name": "恒兴新材",
+        "price": 18.93,
+        "pct": 4.7,
+        "total_mv": 39.31,
+        "turnover": 16.1,
+        "amount": 2.35,
+        "vol_ratio": 7.06,
+        "ma": {
+          "status": "ok",
+          "ma5": 18.122,
+          "ma10": 17.732,
+          "ma20": 17.569,
+          "cross_days": 2,
+          "days_above_ma20": 5,
+          "ma20_up": true,
+          "prev_slope": -0.797,
+          "dist_ma20": 7.75,
+          "r5": 8.73,
+          "r20": 11.55
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false
+        },
+        "zt5": 0,
+        "zt10": 0,
+        "flow": {
+          "main": {
+            "d1": -0.15,
+            "d2": -0.12,
+            "d3": -0.13,
+            "d5": -0.08,
+            "d10": -0.04
+          },
+          "lg": {
+            "d1": -0.12,
+            "d2": -0.09,
+            "d3": -0.09,
+            "d5": -0.06,
+            "d10": -0.06
+          },
+          "xl": {
+            "d1": -0.03,
+            "d2": -0.03,
+            "d3": -0.03,
+            "d5": -0.02,
+            "d10": 0.01
+          },
+          "range10_main": -0.04,
+          "streak_main": 0,
+          "streak_lg": 0,
+          "streak_xl": 0,
+          "streak_asof": "2026-12-17",
+          "asof": "2026-12-17",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "score": 50.7,
+        "tags": [
+          "MA5金叉2日"
+        ]
+      },
+      {
+        "rank": 2,
         "code": "603319",
         "name": "美湖股份",
         "price": 21.35,
@@ -632,8 +701,10 @@
           "cross_days": 2,
           "days_above_ma20": 5,
           "ma20_up": true,
+          "prev_slope": -2.595,
           "dist_ma20": 13.76,
-          "r5": 13.56
+          "r5": 13.56,
+          "r20": 14.17
         },
         "shape": {
           "bull_align": true,
@@ -676,13 +747,13 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 50.6,
+        "score": 47.2,
         "tags": [
           "MA5金叉2日"
         ]
       },
       {
-        "rank": 2,
+        "rank": 3,
         "code": "603683",
         "name": "晶华新材",
         "price": 15.01,
@@ -699,8 +770,10 @@
           "cross_days": 1,
           "days_above_ma20": 4,
           "ma20_up": true,
+          "prev_slope": -3.641,
           "dist_ma20": 10.14,
-          "r5": 10.37
+          "r5": 10.37,
+          "r20": 16.0
         },
         "shape": {
           "bull_align": true,
@@ -743,32 +816,34 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 32.6,
+        "score": 42.3,
         "tags": [
           "MA5金叉1日",
           "连续4日主力净流入"
         ]
       },
       {
-        "rank": 3,
-        "code": "002527",
-        "name": "新时达",
-        "price": 11.31,
-        "pct": 2.08,
-        "total_mv": 74.99,
-        "turnover": 4.3,
-        "amount": 2.7,
-        "vol_ratio": 1.75,
+        "rank": 4,
+        "code": "603725",
+        "name": "天安新材",
+        "price": 10.0,
+        "pct": 2.88,
+        "total_mv": 30.49,
+        "turnover": 4.9,
+        "amount": 1.51,
+        "vol_ratio": 1.93,
         "ma": {
           "status": "ok",
-          "ma5": 10.84,
-          "ma10": 10.611,
-          "ma20": 10.189,
+          "ma5": 9.746,
+          "ma10": 9.673,
+          "ma20": 9.636,
           "cross_days": 1,
-          "days_above_ma20": 8,
+          "days_above_ma20": 4,
           "ma20_up": true,
-          "dist_ma20": 11.0,
-          "r5": 8.85
+          "prev_slope": -3.874,
+          "dist_ma20": 3.78,
+          "r5": 2.99,
+          "r20": 5.49
         },
         "shape": {
           "bull_align": true,
@@ -780,30 +855,30 @@
         "zt10": 0,
         "flow": {
           "main": {
-            "d1": 0.24,
-            "d2": 0.44,
-            "d3": 0.46,
-            "d5": 0.51,
-            "d10": 0.39
+            "d1": 0.11,
+            "d2": 0.12,
+            "d3": 0.15,
+            "d5": 0.05,
+            "d10": 0.14
           },
           "lg": {
-            "d1": 0.27,
-            "d2": 0.31,
-            "d3": 0.35,
-            "d5": 0.34,
-            "d10": 0.22
+            "d1": -0.03,
+            "d2": -0.0,
+            "d3": 0.02,
+            "d5": -0.1,
+            "d10": -0.11
           },
           "xl": {
-            "d1": -0.04,
-            "d2": 0.13,
-            "d3": 0.11,
-            "d5": 0.16,
-            "d10": 0.17
+            "d1": 0.14,
+            "d2": 0.12,
+            "d3": 0.13,
+            "d5": 0.15,
+            "d10": 0.25
           },
-          "range10_main": 0.39,
+          "range10_main": 0.14,
           "streak_main": 3,
-          "streak_lg": 3,
-          "streak_xl": 0,
+          "streak_lg": 0,
+          "streak_xl": 1,
           "streak_asof": "2026-12-17",
           "asof": "2026-12-17",
           "provisional": false,
@@ -811,14 +886,14 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 30.7,
+        "score": 34.9,
         "tags": [
           "MA5金叉1日",
           "连续3日主力净流入"
         ]
       },
       {
-        "rank": 4,
+        "rank": 5,
         "code": "002403",
         "name": "爱仕达",
         "price": 11.04,
@@ -835,8 +910,10 @@
           "cross_days": 2,
           "days_above_ma20": 5,
           "ma20_up": true,
+          "prev_slope": -1.418,
           "dist_ma20": 10.54,
-          "r5": 10.29
+          "r5": 10.29,
+          "r20": 8.02
         },
         "shape": {
           "bull_align": true,
@@ -879,77 +956,9 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 30.0,
+        "score": 31.3,
         "tags": [
           "MA5金叉2日"
-        ]
-      },
-      {
-        "rank": 5,
-        "code": "002886",
-        "name": "沃特股份",
-        "price": 19.06,
-        "pct": 3.87,
-        "total_mv": 50.17,
-        "turnover": 6.6,
-        "amount": 2.61,
-        "vol_ratio": 2.29,
-        "ma": {
-          "status": "ok",
-          "ma5": 18.368,
-          "ma10": 18.042,
-          "ma20": 17.884,
-          "cross_days": 1,
-          "days_above_ma20": 6,
-          "ma20_up": true,
-          "dist_ma20": 6.58,
-          "r5": 6.3
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false
-        },
-        "zt5": 0,
-        "zt10": 0,
-        "flow": {
-          "main": {
-            "d1": 0.21,
-            "d2": 0.23,
-            "d3": 0.25,
-            "d5": 0.23,
-            "d10": -0.11
-          },
-          "lg": {
-            "d1": 0.19,
-            "d2": 0.24,
-            "d3": 0.26,
-            "d5": 0.13,
-            "d10": -0.1
-          },
-          "xl": {
-            "d1": 0.03,
-            "d2": -0.0,
-            "d3": -0.0,
-            "d5": 0.1,
-            "d10": -0.01
-          },
-          "range10_main": -0.11,
-          "streak_main": 4,
-          "streak_lg": 3,
-          "streak_xl": 1,
-          "streak_asof": "2026-12-17",
-          "asof": "2026-12-17",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": false,
-          "today_partial": null
-        },
-        "score": 29.4,
-        "tags": [
-          "MA5金叉1日",
-          "连续4日主力净流入"
         ]
       }
     ],
@@ -965,10 +974,10 @@
         "turnover": 311,
         "amount": 242,
         "mv": 164,
-        "vol_ratio": 74,
-        "ma_bull": 13,
-        "no_chase": 12,
-        "zt5_zero": 10
+        "vol_ratio": 55,
+        "ma_bull": 6,
+        "no_chase": 6,
+        "zt5_zero": 5
       },
       "shortfall": 0,
       "zt_excluded_codes": [
@@ -1027,12 +1036,9 @@
       "flow_failed_codes": [],
       "kline_failed_codes": [],
       "insufficient_bars_codes": [],
-      "no_chase_rejected_codes": [
-        "605288"
-      ],
+      "no_chase_rejected_codes": [],
       "zt5_rejected_codes": [
-        "002009",
-        "002674"
+        "002009"
       ],
       "zt10_unknown": 0,
       "flow_degraded": false,
@@ -1041,7 +1047,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-17",
-      "elapsed_ms": 5769
+      "elapsed_ms": 7690
     }
   },
   "t1_risk": {
@@ -1293,7 +1299,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-17 16:44:28",
+    "generated_at": "2026-12-17 16:57:19",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
@@ -2605,7 +2611,7 @@
       "ma20": 5.87,
       "ma20_dev": 26.9,
       "turnover": 27.0,
-      "lhb_net": null,
+      "lhb_net": 0.59,
       "t1_danger": true,
       "t1_flags": [
         "距MA20 +26.9%",
@@ -2805,6 +2811,50 @@
       }
     },
     {
+      "code": "603169",
+      "name": "兰石重装",
+      "score": 105,
+      "pct": 10.04,
+      "mv": 80.21,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+0.9亿",
+        "买占比76%",
+        "今日触板放量",
+        "今日封板"
+      ],
+      "lhb": true,
+      "lhb_date": "20261217",
+      "lhb_explain": "普通席位买入，成功率37.85%",
+      "lhb_net_buy": 0.92,
+      "ma20": 5.3,
+      "ma20_dev": 15.9,
+      "turnover": 7.5,
+      "lhb_net": 0.92,
+      "t1_danger": false,
+      "t1_flags": [
+        "距MA20 +15.9%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "d1_open",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
+    {
       "code": "002724",
       "name": "海洋王",
       "score": 105,
@@ -2849,68 +2899,26 @@
       }
     },
     {
-      "code": "002197",
-      "name": "证通电子",
-      "score": 95,
-      "pct": 10.02,
-      "mv": 55.29,
+      "code": "600468",
+      "name": "百利电气",
+      "score": 105,
+      "pct": 10.06,
+      "mv": 61.89,
       "reasons": [
         "龙虎榜上榜",
-        "净买+0.2亿",
+        "净买+0.4亿",
+        "买占比69%",
         "今日触板放量",
         "今日封板"
       ],
       "lhb": true,
       "lhb_date": "20261217",
-      "lhb_explain": "1家机构买入，成功率42.52%",
-      "lhb_net_buy": 0.16,
-      "ma20": 8.87,
-      "ma20_dev": 1.5,
-      "turnover": 34.1,
-      "lhb_net": 0.16,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 34.1%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "002514",
-      "name": "*ST宝馨",
-      "score": 95,
-      "pct": 9.93,
-      "mv": 11.95,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+0.0亿",
-        "今日触板放量",
-        "今日封板"
-      ],
-      "lhb": true,
-      "lhb_date": "20261217",
-      "lhb_explain": "1家机构买入，成功率47.48%",
-      "lhb_net_buy": 0.0,
-      "ma20": 2.01,
-      "ma20_dev": -17.4,
+      "lhb_explain": "买一主买，成功率28.68%",
+      "lhb_net_buy": 0.38,
+      "ma20": 5.07,
+      "ma20_dev": 12.2,
       "turnover": 5.5,
-      "lhb_net": 0.0,
+      "lhb_net": 0.38,
       "t1_danger": false,
       "t1_flags": [],
       "t1_status": "ok",

@@ -1046,15 +1046,17 @@ HOT_MIN_TURNOVER = 3.0         # 换手下限 (%)
 HOT_MIN_AMOUNT_YI = 1.5        # 成交额下限 (亿元)
 HOT_MV_MIN_YI = 15.0           # 总市值下限 (亿元, 剔除迷你壳)
 HOT_MV_MAX_YI = 100.0          # 总市值上限 (亿元)
-HOT_MIN_VOL_RATIO = 1.2        # 量比下限 (倍, 腾讯 f[49])
+HOT_MIN_VOL_RATIO = 1.5        # 量比下限 (倍, 腾讯 f[49])
 HOT_MA_CROSS_DAYS = 3          # MA5 上穿 MA10 必须发生在近 N 日内 (含今日)
-HOT_MA20_ABOVE_MAX = 10        # 站上 MA20 的天数上限 (超过=已走一段, 不追)
+HOT_MA20_ABOVE_MAX = 5         # 站上 MA20 的天数上限 (超过=已走一段, 不追)
 HOT_MA20_SLOPE_DAYS = 3        # MA20 上行观察期 (今日 vs 3 日前)
+HOT_MA20_PREV_SLOPE_MAX = 0.2  # 拐头前 MA20 的 3 日斜率上限 (%) = MA20[t-3]/MA20[t-6]-1
 HOT_MAX_DIST_MA20_PCT = 20.0   # 距 MA20 上限 (%)
 HOT_MAX_R5_PCT = 15.0          # 近 5 日涨幅上限 (%)
+HOT_MAX_R20_PCT = 25.0         # 近 20 日涨幅上限 (%)
 HOT_ZT5_LOOKBACK = 5           # 首次启动: 近 N 日涨停次数必须 = 0
 HOT_KLINE_BARS = 60            # 新浪日 K 长度 (够 MA20 + 3 日斜率 + 10 日涨停统计)
-HOT_MIN_BARS = 26              # 算 MA20 三日前值 + 近 5 日涨幅的最少 K 数
+HOT_MIN_BARS = 26              # 算 MA20[t-6] (B3 前期斜率) + 近 5/20 日涨幅的最少 K 数
 HOT_FLOW_WINDOWS = (1, 2, 3, 5, 10)   # 资金流窗口 (交易日)
 HOT_RANGE_DAYS = 10            # 区间净额窗口
 HOT_STREAK_TAG_MIN = 3         # 连续净流入标签阈值 (日)
@@ -1337,16 +1339,18 @@ def _hot_closes(bars, price, today):
 
 
 def _hot_ma_block(closes):
-    """多头刚启动判定 (spec §4.4), 返回 (是否满足, 明细 dict).
+    """多头刚启动判定 (M5 口径, spec 合一 v1 §3), 返回 (是否满足, 明细 dict).
 
     条件: MA5>MA10>MA20; MA5 上穿 MA10 在 HOT_MA_CROSS_DAYS 日内 (含今日);
-      站上 MA20 1~HOT_MA20_ABOVE_MAX 日; MA20 近 HOT_MA20_SLOPE_DAYS 日上行.
-    明细字段单位: ma*=元, cross_days=金叉距今交易日 (0=今日), dist_ma20/r5=%.
+      站上 MA20 1~HOT_MA20_ABOVE_MAX 日; MA20 近 HOT_MA20_SLOPE_DAYS 日上行;
+      且拐头前 MA20 的 3 日斜率 ≤ HOT_MA20_PREV_SLOPE_MAX% (前期走平, 不是已经在涨).
+    明细字段单位: ma*=元, cross_days=金叉距今交易日 (0=今日), dist_ma20/r5/r20/%,
+      prev_slope=MA20[t-3]/MA20[t-6]-1 (%).
     K 数不足 → status='insufficient' 且一律不通过 (不猜).
     """
     detail = {'status': 'insufficient', 'ma5': None, 'ma10': None, 'ma20': None,
               'cross_days': None, 'days_above_ma20': None, 'ma20_up': None,
-              'dist_ma20': None, 'r5': None}
+              'prev_slope': None, 'dist_ma20': None, 'r5': None, 'r20': None}
     n = len(closes)
     if n < HOT_MIN_BARS: return False, detail
 
@@ -1357,7 +1361,8 @@ def _hot_ma_block(closes):
     today = n - 1
     ma5, ma10, ma20 = ma_at(today, 5), ma_at(today, 10), ma_at(today, 20)
     ma20_prev = ma_at(today - HOT_MA20_SLOPE_DAYS, 20)
-    if None in (ma5, ma10, ma20, ma20_prev): return False, detail
+    ma20_prev2 = ma_at(today - HOT_MA20_SLOPE_DAYS * 2, 20)
+    if None in (ma5, ma10, ma20, ma20_prev, ma20_prev2): return False, detail
     cross_days = None
     for d in range(HOT_MA_CROSS_DAYS):
         i = today - d
@@ -1375,14 +1380,18 @@ def _hot_ma_block(closes):
         else: break
     dist = (closes[today] / ma20 - 1) * 100
     r5 = (closes[today] / closes[today - 5] - 1) * 100
+    r20 = (closes[today] / closes[today - 20] - 1) * 100
+    prev_slope = (ma20_prev / ma20_prev2 - 1) * 100
     detail.update({'status': 'ok', 'ma5': round(ma5, 3), 'ma10': round(ma10, 3),
                    'ma20': round(ma20, 3), 'cross_days': cross_days,
                    'days_above_ma20': days_above, 'ma20_up': bool(ma20 > ma20_prev),
-                   'dist_ma20': round(dist, 2), 'r5': round(r5, 2)})
+                   'prev_slope': round(prev_slope, 3),
+                   'dist_ma20': round(dist, 2), 'r5': round(r5, 2), 'r20': round(r20, 2)})
     ok = (ma5 > ma10 > ma20
           and cross_days is not None
           and 1 <= days_above <= HOT_MA20_ABOVE_MAX
-          and ma20 > ma20_prev)
+          and ma20 > ma20_prev
+          and prev_slope <= HOT_MA20_PREV_SLOPE_MAX)
     return ok, detail
 
 
@@ -1398,31 +1407,35 @@ def _hot_zt_count(closes, n):
 
 
 def _hot_score(row):
-    """妖股分 0~100 (spec §10.1): 强度30 + 换手15 + 成交额10 + 涨停基因15 + 资金流30 + 形态10.
+    """启动分 0~100 (M5, spec 合一 v1 §4): 新鲜度30 + 量能25 + 涨幅20 + 换手15 + 成交额10.
 
-    资金流缺失/口径不一致按 0 分, 不扣分 —— 接口失败不能被误判成「资金流出」.
+    新鲜度 = 金叉天数(15) + 站上 MA20 天数(15): 越新越高, 这是「刚启动」的核心维度.
+    量能 = 腾讯 f[49] 量比分档. zt10 / bottom_start 已摘掉 (前者恒 0, 后者恒 False, 空转占 20 分).
+    缺失字段按 0 分, 不扣分 (接口失败不能被误判成「走势差」).
     """
     score = 0.0
+    ma = row.get('ma') or {}
+    cd = ma.get('cross_days')
+    if cd is not None:
+        score += 15 if cd == 0 else 10 if cd == 1 else 5     # 金叉越新越值钱
+    above = ma.get('days_above_ma20')
+    if above is not None and above >= 1:
+        score += max(0, 15 - (above - 1) * 3)                # 1 日=15, 每多 1 日 -3
+    vr = row.get('vol_ratio')
+    if vr is not None:
+        if vr >= 3:     score += 25
+        elif vr >= 2.5: score += 22
+        elif vr >= 2:   score += 18
+        elif vr >= 1.5: score += 12
     pct = row.get('pct')
     if pct is not None:
-        score += min(max(pct, 0.0), 10.0) / 10 * 30
+        score += min(max(pct, 0.0), 10.0) / 10 * 20
     to = row.get('turnover')
     if to is not None:
         score += min(max(to - HOT_MIN_TURNOVER, 0.0) / 25, 1.0) * 15
     amt = row.get('amount')
     if amt is not None:
         score += min(max(amt - HOT_MIN_AMOUNT_YI, 0.0) / 18, 1.0) * 10
-    score += min(row.get('zt10') or 0, 4) / 4 * 15
-    flow = row.get('flow') or {}
-    d5 = (flow.get('main') or {}).get('d5')
-    if d5 is not None and not flow.get('inconsistent'):
-        if d5 >= 3:     score += 30
-        elif d5 >= 1.5: score += 24
-        elif d5 >= 0.5: score += 18
-        elif d5 > 0:    score += 10
-    shape = row.get('shape') or {}
-    if shape.get('bull_align') is True: score += 5
-    if shape.get('bottom_start') is True: score += 5
     return round(min(score, HOT_SCORE_CAP), 1)
 
 
@@ -1444,9 +1457,10 @@ def _hot_tags(row):
 
 
 def _hot_sort_key(row):
-    """排序键 (spec §10.2/§10.3): 妖股分降序 → 5日主力净额降序(null 最后) → 成交额降序 → 代码升序.
+    """排序键 (spec 合一 v1 §5): 启动分降序 → 5日主力净额降序(null 最后) → 成交额降序 → 代码升序.
 
-    总市值缺失的票排在有市值数据的票之后 (spec §11), 保证全序、不依赖 dict/set 迭代序.
+    资金流不进启动分, 只做同分时的次级键; 总市值缺失的票排在有市值数据的票之后 (spec §11),
+    保证全序、不依赖 dict/set 迭代序.
     """
     flow = row.get('flow') or {}
     d5 = (flow.get('main') or {}).get('d5')
@@ -1640,8 +1654,9 @@ def _scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
         ma_ok, ma = _hot_ma_block(closes)
         if not ma_ok: continue
         funnel['ma_bull'] += 1
-        # 防追高: 距 MA20 ≤20% 且近 5 日涨幅 ≤15%
-        if ma['dist_ma20'] > HOT_MAX_DIST_MA20_PCT or ma['r5'] > HOT_MAX_R5_PCT:
+        # 防追高: 距 MA20 ≤20% 且近 5 日 ≤15% 且近 20 日 ≤25% (三条同时生效, spec 合一 v1 §3.5)
+        if (ma['dist_ma20'] > HOT_MAX_DIST_MA20_PCT or ma['r5'] > HOT_MAX_R5_PCT
+                or ma['r20'] > HOT_MAX_R20_PCT):
             no_chase_rejected.append(c['code']); continue
         funnel['no_chase'] += 1
         # 首次启动: 近 5 日无涨停 (硬条件); zt5 未知不按 0 猜 → 剔除

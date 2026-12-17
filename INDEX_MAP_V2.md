@@ -152,7 +152,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 |------|------|
 | JSON | 顶层 `hot_boards.{bull_start_top5, meta, session, asof}`（`run_all.scan_hot_boards`）；旧 `small_cap_yaogu_top5` / `strong_yaogu_top6` 都已下线不再输出 |
 | 候选池 | **新浪全市场主板快照** `Market_Center.getHQNodeData?node=hs_a`（56 页 5581 只 → 主板 3193 → 非 ST 3053）；东财 ZT/QS 池只有几十只，只用于涨停剔除 |
-| 漏斗 | 全市场 → 主板（排除 300/301/688/8xx/4xx、ST/退）→ 涨停剔除三判（`p>=ztp` / 腾讯 `sealed` / `∈ZTPool`，名单+逐判计数写 `meta`）→ 涨幅 0~9.5% → 换手≥3% → 成交≥1.5 亿 → 总市值 15~100 亿（`mktcap/1e4`，回退腾讯 `f[45]`）→ 量比≥1.2（腾讯 `f[49]`）→ 多头刚启动（MA5>MA10>MA20 + 3 日内金叉 + 站上 MA20 ≤10 日 + MA20 上行）→ 防追高（距 MA20 ≤20%、近 5 日涨幅 ≤15%）→ 首次启动（近 5 日无涨停）；不足 5 只如实少于 5，不放宽门槛 |
+| 漏斗 | 全市场 → 主板（排除 300/301/688/8xx/4xx、ST/退）→ 涨停剔除三判（`p>=ztp` / 腾讯 `sealed` / `∈ZTPool`，名单+逐判计数写 `meta`）→ 涨幅 0~9.5% → 换手≥3% → 成交≥1.5 亿 → 总市值 15~100 亿（`mktcap/1e4`，回退腾讯 `f[45]`）→ 量比≥1.5（腾讯 `f[49]`）→ 多头刚启动（MA5>MA10>MA20 + 3 日内金叉 + 站上 MA20 1~5 日 + MA20 上行 + 拐头前斜率 ≤0.2%）→ 防追高（距 MA20 ≤20%、近 5 日 ≤15%、近 20 日 ≤25%）→ 首次启动（近 5 日无涨停）；不足 5 只如实少于 5，不放宽门槛 |
 | 资金流 | `emdatah5 getDBHistoryData`：f52 主力 / f55 大单 / f56 特大单，合成 1/2/3/5/10 日；`f52=f55+f56` 校验 |
 | 形态/zt5/zt10 | 新浪日 K 60 根不复权（盘中无今日 K → 实时价补一根）；K 数 <26 不上榜；`zt5` 必须 = 0 |
 | 前端 | `pages/index.html` 的 `renderBoards()`，一张表（全市场主板 Top5）在策略卡片上方；表头两行按 22 列 `rowspan/colspan` 对齐；新增「量比」「MA状态」列 |
