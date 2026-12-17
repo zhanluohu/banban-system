@@ -116,9 +116,12 @@ RULES = {
     '不适用': ['s3', 's5'],
     '依据': 'docs/题材持续性验证-20261217.md',
   },
-  # 💹 高涨幅风险标记: 60 个交易日涨幅 >80% → 打标记 + 建议仓位折半 (不删票, 不改筛选门槛)
+  # 💹 高涨幅风险标记: 60 个交易日涨幅 >80% 或 20 个交易日涨幅 ≥80%
+  #    → 打标记 + 建议仓位折半 (不删票, 不改筛选门槛; 两条同时命中只折半一次)
+  #    20 日那条补 60 日漏掉的「刚启动但斜率极陡」的票 (依据: 2026-12-17 铁流股份 3 板 / 20 日 +84.8%)
   '高涨幅风险': {
     '60日涨幅%': 80,
+    '20日涨幅%': 80,
     '仓位折半': 2,
   },
   '情绪闸门': [
@@ -164,6 +167,7 @@ RATE_FLOOR_DEGRADED = 72.0
 RET20_LIMIT = RULES['首板追高']['20日涨幅上限']
 RET20_STRATEGIES = tuple(RULES['首板追高']['适用策略'])
 RET60_RISK = RULES['高涨幅风险']['60日涨幅%']
+RET20_RISK = RULES['高涨幅风险']['20日涨幅%']
 RET60_POS_DIVISOR = RULES['高涨幅风险']['仓位折半']
 RET_KLINE_BARS = 70            # 日K 根数: 需 ≥61 根收盘 (60 个交易日前基准 + 今日一根)
 RET_KLINE_MIN_BARS = 61        # 低于此值视为缓存过短 → 不走缓存重取一次
@@ -207,8 +211,8 @@ def print_rules_banner():
           '策略级熔断已停用 (n=0 不可达), 拦截只走个股级; n<%d 一律 unknown'
           % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'], T1_MIN_SAMPLE))
     print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (只对首板子集: s1 lb==1 / s2 接力板数==1 / s7; '
-          's3、s5 不适用); 60 日涨幅 >%d%% → 风险标记 + 建议仓位折半'
-          % (RET20_LIMIT, RET60_RISK))
+          's3、s5 不适用); 60 日涨幅 >%d%% 或 20 日涨幅 ≥%d%% → 风险标记 + 建议仓位折半(只折一次)'
+          % (RET20_LIMIT, RET60_RISK, RET20_RISK))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
     print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
@@ -3116,10 +3120,11 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
       - r20/r60 = 现价 ÷ 20/60 个交易日前收盘 - 1 (日K 由 _hot_closes 丢掉今日根再补现价)
       - 首板追高 (RULES['首板追高']): r20 > 15% → 剔除; 只对首板子集生效
         (s1 lb==1 / s2 接力板数==1 / s7 冲板预警), 连板候选放行, s3/s5 不适用
-      - 高涨幅风险 (RULES['高涨幅风险']): r60 > 80% → risk_flags 打标记 (不删票, 仓位折半在 attach_suggest_pos)
+      - 高涨幅风险 (RULES['高涨幅风险']): r60 > 80% 或 r20 ≥ 80% → risk_flags 打标记
+        (r60_extreme / r20_extreme, 不删票, 仓位折半在 attach_suggest_pos; 两条同时命中只折一次)
       - r20 缺失 (日K 不足/取数失败) 不按 0 猜: 需要门槛的策略不收该票, 并计入 gate['unknown']
     返回 {'rt': rt_map, 'gate': {short: {checked/passed/rejected/not_first_board/unknown}},
-          'r60_codes': [...]}
+          'r60_codes': [...], 'r20_risk_codes': [...]}
     """
     kline_fetch = kline_fetch or _ret_kline
     today = today or time.strftime('%Y-%m-%d')
@@ -3131,7 +3136,7 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
 
     gate = {short: {'checked': 0, 'passed': 0, 'rejected': 0,
                     'not_first_board': 0, 'unknown': 0} for short in RET20_STRATEGIES}
-    closes_cache, r60_codes = {}, []
+    closes_cache, r60_codes, r20_risk_codes = {}, [], []
     for short, row in rows:
         code = str(row.get('code') or '')
         q = rt_map.get(code) or {}
@@ -3150,6 +3155,10 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
             flags.append(f'60日涨幅 {r60:+.2f}% (> {RET60_RISK}%)')
             if code not in r60_codes:
                 r60_codes.append(code)
+        if r20 is not None and r20 >= RET20_RISK:
+            flags.append(f'20日涨幅 {r20:+.2f}% (>= {RET20_RISK}%)')
+            if code not in r20_risk_codes:
+                r20_risk_codes.append(code)
         row['risk_flags'] = flags
 
     # 首板追高门槛: 按各策略原顺序过滤, 不重排 (s1 连板票/其余策略不受影响)
@@ -3181,11 +3190,14 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
             lst[:] = kept                 # 原地替换: run() 里的局部变量同一列表对象
     if r60_codes:
         print(f"  💹 高涨幅风险 (60日涨幅 >{RET60_RISK}%): {len(r60_codes)} 只 → 标记 + 建议仓位折半")
-    return {'rt': rt_map, 'gate': gate, 'r60_codes': r60_codes}
+    if r20_risk_codes:
+        print(f"  💹 20日涨幅巨大 (>= {RET20_RISK}%): {len(r20_risk_codes)} 只 → 标记 + 建议仓位折半(同时命中不重复折)")
+    return {'rt': rt_map, 'gate': gate, 'r60_codes': r60_codes,
+            'r20_risk_codes': r20_risk_codes}
 
 
 def attach_suggest_pos(strategy_vars, pos_info):
-    """把单票建议仓位落到 s1/s3/s5 的每条候选; 60 日涨幅 >80% 的票折半.
+    """把单票建议仓位落到 s1/s3/s5 的每条候选; 60 日 >80% 或 20 日 ≥80% 的票折半 (只折一次).
 
     只加展示字段 suggest_pos_pct, 不改 _calc_position 的总仓/单票上限计算;
     其余策略不占仓位 (s11 影子/观察) → 不写该字段.
