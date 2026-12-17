@@ -2817,6 +2817,11 @@ def run():
     print(f"\n  ✅ 结果已保存: {out_file}")
 
     # 8. 推送 (可选, WEBHOOK_URL 环境变量 = 企业微信/飞书机器人 Webhook)
+    #    停推观察 = manifest push_status=observe (s1/s5/s9/s10, T+1 负期望): 照常出票/展示, 只是不推送
+    _paused = [s for s in STRATS if s.get('push_status') == 'observe']
+    if _paused:
+        print("  ⏸ 停推观察 (T+1 负期望, 代码保留): "
+              + ' / '.join(f"{s['tag']}{s['name']}" for s in _paused))
     push_notify(out, sent, sb)
 
 def push_notify(out, sent, sb):
@@ -2836,10 +2841,11 @@ def push_notify(out, sent, sb):
         _true_rate = sent.get('blow_up_true_rate')
         _pool_txt = f"（池内 {sent.get('blow_up_rate')}%）" if sent.get('blow_up_rate') is not None else ''
         lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {_true_rate}%{_pool_txt} | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
-        # 策略结果: 只推 manifest 里 push=true 的 (仍 5 个), 推送文案沿用原文本
+        # 策略结果: 只推 manifest 里 push=true 的 (2026-12-17 起 = s3/s7/s8;
+        # s1/s5/s9/s10 为 T+1 负期望 → push=false + push_status=observe, 停推观察)
         _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘买入', 's5': '⑤ 2板接力',
                         's7': '⑦ 冲板预警', 's8': '⑧ T-1埋伏'}
-        strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS[short])
+        strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS.get(short, BY_SHORT[short]['name']))
                        for short in CANON_SHORTS if BY_SHORT[short].get('push')]
         for key, label in strat_names:
             arr = out.get(key, [])

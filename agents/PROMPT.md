@@ -57,6 +57,8 @@
 
 > **60 日回测样本**：s1/s3/s5/s6/s8/s10 为 20260915~20261216（60 个交易日）；**s9 因 QS 池只回溯约 15 日，实际样本为 20261126~20261216（15 个交易日）**。胜率/gap 口径、区间与 n 见 [docs/口径-gap与胜率归因.md](../docs/口径-gap与胜率归因.md)。
 
+> **停推清单（2026-12-17 业务批准）**：①竞价追板 / ⑤2板接力 / ⑨弱转强 / ⑩龙虎榜 **T+1 负期望 → 停推观察**（`strategy_manifest.json` 记 `push:false` + `push_status:observe`）；策略逻辑、筛选门槛、归档与看板全部保留，页面照常出票并标「停推·观察」，只是不再进 webhook 推送。③尾盘买入可做、⑥龙回头 / ⑧T-1埋伏「少做」仍推送（`PUSH_KEYS` = s3/s7/s8）。依据 [docs/SPEC-T1-risk-gate-v1.md](../docs/SPEC-T1-risk-gate-v1.md)，回归 `tests/test_push_policy.py`。
+
 > **🔥 妖股榜 · 全市场主板多头刚启动（纯展示，不是策略）**：`run_all_result.json` 顶层 `hot_boards` 只有一张表 `bull_start_top5`（上限 5 只）。旧 `small_cap_yaogu_top5` / `strong_yaogu_top6` 均已下线不再输出。
 > 池用**新浪全市场主板快照**（`Market_Center.getHQNodeData?node=hs_a`，5581 只 → 主板 3193 → 非 ST 3053），东财池只用于涨停剔除；
 > 门槛：涨停三判剔除（`p>=ztp` / 腾讯 `sealed` / `∈ZTPool`）→ 涨幅 0~9.5%、换手 ≥3%、成交 ≥1.5 亿、总市值 15~100 亿 → 量比 ≥1.2（腾讯 `f[49]`）→ 多头刚启动（MA5>MA10>MA20 + 3 日内金叉 + 站上 MA20 ≤10 日 + MA20 上行）→ 防追高（距 MA20 ≤20%、近 5 日涨幅 ≤15%）→ 首次启动（近 5 日无涨停）。
