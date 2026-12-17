@@ -11,12 +11,12 @@
 ## 0. 结论先行（一页版）
 
 1. 现有 JSON 里每个候选只有 `score + reasons + 行情字段`，**没有任何 T+1 风险量**；选股逻辑只回答「明天会不会涨」，不回答「明天最差会亏多少」。这是缺口，不是 bug。
-2. 仓库已经有能算出风险量的原始数据：`backtest.py --backfill` 会给每条归档写 `d1_gain/d3_gain/d5_gain`（`backtest.py:418-453`），`backtest_history.py` 的 replay 也有 `exits.d1/d3/d5.ret`（`backtest_history.py:1077-1132`）。**不需要新数据源**。
-3. 方案分四层：候选输出标注 → 排序 → 推送硬拦 → 前端标注。**只有推送层做硬拦截**（`run_all.py:3278` `push_notify`），候选输出层 v1 只标注不删票（保留观察与回测样本）。
-   **实现状态（2026-12-17，PR #25）**：个股级字段 + 极宽松熔断已落地为 `apply_t1_risk()`（`run_all.py:2803`，`run()` 里 `:3177` 调用），推送跳过在 `:3305-3318`；本文其余部分（三套阈值、60 日统计表 `strategy_t1_risk.json`、排序层）仍是待落地设计。
-4. 统计落盘复用「权重文件」模式：新增 `backtest.py --risk` → `strategy_t1_risk.json`（入库、`run_all.py` 启动加载），口径与 `strategy_weights.json` 完全同构（`backtest.py:604-661` 是模板）。
+2. 仓库已经有能算出风险量的原始数据：`backtest.py --backfill` 会给每条归档写 `d1_gain/d3_gain/d5_gain`（`backtest.py:429-464`），`backtest_history.py` 的 replay 也有 `exits.d1/d3/d5.ret`（`backtest_history.py:1079-1134`）。**不需要新数据源**。
+3. 方案分四层：候选输出标注 → 排序 → 推送硬拦 → 前端标注。**只有推送层做硬拦截**（`run_all.py:3340` `push_notify`），候选输出层 v1 只标注不删票（保留观察与回测样本）。
+   **实现状态（2026-12-17，PR #25）**：个股级字段 + 极宽松熔断已落地为 `apply_t1_risk()`（`run_all.py:2865`，`run()` 里 `:3239` 调用），推送跳过在 `:3367-3380`；本文其余部分（三套阈值、60 日统计表 `strategy_t1_risk.json`、排序层）仍是待落地设计。
+4. 统计落盘复用「权重文件」模式：新增 `backtest.py --risk` → `strategy_t1_risk.json`（入库、`run_all.py` 启动加载），口径与 `strategy_weights.json` 完全同构（`backtest.py:615-672` 是模板）。
 5. 阈值不定死：保守/中性/宽松三套写在 `RULES['T1风险']`，先只标注（三套都不启用拦截），等 60 日 replay + 归档样本出来，按 §4.2 的选择规则二选一。
-6. **最大坑不是算法，是口径**：归档回填的 `d1_gain` 基准是 **D0 收盘**（`backtest.py:426-445`），而 replay 的 s1/s5/s8/s9/s10 是 **D+1 开盘入场**（`backtest_history.py:80` `ENTRY_KIND`）。两套收益不可混桶，必须用 `risk_basis` 字段隔离，否则「跌 7% 概率」会系统性偏差——详见 §1.3。
+6. **最大坑不是算法，是口径**：归档回填的 `d1_gain` 基准是 **D0 收盘**（`backtest.py:437-456`），而 replay 的 s1/s5/s8/s9/s10 是 **D+1 开盘入场**（`backtest_history.py:82` `ENTRY_KIND`）。两套收益不可混桶，必须用 `risk_basis` 字段隔离，否则「跌 7% 概率」会系统性偏差——详见 §1.3。
 
 ---
 
@@ -46,30 +46,31 @@
 
 ```
 gain_h  = (sell_close(D+h) / buy_price - 1) * 100      h ∈ {1,3,5}
-d1_gain 已由 backtest.py --backfill 写入归档（backtest.py:442-448）
+d1_gain 已由 backtest.py --backfill 写入归档（backtest.py:453-459）
 d1_loss_prob      = count(gain_1 <  0)      / n * 100
 d1_down7_prob     = count(gain_1 <= -7)     / n * 100     # 与铁律 -7% 止损同线
 d1_limitdown_prob = count(gain_1 <= -9.8)   / n * 100     # 主板 10% 跌停（收盘近似）
 worst5d           = min(gain_1, gain_3, gain_5)           # 三者都存在时取最小
 ```
 
-- 跌停用 **-9.8** 而不是 -10：四舍五入与收盘价误差留 0.2 个点缓冲；ST/新股/停牌日不适用于本系统（已硬过滤，见 `run_all.py:199-205`）。
-- 分母 `n` 只算**该持有期已回填**的样本；D+5 未到期的样本不进 `d5_loss_prob` 分母（与 `backtest.py:518` `filled` 口径一致），不允许「未到期按 0 算」。
-- 样本内同一只票不同日期各算一条，不做去重（与 `export_weights` 一致，`backtest.py:629-633`）。
+- 跌停用 **-9.8** 而不是 -10：四舍五入与收盘价误差留 0.2 个点缓冲；ST/新股/停牌日不适用于本系统（已硬过滤，见 `run_all.py:200-206`）。
+- 分母 `n` 只算**该持有期已回填**的样本；D+5 未到期的样本不进 `d5_loss_prob` 分母（与 `backtest.py:529` `filled` 口径一致），不允许「未到期按 0 算」。
+- 样本内同一只票不同日期各算一条，不做去重（与 `export_weights` 一致，`backtest.py:640-644`）。
 
 ### 1.3 口径隔离（本 spec 最容易做错的地方）
 
 | 策略 | 真实买入时点 | 回填/回测收益基准 | 允许使用的统计源 |
 |---|---|---|---|
-| s1 竞价追板 | D+1 竞价/开盘 | replay `ENTRY_KIND` = D+1 开盘（`backtest_history.py:80`、`INDEX.md:290`） | `risk_basis=d1_open`（replay60） |
+| s1 竞价追板 | D+1 竞价/开盘 | replay `ENTRY_KIND` = D+1 开盘（`backtest_history.py:80`、`INDEX.md:291`） | `risk_basis=d1_open`（replay60） |
 | s5 2板接力 | D+1 开盘 | 同上 | `d1_open` |
 | s8 / s9 / s10 | D+1 开盘 | 同上 | `d1_open` |
-| s3 尾盘买入 | D0 收盘 | 归档 `buy_close = 归档日收盘`（`backtest.py:426-434`）；replay 的 `ENTRY_KIND['s3']='close'`（`backtest_history.py:80`），同口径 | `risk_basis=d0_close`（archive 优先，`sample_n<30` 回退 replay60） |
+| s3 尾盘买入 | D+1 开盘（D0 收盘=封板涨停价，不可成交） | replay `ENTRY_KIND['s3']='open'`（2026-12-17 改）；归档 `buy_close = 归档日收盘` 是 `d0_close`，与真实入场不符 | `risk_basis=d1_open`（待 replay60 表覆盖；归档桶只观察） |
 | s6 龙回头 | D0 收盘 | 同上（replay `ENTRY_KIND['s6']='close'`） | `d0_close`（archive 优先，不足回退 replay60） |
 | s2 / s4 / s7 / s11 | 盘中/实时/影子 | 无收盘快照或样本不足 | 统一 `risk_src=none`、`risk_grade=unknown`；**不得用其他策略的桶顶替** |
 
 > 归档口径与 replay 口径**不可换算、不可合并**：两者差一个交易日的入场价，D+1 收益在涨停/跌停边界上差异可达 10 个点。实现上以 `(strategy, phase, risk_basis)` 做桶键，`risk_basis` 不同拒绝合并；同一策略若两个源都有，按上表**只取一个**，另一个只在报告里并列展示，不进 JSON。
-> **s3/s6 的两个源为什么都算 `d0_close`**：replay 只对 s1/s5/s8/s9/s10 用 D+1 开盘，对 s3/s6 明确是 D 收盘（`ENTRY_KIND`），与归档回填的 `buy_close` 同口径，所以 s3/s6 可以 archive ↔ replay60 互补；反过来，s1/s5/s8/s9/s10 的归档桶虽然也是 `d0_close`，但和真实入场 `d1_open` 不符，**只能观察、不得标注、不得覆盖**。
+> **s6 是唯一 archive ↔ replay60 同口径的策略**：replay 只对 s5/s8/s9/s10 与 s1 用 D+1 开盘；s3 自 2026-12-17 起也改 D+1 开盘（D0 收盘价 100% 是涨停价、737 笔可成交 0 笔），只有 s6 明确是 D 收盘（`ENTRY_KIND`），与归档回填的 `buy_close` 同口径。s1/s3/s5/s8/s9/s10 的归档桶虽然也是 `d0_close`，但和真实入场 `d1_open` 不符，**只能观察、不得标注、不得覆盖**。
+> **副作用**：可推送策略（s3/s7/s8）里已没有 `d0_close` 基准 → 策略级熔断当前**无候选**（诚实空转）；要恢复必须等 replay60 产出 `d1_open` 基准的统计表（§2.2 的 A 表）。
 
 ### 1.4 risk_grade 分档（v1 默认，可随 §4 方案切换）
 
@@ -80,7 +81,7 @@ worst5d           = min(gain_1, gain_3, gain_5)           # 三者都存在时�
 | `low` | `d1_loss_prob < 55` 且未触发 high，且 `sample_n ≥ 30` | 相对稳 |
 | `unknown` | `sample_n < 30` 或 `risk_src=none`，或 `d1_down7_prob is null` | 样本不足，**不当作安全**；前端必须显式写「样本不足」 |
 
-`阈值H / 阈值LD` 由 §4 的三套方案给出，默认写入 `RULES['T1风险']`，`assert_rules_ready()`（`run_all.py:137-150`）增加「三套阈值必须 保守≥中性≥宽松」的单调性断言。
+`阈值H / 阈值LD` 由 §4 的三套方案给出，默认写入 `RULES['T1风险']`，`assert_rules_ready()`（`run_all.py:138-151`）增加「三套阈值必须 保守≥中性≥宽松」的单调性断言。
 
 ---
 
@@ -91,14 +92,14 @@ worst5d           = min(gain_1, gain_3, gain_5)           # 三者都存在时�
 | 表 | 生成者 | 覆盖策略 | 样本量 | 用途 |
 |---|---|---|---|---|
 | A. 60 日 replay 表 | `backtest_history.py`（新增 `--export-risk`） | s1/s3/s5/s6/s8/s9/s10（`SUPPORTED` 7 个） | 60 日（s9 约 15 日，QS 池限制） | 冷启动就有样本；新策略上线前唯一的参照 |
-| B. 归档增量表 | `backtest.py`（新增 `--risk`） | 全部 11 个（有归档就有）；口径固定 `d0_close`，只有 s3/s6 与真实入场一致、可用于标注 | 每日 +1 天，D+5 到期才计入 | s3/s6 的标注来源；其余策略只做观察（口径与入场不符） |
+| B. 归档增量表 | `backtest.py`（新增 `--risk`） | 全部 11 个（有归档就有）；口径固定 `d0_close`，只有 s6 与真实入场一致、可用于标注 | 每日 +1 天，D+5 到期才计入 | s6 的标注来源；其余策略只做观察（口径与入场不符） |
 
 - 两张表**各自独立**落盘，最后合并成运行时文件 `strategy_t1_risk.json`；合并规则：同 `(strategy, phase, risk_basis)` 时 **B 覆盖 A**（真实线上优先），B 的 `sample_n < 30` 时回退 A 并在 `risk_src` 标 `replay60`。**跨 basis 永不合并**：s1/s5/s8/s9/s10 的归档桶（`d0_close`）不覆盖 replay 桶（`d1_open`），也不参与标注。
-- 60 日表是一次性/按需刷新（`backtest_history.py` 缓存 `.cache/hist/`、`.cache/kline/`，见 `INDEX.md:286`），不每天跑；归档表每天增量。
+- 60 日表是一次性/按需刷新（`backtest_history.py` 缓存 `.cache/hist/`、`.cache/kline/`，见 `INDEX.md:287`），不每天跑；归档表每天增量。
 
 ### 2.2 落盘格式（新文件 `strategy_t1_risk.json`，入库）
 
-与 `strategy_weights.json`（`backtest.py:656-661` 写法）同构，schema v1：
+与 `strategy_weights.json`（`backtest.py:667-672` 写法）同构，schema v1：
 
 ```json
 {
@@ -133,9 +134,9 @@ worst5d           = min(gain_1, gain_3, gain_5)           # 三者都存在时�
 
 ### 2.3 分桶
 
-- 主桶：`(strategy_short, phase, risk_basis)`。`phase` 取归档 `sentiment.phase`，`phase_version != 'v2-fullmarket'` 的旧档进 `v1-未分桶`、**不参与**（与 `backtest.py:494-496`、`:622-624` 完全同口径）。
+- 主桶：`(strategy_short, phase, risk_basis)`。`phase` 取归档 `sentiment.phase`，`phase_version != 'v2-fullmarket'` 的旧档进 `v1-未分桶`、**不参与**（与 `backtest.py:505-507`、`:633-635` 完全同口径）。
 - phase 桶 `sample_n < 10` → 回退到「该策略全 phase 池」，并在 JSON 写 `risk_scope:"all"`；仍 `<10` → `unknown`。
-- 影子 s11：可以统计（用来观察），但 `risk_grade=high` **不参与推送拦截**（它本来就不推送），也不进 `strategy_weights.json`（`export_weights` 已跳过 `SHADOW_KEYS`，`backtest.py:626`）。
+- 影子 s11：可以统计（用来观察），但 `risk_grade=high` **不参与推送拦截**（它本来就不推送），也不进 `strategy_weights.json`（`export_weights` 已跳过 `SHADOW_KEYS`，`backtest.py:637`）。
 
 ### 2.4 每日增量更新
 
@@ -149,9 +150,9 @@ bash start.sh（full 模式，start.sh:44-66）
   backtest.py --weight
 ```
 
-- **幂等全量重算，不做增量 diff**：读 `history/*.json`（排除 `_re`，`backtest.py:356`）全量重算。理由：当前归档 < 100 份 × 每份几十条，成本可忽略；增量合并的状态错一次会污染所有后续决策，收益不抵风险。
-- **失败不覆盖**：无合格归档 / 回填样本为 0 时保留旧文件并打印原因（照抄 `export_weights` 的 `--weight` 语义，`backtest.py:652-655`）。
-- `--all` 从四连变五连（`backtest.py:674` 注释与 `INDEX.md:247-250` 同步改），`--intraday` 整段跳过（不改，`start.sh:44` 的条件分支天然覆盖）。
+- **幂等全量重算，不做增量 diff**：读 `history/*.json`（排除 `_re`，`backtest.py:367`）全量重算。理由：当前归档 < 100 份 × 每份几十条，成本可忽略；增量合并的状态错一次会污染所有后续决策，收益不抵风险。
+- **失败不覆盖**：无合格归档 / 回填样本为 0 时保留旧文件并打印原因（照抄 `export_weights` 的 `--weight` 语义，`backtest.py:663-666`）。
+- `--all` 从四连变五连（`backtest.py:685` 注释与 `INDEX.md:248-251` 同步改），`--intraday` 整段跳过（不改，`start.sh:44` 的条件分支天然覆盖）。
 - 统计表自带 `asof`；`run_all.py` 加载时若 `asof` 距今 > 5 个交易日，打 warning「统计过期」但继续用（不阻断出票，避免把数据问题变成停更）。
 
 ### 2.5 「统计结果不是预测」的落地写法
@@ -181,7 +182,7 @@ bash start.sh（full 模式，start.sh:44-66）
 
 ### 3.1 第一层：候选输出（只标注，不删票）
 
-- 位置：`run_all.py:3145`（`strategy_vars` 在 3139-3142、`mapping` 在 3144；插在 `weights = load_strategy_weights()`（3145）之前、三层记忆截断 `3146` 之前），新增 `annotate_t1_risk(strategy_vars, sent.get('phase'), risk_table)`。**已落地版本**是同名的 `apply_t1_risk()`（`:2803`，`:3177` 调用），落在冰点清空之后。
+- 位置：`run_all.py:3239` 的 `apply_t1_risk()` 调用处（`strategy_vars` 在 3201-3205、`mapping` 在 3206；权重截断 `3208`、`load_strategy_weights()` `3207` 都在它之前），新增 `annotate_t1_risk(strategy_vars, sent.get('phase'), risk_table)`。**已落地版本**是 `apply_t1_risk()`（定义 `:2865`，调用 `:3239`），落在冰点清空之后。
 - 行为：给**每一条**候选写 §1.1 的全部字段；**不删除、不截断**任何候选。
 - 理由：删票会同时污染回测样本与观察名单；s11 是影子策略，删了就没有观察数据。
 - JSON：字段直接挂在候选上（与 `score` 同级），`risk_meta` 放顶层：`{asof, threshold_scheme, threshold_h, blocked_count, blocked_by_strategy, disclaimer}`。
@@ -189,15 +190,15 @@ bash start.sh（full 模式，start.sh:44-66）
 
 ### 3.2 第二层：排序（风险做次级键，不改各策略主排序）
 
-- 位置：`run_all.py:3145`（紧接标注之后、权重截断 `3146` 之前），一次稳定排序：
+- 位置：`run_all.py:3239` 之后、`print_strategy()` 之前（**尚未实现**；注意权重截断 `3208` 早于标注，要按本条实现需把截断逻辑后移），一次稳定排序：
   `lst.sort(key=lambda r: RISK_RANK[r['risk_grade']])`，`RISK_RANK = {low:0, mid:1, unknown:2, high:3}`。
-- 稳定排序 + 低阶键 = 同 grade 内保持各策略原有顺序（`s1` score 排序 `run_all.py:2210`、`s3` `2242`、`s5` seal_min `2267`、`s7` `396`、`s8` `535`、`s10` `743`、`s11` `961`、`s9` `weak_turn.py:174`），**不要在各 scan 函数里重复插风险逻辑**（11 处重复必然漂）。
-- 效果：高风险沉底，权重截断（`2667-2672` 只留 top1/top2）优先保留低风险票——这一层对实盘影响最大，但不需要新阈值。
+- 稳定排序 + 低阶键 = 同 grade 内保持各策略原有顺序（`s1` score 排序 `run_all.py:2334`、`s3` `2304`、`s5` seal_min `2329`、`s7` `411`、`s8` `550`、`s10` `759`、`s11` `981`、`s9` `weak_turn.py:174`），**不要在各 scan 函数里重复插风险逻辑**（11 处重复必然漂）。
+- 效果：高风险沉底，权重截断（`2729-2734` 只留 top1/top2）优先保留低风险票——这一层对实盘影响最大，但不需要新阈值。
 - 回滚：删掉这一行 sort 即可，JSON 不变。
 
 ### 3.3 第三层：推送（唯一硬拦截）
 
-- 位置：`run_all.py:3278` `push_notify()`，拦截点 `3303-3319` 的循环内（**已落地**：`t1_danger` 剔除 + 策略级熔断停推）：
+- 位置：`run_all.py:3402` `push_notify()`，拦截点 `3365-3381` 的循环内（**已落地**：`t1_danger` 剔除 + 策略级熔断停推）：
 
 ```python
 for short in CANON_SHORTS:
@@ -221,7 +222,7 @@ for short in CANON_SHORTS:
 | 位置 | 改动 | 注意 |
 |---|---|---|
 | `pages/index.html:312-360` `renderRow()` | 候选行加一个 chip：`high` 红「D+1≤-7% 11.5%(n=52)」；`mid` 黄「亏损 60%」；`unknown` 灰「样本不足」；`null` 显示 `—` | 用 `asNum()` 判空（`:379`），不拼 `undefined%` |
-| `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3431`）与 `start.sh:141-152` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
+| `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3493`）与 `start.sh:141-152` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
 | `pages/index.html:381-400` `renderAll()` | 卡片标题旁汇总「本卡 3 只中 1 只样本不足」 | 不要自动折叠/隐藏高风险票，避免用户以为没推荐 |
 | `pages/index.html:11-123` CSS | 新增 `.risk-high/.risk-mid/.risk-unknown` 三个标签样式 | 与现有 `.tag` 一致，不引框架 |
 | `pages/index.html:793-822` `fetchLive7()` | s7 实时 JSONP **没有风险字段**：显式渲染「实时数据无 T+1 样本」 | 不能默认显示「低风险」；静态快照的 s7 才带字段 |
@@ -229,8 +230,8 @@ for short in CANON_SHORTS:
 
 ### 3.5 计数与可观测
 
-- `risk_meta.blocked_count / blocked_by_strategy` 写进 JSON（`out` 构造处 `run_all.py:3239-3262`，已落地字段为 `t1_risk` / `t1_block`），并在控制台打印一行 `🛡️ T+1 风险闸门: 拦截 N 只（s8 2 / s10 1）`。
-- `counts`（`run_all.py:3193`）统计的是**拦截前**的候选数，保持与看板卡片一致；推送条数与 `counts` 的差额由 `risk_meta` 解释，避免「页面 8 只、推送 5 只」被当成 bug。
+- `risk_meta.blocked_count / blocked_by_strategy` 写进 JSON（`out` 构造处 `run_all.py:3301-3324`，已落地字段为 `t1_risk` / `t1_block`），并在控制台打印一行 `🛡️ T+1 风险闸门: 拦截 N 只（s8 2 / s10 1）`。
+- `counts`（`run_all.py:3255`）统计的是**拦截前**的候选数，保持与看板卡片一致；推送条数与 `counts` 的差额由 `risk_meta` 解释，避免「页面 8 只、推送 5 只」被当成 bug。
 
 ---
 
@@ -244,7 +245,7 @@ for short in CANON_SHORTS:
 | 中性 | **12%** | **3%** | `n≥30` | 预计拦 10–20%；推荐作为默认候选 |
 | 宽松 | **18%** | **5%** | `n≥30`，且**只标注不拦**（推送仅降序） | 拦截 0 只，纯提示；等同「加字段不改行为」 |
 
-- 三套都要求 `sample_n ≥ 30`；`n<30` 一律 `unknown`、不拦截。这个下限与回测报告「n<10 只给胜率不给盈亏比」（`backtest_history.py:1127`）同源，30 是统计稳定性的工程折中。
+- 三套都要求 `sample_n ≥ 30`；`n<30` 一律 `unknown`、不拦截。这个下限与回测报告「n<10 只给胜率不给盈亏比」（`backtest_history.py:1129`）同源，30 是统计稳定性的工程折中。
 - 阈值不是拍脑袋：`H` 的锚点是「铁律 -7% 止损」——超过 1/8 的样本会击穿止损线，就不该在推送里出现；`LD` 锚点是跌停，2–5% 已属尾部。**具体数字必须用 §5 的基线数据回填后再定稿**。
 
 ### 4.2 选择流程（数据出来再二选一）
@@ -257,7 +258,7 @@ for short in CANON_SHORTS:
 ### 4.3 参数落点
 
 - `RULES` 已存在 `'T1风险'`（`run_all.py:43` 起），运行时读成 `T1_RULES`（`run_all.py:106-112`）；**现行默认是「极宽松熔断」**：策略级 `熔断跌7%` / `熔断跌停%` + 个股 `t1_danger`，上表三套候选阈值仍作为后续分档参数，未替换现行默认。
-- `assert_rules_ready()`（`run_all.py:167-180`）加断言：`conservative.H <= neutral.H <= loose.H`、`LD` 同序、`min_samples >= 10`。
+- `assert_rules_ready()`（`run_all.py:168-181`）加断言：`conservative.H <= neutral.H <= loose.H`、`LD` 同序、`min_samples >= 10`。
 - 阈值是业务规则，改动要走评审并同步 §8 清单；**不要**在 `push_notify` 里写死数字。
 
 ---
@@ -273,7 +274,7 @@ for short in CANON_SHORTS:
 | 拦截精确率 | 被拦候选中实际 `≤-7%` 的占比 | 越高越好（< 50% 说明误杀） |
 | 漏放率 | 未被拦但 `≤-7%` 的数量 / 全部 `≤-7%` 数量 | 越低越好 |
 | 覆盖率 | 被拦数 / 推送候选数 | 观察，不设硬指标 |
-| D+1 胜率 / 盈亏比 | 沿用现有口径（`backtest_history.py:1116-1132`） | 不允许显著变差 |
+| D+1 胜率 / 盈亏比 | 沿用现有口径（`backtest_history.py:1118-1134`） | 不允许显著变差 |
 | 推送条数 | 每日推送候选数 | 掉太多要复核 |
 | worst5d 分位 | 拦截前后 p10/p50 | 观察尾部 |
 
@@ -319,9 +320,9 @@ bash start.sh && python3 tools/validate_result.py
 
 | 环 | 位置 | 新策略上线必须做什么 |
 |---|---|---|
-| 14 | `backtest.py:259-272` 归档精简白名单 | 把 `risk_grade/d1_down7_prob/d1_loss_prob/sample_n/risk_src/risk_basis` 加入归档；**不加就会被 slim 丢掉**，事后无法复盘闸门是否误杀 |
-| 15 | `backtest.py:604-661` / `--risk` | 新策略自动进桶（按 `STRATEGY_KEYS` 遍历）；确认 `SHADOW_KEYS` 的处理符合影子语义 |
-| 16 | `run_all.py:2722` 标注 + `1562` 加载 | 新策略的 `risk_basis` 必须显式声明（`d0_close` / `d1_open`），不允许默认 |
+| 14 | `backtest.py:270-283` 归档精简白名单 | 把 `risk_grade/d1_down7_prob/d1_loss_prob/sample_n/risk_src/risk_basis` 加入归档；**不加就会被 slim 丢掉**，事后无法复盘闸门是否误杀 |
+| 15 | `backtest.py:615-672` / `--risk` | 新策略自动进桶（按 `STRATEGY_KEYS` 遍历）；确认 `SHADOW_KEYS` 的处理符合影子语义 |
+| 16 | `run_all.py:2916` 标注（`row['risk'] = compute_strategy_t1_risk(...)`）+ `2872` 加载（`load_archive_t1_stats()`） | 新策略的 `risk_basis` 必须显式声明（`d0_close` / `d1_open`），不允许默认 |
 | 17 | `tools/validate_result.py:88-112` | 新增字段类型校验：概率为 `number|null` 且 0–100、`risk_grade` 枚举、`sample_n` 为 int；只报第一处错误 |
 | 18 | `pages/index.html:190` + `:121` | 新卡片必须渲染 `unknown` 态；`STRATS` 只加 key 不改结构 |
 

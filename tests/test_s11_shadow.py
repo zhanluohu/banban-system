@@ -34,12 +34,12 @@ def _qs_row(code='600001', name='测试股份', zdp=3.0, hs=8.0, amount=2e8,
 
 
 def _rt_row(code='600001', pct=3.0, total_mv=50.0, sealed=False,
-            touched=False, price=10.0):
-    """fetch_realtime 风格快照: total_mv 单位亿元, price 单位元."""
+            touched=False, price=10.0, vol_ratio=1.8):
+    """fetch_realtime 风格快照: total_mv 单位亿元, price 单位元, vol_ratio=腾讯 f[49]."""
     return {'name': '测试股份', 'code': code, 'price': price, 'prev': 9.7,
             'open': 9.8, 'high': 10.2, 'low': 9.6, 'pct': pct,
             'buy_power': 2.0, 'gap_up': 1.0, 'amp': 6.0, 'vol_yi': 2.0,
-            'total_mv': total_mv, 'limit_up': 11.0,
+            'total_mv': total_mv, 'limit_up': 11.0, 'vol_ratio': vol_ratio,
             'sealed': sealed, 'touched_high': touched}
 
 
@@ -155,6 +155,28 @@ class ScanPreAmbushTest(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertIn('M2', out[0]['plan']['levels'], "D+1 涨停价=11.00, M2=10.70 不该被跳")
         self.assertEqual(out[0]['plan']['p0_date'], '20261216')
+
+    def test_vol_ratio_comes_from_tencent_not_qspool_lb(self):
+        """量比只认腾讯 f[49]: 池内 lb=9.9 不能当量比 (lessons #65)."""
+        out = self._scan([_qs_row(lb=9.9)], {'600001': _rt_row(vol_ratio=1.1)})
+        self.assertEqual(out[0]['lb'], 1.1, "输出量比必须是 f[49]")
+        self.assertNotIn('量比', ' '.join(out[0]['reasons']), "1.1 只够 lb_mid, 不该出量比理由")
+        self.assertEqual(out[0]['score'], 55, "基础10+板块10+低吸10+换手10+成交10+lb_mid5")
+
+    def test_missing_vol_ratio_is_none_not_pool_lb(self):
+        out = self._scan([_qs_row(lb=9.9)], {'600001': _rt_row(vol_ratio=None)})
+        self.assertIsNone(out[0]['lb'], "腾讯量比缺失写 None, 不拿 QSPool lb 顶替")
+        self.assertEqual(out[0]['score'], 50, "量比未知不加分, 也不扣分")
+
+    def test_cross_day_vol_ratio_not_mixed(self):
+        """跨日池的 f49 是 D+1 盘中口径 → 不得当 D 信号量比."""
+        rt = {'600001': _rt_row(vol_ratio=3.0)}
+        with mock.patch.object(run_all, 'fetch_push2ex_pool',
+                               return_value=([_qs_row(lb=9.9)], '20261216')), \
+                mock.patch.object(run_all, 'fetch_realtime', return_value=rt):
+            out = run_all.scan_pre_ambush('20261217', zt_list=ZT_LIST)
+        self.assertIsNone(out[0]['lb'], "跨日时量比口径不可比 → None")
+        self.assertEqual(out[0]['score'], 50)
 
     def test_cross_day_p0_uses_pool_close_not_next_day_realtime(self):
         """跨日请求今天但池 qdate 是昨天: P0 必须取池内 D 收盘, 不用次日盘中实时价."""

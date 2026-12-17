@@ -89,7 +89,7 @@ start.sh
 | 东财 `push2ex` ZTPool | **可用** | **仅最近约 15 个交易日** | 涨停池、情绪分母 C、s1/s3/s5/s8 | `ltsz`/`amount`/`hs`；`fbt` 是 HHmmss 整数（#47） |
 | 东财 `push2ex` ZBPool（炸板池） | **可用** | **仅最近约 15 个交易日** | 情绪分子 B、真实炸板率（#50/#57） | 同日重复行需去重；`qdate` 可能滞后 |
 | 东财 `push2ex` QSPool | **可用** | **仅最近约 15 个交易日** | s7 冲板、s8/s9/s11 候选、D-1 强势 | 覆盖 -10%~+20%（#48）；无 `zbc/lbc`；**不是涨停池超集**（ZT 32 只里 19 只不在 QS）；**`lb` 不是量比，量比只认腾讯 `f[49]`**（#62/#65） |
-| 新浪全市场列表 `Market_Center.getHQNodeData?node=hs_a` | **可用** | 当日滚动快照 | **妖股榜唯一池来源**（全市场主板扫描） | `num` 封顶 100，56 页 5581 只串行 3.7~7.6s；GBK；`amount`=元、`mktcap`=万元(总市值)、`turnoverratio`=%；任一页失败整份作废 |
+| 新浪全市场列表 `Market_Center.getHQNodeData?node=hs_a` | **可用** | 当日滚动快照 | **妖股榜唯一池来源**（全市场主板扫描） | `num` 封顶 100，56 页 5581 只串行 3.7~7.6s；GBK；`amount`=元、`mktcap`=万元(总市值)、`turnoverratio`=%；先按 `getHQNodeStockCount` 算应收页数，应收页内空 `[]` 不是末页（重试仍空 → 整份作废）；任一页失败整份作废 |
 | 腾讯 `qt.gtimg.cn/q=` | **可用** | **仅当日** | s1 gap_up、s2/s4/s6/s8 实时、炸板跳水、妖股榜量比/封板 | GBK；`f[38]`=换手、`f[49]`=**量比**（#65）；市值 `f[44]`=流通、`f[45]`=总（#60）；`f[47]`=涨停价；批次 ≤80 稳妥 |
 | 新浪行情 `hq.sinajs.cn` | **可用**（需 Referer+UA） | **仅当日** | 大盘指数、个股实时；push2 不通时唯一指数源 | 缺 `Referer: https://finance.sina.com.cn/` → **403**；GBK |
 | 新浪 K 线 `money.finance.sina.com.cn` | **可用** | 历史日 K | `backtest.py --backfill` 回填 D+1/D+3/D+5；妖股榜 MA/zt5/zt10 | `scale=240` 盘中不含今日 K → 榜单用实时价补一根；缓存 `.cache/kline`（1h TTL） |
@@ -125,7 +125,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 |-----|-----------|----------|-----------|
 | `s1_chase_next_day` | 今日封板质量好 → 次日竞价 +2~7% 挂涨停 | ZTPool + 腾讯 `gap_up` | **回避**（D+1 胜率 44.2% / 盈亏比 0.72，n=52） |
 | `s2_intraday_predict` | 盘中 0~5% 且弱转强信号 ≥4 → 当日可能涨停 | D-1 ZTPool + 腾讯实时 | **未回测**（盘中无收盘快照） |
-| `s3_eod_buy` | 14:00 前封板、非一字、流通市值≤100亿、score≥50；换手 6~20% 仅加分 → 尾盘买 | ZTPool | **仅尾盘**（D+1 胜率 56.5% / 盈亏比 1.79，n=729；入场=当日收盘） |
+| `s3_eod_buy` | 14:00 前封板、非一字、流通市值≤100亿、score≥50；换手 6~20% 仅加分 → 尾盘买 | ZTPool | **仅尾盘**（旧 D+1 胜率 56.5% / 盈亏比 1.79，n=729 **已作废**：入场=D0 收盘=涨停价、可成交 0 笔；回测入场已改 D+1 开盘） |
 | `s4_eod_predict_next` | 尾盘未封板但弱转强 ≥5 → 次日涨停 | D-1 ZTPool + 腾讯实时 | **未回测**（尾盘预判无收盘快照） |
 | `s5_two_board_relay` | 2 板 + 炸过 1 次 + 10:30 前封 + 换手 ≥8% → 接力 | ZTPool | **试错**（D+1 胜率 41.3% / 盈亏比 1.05，n=121） |
 | `s6_dragon_pullback` | D-1 涨停池 → 今日绿盘（pct≤0）+ 振幅≤12% 回调低吸；无缩量门槛、无 score 门槛 | D-1 ZTPool + 腾讯实时 | **回避**（D+1 胜率 40.3% / 盈亏比 0.68，n=868） |
@@ -246,7 +246,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **62 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **63 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
@@ -265,9 +265,9 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | [tests/README.md](tests/README.md) | 已于 2026-12-17 同步：基线改为 `pytest -q` 实跑数字、补全 21 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
-| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 62 条，已与 INDEX/PROMPT 对齐） |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、lessons 62 条 | 本轮已完成 |
-| [HANDOFF.md](HANDOFF.md) | §妖股榜相关行（`small_cap_yaogu_top5`、漏斗、`run_all.py:1479-1485`、`index.html:439-471`）仍是 v1 快照口径 | 下次交接时整体重写；事实以 INDEX.md + 代码为准 |
+| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 63 条，已与 INDEX/PROMPT 对齐） |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 63 条 | 本轮已完成 |
+| [HANDOFF.md](HANDOFF.md) | §妖股榜相关行（`small_cap_yaogu_top5`、漏斗、`run_all.py:1541-1547`、`index.html:439-471`）仍是 v1 快照口径 | 下次交接时整体重写；事实以 INDEX.md + 代码为准 |
 
 ---
 

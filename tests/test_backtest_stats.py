@@ -130,6 +130,66 @@ class RuleDiffTest(unittest.TestCase):
         self.assertNotIn("Traceback", out)
 
 
+class ArchiveIntradayGuardTest(unittest.TestCase):
+    """盘中预览不得归档: history/<today>.json 只存收盘定稿 (D0 收盘口径).
+
+    盘中跑 full 链路 (或手跑 backtest.py --archive) 时, 引擎输出的 hot_boards.session
+    是 preview, 实时价不是收盘价; 落进 history/ 会让日后 d1_gain 全部偏.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "history").mkdir()
+        patcher = mock.patch.object(backtest, "_HERE", str(self.root))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.main_archive = self.root / "history" / f"{time.strftime('%Y-%m-%d')}.json"
+
+    def _write_result(self, session):
+        payload = {
+            "date": time.strftime("%Y%m%d"),
+            "sentiment": {"phase": "震荡期", "blow_up_true_rate": 63.0, "caliber": "zb_pool_abcd_v1"},
+            "hot_boards": {"session": session, "bull_start_top5": []},
+            "s1_chase_next_day": [{"code": "600001", "name": "甲", "score": 80}],
+        }
+        with (self.root / "run_all_result.json").open("w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+
+    def test_preview_session_does_not_write_history(self):
+        self._write_result("preview")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertIsNone(backtest.archive_daily(), "盘中预览必须拒绝归档")
+        self.assertFalse(self.main_archive.exists(), "盘中运行不得生成/覆盖当日主档")
+        self.assertIn("跳过归档", out.getvalue())
+
+    def test_preview_session_keeps_existing_archive_bytes(self):
+        self.main_archive.write_text('{"marker":"close"}\n', encoding="utf-8")
+        before = self.main_archive.read_bytes()
+        self._write_result("preview")
+        with contextlib.redirect_stdout(io.StringIO()):
+            backtest.archive_daily()
+        self.assertEqual(self.main_archive.read_bytes(), before, "当年主档必须逐字节不变")
+        self.assertEqual(sorted(p.name for p in (self.root / "history").iterdir()),
+                         [self.main_archive.name], "不得产生 _re 备份")
+
+    def test_final_session_archives(self):
+        self._write_result("final")
+        with contextlib.redirect_stdout(io.StringIO()):
+            path = backtest.archive_daily()
+        self.assertTrue(path and Path(path).exists(), "收盘定稿必须正常归档")
+
+    def test_explicit_input_bypasses_guard(self):
+        """显式传 sent/strategies 的调用 (回测/用例) 由调用方保证口径."""
+        self._write_result("preview")
+        out_path = self.root / "explicit.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            path = backtest.archive_daily(sent={}, strategies={}, output_path=str(out_path))
+        self.assertEqual(path, str(out_path))
+        self.assertTrue(out_path.exists())
+
+
 class ArchiveOverwriteTest(unittest.TestCase):
     """同日重复归档: 主档覆盖为最新结果, 旧版本转 _reN 备份且不进统计.
 

@@ -10,6 +10,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -75,37 +76,37 @@ def _bucket(n, down7, limitdown, loss=50.0):
 
 class StrategyRiskTest(unittest.TestCase):
     def test_no_sample_is_unknown(self):
-        r = run_all.compute_strategy_t1_risk("s3", "震荡期", {})
+        r = run_all.compute_strategy_t1_risk("s6", "震荡期", {})
         self.assertEqual(r["risk_grade"], "unknown")
         self.assertEqual(r["sample_n"], 0)
         self.assertEqual(r["risk_src"], "none")
         self.assertIsNone(r["d1_down7_prob"])
 
     def test_n_below_30_is_unknown_not_zero(self):
-        stats = {"s3": {"震荡期": _bucket(29, 80.0, 40.0)}}
-        r = run_all.compute_strategy_t1_risk("s3", "震荡期", stats)
+        stats = {"s6": {"震荡期": _bucket(29, 80.0, 40.0)}}
+        r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
         self.assertEqual(r["risk_grade"], "unknown")
         self.assertEqual(r["sample_n"], 29)
         self.assertIn("样本不足", r["risk_note"])
 
     def test_loose_circuit_on_down7(self):
-        stats = {"s3": {"震荡期": _bucket(40, 25.0, 2.0)}}
-        r = run_all.compute_strategy_t1_risk("s3", "震荡期", stats)
+        stats = {"s6": {"震荡期": _bucket(40, 25.0, 2.0)}}
+        r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
         self.assertEqual(r["risk_grade"], "high")
 
     def test_loose_circuit_on_limitdown(self):
-        stats = {"s3": {"震荡期": _bucket(40, 10.0, 10.0)}}
-        r = run_all.compute_strategy_t1_risk("s3", "震荡期", stats)
+        stats = {"s6": {"震荡期": _bucket(40, 10.0, 10.0)}}
+        r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
         self.assertEqual(r["risk_grade"], "high")
 
     def test_below_loose_thresholds_not_high(self):
-        stats = {"s3": {"震荡期": _bucket(40, 24.9, 9.9, loss=50.0)}}
-        r = run_all.compute_strategy_t1_risk("s3", "震荡期", stats)
+        stats = {"s6": {"震荡期": _bucket(40, 24.9, 9.9, loss=50.0)}}
+        r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
         self.assertEqual(r["risk_grade"], "low")
 
     def test_mid_grade_when_loss_prob_high(self):
-        stats = {"s3": {"震荡期": _bucket(40, 10.0, 2.0, loss=60.0)}}
-        r = run_all.compute_strategy_t1_risk("s3", "震荡期", stats)
+        stats = {"s6": {"震荡期": _bucket(40, 10.0, 2.0, loss=60.0)}}
+        r = run_all.compute_strategy_t1_risk("s6", "震荡期", stats)
         self.assertEqual(r["risk_grade"], "mid")
 
     def test_entry_basis_mismatch_stays_unknown(self):
@@ -115,6 +116,15 @@ class StrategyRiskTest(unittest.TestCase):
         self.assertEqual(r["risk_grade"], "unknown")
         self.assertEqual(r["risk_src"], "archive")
         self.assertEqual(r["entry_basis"], "d1_open")
+        self.assertIn("不可比", r["risk_note"])
+
+    def test_s3_entry_basis_is_d1_open(self):
+        """s3 的 D0 收盘是封板涨停价 (737 笔可成交 0 笔) → 真实入场 D+1 开盘, 归档桶不可熔断."""
+        self.assertEqual(run_all.T1_ENTRY_BASIS["s3"], "d1_open")
+        stats = {"s3": {"震荡期": _bucket(100, 50.0, 20.0, loss=80.0)}}
+        r = run_all.compute_strategy_t1_risk("s3", "震荡期", stats)
+        self.assertEqual(r["risk_grade"], "unknown")
+        self.assertEqual(r["risk_basis"], "d0_close")
         self.assertIn("不可比", r["risk_note"])
 
     def test_disabled_thresholds_are_documented_not_used(self):
@@ -128,21 +138,23 @@ def _bars(n=20, close=10.0):
     return [{"day": "2000-01-01", "close": close} for _ in range(n)]
 
 
-def _vars(rows):
-    out = {short: [] for short in run_all.CANON_SHORTS}
-    out["s3"] = rows
+def _vars(rows, short="s3"):
+    out = {s: [] for s in run_all.CANON_SHORTS}
+    out[short] = rows
     return out
 
 
 class ApplyT1RiskTest(unittest.TestCase):
     def test_annotate_and_circuit(self):
+        """熔断机制本身: 有 d0_close 基准的可推策略样本时才触发 (s3 现已改 d1_open, 用桩还原)."""
         rows = [{"code": "600001", "name": "甲", "score": 80, "to": 20.0, "reasons": []},
                 {"code": "600002", "name": "乙", "score": 70, "to": 3.0, "reasons": []}]
         stats = {"s3": {"震荡期": _bucket(40, 30.0, 12.0)}}
         rt = {"600001": {"price": 12.0}, "600002": {"price": 10.5}}
-        block, danger = run_all.apply_t1_risk(
-            _vars(rows), {"phase": "震荡期"}, "20261217", stats_map=stats,
-            rt_map=rt, kline_fetch=lambda code: _bars(), lhb_map={})
+        with mock.patch.dict(run_all.T1_ENTRY_BASIS, {"s3": "d0_close"}):
+            block, danger = run_all.apply_t1_risk(
+                _vars(rows), {"phase": "震荡期"}, "20261217", stats_map=stats,
+                rt_map=rt, kline_fetch=lambda code: _bars(), lhb_map={})
         self.assertEqual(danger, {"600001"})
         self.assertTrue(rows[0]["t1_danger"])
         self.assertFalse(rows[1]["t1_danger"])
@@ -152,6 +164,26 @@ class ApplyT1RiskTest(unittest.TestCase):
         # 每条候选都带策略级风险字段 (SPEC §1.1), 不删票
         self.assertEqual(rows[0]["risk"]["risk_grade"], "high")
         self.assertEqual(block["stocks"]["total"], 2)
+
+    def test_non_push_strategy_never_circuits(self):
+        """s6 是 d0_close 但不推送 → 熔断对它没意义, 不进 circuit 列表."""
+        rows = [{"code": "600001", "name": "甲", "score": 80, "to": 20.0, "reasons": []}]
+        stats = {"s6": {"震荡期": _bucket(40, 30.0, 12.0)}}
+        block, _danger = run_all.apply_t1_risk(
+            _vars(rows, "s6"), {"phase": "震荡期"}, "20261217", stats_map=stats,
+            rt_map={"600001": {"price": 12.0}}, kline_fetch=lambda code: _bars(), lhb_map={})
+        self.assertEqual(block["circuit"], [])
+        self.assertEqual(rows[0]["risk"]["risk_grade"], "high", "评级保留, 只是不熔断")
+
+    def test_s3_basis_change_leaves_no_circuit_candidate(self):
+        """s3 改 d1_open 后, 高样本也不再熔断 (基准不可比)."""
+        rows = [{"code": "600001", "name": "甲", "score": 80, "to": 20.0, "reasons": []}]
+        stats = {"s3": {"震荡期": _bucket(40, 30.0, 12.0)}}
+        block, _danger = run_all.apply_t1_risk(
+            _vars(rows), {"phase": "震荡期"}, "20261217", stats_map=stats,
+            rt_map={"600001": {"price": 12.0}}, kline_fetch=lambda code: _bars(), lhb_map={})
+        self.assertEqual(block["circuit"], [])
+        self.assertEqual(rows[0]["risk"]["risk_grade"], "unknown")
 
     def test_unknown_sample_never_circuits(self):
         rows = [{"code": "600001", "name": "甲", "score": 80, "to": 3.0, "reasons": []}]

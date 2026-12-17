@@ -113,6 +113,15 @@ class MaBlockTest(unittest.TestCase):
         self.assertFalse(ma['ma20_up'], "MA20 走平不是上行")
         self.assertFalse(ok)
 
+    def test_days_above_ma20_counts_first_usable_bar(self):
+        """站上 MA20 的天数要从最早可算 MA20 的那根算起 (少算 1 天 = 门槛被放宽)."""
+        closes = [round(10.0 + 0.1 * i, 4) for i in range(run_all.HOT_MIN_BARS)]
+        ok, ma = run_all._hot_ma_block(closes)
+        self.assertEqual(ma['status'], 'ok')
+        today, first_usable = run_all.HOT_MIN_BARS - 1, 19
+        self.assertEqual(ma['days_above_ma20'], today - first_usable + 1,
+                         "20 日均线最早可从第 20 根算起, 循环下界漏掉 i=19 会少算 1 天")
+
     def test_days_above_ma20_cap_participates(self):
         with mock.patch.object(run_all, 'HOT_MA20_ABOVE_MAX', 2):
             ok, _ = run_all._hot_ma_block(_series())

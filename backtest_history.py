@@ -77,7 +77,9 @@ ONLINE_KEYS = {
     's10': 's10_dragon_tiger',
 }
 # 入场价定义 (规格): D 收盘 或 D+1 开盘
-ENTRY_KIND = {'s1': 'open', 's3': 'close', 's5': 'open', 's6': 'close',
+# s3 尾盘买入: 信号日 D 收盘时票是封板价, 按 D 收盘成交 = 按涨停价成交 (60 日 737 笔可成交 0 笔),
+# 因此回测入场改用 D+1 开盘 (可执行价); s6 龙回头是绿盘回调, D 收盘可成交, 保持 close.
+ENTRY_KIND = {'s1': 'open', 's3': 'open', 's5': 'open', 's6': 'close',
               's8': 'open', 's9': 'open', 's10': 'open'}
 ENTRY_DESC = {'close': 'D 日收盘', 'open': 'D+1 开盘'}
 
@@ -1075,7 +1077,7 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
 # 6. replay / 统计
 # ============================================================
 def replay_one(strategy, sig, day, klines):
-    """入场: s3/s6 = D 收盘, 其余 = D+1 开盘; 出场 D+1/D+3/D+5 收盘"""
+    """入场: s6 = D 收盘, 其余 (含 s3) = D+1 开盘; 出场 D+1/D+3/D+5 收盘"""
     kind = ENTRY_KIND[strategy]
     t = {'date': _iso(day), 'code': sig.get('code'), 'name': sig.get('name', ''),
          'score': sig.get('score'), 'entry_kind': kind,
