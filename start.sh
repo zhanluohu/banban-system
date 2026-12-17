@@ -122,8 +122,10 @@ print()
 # 3. 部署线上
 echo "📤 Step 2/3: 部署线上..."
 cp run_all_result.json pages/
+# 策略清单随页面部署: 前端卡片/图例的名称/说明/定位只读 strategy_manifest.json
+cp strategy_manifest.json pages/
 rm -rf /tmp/banban-deploy && mkdir -p /tmp/banban-deploy/public
-cp pages/index.html pages/run_all_result.json /tmp/banban-deploy/public/
+cp pages/index.html pages/run_all_result.json pages/strategy_manifest.json /tmp/banban-deploy/public/
 # 部署前自检: 页面内不得残留任何硬编码股票代码
 if grep -qE '"cd">[0-9]{6}<' pages/index.html; then
     echo "❌ pages/index.html 残留硬编码股票行 — 拒绝部署"

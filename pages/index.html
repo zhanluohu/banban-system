@@ -37,7 +37,7 @@ section{margin-bottom:14px;border:1px solid #1c2531;border-radius:10px;overflow:
 section h2{font-size:13px;font-weight:600;padding:10px 14px;background:#121922;border-bottom:1px solid #1c2531;display:flex;justify-content:space-between;align-items:center}
 section h2 .cnt{font-size:11px;color:#6b7785;font-weight:400}
 section h2.st-h{gap:8px}
-.st-t{flex:0 0 auto;white-space:nowrap}
+.st-t{flex:0 0 auto;white-space:nowrap;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .st-h .cnt{flex:1 1 auto;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cold-note{background:#3a2a20;border:1px solid #ffb84d;border-radius:8px;padding:8px 12px;margin-bottom:12px;color:#ffb84d;font-size:12px;line-height:1.5}
 .row{display:flex;padding:10px 14px;border-bottom:1px solid #141b24;gap:10px;align-items:flex-start}
@@ -75,6 +75,29 @@ table.hb .sub .tag{margin-right:3px}
 .hb-notes{padding:0 10px 6px;font-size:10px;line-height:1.7;color:#ffb84d}
 .hb-notes .fields{color:#8b9aab}
 .tag.tw{background:#3b2a0d;color:#ffb84d}
+/* ===== 策略速查图例 + 定位标签 (只展示, 不参与选股/仓位/权重) ===== */
+#legend{margin-bottom:12px}
+#legend details{border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
+#legend summary{cursor:pointer;list-style:none;padding:9px 14px;font-size:12px;color:#9fb0c3;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#legend summary::-webkit-details-marker{display:none}
+#legend summary::after{content:'展开 ▾';font-size:10px;color:#5d6d7e;white-space:nowrap}
+#legend details[open] summary::after{content:'收起 ▴'}
+#legend .lg-tip{font-size:10px;color:#5d6d7e;font-weight:400;margin-left:4px}
+.lg-scroll{overflow-x:auto;border-top:1px solid #1c2531}
+table.lg{border-collapse:collapse;width:100%;font-size:11px;min-width:520px}
+table.lg th,table.lg td{padding:6px 10px;border-bottom:1px solid #141b24;text-align:left;vertical-align:top;line-height:1.55}
+table.lg th{background:#121922;color:#8b9aab;font-weight:600;font-size:10px;white-space:nowrap}
+table.lg tr:last-child td{border-bottom:none}
+table.lg td.lg-code{color:#6fb3ff;font-family:monospace;white-space:nowrap;font-size:10px}
+table.lg td.lg-name{color:#dbe6f0;white-space:nowrap}
+table.lg td.lg-desc{color:#8b9aab}
+.pos-tag{font-size:10px;padding:1px 6px;border-radius:3px;font-weight:500;white-space:nowrap}
+.pos-ok{background:#12301f;color:#6fcf97;border:1px solid #1d4430}
+.pos-mid{background:#33290f;color:#d9b25f;border:1px solid #4a3b18}
+.pos-off{background:#331b1b;color:#d98a8a;border:1px solid #4a2626}
+.pos-na{background:#1b222b;color:#8b9aab;border:1px solid #2a3644}
+.pos-shadow{background:#241b33;color:#b79fe0;border:1px solid #3a2a4d}
+.st-desc{font-size:11px;color:#7f8d9c;line-height:1.55;padding:0 14px 8px;background:#121922;border-bottom:1px solid #1c2531}
 footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-height:1.8}
 @media (max-width:560px){
   section h2.st-h{flex-direction:column;align-items:flex-start;gap:2px}
@@ -96,6 +119,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
   <button class="btn" id="refresh_btn" onclick="refreshSnapshot()"
           title="重新读取快照数据：本地 Flask 优先走 /api/dashboard，静态站读取 run_all_result.json">🔄 刷新快照</button>
 </header>
+
+<div id="legend"></div>
 
 <div id="banner" style="display:none">
   <div class="phase" id="bPhase"></div>
@@ -132,6 +157,86 @@ const STRATS = [
   {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重; D+1 五档 L1/L2/L3+M1/M2 各1.2%(满配6%), 正档限价不追市价'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
+
+// ===== 策略速查图例 + 定位标签 (只展示: 不参与选股/仓位/权重) =====
+// 名称/说明/定位一律以 strategy_manifest.json 为准, 页面不硬编码中文策略名;
+// 清单缺失时回退显示代号, 不抛错 (先判空再渲染, lessons #56)
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function shortOf(key){
+  const m = /^s(\d+)_/.exec(key||'');
+  return m ? ('s'+m[1]) : 's9';  // s_weak_turn 是唯一无编号前缀的 key
+}
+function metaOf(key){
+  const list = (STATE.manifest && Array.isArray(STATE.manifest.strategies)) ? STATE.manifest.strategies : [];
+  const m = list.find(x=>x && x.key===key) || null;
+  const short = (m && m.short) || shortOf(key);
+  const front = (m && m.front && typeof m.front==='object') ? m.front : {};
+  return {
+    short,
+    label: (m && m.label) || short,
+    desc: front.tip || (m && m.desc) || '',
+    positioning: (m && m.positioning) || '',
+    shadow: !!(m && m.shadow) || key==='s11_pre_ambush'
+  };
+}
+function posCls(p){
+  if(p==='可做') return 'pos-ok';
+  if(p==='少做') return 'pos-mid';
+  if(p==='停推·观察') return 'pos-off';
+  return 'pos-na';
+}
+function posTagHtml(p){
+  return p ? `<span class="tag pos-tag ${posCls(p)}">${esc(p)}</span>` : '';
+}
+function renderLegend(){
+  const box = document.getElementById('legend');
+  if(!box) return;
+  const list = (STATE.manifest && Array.isArray(STATE.manifest.strategies)) ? STATE.manifest.strategies.slice() : [];
+  // 清单缺失时按 STRATS 顺序列代号, 保证图例仍在且不报错
+  const src = list.length
+    ? list.sort((a,b)=>((a.front&&a.front.order)||0)-((b.front&&b.front.order)||0))
+    : STRATS.map(st=>({key:st.key}));
+  const rows = src.map(m=>{
+    const meta = metaOf(m.key);
+    const shadow = meta.shadow ? ' <span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
+    return `<tr>
+      <td class="lg-code">${esc(meta.short)}</td>
+      <td class="lg-name">${esc(meta.label)}${shadow}</td>
+      <td class="lg-desc">${esc(meta.desc)||'—'}</td>
+      <td>${posTagHtml(meta.positioning)||'—'}</td>
+    </tr>`;
+  }).join('');
+  box.innerHTML = `<details>
+    <summary><span>📖 策略速查 s1~s11 <span class="lg-tip">名称 · 一句话说明 · 定位（默认收起）</span></span></summary>
+    <div class="lg-scroll"><table class="lg">
+      <thead><tr><th>代号</th><th>名称</th><th>说明</th><th>定位</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </details>`;
+}
+// 卡片头部: 名称 + 定位标签 + 影子标记 + 一句话说明, 文案全部来自 manifest
+function renderCardHead(st, n, liveTag){
+  const meta = metaOf(st.key);
+  const shadow = meta.shadow ? '<span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
+  const desc = meta.desc ? `<div class="st-desc">${esc(meta.desc)}</div>` : '';
+  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}${liveTag}</span><span class="cnt">${n} 只</span></h2>${desc}`;
+}
+async function loadManifest(){
+  try{
+    const r = await fetch('./strategy_manifest.json?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const m = await r.json();
+    if(!m || !Array.isArray(m.strategies)) throw new Error('strategies 缺失');
+    STATE.manifest = m;
+    renderLegend();
+    if(STATE.last) renderAll();
+  }catch(e){
+    console.warn('策略清单不可用，卡片/图例回退显示代号: '+e.message);
+    renderLegend();
+  }
+}
 
 function cstNow(){ return new Date(Date.now() + CST_OFFSET); }
 function cstDateStr(){
@@ -228,7 +333,7 @@ function renderRow(it, i, key){
 
 // 统一刷新状态 (两处刷新共用同一个 state)
 const STATE = { last:null, live7:null, live7_at:'', seq:0, stale_alerted:false,
-                ds:null, health:null, lightAt:null, fullAt:null };
+                ds:null, health:null, lightAt:null, fullAt:null, manifest:null };
 
 // 缺值统一判空: 只接受有限数字, 避免渲染 "-%" 这类误导
 function asNum(v){ return (typeof v==='number' && isFinite(v)) ? v : null; }
@@ -296,7 +401,7 @@ function renderAll(){
         ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
         : '今日无符合条件的票';
     return `<section>
-      <h2 class="st-h"><span class="st-t">${st.name}${liveTag}</span><span class="cnt">${list.length} 只 · ${st.tip}</span></h2>
+      ${renderCardHead(st, list.length, liveTag)}
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
     </section>`;
   }).join('');
@@ -723,6 +828,8 @@ async function refreshSnapshot(){
 }
 
 // === 启动 ===
+renderLegend();                                           // 先按代号占位, manifest 到达后重绘
+loadManifest();                                           // 名称/说明/定位的唯一来源
 loadStatic();
 fetchLive7();                                             // 先抓一次, 盘后也有快照
 setInterval(()=>{ if(cstIsTrading()) fetchLive7(); }, 60000);  // 盘中每分钟刷新 ⑦
