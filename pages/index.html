@@ -98,6 +98,21 @@ table.lg td.lg-desc{color:#8b9aab}
 .pos-na{background:#1b222b;color:#8b9aab;border:1px solid #2a3644}
 .pos-shadow{background:#241b33;color:#b79fe0;border:1px solid #3a2a4d}
 .st-desc{font-size:11px;color:#7f8d9c;line-height:1.55;padding:0 14px 8px;background:#121922;border-bottom:1px solid #1c2531}
+/* 🛡️ T+1 风险闸门: 个股高危标红 + 策略熔断横幅 + 样本不足 chip */
+.tag.td{background:#3b0d0d;color:#ff6b6b;border:1px solid #ff6b6b;font-weight:600}
+.row.danger{border-left:3px solid #ff6b6b;background:#160f12}
+.t1note{margin-top:5px;font-size:11px;color:#ff8a8a;line-height:1.5}
+.rs.rt{background:#2a1315;color:#ff9a9a}
+.rs.ru{background:#1b2330;color:#8b9aab}
+.t1body{padding:10px 14px;font-size:12px;line-height:1.9}
+/* 🕒 s3 尾盘两段结果: 14:45 预判 + 15:05 确认差异 */
+.s3pv{border-top:1px dashed #2a3644;padding:8px 14px 12px;background:#0d1219}
+.s3pv-h{font-size:12px;color:#dbe6f0;padding:2px 0 6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.s3pv-note{font-size:10px;color:#8b9aab;margin-bottom:6px;line-height:1.6}
+.s3pv-diff{margin-top:8px;font-size:11px;color:#a7b5c4;line-height:1.8}
+.s3pv-diff .add{color:#3ddc84}
+.s3pv-diff .rm{color:#ff8080}
+.s3pv-diff .chg{color:#ffb84d}
 footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-height:1.8}
 @media (max-width:560px){
   section h2.st-h{flex-direction:column;align-items:flex-start;gap:2px}
@@ -133,6 +148,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div id="sector" style="display:none"></div>
 
 <div id="hot_boards"></div>
+
+<div id="t1_banner" style="display:none"></div>
 
 <div id="strategies"></div>
 
@@ -316,15 +333,38 @@ function renderRow(it, i, key){
   }
   // s7/s11 的 lb 是量比, 不是连板数 → 不套「N板」标签
   const lbHtml = ['s7_charge_alert','s11_pre_ambush'].includes(key) ? '' : lbTag(it.lb);
-  return `<div class="row">
+  // === 🛡️ T+1 风险 (SPEC-T1-risk-gate-v1.md): 个股高危标红 + 策略级样本/概率 ===
+  const danger = it.t1_danger === true;
+  const risk = (it.risk && typeof it.risk==='object') ? it.risk : null;
+  let riskHtml = '';
+  if(risk){
+    const grade = risk.risk_grade || 'unknown';
+    const n = asNum(risk.sample_n) || 0;
+    const d7 = asNum(risk.d1_down7_prob);
+    const note = String(risk.risk_note||'').replace(/"/g,'');
+    if(grade==='unknown'){
+      // 缺样本一律 unknown: 不拦、不当 0, 必须显式写「样本不足」
+      riskHtml = `<div class="reasons"><span class="rs ru" title="${note}">T+1 样本不足 (n=${n})</span></div>`;
+    } else {
+      const label = grade==='high' ? '高危' : (grade==='mid' ? '偏高' : '尚可');
+      riskHtml = `<div class="reasons"><span class="rs ${grade==='high'?'rt':''}" title="${note}">T+1 ${label}${d7!==null?` · P(≤-7%)=${d7}%`:''} · n=${n}</span></div>`;
+    }
+  }
+  const t1Flags = Array.isArray(it.t1_flags) ? it.t1_flags : [];
+  const t1Note = danger
+    ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态 D+5 中位 -8.8%、跌停率 11.1%，今日不推送</div>`
+    : '';
+  return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
-        <span class="tag ${cls}">${label}</span>${lbHtml}${zbTag(it.zb)}
+        <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
       ${reasons?`<div class="reasons">${reasons}</div>`:''}
+      ${riskHtml}
+      ${t1Note}
       ${plan}
     </div>
     ${it.score!==undefined?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}
@@ -386,6 +426,9 @@ function renderAll(){
   // ===== 🔥 今日妖股榜 (纯展示, 不是策略卡: 不进 STRATS, lessons #59) =====
   renderBoards(d.hot_boards || {});
 
+  // ===== 🛡️ T+1 风险闸门横幅 (熔断/高危/样本不足) =====
+  renderT1Risk(d.t1_risk || null);
+
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
   const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
@@ -400,9 +443,11 @@ function renderAll(){
       : st.live
         ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
         : '今日无符合条件的票';
+    const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
     return `<section>
       ${renderCardHead(st, list.length, liveTag)}
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
+      ${s3pv}
     </section>`;
   }).join('');
   box.innerHTML = rows;
@@ -590,6 +635,76 @@ function renderBoards(hb){
       ${hbTable(top, emptyHint)}
     </div>
   </section>`;
+}
+
+// ===== 🛡️ T+1 风险闸门 (个股高危 + 策略熔断 + 样本不足) =====
+// 后端字段: t1_risk.{stocks, circuit, by_strategy, thresholds, disabled_thresholds}
+// 个股高危已在后端从推送中剔除, 这里只做标注与熔断说明, 不改名单
+function renderT1Risk(t1){
+  const el = document.getElementById('t1_banner');
+  if(!el) return;
+  if(!t1 || typeof t1!=='object'){ el.style.display='none'; el.innerHTML=''; return; }
+  const circ = Array.isArray(t1.circuit) ? t1.circuit : [];
+  const stk = (t1.stocks && typeof t1.stocks==='object') ? t1.stocks : {};
+  const danger = asNum(stk.danger) || 0;
+  const unknown = asNum(stk.unknown) || 0;
+  const parts = [];
+  if(circ.length) parts.push(`<div class="off">⛔ T+1 熔断停推: ${circ.join(' / ')} — 该 phase P(D+1≤-7%) ≥25% 或 P(跌停) ≥10%</div>`);
+  if(danger) parts.push(`<div>🚨 高危·出货嫌疑 ${danger} 只（距MA20&gt;15% 且 龙虎榜净卖/换手&gt;15%）→ 已从推送剔除，仅页面标注</div>`);
+  if(unknown) parts.push(`<div style="color:#8b9aab">样本不足 ${unknown} 条: T+1 概率按 unknown 处理（不拦，不按 0 算）</div>`);
+  if(!parts.length){ el.style.display='none'; el.innerHTML=''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `<section style="border-color:#5a2a2a">
+    <h2>🛡️ T+1 风险闸门 <span class="cnt">${t1.asof||''} · ${t1.phase||''}</span></h2>
+    <div class="t1body">${parts.join('')}</div>
+  </section>`;
+}
+
+// ===== 🕒 s3 尾盘时间窗: 14:45 预判版 + 15:05 确认差异 =====
+// 后端字段: s3_preview_1445.{status, rows, diff, note}; 预判版不归档、不进回测
+function renderS3Preview(pv){
+  if(!pv || typeof pv!=='object') return '';
+  const st = pv.status || '';
+  if(st==='not_yet') return '';
+  const rows = Array.isArray(pv.rows) ? pv.rows : [];
+  const diff = (pv.diff && typeof pv.diff==='object') ? pv.diff : null;
+  let head = '';
+  if(st==='preview') head = `🕒 14:45 预判版 <span class="hb-badge">${pv.generated_at||''} 实时价</span>`;
+  else if(st==='confirmed') head = `🕒 14:45 预判版 <span class="hb-badge">已归档字段 s3_preview_1445 · 确认 ${asNum(pv.confirmed_count)||0} 只</span>`;
+  else if(st==='blocked') head = `🕒 14:45 预判版 <span class="hb-badge warn">冰点期不出预判</span>`;
+  else head = `🕒 14:45 预判版 <span class="hb-badge warn">今日无预判</span>`;
+  const body = rows.length
+    ? `<div class="hb-scroll"><table class="hb"><thead><tr>
+        <th class="l">#</th><th class="l">名称/代码</th><th>现价</th><th>涨幅%</th>
+        <th>挂单区间</th><th>换手%</th><th>评分</th><th>封板</th></tr></thead><tbody>`
+      + rows.map((r,i)=>{
+          const low = asNum(r.order_low), high = asNum(r.order_high);
+          return `<tr>
+            <td class="l">${i+1}</td>
+            <td class="l">${r.name||''} <span class="cd">${r.code||''}</span></td>
+            <td>${hbNum(r.price,2)}</td>
+            <td class="${hbCls(r.pct)}">${hbNum(r.pct,2,true)}</td>
+            <td>${low!==null&&high!==null?`${low} ~ ${high}`:'—'}</td>
+            <td>${hbNum(r.to,1)}</td>
+            <td>${hbNum(r.score,0)}</td>
+            <td>${fmtSeal(r.seal_min)}</td>
+          </tr>`;
+        }).join('')
+      + `</tbody></table></div>`
+    : `<div class="empty">${pv.note||'无预判名单'}</div>`;
+  let diffHtml = '';
+  if(diff){
+    const add = (diff.added||[]).map(r=>`<div class="add">➕ 收盘新增 ${r.name||''}(${r.code||''}) 评分${r.score!==undefined?r.score:'—'} 收盘涨${r.close_pct!==undefined&&r.close_pct!==null?r.close_pct+'%':'—'}</div>`).join('');
+    const rem = (diff.removed||[]).map(r=>`<div class="rm">➖ 预判落空 ${r.name||''}(${r.code||''}) 14:45 涨${r.pct_1445!==undefined&&r.pct_1445!==null?r.pct_1445+'%':'—'}</div>`).join('');
+    const chg = (diff.changed||[]).map(r=>`<div class="chg">🔁 ${r.name||''}(${r.code||''}) 14:45 涨${r.pct_1445!==undefined&&r.pct_1445!==null?r.pct_1445+'%':'—'} → 收盘${r.close_pct!==undefined&&r.close_pct!==null?r.close_pct+'%':'—'} · 评分 ${r.score_1445!==undefined?r.score_1445:'—'}→${r.score!==undefined?r.score:'—'}</div>`).join('');
+    diffHtml = `<div class="s3pv-diff"><div>差异 vs 15:05 确认版: 新增 ${(diff.added||[]).length} / 落空 ${(diff.removed||[]).length} / 变化 ${(diff.changed||[]).length} / 一致 ${asNum(diff.same)||0}</div>${add}${rem}${chg}</div>`;
+  }
+  return `<div class="s3pv">
+    <div class="s3pv-h">${head}</div>
+    ${pv.note?`<div class="s3pv-note">${pv.note}</div>`:''}
+    ${body}
+    ${diffHtml}
+  </div>`;
 }
 
 // ===== 板块热榜 =====

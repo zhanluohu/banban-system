@@ -1,6 +1,6 @@
 # 🗺️ banban-system 索引地图
 
-> **v3.3** | 入口: `bash start.sh` | lessons #64 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
+> **v3.3** | 入口: `bash start.sh` | lessons #66 | 速查: [INDEX_MAP_V2.md](INDEX_MAP_V2.md)
 
 ## ⚡ 极简规则（新会话直接读这几行）
 
@@ -66,7 +66,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 152K / 3148 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
+| `run_all.py` | 175K / 3610 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股高危 + 极宽松熔断）+ **s3 尾盘时间窗**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` + lessons #51 (http_get retry)、#66 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 29K / 701 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1639 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
@@ -75,11 +75,11 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 9.9K / 148 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 78K / 1039 行 | 历史教训 **60 条**（编号 #1–#65；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 43K / 840 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
+| `memory/lessons.md` | 81K / 1061 行 | 历史教训 **61 条**（编号 #1–#66；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `pages/index.html` | 50K / 955 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/熔断横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 35,879 字节（约 35K，`stat -c %s` 现算） | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / `hot_boards` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
-| `tests/` | 22 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
+| `tests/` | 23 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
 | `.github/workflows/tests.yml` | 735B | push/PR 依次跑 `tools/check_doc_numbers.py` 文档数字闸门、实跑 `tools/review_stats.py`（文本 + `--markdown`）、`pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 同日重跑覆盖主档，旧版转 `_reN` 备份（备份不参与统计）；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`degraded`(bool) 齐全，另需 `zb_qdate` 或 `zb_qdate_source`（池 qdate 滞后/缺失时写 `zb_qdate=null` + 来源标注，不静默跳过）才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
@@ -96,7 +96,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 |---|----------|--------|--------|--------|--------------|---------------|
 | ① | `s1_chase_next_day` | 竞价追板 | 炸≤2、连板1~3、封板10:00~14:40、换手≥5%、成交≥1亿、非独食；红旗收敛进 reasons（`⚠️`前缀） | 快照 | 冰点暂停 | **回避**（D+1 胜率 44.2% / 盈亏比 0.72，n=52） |
 | ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板；输出 score+reasons（现有字段聚合，仅展示） | 快照（每日） | 冰点暂停 | **未回测**（盘中策略不进历史 replay） |
-| ③ | `s3_eod_buy` | 尾盘买入博板 | 封板<14:00、非一字、市值≤100亿、score≥50；换手 6~20% 仅加分（无换手硬门槛） | 快照 | **分歧期仍可**（唯一） | **仅尾盘**（D+1 胜率 56.5% / 盈亏比 1.79，但入场=当日收盘） |
+| ③ | `s3_eod_buy` | 尾盘买入博板 | 封板<14:00、非一字、市值≤100亿、score≥50；换手 6~20% 仅加分（无换手硬门槛）；**14:45 出预判版（实时价+挂单区间 `price±0.2%`），15:05 确认版归档，页面并排标差异** | 快照 | **分歧期仍可**（唯一） | **仅尾盘**（D+1 胜率 56.5% / 盈亏比 1.79，但入场=当日收盘） |
 | ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 | **未回测**（盘中/尾盘预判不进 replay） |
 | ⑤ | `s5_two_board_relay` | 2板接力 | 连板=2、炸≥1、封板≤10:30、换手≥8% | 快照 | 冰点暂停 | **试错**（D+1 胜率 41.3% / 盈亏比 1.05） |
 | ⑥ | `s6_dragon_pullback` | 龙回头绿盘 | D-1 涨停池、今日 pct≤0（绿盘/平盘）、振幅≤12%；无 score 门槛，score+reasons 仅展示 | 快照 | 冰点暂停 | **回避**（D+1 胜率 40.3% / 盈亏比 0.68） |
@@ -113,6 +113,15 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 **停推清单（2026-12-17 业务批准）**: ①`s1` 竞价追板、⑤`s5` 2板接力、⑨`s_weak_turn` 弱转强、⑩`s10` 龙虎榜 的 T+1 期望为负（D+1 胜率 41~51%、盈亏比 0.72~1.64，详见上表与口径文档）→ **只停推送**，代码/筛选门槛/归档全保留，看板照常出票并标「停推·观察」。落点：`strategy_manifest.json` 四个策略 `push:false` + `push_status:"observe"` + `push_note`（看板定位标签沿用 `positioning:"停推·观察"`，由 #24 manifest 驱动渲染，页面不再硬编码停推名单），`run_all.py` 的 `PUSH_KEYS` 因此只剩 `s3/s7/s8`；回归见 `tests/test_push_policy.py`。依据：[docs/SPEC-T1-risk-gate-v1.md](docs/SPEC-T1-risk-gate-v1.md)。
 
 **s11 影子语义（lessons #59）**: `strategy_manifest.json` 里 `shadow:true` + `push:false`；`backtest.py --weight` 跳过 `SHADOW_KEYS`；`_calc_position` 只吃 s1/s3/s5，影子不占仓位也不占单日新开预算；**冰点期与其余策略一致清空（不保留观察名单，`run_all.py:2674-2679`）**。
+
+**🛡️ T+1 风险闸门 v1（2026-12-17，`RULES['T1风险']` + `apply_t1_risk()`，见 [docs/SPEC-T1-risk-gate-v1.md](docs/SPEC-T1-risk-gate-v1.md)）**:
+- **个股级**：`距MA20 > 15%` 且（龙虎榜净卖 或 `换手 > 15%`）→ `t1_danger`，**不推送**，页面标红「高危·出货嫌疑」（附 D+5 中位 -8.8%、跌停率 11.1% 说明）。不删票，只拦推送。
+- **策略级**：只留极宽松熔断，某策略该 phase `P(D+1≤-7%) ≥ 25%` 或 `P(跌停) ≥ 10%`（`n≥30`）才整策略停推；**18%/5%、8%/2% 不启用**（实测精确率 11.9%、误杀 88%，只作 `disabled_thresholds` 留档）。
+- **缺样本**：`n<30` 一律 `unknown`：不拦、页面写「样本不足」，不许当 0。
+- **统计口径**：`run_all.py` 运行时扫 `history/*.json`（排除 `_re`）已回填 `d1_gain`，按 `(策略, phase)` 聚合，不新增统计文件。归档基准是 **D0 收盘**，故只有 s3/s6 可用于熔断；s1/s5/s8/s9/s10 真实入场 D+1 开盘、s2/s4/s7/s11 无收盘快照，一律 `unknown`（不混桶）。当前 4 份归档都没有 `d1_gain` → 线上 `sample_n=0`，熔断空转。
+- JSON 顶层 `t1_risk`（`by_strategy` / `circuit` / `stocks` / `thresholds` / `disabled_thresholds`）+ 每条候选 `risk`。
+
+**🕒 s3 尾盘时间窗（14:45 预判 / 15:05 确认）**: 14:35~15:05 现场用实时价出预判名单与挂单区间（`price×0.998 ~ price×1.002`），允许 15:00 前下单；15:05 照旧跑完整版并归档，页面同时显示两组并标「新增/落空/变化/一致」。预判版**只写 JSON 字段 `s3_preview_1445`**，不写归档、不进回测（`backtest.archive_daily` 只读 manifest 的 11 个策略键）。冰点期不出预判（`status=blocked`）。
 **s11 D+1 计划（量化规格 v4-5tier，影子版只展示）**: 五档 = 负档 L1/L2/L3（0.970P/0.950P/0.930P，低吸）+ 正档 M1/M2（1.035P/1.070P，追强），每档 1.2%、满配 6%（= 铁律3 单票上限）；gap<-5% 放弃、-5~+3% 五档全挂、+3~+7% 只挂 M1/M2、≥+7% 不挂；止损 负档 max(成本×0.93, 0.905P) / 正档 max(成本×0.95, 0.990P)；止盈 负档 T+1 冲 成本×1.08 未封则卖 / 正档 T+1 冲 成本×1.05 未封则卖、T+1 收盘<成本当日清；撤单 触板/14:45 未成交全撤、负档跌破 0.905P、**正档跌破 P**、放量1.5倍下杀、板块-2%、跌停封死；正档限价不追市价。基准 `P0` = **池数据日（D）收盘价**，写入 `plan.p0_date`；跨日/盘前池 `qdate` 落后时回退池内 `p`，不用次日腾讯实时价。D+1 涨跌停由 `P0×1.10 / P0×0.90` 推（主板 10%），**不能**用腾讯 `f47`/`prev` 的 D 日口径，否则 M1/M2 会被误跳。规格原文：[docs/SPEC-s11-五档埋伏-v4.md](docs/SPEC-s11-五档埋伏-v4.md)。
 **s11 资金流软加分未接入**: 多日净流入待接东财 `emdatah5`（见 lessons #58 §2），本分支按规格跳过，不用代理数据。
 
@@ -218,7 +227,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **60 条**（编号 #1–#65；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **61 条**（编号 #1–#66；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|

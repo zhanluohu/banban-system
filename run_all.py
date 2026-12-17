@@ -8,7 +8,7 @@
 ⚠️ 启动必须先看规则(print_rules_banner), 不满足就 exit.
    规则源 = RULES dict (本文件), PROMPT.md 从此引用.
 """
-import sys, os, json, time, re, datetime, ssl, logging, urllib.request, urllib.error
+import sys, os, json, time, re, glob, datetime, ssl, logging, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -72,6 +72,18 @@ RULES = {
     '回暖期': 25,           # 观察期结束后人工放开
     '主升期': 30,
   },
+  # 🛡️ T+1 风险闸门 v1 (docs/SPEC-T1-risk-gate-v1.md, 用户已拍板: 个股级 + 极宽松熔断)
+  'T1风险': {
+    '个股距MA20%': 15,      # 个股级: 距 MA20 > 15%
+    '个股换手%': 15,        # 个股级: 换手 > 15%
+    '熔断跌7%': 25,         # 策略级: P(D+1 ≤ -7%) ≥ 25% → 整策略停推
+    '熔断跌停%': 10,        # 策略级: P(D+1 ≤ -9.8%) ≥ 10% → 整策略停推
+    '最小样本': 30,         # n<30 一律 unknown, 不拦也不当 0
+    '跌7线': -7.0,          # 与铁律 -7% 止损同线
+    '跌停线': -9.8,         # 主板 10% 跌停, 留 0.2 点四舍五入缓冲
+    # 不启用: 实测精确率 11.9% / 误杀 88% (SPEC §4.3), 只留档不参与计算
+    '未启用': [('保守', 18, 5), ('中性', 8, 2)],
+  },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
     ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
@@ -91,6 +103,20 @@ MAIN_UP_BOARD = RULES['参数']['MAIN_UP_BOARD']
 POS_BY_PHASE = RULES['情绪仓位']
 POS_SHADOW = RULES.get('情绪仓位影子') or {}
 MAX_NEW_POS_PCT = RULES['参数']['单日新开上限']
+# T+1 风险闸门阈值 (单一来源 = RULES['T1风险'], 测试与 run() 都读这里)
+T1_RULES = RULES['T1风险']
+T1_MIN_SAMPLE = T1_RULES['最小样本']
+T1_CIRCUIT_DOWN7 = T1_RULES['熔断跌7%']
+T1_CIRCUIT_LIMITDOWN = T1_RULES['熔断跌停%']
+T1_DROP7_LINE = T1_RULES['跌7线']
+T1_LIMITDOWN_LINE = T1_RULES['跌停线']
+# 各策略真实入场基准 (SPEC §1.3): d0_close=D0 收盘买; d1_open=D+1 开盘买; none=无可比基准.
+# 归档回填的 d1_gain 基准一律是 D0 收盘 → 只有 d0_close 的策略能用它做熔断, 其余标 unknown.
+T1_ENTRY_BASIS = {
+    's1': 'd1_open', 's2': 'none', 's3': 'd0_close', 's4': 'none',
+    's5': 'd1_open', 's6': 'd0_close', 's7': 'none', 's8': 'd1_open',
+    's9': 'd1_open', 's10': 'd1_open', 's11': 'none',
+}
 # 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
 RATE_FLOOR_DEGRADED = 72.0
 # 口径版本: v2-fullmarket = 全市场口径 + 72/67/61 阈值; 旧归档 v1 不参与分桶比较
@@ -129,9 +155,13 @@ def print_rules_banner():
         live = '(实时)' if '实时' in desc else '(快照)'
         print(f'  {tag:<2} {name:<14} {live:<6} → {desc}')
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
+    print('  🛡️ T+1 闸门: 个股距MA20>%d%% 且(龙虎榜净卖 或 换手>%d%%) → 不推送; '
+          '策略 P(≤-7%%)≥%d%% 或 P(跌停)≥%d%% 才熔断; n<%d 一律 unknown'
+          % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'],
+             T1_CIRCUIT_DOWN7, T1_CIRCUIT_LIMITDOWN, T1_MIN_SAMPLE))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #64)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
     print()
 
 def assert_rules_ready():
@@ -148,6 +178,13 @@ def assert_rules_ready():
         '回暖/主升必须 20% 封顶 (shadow 观察 20 个交易日)'
     assert POS_SHADOW.get('回暖期') == 25 and POS_SHADOW.get('主升期') == 30, 'shadow 目标 25/30 必须保留'
     assert RATE_FLOOR_DEGRADED == 72.0, '降级兜底下限必须是 72'
+    assert T1_RULES['个股距MA20%'] == 15 and T1_RULES['个股换手%'] == 15, \
+        'T+1 个股闸门阈值必须是 15%/15%'
+    assert T1_RULES['熔断跌7%'] == 25 and T1_RULES['熔断跌停%'] == 10, \
+        'T+1 策略熔断必须是极宽松 25%/10%'
+    assert T1_RULES['最小样本'] == 30, 'T+1 最小样本必须是 30 (n<30 → unknown)'
+    assert [x[1] for x in T1_RULES['未启用']] == [18, 8], \
+        '未启用的 18%/5%、8%/2% 必须留档, 不许悄悄复用'
 
 # ============================================================
 # 🛠️ 工具
@@ -539,6 +576,12 @@ def fetch_realtime(codes):
             vol = int(f[6]); outer = int(f[7]); inner = int(f[8])
             high = float(f[33]); low = float(f[34])
             turnover_wan = float(f[37]) if len(f)>37 and f[37] else 0
+            # 换手率 = 腾讯 f[38] (2026-12-17 实测: 茅台 f38=0.22 / 平安银行 0.35, 单位 %)
+            # T+1 个股闸门需要换手, 不能只靠东财池的 hs (lessons #65)
+            try:
+                turnover = round(float(f[38]), 2) if len(f) > 38 and f[38] else None
+            except (TypeError, ValueError):
+                turnover = None
             # 腾讯 qt 市值字段 (lessons #60): f[44]=流通市值, f[45]=总市值, 单位都是亿元
             # 2026-12-16 实测: 兆威机电 f44=228.91/f45=294.54, 与东财 QSPool ltsz/tshare 一一对应
             total_mv = float(f[45]) if len(f)>45 and f[45] else 0
@@ -559,6 +602,7 @@ def fetch_realtime(codes):
                 'gap_up': round((open_p/prev-1)*100,2) if prev>0 else 0,
                 'amp': round((high-low)/prev*100,2) if prev>0 else 0,
                 'vol_yi': round(turnover_wan/1e4,2),
+                'turnover': turnover,
                 'total_mv': round(total_mv,2),
                 'vol_ratio': vol_ratio,
                 'limit_up': limit_up,
@@ -575,16 +619,22 @@ def fetch_realtime(codes):
 # 东财龙虎榜 datacenter 接口. 放宽条件: 龙虎榜上榜=强信号, 不强制 ∩ ZT/QSPool.
 # 盘中回退 D-1 (今日龙虎榜收盘后 ~15:30 才出). lessons #52: score≥40 → 只要上榜就进
 # ============================================================
-def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
+def fetch_lhb_detail(date_str=None, force_date=False):
+    """东财龙虎榜当日明细 (s10 与 T+1 个股闸门共用, 不重复抓同一接口).
+
+    盘中回退 D-1 (今日龙虎榜收盘后 ~15:30 才出). 返回 (query_date, detail):
+      detail = {'codes': set(), 'net': {code: 元}, 'buy': {...}, 'sell': {...}, 'explain': {...}}
+    接口空/解析失败 → 各字段为空, 不造数据 (调用方自己降级).
+    """
     if date_str is None:
         date_str = datetime.now().strftime('%Y%m%d')
-    results = []
     query_date = date_str
     import datetime as _dt
     now_hour = _dt.datetime.now().hour
     if now_hour < 16 and not force_date:
         query_date = (_dt.datetime.strptime(date_str, '%Y%m%d') - _dt.timedelta(days=1)).strftime('%Y%m%d')
 
+    detail = {'codes': set(), 'net': {}, 'buy': {}, 'sell': {}, 'explain': {}}
     url = ('https://datacenter-web.eastmoney.com/api/data/v1/get'
            '?sortColumns=TRADE_DATE&sortTypes=-1&pageSize=80&pageNumber=1'
            '&reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL'
@@ -592,38 +642,53 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
                query_date[:4]+'-'+query_date[4:6]+'-'+query_date[6:8]))
     headers = {'Referer': 'https://data.eastmoney.com/'}
     raw = http_get(url, headers=headers)
-    lhb_codes = set()
-    lhb_net_buy = {}
-    lhb_buy = {}
-    lhb_sell = {}
-    lhb_explain = {}
-    if raw:
-        try:
-            j = json.loads(raw) if isinstance(raw, str) else raw
-            result = j.get('result') or {}
-            items = (result or {}).get('data') or []
-            for it in items:
-                code = str(it.get('SECURITY_CODE', '') or '')
-                if not code: continue
-                lhb_codes.add(code)   # 纯 code, 不带 0./1. 前缀!
-                # 东财 RPT_DAILYBILLBOARD_DETAILSNEW 真实字段:
-                # BILLBOARD_BUY_AMT/BILLBOARD_SELL_AMT/BILLBOARD_NET_AMT (榜单买卖额),
-                # SUM_BUY_AMT/SUM_SELL_AMT (上榜合计), 旧代码读的 BUY_AMT/SELL_AMT 不存在 → 净买恒为 0
-                b = (it.get('BILLBOARD_BUY_AMT') or it.get('SUM_BUY_AMT')
-                     or it.get('BUY_AMT') or 0)
-                s = (it.get('BILLBOARD_SELL_AMT') or it.get('SUM_SELL_AMT')
-                     or it.get('SELL_AMT') or 0)
-                net = it.get('BILLBOARD_NET_AMT')
-                if net is None:
-                    net = it.get('NET_BS_AMT')
-                if net is None:
-                    net = float(b) - float(s)
-                lhb_net_buy[code] = float(net)
-                lhb_buy[code] = float(b)
-                lhb_sell[code] = float(s)
-                lhb_explain[code] = str(it.get('EXPLAIN', '') or '')[:30]
-        except Exception as e:
-            print(f'  ⚠️ s10 龙虎榜解析失败: {e}')
+    if not raw:
+        return query_date, detail
+    try:
+        j = json.loads(raw) if isinstance(raw, str) else raw
+        result = j.get('result') or {}
+        items = (result or {}).get('data') or []
+        for it in items:
+            code = str(it.get('SECURITY_CODE', '') or '')
+            if not code: continue
+            detail['codes'].add(code)   # 纯 code, 不带 0./1. 前缀!
+            # 东财 RPT_DAILYBILLBOARD_DETAILSNEW 真实字段:
+            # BILLBOARD_BUY_AMT/BILLBOARD_SELL_AMT/BILLBOARD_NET_AMT (榜单买卖额),
+            # SUM_BUY_AMT/SUM_SELL_AMT (上榜合计), 旧代码读的 BUY_AMT/SELL_AMT 不存在 → 净买恒为 0
+            b = (it.get('BILLBOARD_BUY_AMT') or it.get('SUM_BUY_AMT')
+                 or it.get('BUY_AMT') or 0)
+            s = (it.get('BILLBOARD_SELL_AMT') or it.get('SUM_SELL_AMT')
+                 or it.get('SELL_AMT') or 0)
+            net = it.get('BILLBOARD_NET_AMT')
+            if net is None:
+                net = it.get('NET_BS_AMT')
+            if net is None:
+                net = float(b) - float(s)
+            detail['net'][code] = float(net)
+            detail['buy'][code] = float(b)
+            detail['sell'][code] = float(s)
+            detail['explain'][code] = str(it.get('EXPLAIN', '') or '')[:30]
+    except Exception as e:
+        print(f'  ⚠️ 龙虎榜解析失败: {e}')
+    return query_date, detail
+
+
+def fetch_lhb_net_map(date_str=None, force_date=False):
+    """T+1 个股闸门只要净买额: 返回 (query_date, {code: 净买额(亿元)}); 接口空 → ({}, 空 dict)."""
+    qdate, detail = fetch_lhb_detail(date_str, force_date=force_date)
+    return qdate, {c: round(v / 1e8, 2) for c, v in detail['net'].items()}
+
+
+def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
+    if date_str is None:
+        date_str = datetime.now().strftime('%Y%m%d')
+    results = []
+    query_date, lhb = fetch_lhb_detail(date_str, force_date=force_date)
+    lhb_codes = lhb['codes']
+    lhb_net_buy = lhb['net']
+    lhb_buy = lhb['buy']
+    lhb_sell = lhb['sell']
+    lhb_explain = lhb['explain']
 
     if not lhb_codes:
         print(f'  🐉 s10 龙虎榜: {query_date} 上榜 0 只 (接口空或盘中未出)')
@@ -2586,6 +2651,364 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
     }
 
 # ============================================================
+# 🛡️ T+1 风险闸门 v1 (docs/SPEC-T1-risk-gate-v1.md)
+#    个股级: 距 MA20 >15% 且 (龙虎榜净卖 或 换手 >15%) → 不推送, 页面标红
+#    策略级: 只留极宽松熔断 P(D+1≤-7%)≥25% 或 P(跌停)≥10% → 整策略停推
+#    样本 n<30 一律 unknown: 不拦、不当 0, 页面写「样本不足」
+#    统计: 运行时扫 history/*.json 已回填 d1_gain, 按 (策略, phase) 聚合;
+#          基准 = 归档日 D0 收盘 (risk_basis=d0_close), 不新增独立统计文件.
+# ============================================================
+
+def t1_stock_flags(price, closes, turnover, lhb_net, rules=None):
+    """单票 T+1 个股级危险判定 (纯函数, 测试与 run() 共用).
+
+    price    : 现价 (元); <=0 或缺失 → unknown, 不判危险
+    closes   : 日 K 收盘序列 (已含今日实时价一根, 见 _hot_closes)
+    turnover : 换手率 (%); None = 无数据, 不当 0
+    lhb_net  : 龙虎榜净买额 (亿元); None = 未上榜/无数据
+    返回: ma20 / ma20_dev / turnover / lhb_net / t1_danger / t1_flags / t1_status
+    """
+    r = rules or T1_RULES
+    out = {'ma20': None, 'ma20_dev': None, 'turnover': turnover, 'lhb_net': lhb_net,
+           't1_danger': False, 't1_flags': [], 't1_status': 'unknown'}
+    try:
+        p = float(price)
+    except (TypeError, ValueError):
+        p = 0.0
+    series = []
+    for v in (closes or []):
+        try:
+            series.append(float(v))
+        except (TypeError, ValueError):
+            series = []
+            break
+    if p <= 0 or len(series) < 20:
+        out['t1_flags'] = ['日K不足20根, MA20 不可算' if p > 0 else '无实时价']
+        return out
+    ma20 = sum(series[-20:]) / 20
+    dev = round((p / ma20 - 1) * 100, 1)
+    out['ma20'] = round(ma20, 2)
+    out['ma20_dev'] = dev
+    flags = []
+    over_dev = dev > r['个股距MA20%']
+    if over_dev:
+        flags.append(f'距MA20 +{dev}%')
+    hot_turn = turnover is not None and turnover > r['个股换手%']
+    if hot_turn:
+        flags.append(f'换手 {turnover}%')
+    lhb_sell = lhb_net is not None and lhb_net < 0
+    if lhb_sell:
+        flags.append(f'龙虎榜净卖 {round(lhb_net, 2)}亿')
+    known_arm = (turnover is not None) or (lhb_net is not None)
+    out['t1_flags'] = flags
+    out['t1_danger'] = bool(over_dev and known_arm and (hot_turn or lhb_sell))
+    out['t1_status'] = 'ok' if known_arm else 'missing_turnover_and_lhb'
+    return out
+
+
+def load_archive_t1_stats(history_dir=None):
+    """扫 history/*.json (跳过同日 _re 备份) 聚合 (策略, phase) 的 T+1 收益.
+
+    只认已回填 d1_gain 的行 (backtest.py --backfill 写入, 基准 = 归档日 D0 收盘).
+    返回 {short: {phase: {sample_n, d1_loss_prob, d1_down7_prob, d1_limitdown_prob,
+                          worst5d, sample_range}}}; 没有样本的组合不出现 (调用方 unknown).
+    """
+    hist = history_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
+    if not os.path.isdir(hist):
+        return {}
+    buckets = {}
+    for path in sorted(glob.glob(os.path.join(hist, '*.json'))):
+        name = os.path.basename(path)
+        if '_re' in name:      # 同日重跑备份, 不参与统计 (与 backtest.load_valid_archives 同口径)
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError) as e:
+            log.warning(f'  ⚠️ T+1 统计跳过 {name}: {type(e).__name__}: {e}')
+            continue
+        phase = (doc.get('sentiment') or {}).get('phase')
+        date = str(doc.get('date') or '').replace('-', '')
+        if not phase or len(date) != 8:
+            continue
+        for short in CANON_SHORTS:
+            for row in (doc.get(short) or []):
+                if not isinstance(row, dict):
+                    continue
+                g = row.get('d1_gain')
+                if isinstance(g, bool) or not isinstance(g, (int, float)):
+                    continue          # 未回填 → 不进分母, 不许当 0
+                b = buckets.setdefault(short, {}).setdefault(phase, {'gains': [], 'worst': [], 'dates': []})
+                vals = [float(g)]
+                for k in ('d3_gain', 'd5_gain'):
+                    x = row.get(k)
+                    if isinstance(x, (int, float)) and not isinstance(x, bool):
+                        vals.append(float(x))
+                b['gains'].append(float(g))
+                b['worst'].append(min(vals))
+                b['dates'].append(date)
+    stats = {}
+    for short, by_phase in buckets.items():
+        for phase, b in by_phase.items():
+            gains, n = b['gains'], len(b['gains'])
+            stats.setdefault(short, {})[phase] = {
+                'sample_n': n,
+                'd1_loss_prob': round(sum(1 for g in gains if g < 0) / n * 100, 1),
+                'd1_down7_prob': round(sum(1 for g in gains if g <= T1_DROP7_LINE) / n * 100, 1),
+                'd1_limitdown_prob': round(sum(1 for g in gains if g <= T1_LIMITDOWN_LINE) / n * 100, 1),
+                'worst5d': round(min(b['worst']), 2),
+                'sample_range': f'{min(b["dates"])}-{max(b["dates"])}',
+            }
+    return stats
+
+
+def compute_strategy_t1_risk(short, phase, stats_map, asof=None):
+    """单策略 × phase 的 T+1 风险字段 (SPEC §1.1). 缺样本/基准不可比 → unknown."""
+    entry = (stats_map.get(short) or {}).get(phase) or {}
+    n = int(entry.get('sample_n') or 0)
+    out = {'d1_loss_prob': None, 'd1_down7_prob': None, 'd1_limitdown_prob': None,
+           'd3_loss_prob': None, 'd5_loss_prob': None, 'worst5d': None,
+           'risk_grade': 'unknown', 'sample_n': n,
+           'sample_range': entry.get('sample_range'),
+           'risk_basis': 'none', 'risk_src': 'none', 'risk_asof': asof,
+           'entry_basis': T1_ENTRY_BASIS.get(short, 'none')}
+    if n <= 0:
+        out['risk_note'] = '无已回填样本 (history 里没有该策略 d1_gain)'
+        return out
+    out.update({'d1_loss_prob': entry['d1_loss_prob'],
+                'd1_down7_prob': entry['d1_down7_prob'],
+                'd1_limitdown_prob': entry['d1_limitdown_prob'],
+                'worst5d': entry['worst5d'],
+                'risk_basis': 'd0_close', 'risk_src': 'archive'})
+    if T1_ENTRY_BASIS.get(short) != 'd0_close':
+        # 归档基准 D0 收盘 ≠ 该策略真实入场价, 混桶会系统性偏差 (SPEC §1.3)
+        out['risk_note'] = (f'归档基准 D0 收盘与真实入场 {T1_ENTRY_BASIS.get(short)} 不可比 '
+                            f'→ 只展示不熔断')
+        return out
+    if n < T1_MIN_SAMPLE:
+        out['risk_note'] = f'样本不足 n={n} < {T1_MIN_SAMPLE}, 不拦也不当 0'
+        return out
+    if (entry['d1_down7_prob'] >= T1_CIRCUIT_DOWN7
+            or entry['d1_limitdown_prob'] >= T1_CIRCUIT_LIMITDOWN):
+        out['risk_grade'] = 'high'
+        out['risk_note'] = (f"P(D+1≤-7%)={entry['d1_down7_prob']}% / "
+                            f"P(跌停)={entry['d1_limitdown_prob']}% → 触发极宽松熔断")
+    elif entry['d1_loss_prob'] >= 55:
+        out['risk_grade'] = 'mid'
+    else:
+        out['risk_grade'] = 'low'
+    return out
+
+
+def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
+                  rt_map=None, kline_fetch=None, lhb_map=None):
+    """给 11 个策略的每条候选打 T+1 风险字段; 返回 (t1_block, danger_codes).
+
+    不删票 (观察与回测样本要保留), 只把 t1_danger 交给 push_notify 跳过.
+    rt_map / kline_fetch / lhb_map 可注入, 便于离线测试.
+    """
+    stats_map = stats_map if stats_map is not None else load_archive_t1_stats()
+    phase = sent.get('phase') or ''
+    kline_fetch = kline_fetch or fetch_sina_kline
+    rows, codes = [], set()
+    for short in CANON_SHORTS:
+        for row in (strategy_vars.get(short) or []):
+            if not isinstance(row, dict):
+                continue
+            rows.append((short, row))
+            code = str(row.get('code') or '')
+            if code:
+                codes.add(code)
+    if rt_map is None:
+        rt_map = fetch_realtime(sorted(codes)) if codes else {}
+    if lhb_map is None:
+        _, lhb_map = fetch_lhb_net_map(date_str)
+    zt_turnover = {}
+    for z in (zt_list or []):
+        try:
+            zt_turnover[str(z['代码'])] = float(z['换手率'])
+        except (KeyError, TypeError, ValueError):
+            continue
+    today = time.strftime('%Y-%m-%d')
+    closes_cache, danger_codes = {}, set()
+    checked = unknown = 0
+    for short, row in rows:
+        code = str(row.get('code') or '')
+        q = rt_map.get(code) or {}
+        price = q.get('price') or row.get('price') or 0
+        if code not in closes_cache:
+            bars = kline_fetch(code) if code else []
+            closes_cache[code] = _hot_closes(bars, price, today)
+        turnover = row.get('to', row.get('hs'))
+        if turnover is None:
+            turnover = q.get('turnover')
+        if turnover is None:
+            turnover = zt_turnover.get(code)
+        try:
+            turnover = round(float(turnover), 1) if turnover is not None else None
+        except (TypeError, ValueError):
+            turnover = None
+        f = t1_stock_flags(price, closes_cache[code], turnover, lhb_map.get(code))
+        row.update({k: f[k] for k in ('ma20', 'ma20_dev', 'turnover', 'lhb_net',
+                                     't1_danger', 't1_flags', 't1_status')})
+        row['risk'] = compute_strategy_t1_risk(short, phase, stats_map, asof=date_str)
+        if f['t1_status'] == 'unknown':
+            unknown += 1
+        else:
+            checked += 1
+        if f['t1_danger'] and code not in danger_codes:
+            danger_codes.add(code)
+            print(f"  🚨 T+1 个股危险: {code} {row.get('name','')} "
+                  f"({', '.join(f['t1_flags'])}) → 不推送")
+    by_strategy = {short: compute_strategy_t1_risk(short, phase, stats_map, asof=date_str)
+                   for short in CANON_SHORTS}
+    # 熔断只对会被推送的策略有意义 (s2/s4/s6/s9/s10/s11 本来不推)
+    circuit = [short for short in CANON_SHORTS
+               if by_strategy[short]['risk_grade'] == 'high' and BY_SHORT[short].get('push')]
+    block = {
+        'version': 't1-risk-gate-v1',
+        'asof': date_str,
+        'phase': phase,
+        'thresholds': {'stock_ma20_dev_pct': T1_RULES['个股距MA20%'],
+                       'stock_turnover_pct': T1_RULES['个股换手%'],
+                       'circuit_down7_pct': T1_CIRCUIT_DOWN7,
+                       'circuit_limitdown_pct': T1_CIRCUIT_LIMITDOWN,
+                       'min_sample': T1_MIN_SAMPLE,
+                       'drop7_line': T1_DROP7_LINE,
+                       'limitdown_line': T1_LIMITDOWN_LINE},
+        # 实测精确率 11.9% / 误杀 88% → 不启用, 只留档 (SPEC §4.3)
+        'disabled_thresholds': [{'name': name, 'down7_pct': d7, 'limitdown_pct': ld}
+                                for name, d7, ld in T1_RULES['未启用']],
+        'by_strategy': by_strategy,
+        'circuit': circuit,
+        'stocks': {'total': len(rows), 'checked': checked, 'unknown': unknown,
+                   'danger': len(danger_codes), 'danger_codes': sorted(danger_codes)},
+    }
+    print(f"  🛡️ T+1 闸门: 个股危险 {len(danger_codes)} 只 (已判定 {checked} / "
+          f"unknown {unknown}) · 策略熔断 {circuit or '无'}")
+    for short in circuit:
+        r = by_strategy[short]
+        print(f"  ⛔ T+1 熔断: {short} [{phase}] P(D+1≤-7%)={r['d1_down7_prob']}% / "
+              f"P(跌停)={r['d1_limitdown_prob']}% (n={r['sample_n']}) → 今日停推")
+    return block, danger_codes
+
+
+# ============================================================
+# 🕒 ③ 尾盘买入时间窗: 14:45 预判版 + 15:05 确认版
+#    预判版只进 JSON 字段 s3_preview_1445: 不写归档、不进回测
+#    (backtest.archive_daily 只读 manifest 的 11 个策略键, 不会碰到该字段)
+# ============================================================
+S3_PREVIEW_FROM_MIN = 14 * 60 + 35   # 预判窗口起点: 14:35 起跑也能赶上 14:45 挂单
+S3_PREVIEW_TO_MIN = 15 * 60 + 5      # 窗口终点 = s3 完整版运行时刻
+
+
+def _s3_now_minutes(now):
+    try:
+        hh, mm = str(now or '').split(' ')[1].split(':')[:2]
+        return int(hh) * 60 + int(mm)
+    except (IndexError, ValueError):
+        return -1
+
+
+def _s3_order_range(price):
+    """挂单区间 = 现价 ±0.2%: 封板票实际就在涨停价排队, 给一点容错才可执行."""
+    try:
+        p = float(price)
+    except (TypeError, ValueError):
+        return None, None
+    if p <= 0:
+        return None, None
+    return round(p * 0.998, 2), round(p * 1.002, 2)
+
+
+def _s3_preview_rows(zt_list, rt_map, now):
+    """预判名单: 复用 strategy3 门槛, 再用 14:45 实时值确认仍封板 + 给挂单区间."""
+    rows, dropped = [], 0
+    for r in strategy3_尾盘买入(zt_list):
+        q = rt_map.get(r['code']) or {}
+        price = q.get('price')
+        if not q.get('sealed') or not price:
+            dropped += 1        # 14:45 已开板 → 预判名单剔除 (收盘版还会再判一次)
+            continue
+        low, high = _s3_order_range(price)
+        rows.append({**r, 'price': round(price, 2), 'pct': q.get('pct'),
+                     'order_low': low, 'order_high': high, 'realtime_at': now})
+    return rows, dropped
+
+
+def _s3_diff(preview_rows, confirmed_rows, rt_map=None):
+    """预判版 vs 确认版: 新增/落空/变化 (评分或换手或涨幅变了)."""
+    rt_map = rt_map or {}
+    pv = {r.get('code'): r for r in preview_rows}
+    cf = {r.get('code'): r for r in confirmed_rows}
+    added, removed, changed = [], [], []
+    for code, r in cf.items():
+        if code not in pv:
+            added.append({'code': code, 'name': r.get('name'), 'score': r.get('score'),
+                          'close_pct': (rt_map.get(code) or {}).get('pct')})
+    for code, r in pv.items():
+        if code not in cf:
+            removed.append({'code': code, 'name': r.get('name'),
+                            'pct_1445': r.get('pct'), 'score': r.get('score')})
+    for code in sorted(set(pv) & set(cf)):
+        a, b = pv[code], cf[code]
+        close_pct = (rt_map.get(code) or {}).get('pct')
+        if a.get('score') != b.get('score') or a.get('to') != b.get('to') or close_pct != a.get('pct'):
+            changed.append({'code': code, 'name': b.get('name'),
+                            'pct_1445': a.get('pct'), 'close_pct': close_pct,
+                            'score_1445': a.get('score'), 'score': b.get('score'),
+                            'to_1445': a.get('to'), 'to': b.get('to')})
+    return {'added': added, 'removed': removed, 'changed': changed,
+            'same': len(set(pv) & set(cf)) - len(changed)}
+
+
+def build_s3_preview(zt_list, s3_confirmed, date_str, now=None, prev_result=None, rt_map=None,
+                     strategies_on=True):
+    """③ 尾盘时间窗: 14:35~15:05 现场出预判版; 15:05 后继承当日预判并与确认版算差异.
+
+    - 预判版用 14:45 实时价算名单与挂单区间, 允许 15:00 前下单
+    - 15:05 完整版照旧归档; 预判版只留在 JSON 字段 s3_preview_1445, 不写归档不进回测
+    """
+    now = now or time.strftime('%Y-%m-%d %H:%M:%S')
+    mins = _s3_now_minutes(now)
+    block = {'version': 's3-window-1445-v1', 'window': '14:35-15:05',
+             'generated_at': now, 'status': 'not_yet', 'rows': [],
+             'confirmed_count': len(s3_confirmed or []), 'diff': None, 'note': ''}
+    if not strategies_on:
+        block.update({'status': 'blocked', 'note': '冰点期 0 仓 → 今日不出 s3 预判版'})
+        return block
+    if mins < S3_PREVIEW_FROM_MIN:
+        block['note'] = '未到 14:35, 今日还没出预判版 (14:45 实时价)'
+        return block
+    if mins < S3_PREVIEW_TO_MIN:
+        if rt_map is None:
+            codes = [r['code'] for r in strategy3_尾盘买入(zt_list)]
+            rt_map = fetch_realtime(codes) if codes else {}
+        rows, dropped = _s3_preview_rows(zt_list, rt_map, now)
+        block.update({'status': 'preview', 'rows': rows,
+                      'note': '14:45 预判版 · 实时价与挂单区间, 15:00 前可下单; '
+                              '15:05 出确认版并标差异'})
+        if dropped:
+            block['note'] += f' · {dropped} 只已开板剔除'
+        return block
+    # 15:05 之后: 继承当日预判版 (旧 JSON 先读再覆盖)
+    prev = prev_result if isinstance(prev_result, dict) else {}
+    prev_pv = prev.get('s3_preview_1445') if str(prev.get('date') or '') == str(date_str) else None
+    prev_rows = (prev_pv or {}).get('rows') or []
+    if not prev_rows:
+        block['status'] = 'no_preview'
+        block['note'] = '今日未在 14:35~15:05 运行, 没有 14:45 预判版可比'
+        return block
+    if rt_map is None:
+        codes = [r.get('code') for r in prev_rows] + [r.get('code') for r in (s3_confirmed or [])]
+        rt_map = fetch_realtime([c for c in codes if c]) if codes else {}
+    block.update({'status': 'confirmed', 'rows': prev_rows,
+                  'diff': _s3_diff(prev_rows, s3_confirmed or [], rt_map)})
+    block['note'] = '14:45 预判版 (不归档不进回测) · 下方为 15:05 确认差异'
+    return block
+
+
+# ============================================================
 
 def run():
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
@@ -2748,7 +3171,11 @@ def run():
         for short, lst in mapping:
             lst.clear()
         print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 11 策略全部清空, 严格 0 仓')
-    
+
+    # Part B-2: T+1 风险闸门 (SPEC-T1-risk-gate-v1.md): 个股级标红 + 策略级极宽松熔断
+    # 不删票 (观察/回测样本要保留); t1_danger 只用于 push_notify 跳过, 页面标红
+    t1_block, t1_danger_codes = apply_t1_risk(strategy_vars, sent, date_str, zt_list=zt)
+
     # 5. 打印 (顺序 = manifest console_order, icon/title/cols 来自 manifest)
     for short in CONSOLE_ORDER:
         cfg = BY_SHORT[short]['console']
@@ -2785,7 +3212,29 @@ def run():
     print(f"\n  📊 数据健康度: {freshness['data_health']}")
     for s in freshness['sources']:
         print(f"    · {s['name']}: {s['count']} 条 | {s['field_coverage']}")
-    
+
+    # 7.2 ③ 尾盘时间窗: 14:45 预判版 (不归档/不进回测) + 15:05 确认差异
+    # 旧 run_all_result.json 必须在覆盖前读, 15:05 之后靠它继承当日预判名单
+    out_dir = os.path.dirname(os.path.abspath(__file__))
+    out_file = os.path.join(out_dir, 'run_all_result.json')
+    prev_result = None
+    if os.path.exists(out_file):
+        try:
+            with open(out_file, encoding='utf-8') as f:
+                prev_result = json.load(f)
+        except (OSError, ValueError) as e:
+            log.warning(f'  ⚠️ 读取上一份结果失败 (s3 预判继承跳过): {type(e).__name__}: {e}')
+    s3_preview = build_s3_preview(zt, s3, date_str, prev_result=prev_result,
+                                  strategies_on=sent.get('strategies_on', True))
+    if s3_preview['status'] == 'preview':
+        print(f"  🕒 s3 14:45 预判版: {len(s3_preview['rows'])} 只 "
+              f"(按实时价挂单, 15:00 前可下单; 15:05 出确认版)")
+    elif s3_preview['status'] == 'confirmed':
+        _d = s3_preview['diff'] or {}
+        print(f"  🕒 s3 确认版: 14:45 预判 {len(s3_preview['rows'])} 只 → "
+              f"新增 {len(_d.get('added') or [])} / 落空 {len(_d.get('removed') or [])} / "
+              f"变化 {len(_d.get('changed') or [])}")
+
     # 输出 JSON: 策略 key 由 manifest 派生, 保持 10 个 key 及顺序
     out = {'date': date_str, 'time': now, 'sentiment': sent,
            'blow_up_detail': {
@@ -2806,12 +3255,14 @@ def run():
            },
            'sector': sb, 'data_freshness': freshness,
            # 今日妖股榜: 纯展示榜单, 不是策略 → 不进 counts/权重/归档
-           'hot_boards': hot_boards}
+           'hot_boards': hot_boards,
+           # 🛡️ T+1 风险闸门: 个股危险标记 + 策略级熔断 (不改选股, 只拦推送)
+           't1_risk': t1_block,
+           # 🕒 s3 尾盘时间窗: 预判版只在这里, 不写归档不进回测
+           's3_preview_1445': s3_preview}
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
         out[key] = strategy_vars[short]
     out['strategy_weights_used'] = weights if weights else None
-    out_dir = os.path.dirname(os.path.abspath(__file__))
-    out_file = os.path.join(out_dir, 'run_all_result.json')
     with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)
     print(f"\n  ✅ 结果已保存: {out_file}")
@@ -2845,16 +3296,27 @@ def push_notify(out, sent, sb):
         # s1/s5/s9/s10 为 T+1 负期望 → push=false + push_status=observe, 停推观察)
         _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘买入', 's5': '⑤ 2板接力',
                         's7': '⑦ 冲板预警', 's8': '⑧ T-1埋伏'}
-        strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS.get(short, BY_SHORT[short]['name']))
+        strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS.get(short, BY_SHORT[short]['name']), short)
                        for short in CANON_SHORTS if BY_SHORT[short].get('push')]
-        for key, label in strat_names:
-            arr = out.get(key, [])
+        # T+1 闸门: 个股高危不推, 策略熔断整块不推 (页面仍标注, 只是不推)
+        _circuit = set((out.get('t1_risk') or {}).get('circuit') or [])
+        for key, label, short in strat_names:
+            arr_all = out.get(key, []) or []
+            if short in _circuit:
+                lines.append(f"**{label}**: ⛔ T+1 熔断停推 "
+                             f"(该 phase P(D+1≤-7%)≥25% 或 P(跌停)≥10%)")
+                continue
+            arr = [x for x in arr_all if not x.get('t1_danger')]
+            _danger = len(arr_all) - len(arr)
             if arr:
                 top = arr[:3]
                 line = f"**{label}** ({len(arr)}只): " + ' / '.join(
                     f"{x.get('name','')}({x.get('code','')})" for x in top)
                 if len(arr) > 3: line += f" ...等{len(arr)}只"
+                if _danger: line += f" · 已剔除高危 {_danger} 只"
                 lines.append(line)
+            elif _danger:
+                lines.append(f"**{label}**: 🚨 {_danger} 只全部高危·出货嫌疑 → 今日不推送")
         # 板块 watch
         if sb.get('hybk_stats'):
             watch_hybk = [h for h in sb['hybk_stats'] if h.get('watch')]

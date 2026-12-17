@@ -35,7 +35,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 可选环境变量：`BANBAN_INTEGRATION_TIMEOUT=300`（等待服务就绪，默认 240 秒）。
 
-## 覆盖内容（21 个 `test_*.py` / 199 项）
+## 覆盖内容（24 个 `test_*.py` / 240 项）
 
 | 文件 | 验收线 | 用例数 |
 | --- | --- | --- |
@@ -50,8 +50,11 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_phase_v2.py` | 情绪闸门 v2（全市场口径 + 72/67/61/7）五档判定与 59 日回放摘要 | 6 |
 | `test_pool_pagination.py` | 涨停池分页：`pagesize=500` + 按 `data.tc` 翻页直到取满 | 3 |
 | `test_position_rules.py` | 仓位规格：RULES「情绪仓位」五档、单日新开 `min(总仓,18)`、单票 `min(总仓/3,6)`、按 phase 查表、banner/summary/start.sh/JSON 同用 `blow_up_true_rate`、归档 sentiment 新字段 | 11 |
+| `test_push_policy.py` | 停推·观察：s1/s5/s9/s10 `push:false` + `push_status:observe`、`PUSH_KEYS` 只剩 s3/s7/s8、看板仍出票、推送文案同步 | 7 |
 | `test_release_checklist.py` | start.sh 执行 `backtest.py --weight`（或 `--all`）；`flask.pid` 未被 git 跟踪且被 `.gitignore` 命中 | 3 |
 | `test_review_stats.py` | `tools/review_stats.py` 可 `py_compile`，且文本 / `--markdown` 两种输出实跑 exit 0（锁 3.11 可执行） | 2 |
+| `test_s3_window.py` | s3 尾盘时间窗：14:35~15:05 预判版（实时价+挂单区间）、15:05 继承预判并与确认版算差异、冰点不出预判、预判字段不进归档 | 8 |
+| `test_t1_risk_gate.py` | T+1 风险闸门：个股 15%/15% 三判、n<30 一律 unknown、极宽松熔断 25%/10%、基准不可比不熔断、归档统计排除 `_re` | 20 |
 | `test_s10_lhb_fields.py` | s10 龙虎榜字段：东财真实字段是 `BILLBOARD_*` / `SUM_*`，净买与买占比加分按实际字段计算 | 7 |
 | `test_s11_shadow.py` | s11 影子策略：只出名单，不占仓、不推送、不进权重，同票让位 s8/s9 | 28 |
 | `test_sentiment_zb_pool.py` | 炸板率口径 `(A+B)/(C+D)`：12-16 原始池基准 + 降级路径（离线） | 34 |
@@ -68,10 +71,10 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 ```text
 $ python3 -m pytest -q
-194 passed, 5 skipped, 4 subtests passed in 102.47s
+235 passed, 5 skipped, 4 subtests passed in 274.29s
 ```
 
-- 21 个 `test_*.py`，共 **199 项**（194 passed + 5 skipped，0 failed），另有 4 个 subtests。
+- 24 个 `test_*.py`，共 **240 项**（235 passed + 5 skipped，0 failed），另有 4 个 subtests。
 - 5 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条
   `backtest.py --stats` 合计行断言（当前无已回填样本）。
 - `python3 -m pytest -q` 退出码 0 即基线通过；CI 用 Python 3.11 跑同一套（见
