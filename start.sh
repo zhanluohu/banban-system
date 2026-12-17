@@ -1,46 +1,69 @@
 #!/bin/bash
 # 🚀 banban-system 一键启动
-# 用法: bash /workspace/banban-system/start.sh
+# 用法:
+#   bash start.sh              # 收盘后完整链路: 引擎 + 归档/回填/统计/权重 + 闸门 + 部署
+#   bash start.sh --intraday   # 盘中发布: 引擎 + 闸门 + 部署 (跳过 archive/backfill/stats/weight, 不写 history/)
 # 等价: run_all.py + 部署 + 打印核心结论
 
 set -e
 # 固定在脚本所在目录执行: 从任意 cwd 调用都不会跑错目录; cd 失败由 set -e 直接退出
 cd "$(dirname "$0")"
 
+# 模式: 默认 full (收盘后完整链路, 行为与旧版一致); --intraday = 盘中发布
+MODE="full"
+case "${1:-}" in
+    --intraday) MODE="intraday" ;;
+    "") ;;
+    *)
+        echo "❌ 未知参数: $1"
+        echo "   用法: bash start.sh [--intraday]"
+        exit 2
+        ;;
+esac
+
 echo ""
 echo "════════════════════════════════════════════════════════════"
-echo " 🎯 打板系统 v3.3 — 一键启动"
+if [ "$MODE" = "intraday" ]; then
+    echo " 🎯 打板系统 v3.3 — 盘中发布 (--intraday)"
+    echo "    只跑 引擎 → 闸门 → 部署; 跳过 archive/backfill/stats/weight, 不改 history/"
+else
+    echo " 🎯 打板系统 v3.3 — 一键启动"
+fi
 echo "════════════════════════════════════════════════════════════"
 echo ""
 
 # 1. 跑系统
-echo "📡 Step 1/4: 跑策略引擎..."
+echo "📡 Step 1: 跑策略引擎..."
 START=$(date +%s)
 python3 run_all.py
 DONE=$(date +%s)
 echo "✅ 策略引擎跑完 ($((DONE-START))秒)"
 
-# 1.1 归档今日推荐到回测闭环
-# 顺序约束: 归档必须在最终一次 run_all.py 之后 (同日重跑覆盖主档, 旧版转 _re 备份)
-echo "📦 Step 1.1/4: 归档今日快照..."
-python3 backtest.py --archive 2>&1 | tail -3
-echo ""
+# 1.1~1.4 回测闭环 — 仅收盘后完整链路执行
+# 盘中发布模式整段跳过: 归档会覆盖 history/ 当日主档 (旧版转 _re 备份), 盘中不能改主档
+if [ "$MODE" = "full" ]; then
+    # 1.1 归档今日推荐到回测闭环
+    # 顺序约束: 归档必须在最终一次 run_all.py 之后 (同日重跑覆盖主档, 旧版转 _re 备份)
+    echo "📦 Step 1.1/4: 归档今日快照..."
+    python3 backtest.py --archive 2>&1 | tail -3
+    echo ""
 
-# 1.2 回填昨日结果 (T+1)
-python3 backtest.py --backfill 2>&1 | tail -1
-echo ""
+    # 1.2 回填昨日结果 (T+1)
+    python3 backtest.py --backfill 2>&1 | tail -1
+    echo ""
 
-# 1.3 信号健康度统计
-echo "📊 Step 1.3/4: 信号健康度..."
-python3 backtest.py --stats 2>&1 | tail -10
-echo ""
-echo ""
+    # 1.3 信号健康度统计
+    echo "📊 Step 1.3/4: 信号健康度..."
+    python3 backtest.py --stats 2>&1 | tail -10
+    echo ""
+    echo ""
 
-# 1.4 策略权重导出 (三层记忆: 策略 × phase × 持有期)
-echo "⚖️  Step 1.4/4: 权重导出..."
-python3 backtest.py --weight 2>&1 | tail -3
-echo ""
-echo ""
+    # 1.4 策略权重导出 (三层记忆: 策略 × phase × 持有期)
+    echo "⚖️  Step 1.4/4: 权重导出..."
+    python3 backtest.py --weight 2>&1 | tail -3
+    echo ""
+    echo ""
+fi
 
 # 1.5 数据新鲜度闸门 — 不是今天的就直接报错, 不允许上线旧数据
 TODAY=$(date +%Y%m%d)
@@ -148,8 +171,18 @@ SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
 echo "🔗 站点: $SITE_ID"
 echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
 echo '{}' > /tmp/exec_cfg.json
-if [ -n "$CLI" ] && bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" 2>&1 | grep -q '"ok":true'; then
+DEPLOY_OK=0
+DEPLOY_LOG=/tmp/banban_deploy.log
+if [ -n "$CLI" ] && bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" > "$DEPLOY_LOG" 2>&1 && grep -q '"ok":true' "$DEPLOY_LOG"; then
+    DEPLOY_OK=1
+fi
+if [ "$DEPLOY_OK" = "1" ]; then
     echo "✅ 部署成功"
+elif [ "$MODE" = "intraday" ]; then
+    # 盘中模式: 部署是唯一产物, 失败必须非 0, 不允许静默跳过
+    echo "❌ 部署失败 (CLI 来源: $CLI_SRC, CLI: ${CLI:-<未找到>}) — 盘中模式不允许跳过部署"
+    tail -5 "$DEPLOY_LOG" 2>/dev/null || true
+    exit 1
 else
     echo "⚠️ 部署跳过 (CLI 不可用, 来源: $CLI_SRC)"
     echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
@@ -161,6 +194,7 @@ fi
 echo ""
 echo "════════════════════════════════════════════════════════════"
 echo " 🎉 完成!"
+echo " 🧭 模式: $MODE (intraday=盘中只发布, full=收盘完整链路)"
 echo " 📱 线上: https://$SITE_ID.traesite.cn/"
 echo " 📁 结果: /workspace/banban-system/run_all_result.json"
 echo " 📖 手册: /workspace/banban-system/agents/PROMPT.md"

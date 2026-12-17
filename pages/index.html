@@ -285,7 +285,7 @@ function renderAll(){
   const cstToday = cstDateStr();
   const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
   const rows = STRATS.map(st=>{
-    // 冰点期强制 0 只 (双保险: 后端 run_all.py 也 lst.clear(), lessons #57)
+    // 冰点期强制 0 只 (双保险: 后端 run_all.py 也 lst.clear(), lessons #63)
     const raw = listOf(st);
     const list = s.strategies_on ? raw : [];
     const liveTag = (st.live && STATE.live7_at)

@@ -17,7 +17,7 @@
 | 哪些数据源不能依赖？ | `push2.eastmoney.com`、`push2his.eastmoney.com` 沙箱 **不可达**；`ifzq.gtimg.cn` 已被 WAF 封（501） |
 | 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；60 日回测必须走同花顺 `--source ths` 或 tushare |
 | 资金流怎么取多日？ | 用 **emdatah5** 的 `getDBHistoryData`，不要等 push2his；东财与新浪资金流**不可混用**；已接入今日妖股榜 |
-| 怎么验收？ | `python3 -m pytest -q`（当前 171 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
+| 怎么验收？ | `python3 -m pytest -q`（当前 188 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
 
 ---
 
@@ -196,14 +196,14 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 | 组 | 文件 | 覆盖 |
 |----|------|------|
-| 发布闸门 | `test_start_gates.py`、`test_release_checklist.py` | 新鲜度/硬编码双闸门、`start.sh --weight`、`flask.pid` 卫生 |
+| 发布闸门 | `test_start_gates.py`、`test_release_checklist.py`、`test_start_modes.py` | 新鲜度/硬编码双闸门、`start.sh --weight`、`flask.pid` 卫生；`--intraday` 不调 `backtest.py`/不改 `history/` 主档、两种模式退出码 |
 | 文档一致性 | `test_doc_index.py` | lessons 编号唯一/条数、INDEX vs PROMPT 版本、skills 清单 vs 目录/版本 |
 | 策略与口径 | `test_phase_v2.py`、`test_sentiment_zb_pool.py`、`test_mainboard_filter.py`、`test_position_rules.py`、`test_lessons_regressions.py` | 情绪 v2 五档、归档字段、主板过滤、仓位规格、#36/#43/#56 回归 |
 | 数据源 | `test_pool_pagination.py`、`test_ths_source.py`、`test_tushare_source.py`、`test_s10_lhb_fields.py` | 池翻页去重、THS/tushare 源、s10 龙虎榜字段 |
 | 回测 | `test_backtest_stats.py`、`test_backtest_history_fixes.py` | `--stats` 九列表头/数据行、历史回测修复 |
 | API 集成 | `test_dashboard_api.py` | `/api/dashboard` phase 与 JSON 一致；默认跳过，手动 `BANBAN_RUN_INTEGRATION=1` |
 
-**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **171 passed, 5 skipped, 4 subtests passed**。
+**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **188 passed, 5 skipped, 4 subtests passed**（含新增 `test_start_modes.py` 的 6 条模式回归）。
 
 ### CI workflow
 
@@ -213,25 +213,28 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 | 步骤 | 代码位置 | 内容 |
 |------|----------|------|
-| 1. 跑引擎 | `start.sh:19` | `python3 run_all.py` → 写 `run_all_result.json` |
-| 1.1~1.4 回测闭环 | `start.sh:26/30/35/41` | `--archive` → `--backfill` → `--stats` → `--weight`（权重会刷新） |
-| 2. 新鲜度闸门 | `start.sh:46-51` | `JSON.date != 今天` → `exit 1` |
-| 3. 页面双自检 | `start.sh:105-132` | ① 无 `"cd">6位代码<`；② `STRATS` 顺序 == manifest `front.order` |
-| 4. 部署 | `start.sh:134-158` | `cp` JSON 到 `pages/` → static-web → `trae-deploy`；CLI 缺失只打印“部署跳过”，不 `exit 1` |
+| 0. 模式判定 | `start.sh:13-22` | 无参数 = `full`；`--intraday` = 盘中发布；其他参数 `exit 2` |
+| 1. 跑引擎 | `start.sh:36` | `python3 run_all.py` → 写 `run_all_result.json`（两种模式都跑） |
+| 1.1~1.4 回测闭环 | `start.sh:42-66` | `--archive` → `--backfill` → `--stats` → `--weight`（权重会刷新）；**仅 `MODE=full`，`--intraday` 整段跳过** |
+| 2. 新鲜度闸门 | `start.sh:68-76` | `JSON.date != 今天` → `exit 1` |
+| 3. 页面双自检 | `start.sh:127-156` | ① 无 `"cd">6位代码<`；② `STRATS` 顺序 == manifest `front.order` |
+| 4. 部署 | `start.sh:157-191` | `cp` JSON 到 `pages/` → static-web → `trae-deploy`；`full` 模式 CLI 缺失/失败只打印“部署跳过”不 `exit 1`；`--intraday` 一律 `exit 1` |
+
+> **模式取舍**：`--intraday` 盘中每小时发布只做「引擎 → 闸门 → 部署」，不碰 `backtest.py`，因此 `history/` 当日主档不会被覆盖（不是靠 `_re` 备份兜底）；收盘后仍用完整链路 `bash start.sh`。详见 [INDEX.md](INDEX.md) §启动流程。
 
 ### 环境变量
 
 | 变量 | 作用 | 默认 / 说明 |
 |------|------|------------|
 | `BANBAN_SITE_ID` | 覆盖部署站点 | 默认 `37q43okmd7zywz20dm3` |
-| `BANBAN_DEPLOY_CLI` | 指定部署 CLI | 未设时依次找插件内置路径（`start.sh:134`）、共享目录副本（`start.sh:135`）；都没有则跳过部署 |
+| `BANBAN_DEPLOY_CLI` | 指定部署 CLI | 未设时依次找插件内置路径（`start.sh:158`）、共享目录副本（`start.sh:159`）；默认模式都没有则跳过部署，`--intraday` 则 `exit 1` |
 | `BANBAN_PORT` | Flask 端口 | 默认 `5055` |
 | `BANBAN_WEBHOOK` | 可选推送（企业微信/飞书） | 未设则静默跳过 |
 | `BANBAN_SKIP_FRESHNESS` | CI 测试用 | CI 设为 `1`；`start.sh` 不读取，闸门仍生效 |
 | `BANBAN_RUN_INTEGRATION` / `BANBAN_INTEGRATION_TIMEOUT` | 手动跑 `/api/dashboard` 集成用例 | 默认跳过；超时默认 240s |
 | `TUSHARE_TOKEN` | `backtest_history.py --source tushare` | 只读环境变量，不落盘、不进日志 |
 
-> **已知环境约束**：`start.sh:8` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:135-136` 的固定路径查找，缺失时只跳过部署。
+> **已知环境约束**：`start.sh:10` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:158-159` 的固定路径查找，缺失时默认模式只跳过部署、`--intraday` 报错退出。
 
 ---
 
@@ -242,7 +245,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
 | **数据源 / 接口 / 字段** | #2 #7 #8 #9 #13 #15 #16 #21 #28 #40 #41 #47 #48 #49 #51 #53 #58 #60 #62 | 腾讯字段/GBK、东财 ltsz/amount/hs、fbt、QSPool 覆盖、静默吞异常、资金流口径、腾讯 f44/f45 市值口径、emdatah5 字段映射 |
-| **口径 / 规则 / 策略** | #3 #4 #10 #11 #12 #14 #17 #19 #20 #23 #25 #26 #34 #36 #37 #42 #43 #46 #50 #57 #59 #60 #61 #62 | 尾盘窗口、涨停价、ST、D-1 池、炸板率、阈值、仓位、预测型 vs 确认型、影子策略隔离、s11 首板前、五档挂单/正档止损、妖股榜口径 |
+| **口径 / 规则 / 策略** | #3 #4 #10 #11 #12 #14 #17 #19 #20 #23 #25 #26 #34 #36 #37 #42 #43 #46 #50 #57 #59 #60 #61 #62 #63 | 尾盘窗口、涨停价、ST、D-1 池、炸板率、阈值、仓位、预测型 vs 确认型、影子策略隔离、s11 首板前、五档挂单/正档止损、妖股榜口径、冰点 0 仓代码级执行 |
 | **并发 / 协作** | #33 #39 #44 | 同一文件串行、4 Agent 分工、Reviewer 时序 |
 | **前端 / 展示** | #1 #5 #22 #27 #31 #32 #55 #56 #62 | JS/Python 语法混写、硬编码、刷新逻辑、板块 stocks 缺 name、reasons 类型崩页、妖股榜两张表 |
 | **回测 / 权重** | #42 #45 #52-A #52-B #54 #61 | 历史数据源局限、多持有期、rule-diff、三层记忆熔断、s10 输出层遗漏、s11 五档回测限制 |
@@ -257,7 +260,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
 | [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 58 条，已与 INDEX/PROMPT 对齐） |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 目录定位、s11 五档 P0 口径、今日妖股榜降级标注与强势榜下线、lessons 58 条 | 本轮已完成 |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、今日妖股榜降级标注与强势榜下线、lessons 58 条 | 本轮已完成 |
 
 ---
 
