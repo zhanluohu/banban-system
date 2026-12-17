@@ -510,7 +510,7 @@ C = 涨停池只数                      （total）
 
 ```text
 $ python3 -m pytest -q
-240 passed, 5 skipped, 4 subtests passed in 762.28s
+240 passed, 5 skipped, 4 subtests passed in 617.48s
 ```
 
 **main 当前是绿的**，GitHub Actions 在 `e91f94b` 上的运行结论为 `success`。pytest 从 16s 拉长到约 200s+，是因为 `tests/test_start_modes.py`（现 11 条：模式分支 + 部署三态）会实际跑 `start.sh`，PR #15 又加了 JSON 契约与文档数字测试。CI 在 pytest 之前还会跑 `python3 tools/check_doc_numbers.py`（失败即红）。
