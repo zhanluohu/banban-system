@@ -324,6 +324,7 @@ def scan_charge_watch():
     except Exception:
         return []
     out = []
+    cands = []
     for p in pool:
         code = str(p.get('c', ''))
         name = p.get('n', '')
@@ -340,22 +341,25 @@ def scan_charge_watch():
         amt = p.get('amount', 0) or 0
         if hs < 4 or amt < 1e8: continue            # 换手/成交太低=没量, 封不住
         gap = (ztp / price - 1) * 100
-        lb = p.get('lb', 0) or 0                    # 量比
+        cands.append({'code': code, 'name': name, 'pct': round(zdp, 2), 'to': hs,
+                      'gap': gap, 'mv': mv / 1e8, 'amt': round(amt / 1e8, 2)})
+    if not cands: return []
+    # 量比只认腾讯 f[49] (QSPool 的 lb 是连板语义, 不是量比, lessons #62)
+    rt = fetch_realtime([c['code'] for c in cands])
+    for c in cands:
+        vr = (rt.get(c['code']) or {}).get('vol_ratio')
         score, reasons = 10, []
-        if gap <= 1.5:   score += 30; reasons.append(f'距板{gap:.1f}%')
-        elif gap <= 3:   score += 15; reasons.append(f'距板{gap:.1f}%')
-        if lb >= 2:      score += 20; reasons.append(f'量比{lb:.1f}')
-        elif lb >= 1.5:  score += 10
-        if 5 <= hs <= 15: score += 15; reasons.append(f'换手{hs:.1f}%')
-        if 25 <= mv / 1e8 <= 80: score += 15
+        if c['gap'] <= 1.5:   score += 30; reasons.append(f"距板{c['gap']:.1f}%")
+        elif c['gap'] <= 3:   score += 15; reasons.append(f"距板{c['gap']:.1f}%")
+        if vr is not None and vr >= 2:      score += 20; reasons.append(f'量比{vr:.1f}')
+        elif vr is not None and vr >= 1.5:  score += 10
+        if 5 <= c['to'] <= 15: score += 15; reasons.append(f"换手{c['to']:.1f}%")
+        if 25 <= c['mv'] <= 80: score += 15
         if score < 55: continue
-        out.append({
-            'code': code, 'name': name,
-            'pct': round(zdp, 2), 'to': round(hs, 1),
-            'gap': round(gap, 2), 'lb': round(lb, 1),   # QSPool 无量比连板字段 lbc, lb 才是真实量比
-            'mv': round(mv / 1e8), 'amt': round(amt / 1e8, 2),
-            'score': min(score, 100), 'reasons': reasons[:2],
-        })
+        c.update({'to': round(c['to'], 1), 'gap': round(c['gap'], 2), 'mv': round(c['mv']),
+                  'lb': round(vr, 1) if vr is not None else None,
+                  'score': min(score, 100), 'reasons': reasons[:2]})
+        out.append(c)
     out.sort(key=lambda x: (-x['score'], x['gap']))
     return out[:5]
 
@@ -506,7 +510,8 @@ def fetch_realtime(codes):
     腾讯批量行情 (GBK 编码, 教训 #40). 教训 #51: 旧版 except: return {} 静默吞异常
     → 全部 key 没价格 → s1 gap_up 过滤到 0 只还 exit 0. 新版加重试 + 连接超时保护.
     
-    ⚠️ 返回字段不含换手率/量比 (lessons #49), 只提供 gap_up/amp/buy_power/sealed/touched_high.
+    ⚠️ 返回字段不含换手率 (lessons #49); 量比取 f[49] 写入 vol_ratio,
+       字段缺失时为 None (不按 0 猜).
     """
     if not codes: return {}
     tcodes = [tc(c) for c in codes]
@@ -842,8 +847,7 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
             gave_way += 1
             continue
         pre.append({'code': code, 'name': name, 'pct': pct, 'hs': hs,
-                    'amount': amount, 'price': price, 'hybk': hb,
-                    'lb': p.get('lb', 0) or 0})
+                    'amount': amount, 'price': price, 'hybk': hb})
     if bad_zttj:
         log.warning(f'  ⚠️ s11: {bad_zttj} 只 QSPool 行缺 zttj 涨停统计, 按「未知」剔除')
     if not pre:
@@ -877,15 +881,19 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         if pct_rt <= 5: score += SCORE_W_S11['low_pct']; reasons.append(f'低吸{pct_rt:.1f}%')
         if 5 <= hs <= 12: score += SCORE_W_S11['hs_mid']; reasons.append(f'换手{hs:.1f}%')
         if amount >= 2e8: score += SCORE_W_S11['amt_big']
-        if it['lb'] >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{it["lb"]:.1f}')
-        elif it['lb'] >= 1.0: score += SCORE_W_S11['lb_mid']
+        # 量比只认腾讯 f[49]; QSPool 的 lb 是连板语义 (lessons #62).
+        # 跨日/盘前池时腾讯是 D+1 盘中量比, 不能当 D 信号 → 按缺失处理, 不加分.
+        vr = q.get('vol_ratio') if pool_is_current else None
+        if vr is not None and vr >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{vr:.1f}')
+        elif vr is not None and vr >= 1.0: score += SCORE_W_S11['lb_mid']
         if pool_is_current and q.get('touched_high'):
             score += SCORE_W_S11['touched_penalty']; reasons.append('⚠️触板回落')
 
         out.append({
             'code': it['code'], 'name': it['name'], 'hybk': hb,
             'pct': round(pct_rt, 2), 'hs': round(hs, 1),
-            'amt': round(amount / 1e8, 2), 'mv': round(mv, 1), 'lb': round(it['lb'], 1),
+            'amt': round(amount / 1e8, 2), 'mv': round(mv, 1),
+            'lb': round(vr, 1) if vr is not None else None,
             'score': max(score, 1), 'reasons': reasons[:3],   # reasons 一律 list (lessons #56)
             # D+1 五档挂单计划: 基准 = D 收盘 P0, 涨跌停由 P0 推 (不能用腾讯 f47/prev 的 D 日口径)
             'plan': s11_build_plan(p0, limit_up=s11_price(p0 * 1.10),
@@ -1111,7 +1119,9 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
                              'total_mv': round(float(r.get('mktcap') or 0) / 1e4, 2)}
             except (TypeError, ValueError):
                 continue
-        if len(rows) < 100: break
+        # 终止条件只认空页: 服务端偶尔返回 <100 行但后面仍有数据,
+        # 旧写法 len(rows)<100 会提前退出导致漏票 (实测 num 封顶会波动).
+        if not rows: break
     print(f'  📡 全市场列表: {len(out)} 只 (新浪 hs_a 快照, {time.time() - t0:.1f}s)')
     return out
 
@@ -1217,7 +1227,9 @@ def _hot_ma_block(closes):
             cross_days = d
             break
     days_above = 0
-    for i in range(today, 19, -1):
+    # 下界取 18: i=19 时 ma_at(19,20)=closes[0:20] 仍可算, 必须计入;
+    # 旧写法 range(today,19,-1) 漏掉这一天, 全程站上 MA20 的票会少算 1 天.
+    for i in range(today, 18, -1):
         m = ma_at(i, 20)
         if m is not None and closes[i] > m: days_above += 1
         else: break

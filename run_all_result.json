@@ -1,19 +1,19 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 13:41:09",
+  "time": "2026-12-17 14:48:27",
   "sentiment": {
     "phase": "分歧期",
-    "advice": "真实炸板67.14% (67~72%)(涨停47炸24+炸板池新增23) → 追板减半, 只做最强龙头",
+    "advice": "真实炸板67.57% (67~72%)(涨停47炸23+炸板池新增27) → 追板减半, 只做最强龙头",
     "strategies_on": true,
     "limit_up_count": 47,
-    "blow_up_count": 24,
-    "limit_up_mainboard_count": 41,
-    "blow_up_rate": 51.06,
-    "blow_up_true_rate": 67.14,
-    "blow_up_rate_old": 51.06,
-    "zbd_count": 11,
-    "zb_pool_count": 23,
-    "zb_new_count": 23,
+    "blow_up_count": 23,
+    "limit_up_mainboard_count": 42,
+    "blow_up_rate": 48.94,
+    "blow_up_true_rate": 67.57,
+    "blow_up_rate_old": 48.94,
+    "zbd_count": 12,
+    "zb_pool_count": 27,
+    "zb_new_count": 27,
     "blow_up_basis": "zb_pool",
     "caliber": "zb_pool_abcd_v1",
     "zb_qdate": "20261217",
@@ -27,15 +27,15 @@
     "max_board_ok": true,
     "rate_caliber": "full_market",
     "phase_version": "v2-fullmarket",
-    "limit_up_pool_count": 30
+    "limit_up_pool_count": 32
   },
   "blow_up_detail": {
     "zt_count": 47,
-    "zt_zbc_count": 24,
-    "zb_count": 23,
-    "zb_new_count": 23,
-    "rate_new": 67.14,
-    "rate_old": 51.06,
+    "zt_zbc_count": 23,
+    "zb_count": 27,
+    "zb_new_count": 27,
+    "rate_new": 67.57,
+    "rate_old": 48.94,
     "degraded": false,
     "degraded_reason": null,
     "source": "zb_pool",
@@ -47,24 +47,155 @@
   },
   "sector": {
     "concept_top": [],
-    "industry_top": [],
+    "industry_top": [
+      {
+        "code": "BK1600",
+        "name": "医疗研发外包",
+        "pct": 1.46,
+        "flow_yi": -1.39,
+        "up": 25,
+        "down": 3,
+        "leader_code": "百奥赛图",
+        "leader_lb": 688796,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "百奥赛图"
+      },
+      {
+        "code": "BK1448",
+        "name": "横向通用软件",
+        "pct": 2.95,
+        "flow_yi": 2.67,
+        "up": 34,
+        "down": 7,
+        "leader_code": "盛邦安全",
+        "leader_lb": 688651,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "盛邦安全"
+      },
+      {
+        "code": "BK1331",
+        "name": "数字芯片设计",
+        "pct": 1.71,
+        "flow_yi": 19.71,
+        "up": 45,
+        "down": 11,
+        "leader_code": "安凯微",
+        "leader_lb": 688620,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "安凯微"
+      },
+      {
+        "code": "BK1599",
+        "name": "其他医疗服务",
+        "pct": 3.75,
+        "flow_yi": 0.35,
+        "up": 3,
+        "down": 1,
+        "leader_code": "诺禾致源",
+        "leader_lb": 688315,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "诺禾致源"
+      },
+      {
+        "code": "BK1414",
+        "name": "锦纶",
+        "pct": 1.42,
+        "flow_yi": 0.15,
+        "up": 4,
+        "down": 0,
+        "leader_code": "聚合顺",
+        "leader_lb": 605166,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "聚合顺"
+      },
+      {
+        "code": "BK1425",
+        "name": "胶黏剂及胶带",
+        "pct": 2.15,
+        "flow_yi": 0.67,
+        "up": 3,
+        "down": 2,
+        "leader_code": "鹿山新材",
+        "leader_lb": 603051,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "鹿山新材"
+      },
+      {
+        "code": "BK1330",
+        "name": "模拟芯片设计",
+        "pct": 1.73,
+        "flow_yi": -0.05,
+        "up": 33,
+        "down": 4,
+        "leader_code": "电科芯片",
+        "leader_lb": 600877,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "电科芯片"
+      },
+      {
+        "code": "BK1590",
+        "name": "其他通信设备",
+        "pct": 2.5,
+        "flow_yi": 2.6,
+        "up": 12,
+        "down": 2,
+        "leader_code": "东方通信",
+        "leader_lb": 600776,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "东方通信"
+      },
+      {
+        "code": "BK1562",
+        "name": "人工景区",
+        "pct": 1.93,
+        "flow_yi": 0.71,
+        "up": 4,
+        "down": 1,
+        "leader_code": "曲江文旅",
+        "leader_lb": 600706,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "曲江文旅"
+      },
+      {
+        "code": "BK1567",
+        "name": "其他专业服务",
+        "pct": 2.72,
+        "flow_yi": 1.14,
+        "up": 7,
+        "down": 0,
+        "leader_code": "中安科",
+        "leader_lb": 600654,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "中安科"
+      }
+    ],
     "leaders": [
       {
-        "code": "001317",
-        "name": "三羊马",
+        "code": "003030",
+        "name": "祖名股份",
         "lb": 1,
-        "pct": 10.013459205627441,
+        "pct": 10.01662540435791,
         "zbc": 0
       }
     ],
     "hybk_stats": [
       {
         "name": "汽车零部",
-        "zt_count": 5,
+        "zt_count": 4,
         "max_lb": 1,
-        "zbc_sum": 2,
-        "zb_count": 2,
-        "zb_rate": 40.0,
+        "zbc_sum": 1,
+        "zb_count": 1,
+        "zb_rate": 25.0,
         "board_mood": "⚠️有分歧",
         "stocks": [
           {
@@ -79,13 +210,6 @@
             "name": "迪生力",
             "lb": 1,
             "pct": 10.02087688446045,
-            "zbc": 1
-          },
-          {
-            "code": "603319",
-            "name": "美湖股份",
-            "lb": 1,
-            "pct": 10.019940376281738,
             "zbc": 1
           },
           {
@@ -166,6 +290,55 @@
             "lb": 1,
             "pct": 10.031949043273926,
             "zbc": 0
+          }
+        ],
+        "watch": true
+      },
+      {
+        "name": "电网设备",
+        "zt_count": 3,
+        "max_lb": 1,
+        "zbc_sum": 6,
+        "zb_count": 3,
+        "zb_rate": 100.0,
+        "board_mood": "❌分歧大",
+        "stocks": [
+          {
+            "code": "600468",
+            "name": "百利电气",
+            "lb": 1,
+            "pct": 10.058026313781738,
+            "zbc": 2
+          },
+          {
+            "code": "001382",
+            "name": "新亚电缆",
+            "lb": 1,
+            "pct": 9.978768348693848,
+            "zbc": 1
+          },
+          {
+            "code": "001208",
+            "name": "华菱线缆",
+            "lb": 1,
+            "pct": 9.964412689208984,
+            "zbc": 3
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "600468",
+            "name": "百利电气",
+            "lb": 1,
+            "pct": 10.058026313781738,
+            "zbc": 2
+          },
+          {
+            "code": "001382",
+            "name": "新亚电缆",
+            "lb": 1,
+            "pct": 9.978768348693848,
+            "zbc": 1
           }
         ],
         "watch": true
@@ -255,43 +428,85 @@
         "watch": false
       },
       {
-        "name": "电网设备",
+        "name": "化学制品",
         "zt_count": 2,
         "max_lb": 1,
-        "zbc_sum": 2,
+        "zbc_sum": 3,
         "zb_count": 2,
         "zb_rate": 100.0,
         "board_mood": "❌分歧大",
         "stocks": [
           {
-            "code": "600468",
-            "name": "百利电气",
+            "code": "000881",
+            "name": "中广核技",
             "lb": 1,
-            "pct": 10.058026313781738,
+            "pct": 10.035211563110352,
             "zbc": 1
           },
           {
-            "code": "001382",
-            "name": "新亚电缆",
+            "code": "603051",
+            "name": "鹿山新材",
             "lb": 1,
-            "pct": 9.978768348693848,
-            "zbc": 1
+            "pct": 10.0,
+            "zbc": 2
           }
         ],
         "leader_stocks": [
           {
-            "code": "600468",
-            "name": "百利电气",
+            "code": "000881",
+            "name": "中广核技",
             "lb": 1,
-            "pct": 10.058026313781738,
+            "pct": 10.035211563110352,
             "zbc": 1
           },
           {
-            "code": "001382",
-            "name": "新亚电缆",
+            "code": "603051",
+            "name": "鹿山新材",
             "lb": 1,
-            "pct": 9.978768348693848,
+            "pct": 10.0,
+            "zbc": 2
+          }
+        ],
+        "watch": false
+      },
+      {
+        "name": "IT服务Ⅱ",
+        "zt_count": 2,
+        "max_lb": 1,
+        "zbc_sum": 1,
+        "zb_count": 1,
+        "zb_rate": 50.0,
+        "board_mood": "❌分歧大",
+        "stocks": [
+          {
+            "code": "002197",
+            "name": "证通电子",
+            "lb": 1,
+            "pct": 10.024450302124023,
             "zbc": 1
+          },
+          {
+            "code": "002368",
+            "name": "太极股份",
+            "lb": 1,
+            "pct": 9.966216087341309,
+            "zbc": 0
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "002197",
+            "name": "证通电子",
+            "lb": 1,
+            "pct": 10.024450302124023,
+            "zbc": 1
+          },
+          {
+            "code": "002368",
+            "name": "太极股份",
+            "lb": 1,
+            "pct": 9.966216087341309,
+            "zbc": 0
           }
         ],
         "watch": false
@@ -398,7 +613,7 @@
         "name": "造纸",
         "zt_count": 1,
         "max_lb": 1,
-        "zbc_sum": 7,
+        "zbc_sum": 9,
         "zb_count": 1,
         "zb_rate": 100.0,
         "board_mood": "❌分歧大",
@@ -408,7 +623,7 @@
             "name": "安妮股份",
             "lb": 1,
             "pct": 9.966776847839355,
-            "zbc": 7
+            "zbc": 9
           }
         ],
         "leader_stocks": [
@@ -417,7 +632,7 @@
             "name": "安妮股份",
             "lb": 1,
             "pct": 9.966776847839355,
-            "zbc": 7
+            "zbc": 9
           }
         ],
         "watch": false
@@ -449,69 +664,13 @@
           }
         ],
         "watch": false
-      },
-      {
-        "name": "军工电子",
-        "zt_count": 1,
-        "max_lb": 1,
-        "zbc_sum": 1,
-        "zb_count": 1,
-        "zb_rate": 100.0,
-        "board_mood": "❌分歧大",
-        "stocks": [
-          {
-            "code": "002935",
-            "name": "天奥电子",
-            "lb": 1,
-            "pct": 9.992597579956055,
-            "zbc": 1
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "002935",
-            "name": "天奥电子",
-            "lb": 1,
-            "pct": 9.992597579956055,
-            "zbc": 1
-          }
-        ],
-        "watch": false
-      },
-      {
-        "name": "化学制品",
-        "zt_count": 1,
-        "max_lb": 1,
-        "zbc_sum": 2,
-        "zb_count": 1,
-        "zb_rate": 100.0,
-        "board_mood": "❌分歧大",
-        "stocks": [
-          {
-            "code": "603051",
-            "name": "鹿山新材",
-            "lb": 1,
-            "pct": 10.0,
-            "zbc": 2
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "603051",
-            "name": "鹿山新材",
-            "lb": 1,
-            "pct": 10.0,
-            "zbc": 2
-          }
-        ],
-        "watch": false
       }
     ],
     "observation_only": false,
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 13:41:24",
+    "generated_at": "20261217 14:48:43",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -519,35 +678,35 @@
       {
         "name": "策略池 (主板≤100亿)",
         "source": "东财 push2ex",
-        "count": 30,
+        "count": 32,
         "pct": "100% (今日)",
-        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 30 / 情绪口径 47"
+        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 32 / 情绪口径 47"
       },
       {
         "name": "东财炸板池 (ZBPool)",
         "source": "东财 push2ex",
-        "count": 23,
+        "count": 27,
         "pct": "100% (今日)",
         "field_coverage": "qdate 校验 + 全市场口径 (v2)"
       },
       {
         "name": "QSPool (强势股池)",
         "source": "东财 push2ex",
-        "count": 103,
+        "count": 105,
         "pct": "100% (今日)",
         "field_coverage": "换手🟢成交🟢"
       },
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 78,
+        "count": 82,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
       {
         "name": "盘中炸板跳水监测",
         "source": "fetch_realtime 批量扫描",
-        "count": 11,
+        "count": 12,
         "pct": "-",
         "field_coverage": "touched_high+sealed 逻辑判定"
       },
@@ -570,7 +729,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 13:41:24",
+    "asof": "2026-12-17 14:48:43",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -588,24 +747,91 @@
     "bull_start_top5": [
       {
         "rank": 1,
-        "code": "603276",
-        "name": "恒兴新材",
-        "price": 18.99,
-        "pct": 5.03,
-        "total_mv": 39.43,
-        "turnover": 13.4,
-        "amount": 1.95,
-        "vol_ratio": 8.68,
+        "code": "603319",
+        "name": "美湖股份",
+        "price": 21.32,
+        "pct": 6.28,
+        "total_mv": 72.47,
+        "turnover": 10.6,
+        "amount": 7.56,
+        "vol_ratio": 2.37,
         "ma": {
           "status": "ok",
-          "ma5": 18.134,
-          "ma10": 17.738,
-          "ma20": 17.572,
+          "ma5": 19.834,
+          "ma10": 19.114,
+          "ma20": 18.767,
           "cross_days": 2,
           "days_above_ma20": 5,
           "ma20_up": true,
-          "dist_ma20": 8.07,
-          "r5": 9.08
+          "dist_ma20": 13.61,
+          "r5": 13.4
+        },
+        "shape": {
+          "bull_align": true,
+          "bottom_start": false,
+          "src": "sina",
+          "degraded": false
+        },
+        "zt5": 0,
+        "zt10": 0,
+        "flow": {
+          "main": {
+            "d1": -0.38,
+            "d2": 0.56,
+            "d3": 0.56,
+            "d5": 0.6,
+            "d10": 0.55
+          },
+          "lg": {
+            "d1": -0.25,
+            "d2": -0.17,
+            "d3": -0.11,
+            "d5": -0.03,
+            "d10": 0.03
+          },
+          "xl": {
+            "d1": -0.13,
+            "d2": 0.73,
+            "d3": 0.67,
+            "d5": 0.62,
+            "d10": 0.52
+          },
+          "range10_main": 0.55,
+          "streak_main": 0,
+          "streak_lg": 0,
+          "streak_xl": 0,
+          "streak_asof": "2026-12-16",
+          "asof": "2026-12-16",
+          "provisional": false,
+          "inconsistent": false,
+          "divergence": false,
+          "today_partial": null
+        },
+        "score": 49.8,
+        "tags": [
+          "MA5金叉2日"
+        ]
+      },
+      {
+        "rank": 2,
+        "code": "603276",
+        "name": "恒兴新材",
+        "price": 18.78,
+        "pct": 3.87,
+        "total_mv": 39.0,
+        "turnover": 15.5,
+        "amount": 2.26,
+        "vol_ratio": 7.12,
+        "ma": {
+          "status": "ok",
+          "ma5": 18.092,
+          "ma10": 17.717,
+          "ma20": 17.562,
+          "cross_days": 2,
+          "days_above_ma20": 5,
+          "ma20_up": true,
+          "dist_ma20": 6.94,
+          "r5": 7.87
         },
         "shape": {
           "bull_align": true,
@@ -648,31 +874,31 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 36.6,
+        "score": 34.5,
         "tags": [
           "MA5金叉2日"
         ]
       },
       {
-        "rank": 2,
+        "rank": 3,
         "code": "603683",
         "name": "晶华新材",
-        "price": 15.15,
-        "pct": 4.27,
-        "total_mv": 44.08,
-        "turnover": 9.5,
-        "amount": 4.06,
-        "vol_ratio": 1.86,
+        "price": 14.96,
+        "pct": 2.96,
+        "total_mv": 43.59,
+        "turnover": 11.7,
+        "amount": 5.01,
+        "vol_ratio": 1.62,
         "ma": {
           "status": "ok",
-          "ma5": 14.264,
-          "ma10": 13.864,
-          "ma20": 13.634,
+          "ma5": 14.226,
+          "ma10": 13.845,
+          "ma20": 13.625,
           "cross_days": 1,
           "days_above_ma20": 4,
           "ma20_up": true,
-          "dist_ma20": 11.12,
-          "r5": 11.4
+          "dist_ma20": 9.8,
+          "r5": 10.0
         },
         "shape": {
           "bull_align": true,
@@ -715,32 +941,32 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 33.1,
+        "score": 31.0,
         "tags": [
           "MA5金叉1日",
           "连续3日主力净流入"
         ]
       },
       {
-        "rank": 3,
+        "rank": 4,
         "code": "002403",
         "name": "爱仕达",
-        "price": 11.12,
-        "pct": 4.41,
-        "total_mv": 37.88,
-        "turnover": 7.1,
-        "amount": 2.36,
-        "vol_ratio": 2.19,
+        "price": 11.02,
+        "pct": 3.47,
+        "total_mv": 37.54,
+        "turnover": 8.1,
+        "amount": 2.67,
+        "vol_ratio": 1.76,
         "ma": {
           "status": "ok",
-          "ma5": 10.528,
-          "ma10": 10.194,
-          "ma20": 9.991,
+          "ma5": 10.508,
+          "ma10": 10.184,
+          "ma20": 9.986,
           "cross_days": 2,
           "days_above_ma20": 5,
           "ma20_up": true,
-          "dist_ma20": 11.29,
-          "r5": 11.09
+          "dist_ma20": 10.35,
+          "r5": 10.09
         },
         "shape": {
           "bull_align": true,
@@ -783,31 +1009,31 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 31.2,
+        "score": 29.1,
         "tags": [
           "MA5金叉2日"
         ]
       },
       {
-        "rank": 4,
-        "code": "002886",
-        "name": "沃特股份",
-        "price": 19.15,
+        "rank": 5,
+        "code": "605288",
+        "name": "凯迪股份",
+        "price": 66.0,
         "pct": 4.36,
-        "total_mv": 50.35,
-        "turnover": 4.9,
-        "amount": 1.93,
-        "vol_ratio": 2.53,
+        "total_mv": 65.27,
+        "turnover": 3.4,
+        "amount": 2.22,
+        "vol_ratio": 1.23,
         "ma": {
           "status": "ok",
-          "ma5": 18.386,
-          "ma10": 18.051,
-          "ma20": 17.889,
-          "cross_days": 1,
-          "days_above_ma20": 6,
+          "ma5": 61.998,
+          "ma10": 59.265,
+          "ma20": 58.651,
+          "cross_days": 2,
+          "days_above_ma20": 4,
           "ma20_up": true,
-          "dist_ma20": 7.05,
-          "r5": 6.8
+          "dist_ma20": 12.53,
+          "r5": 14.98
         },
         "shape": {
           "bull_align": true,
@@ -819,97 +1045,29 @@
         "zt10": 0,
         "flow": {
           "main": {
-            "d1": 0.02,
-            "d2": 0.04,
-            "d3": 0.06,
-            "d5": 0.01,
-            "d10": -0.39
+            "d1": -0.01,
+            "d2": 0.13,
+            "d3": 0.35,
+            "d5": 0.37,
+            "d10": 0.27
           },
           "lg": {
-            "d1": 0.05,
-            "d2": 0.07,
-            "d3": 0.05,
-            "d5": -0.06,
-            "d10": -0.34
+            "d1": 0.02,
+            "d2": 0.12,
+            "d3": 0.25,
+            "d5": 0.27,
+            "d10": 0.26
           },
           "xl": {
             "d1": -0.03,
-            "d2": -0.03,
-            "d3": 0.02,
-            "d5": 0.08,
-            "d10": -0.05
+            "d2": 0.01,
+            "d3": 0.09,
+            "d5": 0.1,
+            "d10": 0.01
           },
-          "range10_main": -0.39,
-          "streak_main": 3,
-          "streak_lg": 2,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-16",
-          "asof": "2026-12-16",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": false,
-          "today_partial": null
-        },
-        "score": 29.5,
-        "tags": [
-          "MA5金叉1日",
-          "连续3日主力净流入"
-        ]
-      },
-      {
-        "rank": 5,
-        "code": "002915",
-        "name": "中欣氟材",
-        "price": 14.4,
-        "pct": 6.98,
-        "total_mv": 48.25,
-        "turnover": 4.6,
-        "amount": 1.94,
-        "vol_ratio": 4.26,
-        "ma": {
-          "status": "ok",
-          "ma5": 13.512,
-          "ma10": 13.234,
-          "ma20": 13.134,
-          "cross_days": 0,
-          "days_above_ma20": 4,
-          "ma20_up": true,
-          "dist_ma20": 9.64,
-          "r5": 10.77
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false
-        },
-        "zt5": 0,
-        "zt10": 0,
-        "flow": {
-          "main": {
-            "d1": -0.05,
-            "d2": -0.08,
-            "d3": -0.04,
-            "d5": -0.04,
-            "d10": 0.44
-          },
-          "lg": {
-            "d1": -0.04,
-            "d2": -0.05,
-            "d3": -0.03,
-            "d5": -0.0,
-            "d10": -0.04
-          },
-          "xl": {
-            "d1": -0.01,
-            "d2": -0.04,
-            "d3": -0.01,
-            "d5": -0.04,
-            "d10": 0.47
-          },
-          "range10_main": 0.44,
+          "range10_main": 0.27,
           "streak_main": 0,
-          "streak_lg": 0,
+          "streak_lg": 4,
           "streak_xl": 0,
           "streak_asof": "2026-12-16",
           "asof": "2026-12-16",
@@ -918,9 +1076,9 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 27.1,
+        "score": 28.7,
         "tags": [
-          "MA5今日金叉"
+          "MA5金叉2日"
         ]
       }
     ],
@@ -931,13 +1089,13 @@
         "universe": 5581,
         "mainboard": 3193,
         "non_st": 3053,
-        "not_limit_up": 3012,
-        "pct": 1837,
-        "turnover": 254,
-        "amount": 195,
-        "mv": 128,
-        "vol_ratio": 74,
-        "ma_bull": 13,
+        "not_limit_up": 3011,
+        "pct": 1346,
+        "turnover": 282,
+        "amount": 217,
+        "mv": 147,
+        "vol_ratio": 68,
+        "ma_bull": 11,
         "no_chase": 10,
         "zt5_zero": 9
       },
@@ -958,20 +1116,20 @@
         "603051",
         "603169",
         "603266",
-        "603319",
         "603335",
         "603578",
         "603728",
         "603758",
-        "603997",
         "000573",
         "000586",
         "000678",
-        "000710",
+        "000881",
+        "001208",
         "001229",
         "001317",
         "001382",
         "002045",
+        "002197",
         "002235",
         "002268",
         "002368",
@@ -983,12 +1141,13 @@
         "002888",
         "002935",
         "002968",
-        "002969"
+        "002969",
+        "003030"
       ],
       "zt_excluded_detail": {
-        "p_gte_ztp": 41,
-        "sealed": 41,
-        "in_ztpool": 41
+        "p_gte_ztp": 42,
+        "sealed": 42,
+        "in_ztpool": 42
       },
       "mv_unknown_codes": [],
       "vol_ratio_unknown_codes": [],
@@ -997,9 +1156,7 @@
       "kline_failed_codes": [],
       "insufficient_bars_codes": [],
       "no_chase_rejected_codes": [
-        "603400",
-        "605288",
-        "002009"
+        "603400"
       ],
       "zt5_rejected_codes": [
         "002674"
@@ -1011,20 +1168,20 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-17",
-      "elapsed_ms": 6930
+      "elapsed_ms": 7533
     }
   },
   "s1_chase_next_day": [
     {
-      "rank": 4,
+      "rank": 2,
       "code": "603051",
       "name": "鹿山新材",
       "seal_min": 615,
       "zb": 2,
       "lb": 1,
-      "to": 14.1,
+      "to": 14.3,
       "mv": 52.0,
-      "amt": 7.2,
+      "amt": 7.3,
       "score": 62,
       "reasons": [
         "炸2次",
@@ -1039,11 +1196,11 @@
       "rank": 1,
       "code": "002212",
       "name": "天融信",
-      "pct": 1.72,
-      "buy_power": 1.43,
+      "pct": 1.43,
+      "buy_power": 1.39,
       "gap_up": 0.29,
-      "vol_yi": 16.85,
-      "total_mv": 83.62,
+      "vol_yi": 18.86,
+      "total_mv": 83.39,
       "hit6": 6,
       "weak": {
         "W1": true,
@@ -1066,11 +1223,11 @@
       "rank": 2,
       "code": "000818",
       "name": "航锦科技",
-      "pct": 4.94,
-      "buy_power": 1.12,
+      "pct": 4.68,
+      "buy_power": 1.11,
       "gap_up": 4.06,
-      "vol_yi": 13.4,
-      "total_mv": 78.47,
+      "vol_yi": 14.31,
+      "total_mv": 78.28,
       "hit6": 6,
       "weak": {
         "W1": true,
@@ -1091,13 +1248,13 @@
     },
     {
       "rank": 3,
-      "code": "600592",
-      "name": "龙溪股份",
-      "pct": 3.08,
-      "buy_power": 1.04,
-      "gap_up": 0.3,
-      "vol_yi": 6.85,
-      "total_mv": 69.48,
+      "code": "600103",
+      "name": "青山纸业",
+      "pct": 4.0,
+      "buy_power": 1.23,
+      "gap_up": 2.57,
+      "vol_yi": 19.42,
+      "total_mv": 80.53,
       "hit6": 6,
       "weak": {
         "W1": true,
@@ -1108,7 +1265,7 @@
         "W6": true
       },
       "ever_sealed": true,
-      "score": 93,
+      "score": 83,
       "reasons": [
         "弱转强6/6",
         "不低开",
@@ -1120,38 +1277,11 @@
       "rank": 4,
       "code": "603926",
       "name": "铁流股份",
-      "pct": 4.9,
-      "buy_power": 1.3,
+      "pct": 2.77,
+      "buy_power": 1.23,
       "gap_up": 5.02,
-      "vol_yi": 6.04,
-      "total_mv": 61.83,
-      "hit6": 5,
-      "weak": {
-        "W1": true,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 85,
-      "reasons": [
-        "弱转强5/6",
-        "不低开",
-        "D-1涨停",
-        "成交6.0亿"
-      ]
-    },
-    {
-      "rank": 5,
-      "code": "600103",
-      "name": "青山纸业",
-      "pct": 1.71,
-      "buy_power": 1.14,
-      "gap_up": 2.57,
-      "vol_yi": 15.27,
-      "total_mv": 78.76,
+      "vol_yi": 6.93,
+      "total_mv": 60.58,
       "hit6": 5,
       "weak": {
         "W1": true,
@@ -1167,18 +1297,45 @@
         "弱转强5/6",
         "不低开",
         "D-1涨停",
-        "成交15.3亿"
+        "成交6.9亿"
+      ]
+    },
+    {
+      "rank": 5,
+      "code": "600592",
+      "name": "龙溪股份",
+      "pct": 1.6,
+      "buy_power": 0.99,
+      "gap_up": 0.3,
+      "vol_yi": 8.0,
+      "total_mv": 68.48,
+      "hit6": 5,
+      "weak": {
+        "W1": false,
+        "W2": true,
+        "W3": true,
+        "W4": true,
+        "W5": true,
+        "W6": true
+      },
+      "ever_sealed": true,
+      "score": 75,
+      "reasons": [
+        "弱转强5/6",
+        "不低开",
+        "站上开盘价",
+        "D-1涨停"
       ]
     },
     {
       "rank": 6,
       "code": "000546",
       "name": "金圆股份",
-      "pct": 2.54,
-      "buy_power": 0.85,
+      "pct": 1.27,
+      "buy_power": 0.84,
       "gap_up": 7.12,
-      "vol_yi": 3.66,
-      "total_mv": 31.34,
+      "vol_yi": 3.91,
+      "total_mv": 30.95,
       "hit6": 4,
       "weak": {
         "W1": false,
@@ -1194,45 +1351,18 @@
         "弱转强4/6",
         "不低开",
         "D-1涨停",
-        "成交3.7亿"
+        "成交3.9亿"
       ]
     },
     {
       "rank": 7,
-      "code": "603933",
-      "name": "睿能科技",
-      "pct": 0.17,
-      "buy_power": 0.76,
-      "gap_up": 5.73,
-      "vol_yi": 4.75,
-      "total_mv": 37.36,
-      "hit6": 4,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 67,
-      "reasons": [
-        "弱转强4/6",
-        "不低开",
-        "D-1涨停",
-        "成交4.8亿"
-      ]
-    },
-    {
-      "rank": 8,
       "code": "600793",
       "name": "宜宾纸业",
-      "pct": 2.72,
-      "buy_power": 0.82,
+      "pct": 0.99,
+      "buy_power": 0.8,
       "gap_up": -0.73,
-      "vol_yi": 2.87,
-      "total_mv": 27.44,
+      "vol_yi": 3.11,
+      "total_mv": 26.98,
       "hit6": 4,
       "weak": {
         "W1": false,
@@ -1248,61 +1378,7 @@
         "弱转强4/6",
         "站上开盘价",
         "D-1涨停",
-        "成交2.9亿"
-      ]
-    },
-    {
-      "rank": 9,
-      "code": "002641",
-      "name": "公元股份",
-      "pct": 4.82,
-      "buy_power": 0.63,
-      "gap_up": 9.92,
-      "vol_yi": 2.42,
-      "total_mv": 45.48,
-      "hit6": 4,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 77,
-      "reasons": [
-        "弱转强4/6",
-        "不低开",
-        "D-1涨停",
-        "成交2.4亿"
-      ]
-    },
-    {
-      "rank": 10,
-      "code": "002009",
-      "name": "天奇股份",
-      "pct": 1.44,
-      "buy_power": 0.92,
-      "gap_up": 2.07,
-      "vol_yi": 12.38,
-      "total_mv": 71.07,
-      "hit6": 4,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 67,
-      "reasons": [
-        "弱转强4/6",
-        "不低开",
-        "D-1涨停",
-        "成交12.4亿"
+        "成交3.1亿"
       ]
     }
   ],
@@ -1314,9 +1390,9 @@
       "seal_min": 781,
       "zb": 0,
       "lb": 1,
-      "to": 7.2,
+      "to": 8.0,
       "mv": 20.0,
-      "amt": 1.4,
+      "amt": 1.6,
       "score": 85,
       "reasons": [
         "封板坚决"
@@ -1329,9 +1405,9 @@
       "seal_min": 787,
       "zb": 0,
       "lb": 1,
-      "to": 7.4,
+      "to": 7.7,
       "mv": 32.0,
-      "amt": 2.3,
+      "amt": 2.4,
       "score": 85,
       "reasons": [
         "封板坚决"
@@ -1344,9 +1420,9 @@
       "seal_min": 804,
       "zb": 0,
       "lb": 1,
-      "to": 14.7,
+      "to": 15.4,
       "mv": 60.0,
-      "amt": 8.1,
+      "amt": 8.5,
       "score": 85,
       "reasons": [
         "封板坚决"
@@ -1359,9 +1435,9 @@
       "seal_min": 809,
       "zb": 0,
       "lb": 1,
-      "to": 8.6,
+      "to": 8.9,
       "mv": 23.0,
-      "amt": 1.9,
+      "amt": 2.0,
       "score": 85,
       "reasons": [
         "封板坚决"
@@ -1374,9 +1450,9 @@
       "seal_min": 817,
       "zb": 0,
       "lb": 1,
-      "to": 7.1,
+      "to": 7.8,
       "mv": 35.0,
-      "amt": 2.4,
+      "amt": 2.6,
       "score": 85,
       "reasons": [
         "封板坚决"
@@ -1389,9 +1465,9 @@
       "seal_min": 648,
       "zb": 1,
       "lb": 1,
-      "to": 9.9,
+      "to": 10.1,
       "mv": 35.0,
-      "amt": 3.3,
+      "amt": 3.4,
       "score": 70,
       "reasons": [
         "炸1次回封"
@@ -1399,14 +1475,14 @@
     },
     {
       "rank": 7,
-      "code": "000710",
-      "name": "贝瑞基因",
-      "seal_min": 802,
+      "code": "603335",
+      "name": "迪生力",
+      "seal_min": 673,
       "zb": 1,
       "lb": 1,
-      "to": 10.1,
-      "mv": 29.0,
-      "amt": 2.9,
+      "to": 6.4,
+      "mv": 23.0,
+      "amt": 1.4,
       "score": 70,
       "reasons": [
         "炸1次回封"
@@ -1419,7 +1495,7 @@
       "seal_min": 606,
       "zb": 1,
       "lb": 1,
-      "to": 9.7,
+      "to": 9.8,
       "mv": 10.0,
       "amt": 0.9,
       "score": 55,
@@ -1434,9 +1510,9 @@
       "seal_min": 615,
       "zb": 2,
       "lb": 1,
-      "to": 14.1,
+      "to": 14.3,
       "mv": 52.0,
-      "amt": 7.2,
+      "amt": 7.3,
       "score": 55,
       "reasons": []
     },
@@ -1447,24 +1523,9 @@
       "seal_min": 649,
       "zb": 1,
       "lb": 1,
-      "to": 7.3,
+      "to": 7.4,
       "mv": 80.0,
-      "amt": 5.6,
-      "score": 55,
-      "reasons": [
-        "炸1次回封"
-      ]
-    },
-    {
-      "rank": 11,
-      "code": "603319",
-      "name": "美湖股份",
-      "seal_min": 820,
-      "zb": 1,
-      "lb": 1,
-      "to": 8.6,
-      "mv": 74.0,
-      "amt": 6.1,
+      "amt": 5.7,
       "score": 55,
       "reasons": [
         "炸1次回封"
@@ -1474,11 +1535,37 @@
   "s4_eod_predict_next": [
     {
       "rank": 1,
+      "code": "600103",
+      "name": "青山纸业",
+      "pct": 4.0,
+      "vol_yi": 19.42,
+      "total_mv": 80.53,
+      "hit": 8,
+      "weak": {
+        "W1": true,
+        "W2": true,
+        "W3": true,
+        "W4": true,
+        "W5": true,
+        "W6": true,
+        "W7": true,
+        "W8": true
+      },
+      "score": 100,
+      "reasons": [
+        "弱转强8/8",
+        "未封过",
+        "外盘>内盘",
+        "成交19.4亿"
+      ]
+    },
+    {
+      "rank": 2,
       "code": "002212",
       "name": "天融信",
-      "pct": 1.72,
-      "vol_yi": 16.85,
-      "total_mv": 83.62,
+      "pct": 1.43,
+      "vol_yi": 18.86,
+      "total_mv": 83.39,
       "hit": 7,
       "weak": {
         "W1": true,
@@ -1495,16 +1582,16 @@
         "弱转强7/8",
         "未封过",
         "外盘>内盘",
-        "成交16.9亿"
+        "成交18.9亿"
       ]
     },
     {
-      "rank": 2,
+      "rank": 3,
       "code": "603926",
       "name": "铁流股份",
-      "pct": 4.9,
-      "vol_yi": 6.04,
-      "total_mv": 61.83,
+      "pct": 2.77,
+      "vol_yi": 6.93,
+      "total_mv": 60.58,
       "hit": 7,
       "weak": {
         "W1": true,
@@ -1521,16 +1608,16 @@
         "弱转强7/8",
         "未封过",
         "外盘>内盘",
-        "成交6.0亿"
+        "成交6.9亿"
       ]
     },
     {
-      "rank": 3,
+      "rank": 4,
       "code": "600592",
       "name": "龙溪股份",
-      "pct": 3.08,
-      "vol_yi": 6.85,
-      "total_mv": 69.48,
+      "pct": 1.6,
+      "vol_yi": 8.0,
+      "total_mv": 68.48,
       "hit": 7,
       "weak": {
         "W1": false,
@@ -1546,86 +1633,34 @@
       "reasons": [
         "弱转强7/8",
         "未封过",
-        "成交6.8亿",
-        "涨3.1%"
-      ]
-    },
-    {
-      "rank": 4,
-      "code": "600103",
-      "name": "青山纸业",
-      "pct": 1.71,
-      "vol_yi": 15.27,
-      "total_mv": 78.76,
-      "hit": 6,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": false,
-        "W7": true,
-        "W8": true
-      },
-      "score": 93,
-      "reasons": [
-        "弱转强6/8",
-        "未封过",
-        "成交15.3亿",
-        "涨1.7%"
+        "成交8.0亿",
+        "涨1.6%"
       ]
     },
     {
       "rank": 5,
       "code": "600793",
       "name": "宜宾纸业",
-      "pct": 2.72,
-      "vol_yi": 2.87,
-      "total_mv": 27.44,
-      "hit": 6,
+      "pct": 0.99,
+      "vol_yi": 3.11,
+      "total_mv": 26.98,
+      "hit": 5,
       "weak": {
         "W1": false,
         "W2": true,
         "W3": true,
         "W4": true,
-        "W5": true,
+        "W5": false,
         "W6": true,
         "W7": false,
         "W8": true
       },
-      "score": 88,
+      "score": 70,
       "reasons": [
-        "弱转强6/8",
+        "弱转强5/8",
         "未封过",
-        "成交2.9亿",
-        "涨2.7%"
-      ]
-    },
-    {
-      "rank": 6,
-      "code": "002009",
-      "name": "天奇股份",
-      "pct": 1.44,
-      "vol_yi": 12.38,
-      "total_mv": 71.07,
-      "hit": 6,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": false,
-        "W7": true,
-        "W8": true
-      },
-      "score": 93,
-      "reasons": [
-        "弱转强6/8",
-        "未封过",
-        "成交12.4亿",
-        "涨1.4%"
+        "成交3.1亿",
+        "站上开盘价"
       ]
     }
   ],
@@ -1635,13 +1670,13 @@
       "rank": 1,
       "code": "002133",
       "name": "广宇集团",
-      "pct": -7.94,
-      "vol_yi": 2.48,
+      "pct": -8.3,
+      "vol_yi": 2.85,
       "lb": 2,
       "mv": 21.0,
       "score": 40,
       "reasons": [
-        "回调-7.9%",
+        "回调-8.3%",
         "2板龙头"
       ]
     },
@@ -1649,59 +1684,59 @@
       "rank": 2,
       "code": "002692",
       "name": "远程股份",
-      "pct": -5.28,
-      "vol_yi": 2.85,
+      "pct": -5.04,
+      "vol_yi": 3.44,
       "lb": 1,
       "mv": 30.0,
       "score": 55,
       "reasons": [
-        "回调-5.3%",
+        "回调-5.0%",
         "振幅5.5%",
         "中小市值"
       ]
     },
     {
       "rank": 3,
-      "code": "603196",
-      "name": "璞源材料",
-      "pct": -3.31,
-      "vol_yi": 1.61,
+      "code": "601908",
+      "name": "京运通",
+      "pct": -4.36,
+      "vol_yi": 3.1,
       "lb": 1,
-      "mv": 36.0,
-      "score": 55,
+      "mv": 66.0,
+      "score": 70,
       "reasons": [
-        "回调-3.3%",
+        "回调-4.4%",
         "温和回调",
+        "振幅5.1%",
         "中小市值"
       ]
     },
     {
       "rank": 4,
-      "code": "601908",
-      "name": "京运通",
-      "pct": -3.27,
-      "vol_yi": 2.68,
+      "code": "000068",
+      "name": "华控赛格",
+      "pct": -4.11,
+      "vol_yi": 2.02,
       "lb": 1,
-      "mv": 66.0,
-      "score": 70,
+      "mv": 29.0,
+      "score": 55,
       "reasons": [
-        "回调-3.3%",
+        "回调-4.1%",
         "温和回调",
-        "振幅4.7%",
         "中小市值"
       ]
     },
     {
       "rank": 5,
-      "code": "000068",
-      "name": "华控赛格",
-      "pct": -2.74,
-      "vol_yi": 1.85,
+      "code": "603196",
+      "name": "璞源材料",
+      "pct": -2.92,
+      "vol_yi": 1.81,
       "lb": 1,
-      "mv": 29.0,
+      "mv": 36.0,
       "score": 55,
       "reasons": [
-        "回调-2.7%",
+        "回调-2.9%",
         "温和回调",
         "中小市值"
       ]
@@ -1710,76 +1745,119 @@
       "rank": 6,
       "code": "603399",
       "name": "永杉锂业",
-      "pct": -1.68,
-      "vol_yi": 7.68,
+      "pct": -2.33,
+      "vol_yi": 8.53,
       "lb": 1,
       "mv": 55.0,
       "score": 55,
       "reasons": [
-        "回调-1.7%",
+        "回调-2.3%",
         "温和回调",
         "中小市值"
       ]
     },
     {
       "rank": 7,
+      "code": "603933",
+      "name": "睿能科技",
+      "pct": -1.5,
+      "vol_yi": 5.2,
+      "lb": 1,
+      "mv": 37.0,
+      "score": 55,
+      "reasons": [
+        "回调-1.5%",
+        "温和回调",
+        "中小市值"
+      ]
+    },
+    {
+      "rank": 8,
       "code": "000676",
       "name": "智度股份",
-      "pct": -0.88,
-      "vol_yi": 8.92,
+      "pct": -1.47,
+      "vol_yi": 10.67,
       "lb": 1,
       "mv": 85.0,
-      "score": 45,
+      "score": 60,
       "reasons": [
-        "回调-0.9%",
+        "回调-1.5%",
+        "温和回调",
         "振幅4.7%"
+      ]
+    },
+    {
+      "rank": 9,
+      "code": "002641",
+      "name": "公元股份",
+      "pct": -0.85,
+      "vol_yi": 2.61,
+      "lb": 1,
+      "mv": 40.0,
+      "score": 40,
+      "reasons": [
+        "回调-0.8%",
+        "中小市值"
+      ]
+    },
+    {
+      "rank": 10,
+      "code": "002009",
+      "name": "天奇股份",
+      "pct": -0.34,
+      "vol_yi": 13.98,
+      "lb": 1,
+      "mv": 62.0,
+      "score": 40,
+      "reasons": [
+        "回调-0.3%",
+        "中小市值"
       ]
     }
   ],
   "s7_charge_alert": [
     {
-      "code": "603080",
-      "name": "新疆火炬",
-      "pct": 7.92,
-      "to": 15.0,
-      "gap": 1.94,
-      "lb": 22.8,
-      "mv": 41,
-      "amt": 6.25,
+      "code": "002687",
+      "name": "乔治白",
+      "pct": 7.03,
+      "to": 7.6,
+      "gap": 2.74,
+      "mv": 30,
+      "amt": 2.26,
+      "lb": 2.4,
       "score": 75,
       "reasons": [
-        "距板1.9%",
-        "量比22.8"
-      ]
-    },
-    {
-      "code": "600335",
-      "name": "国机汽车",
-      "pct": 8.62,
-      "to": 4.8,
-      "gap": 1.23,
-      "lb": 10.6,
-      "mv": 84,
-      "amt": 4.01,
-      "score": 60,
-      "reasons": [
-        "距板1.2%",
-        "量比10.6"
-      ]
-    },
-    {
-      "code": "603098",
-      "name": "森特股份",
-      "pct": 7.2,
-      "to": 4.3,
-      "gap": 2.65,
-      "lb": 9.8,
-      "mv": 69,
-      "amt": 2.88,
-      "score": 60,
-      "reasons": [
         "距板2.7%",
-        "量比9.8"
+        "量比2.4"
+      ]
+    },
+    {
+      "code": "000721",
+      "name": "西安饮食",
+      "pct": 7.25,
+      "to": 37.7,
+      "gap": 2.6,
+      "mv": 49,
+      "amt": 16.58,
+      "lb": 2.1,
+      "score": 60,
+      "reasons": [
+        "距板2.6%",
+        "量比2.1"
+      ]
+    },
+    {
+      "code": "603080",
+      "name": "新疆火炬",
+      "pct": 8.98,
+      "to": 17.3,
+      "gap": 0.95,
+      "mv": 42,
+      "amt": 7.2,
+      "lb": 1.4,
+      "score": 55,
+      "reasons": [
+        "距板0.9%"
       ]
     }
   ],
@@ -1787,7 +1865,7 @@
     {
       "code": "002692",
       "name": "远程股份",
-      "pct": -5.28,
+      "pct": -5.04,
       "mv": 29.9,
       "flag": "A",
       "score": 100,
@@ -1795,43 +1873,31 @@
         "龙回头跌-5%/前日板",
         "D-1炸5次回封/换手13%"
       ],
-      "vol_ratio": 0.73
+      "vol_ratio": 0.88
     },
     {
       "code": "000409",
       "name": "云鼎科技",
-      "pct": -3.56,
+      "pct": -4.58,
       "mv": 58.1,
       "flag": "D",
       "score": 80,
       "reasons": [
         "温和回调D-1跌-1.9%缩量"
       ],
-      "vol_ratio": 0.55
+      "vol_ratio": 0.63
     },
     {
       "code": "000572",
       "name": "海马汽车",
-      "pct": -0.31,
+      "pct": -1.24,
       "mv": 52.9,
       "flag": "D",
       "score": 80,
       "reasons": [
         "温和回调D-1跌-5.6%缩量"
       ],
-      "vol_ratio": 0.6
-    },
-    {
-      "code": "600658",
-      "name": "电子城",
-      "pct": -0.25,
-      "mv": 44.2,
-      "flag": "D",
-      "score": 80,
-      "reasons": [
-        "温和回调D-1跌-5.3%缩量"
-      ],
-      "vol_ratio": 0.68
+      "vol_ratio": 0.69
     },
     {
       "code": "002133",
@@ -1843,107 +1909,103 @@
       "reasons": [
         "龙回头跌-8%/前日板"
       ],
-      "vol_ratio": 2.0
+      "vol_ratio": 2.3
+    },
+    {
+      "code": "600658",
+      "name": "电子城",
+      "pct": -0.76,
+      "mv": 44.2,
+      "flag": "D",
+      "score": 65,
+      "reasons": [
+        "温和回调D-1跌-5.3%缩量"
+      ],
+      "vol_ratio": 0.83
     },
     {
       "code": "605098",
       "name": "行动教育",
-      "pct": 0.77,
+      "pct": 0.42,
       "mv": 71.6,
       "flag": "D",
       "score": 65,
       "reasons": [
         "温和回调D-1跌-1.9%缩量"
       ],
-      "vol_ratio": 0.45
+      "vol_ratio": 0.54
+    },
+    {
+      "code": "603088",
+      "name": "宁波精达",
+      "pct": 0.73,
+      "mv": 47.7,
+      "flag": "D",
+      "score": 65,
+      "reasons": [
+        "温和回调D-1跌-1.3%缩量"
+      ],
+      "vol_ratio": 0.73
     },
     {
       "code": "600793",
       "name": "宜宾纸业",
-      "pct": 2.72,
+      "pct": 0.99,
       "mv": 26.7,
       "flag": "C",
       "score": 65,
       "reasons": [
         "D-1炸3次回封/换手9%"
       ],
-      "vol_ratio": 1.2
-    },
-    {
-      "code": "001306",
-      "name": "夏厦精密",
-      "pct": 1.36,
-      "mv": 43.7,
-      "flag": "B",
-      "score": 60,
-      "reasons": [
-        "堆量阳2→1%"
-      ],
-      "vol_ratio": 0.52
+      "vol_ratio": 1.3
     }
   ],
   "s_weak_turn": [
     {
-      "code": "001212",
-      "name": "中旗新材",
-      "pct": -4.53,
-      "d1_pct": 4.01,
-      "hs": 9.7,
-      "mv": 53.3,
-      "score": 55,
-      "reasons": [
-        "缩量0.80",
-        "绿盘-4.5%",
-        "换手9.7%"
-      ],
-      "hybk": "装修建材",
-      "vol_ratio": 0.8
-    },
-    {
       "code": "603316",
       "name": "诚邦股份",
-      "pct": -0.23,
+      "pct": -1.05,
       "d1_pct": 3.74,
-      "hs": 16.5,
-      "mv": 35.1,
+      "hs": 18.3,
+      "mv": 34.8,
       "score": 45,
       "reasons": [
-        "缩量0.67",
-        "绿盘-0.2%"
+        "缩量0.75",
+        "绿盘-1.1%"
       ],
       "hybk": "半导体",
-      "vol_ratio": 0.67
+      "vol_ratio": 0.75
     },
     {
       "code": "600719",
       "name": "大连热电",
-      "pct": -0.26,
+      "pct": -2.58,
       "d1_pct": 3.75,
-      "hs": 22.3,
-      "mv": 31.2,
+      "hs": 25.4,
+      "mv": 30.5,
       "score": 45,
       "reasons": [
-        "缩量0.67",
-        "绿盘-0.3%"
+        "缩量0.77",
+        "绿盘-2.6%"
       ],
       "hybk": "电力",
-      "vol_ratio": 0.67
+      "vol_ratio": 0.77
     },
     {
       "code": "603926",
       "name": "铁流股份",
-      "pct": 4.86,
+      "pct": 2.77,
       "d1_pct": 10.0,
-      "hs": 10.1,
-      "mv": 61.2,
+      "hs": 11.5,
+      "mv": 60.0,
       "score": 25,
       "reasons": [
         "D-12板",
-        "换手10.1%",
+        "换手11.5%",
         "汽车零部板块共振"
       ],
       "hybk": "汽车零部",
-      "vol_ratio": 1.15
+      "vol_ratio": 1.32
     }
   ],
   "s10_dragon_tiger": [
@@ -1966,11 +2028,44 @@
       "lhb_net_buy": 0.58
     },
     {
+      "code": "002197",
+      "name": "证通电子",
+      "score": 95,
+      "pct": 10.02,
+      "mv": 55.29,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+0.2亿",
+        "今日触板放量",
+        "今日封板"
+      ],
+      "lhb": true,
+      "lhb_date": "20261216",
+      "lhb_explain": "主力做T，成功率30.87%",
+      "lhb_net_buy": 0.23
+    },
+    {
+      "code": "603232",
+      "name": "格尔软件",
+      "score": 85,
+      "pct": 6.87,
+      "mv": 50.65,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+0.1亿",
+        "今日触板放量"
+      ],
+      "lhb": true,
+      "lhb_date": "20261216",
+      "lhb_explain": "普通席位买入，成功率42.13%",
+      "lhb_net_buy": 0.12
+    },
+    {
       "code": "600103",
       "name": "青山纸业",
       "score": 80,
-      "pct": 1.71,
-      "mv": 78.76,
+      "pct": 4.0,
+      "mv": 80.53,
       "reasons": [
         "龙虎榜上榜",
         "净买+2.2亿",
@@ -1985,8 +2080,8 @@
       "code": "600797",
       "name": "浙大网新",
       "score": 80,
-      "pct": -9.07,
-      "mv": 86.52,
+      "pct": -10.04,
+      "mv": 85.59,
       "reasons": [
         "龙虎榜上榜",
         "净买+1.6亿",
@@ -1996,38 +2091,6 @@
       "lhb_date": "20261216",
       "lhb_explain": "浙江资金买入，成功率29.66%",
       "lhb_net_buy": 1.57
-    },
-    {
-      "code": "603926",
-      "name": "铁流股份",
-      "score": 80,
-      "pct": 4.86,
-      "mv": 61.81,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+0.7亿",
-        "买占比62%"
-      ],
-      "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "2家机构买入，成功率39.68%",
-      "lhb_net_buy": 0.72
-    },
-    {
-      "code": "002009",
-      "name": "天奇股份",
-      "score": 80,
-      "pct": 1.49,
-      "mv": 71.11,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+0.6亿",
-        "买占比62%"
-      ],
-      "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "2家机构买入，成功率39.09%",
-      "lhb_net_buy": 0.65
     }
   ],
   "s11_pre_ambush": [],

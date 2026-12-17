@@ -3,7 +3,8 @@
 📊 历史回测 (S1 数据层 + S2/S3 replay) — 独立脚本, 不改每日流程
 
 策略 replay: s1 s3 s5 s6 s8 s9 s10 (②④⑦ 是盘中/实时策略, 不进统计)
-  s3 / s6        入场 = D 收盘
+  s3           入场 = D+1 开盘 (可执行版: 原版 D 收盘 100% 是涨停价, 买不进)
+  s6           入场 = D 收盘 (不要求封板, 收盘价可成交)
   s1/s5/s8/s9/s10 入场 = D+1 开盘
   出场 = D+1 / D+3 / D+5 收盘
   s1 竞价纪律 2~7% 作用在 D+1 入场日 (gap = D+1 开盘 / D 收盘 - 1)
@@ -77,9 +78,14 @@ ONLINE_KEYS = {
     's10': 's10_dragon_tiger',
 }
 # 入场价定义 (规格): D 收盘 或 D+1 开盘
-ENTRY_KIND = {'s1': 'open', 's3': 'close', 's5': 'open', 's6': 'close',
+# s3 尾盘买入的 D 收盘价 100% 是涨停价 (737 笔可成交 0 笔) → 回测改 D+1 开盘,
+# 这是「可执行版本」, 与线上 s3 的 D 收盘口径不同, 不能横向比较.
+ENTRY_KIND = {'s1': 'open', 's3': 'open', 's5': 'open', 's6': 'close',
               's8': 'open', 's9': 'open', 's10': 'open'}
 ENTRY_DESC = {'close': 'D 日收盘', 'open': 'D+1 开盘'}
+S3_ENTRY_NOTE = ('s3 可执行版本 ≠ 原 s3：原 s3 按 D 收盘入场，但 D 收盘 100% 是涨停价 '
+                 '（737 笔可成交 0 笔），旧 56.5% 胜率作废；本报告 s3 改为 D+1 开盘入场（可成交）。'
+                 's6 不要求封板，仍按 D 收盘。')
 
 
 # ============================================================
@@ -1075,7 +1081,7 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
 # 6. replay / 统计
 # ============================================================
 def replay_one(strategy, sig, day, klines):
-    """入场: s3/s6 = D 收盘, 其余 = D+1 开盘; 出场 D+1/D+3/D+5 收盘"""
+    """入场按 ENTRY_KIND: s6 = D 收盘, 其余 = D+1 开盘 (s3 可执行版); 出场 D+1/D+3/D+5 收盘"""
     kind = ENTRY_KIND[strategy]
     t = {'date': _iso(day), 'code': sig.get('code'), 'name': sig.get('name', ''),
          'score': sig.get('score'), 'entry_kind': kind,
@@ -1455,7 +1461,9 @@ def write_markdown(path, p):
         lines.append('')
 
     lines += ['## 3. 结果统计', '',
-              's3/s6 入场 = D 收盘; s1/s5/s8/s9/s10 入场 = D+1 开盘; 出场 = D+1/D+3/D+5 收盘.', '',
+              f"入场: " + '; '.join(f"{s} = {ENTRY_DESC[ENTRY_KIND[s]]}" for s in m['strategies'])
+              + '; 出场 = D+1/D+3/D+5 收盘.', '',
+              S3_ENTRY_NOTE, '',
               '| 策略 | 持有期 | 统计 |', '|---|---|---|']
     for s in m['strategies']:
         for h in HOLDS:

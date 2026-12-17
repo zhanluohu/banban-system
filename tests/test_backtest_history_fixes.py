@@ -144,5 +144,48 @@ class S1EntryGapTest(unittest.TestCase):
                          'D+1 gap 0.5% 的 600001 必须剔除; 无 D+1 K 线的 600002 保留')
 
 
+class ReplayEntryPriceTest(unittest.TestCase):
+    """s3 回测必须用 D+1 开盘 (D 收盘=涨停价不可成交); s6 保持 D 收盘."""
+
+    DAY = date(2026, 12, 15)
+    KLINES = [
+        {'day': '2026-12-15', 'open': 9.8, 'close': 10.0},
+        {'day': '2026-12-16', 'open': 10.8, 'close': 11.0},
+        {'day': '2026-12-17', 'open': 11.2, 'close': 11.5},
+        {'day': '2026-12-18', 'open': 11.6, 'close': 11.8},
+    ]
+
+    def test_s3_enters_at_d1_open(self):
+        tr = H.replay_one('s3', {'code': '600001'}, self.DAY, self.KLINES)
+        self.assertEqual(H.ENTRY_KIND['s3'], 'open')
+        self.assertEqual(tr['entry_kind'], 'open')
+        self.assertEqual(tr['entry_date'], '2026-12-16')
+        self.assertEqual(tr['entry_price'], 10.8, 's3 可执行版 = D+1 开盘, 不是 D 收盘涨停价 10.0')
+
+    def test_s6_keeps_d0_close(self):
+        tr = H.replay_one('s6', {'code': '600001'}, self.DAY, self.KLINES)
+        self.assertEqual(H.ENTRY_KIND['s6'], 'close')
+        self.assertEqual(tr['entry_date'], '2026-12-15')
+        self.assertEqual(tr['entry_price'], 10.0, 's6 不要求封板, 收盘价可成交 → 保持 D 收盘')
+
+    def test_report_marks_s3_executable_and_voids_old_win_rate(self):
+        payload = {
+            'meta': {'strategies': ['s3'], 'start': '2026-12-15', 'end': '2026-12-18',
+                     'trading_days': 4, 'qdate_policy': 'content', 'entry': {'s3': 'open'},
+                     'data_source': 'test', 'generated_at': 'now', 'elapsed_sec': 0},
+            'missing_days': [], 'days': [], 'signals': {'s3': []},
+            'stats': {'s3': {f'd{h}': {'n': 0} for h in H.HOLDS}},
+            'online_check': {},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'report.md'
+            H.write_markdown(str(path), payload)
+            text = path.read_text(encoding='utf-8')
+        self.assertIn('s3 可执行版本 ≠ 原 s3', text)
+        self.assertIn('56.5%', text)
+        self.assertIn('作废', text)
+        self.assertIn('D+1 开盘', text)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -118,6 +118,14 @@ class MaBlockTest(unittest.TestCase):
             ok, _ = run_all._hot_ma_block(_series())
         self.assertFalse(ok, "站上 MA20 超过上限必须被拦下 (本样本 3 日)")
 
+    def test_days_above_ma20_includes_earliest_computable_bar(self):
+        """i=19 的 MA20 (closes[0:20]) 仍可算, 必须计入; 旧实现少算这 1 天."""
+        closes = [round(10.0 * (1.01 ** i), 4) for i in range(run_all.HOT_MIN_BARS)]
+        ok, ma = run_all._hot_ma_block(closes)
+        self.assertEqual(ma['status'], 'ok')
+        self.assertEqual(ma['days_above_ma20'], len(closes) - 19,
+                         "全程站上 MA20 时天数应为 n-19, 不能因 range 下界少算 1 天")
+
     def test_cross_window_participates(self):
         with mock.patch.object(run_all, 'HOT_MA_CROSS_DAYS', 1):
             ok, _ = run_all._hot_ma_block(_series())
@@ -464,6 +472,11 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn("cache:'no-store'", self.html)
         self.assertIn('数据生成于', self.html)
         self.assertIn('后端未更新，请稍后重试', self.html)
+
+    def test_live7_does_not_use_qspool_lb_as_volume_ratio(self):
+        """前端 live7 拿不到腾讯 f[49], 不能把 QSPool lb 当量比打分."""
+        self.assertNotIn('p.lb||0', self.html)
+        self.assertNotIn('lb.toFixed', self.html)
 
 
 if __name__ == '__main__':

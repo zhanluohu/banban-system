@@ -34,12 +34,12 @@ def _qs_row(code='600001', name='测试股份', zdp=3.0, hs=8.0, amount=2e8,
 
 
 def _rt_row(code='600001', pct=3.0, total_mv=50.0, sealed=False,
-            touched=False, price=10.0):
-    """fetch_realtime 风格快照: total_mv 单位亿元, price 单位元."""
+            touched=False, price=10.0, vol_ratio=1.8):
+    """fetch_realtime 风格快照: total_mv 单位亿元, price 单位元, vol_ratio=腾讯 f[49]."""
     return {'name': '测试股份', 'code': code, 'price': price, 'prev': 9.7,
             'open': 9.8, 'high': 10.2, 'low': 9.6, 'pct': pct,
             'buy_power': 2.0, 'gap_up': 1.0, 'amp': 6.0, 'vol_yi': 2.0,
-            'total_mv': total_mv, 'limit_up': 11.0,
+            'total_mv': total_mv, 'vol_ratio': vol_ratio, 'limit_up': 11.0,
             'sealed': sealed, 'touched_high': touched}
 
 
@@ -82,6 +82,36 @@ class ScanPreAmbushTest(unittest.TestCase):
                          {'L1': 8.0, 'L2': 8.0, 'L3': 8.0, 'M1': 5.0, 'M2': 5.0})
         self.assertEqual(plan['skipped'], [])
         self.assertEqual(sum(plan['size_pct'].values()), 6.0, "五档满配必须是 6% (铁律3)")
+
+    def test_volume_ratio_uses_tencent_f49_not_qspool_lb(self):
+        """QSPool lb 是连板语义; 量比必须取腾讯 vol_ratio (f[49])."""
+        rt = _rt_row(vol_ratio=1.2)
+        out = self._scan([_qs_row(lb=9.9)], {'600001': rt})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]['lb'], 1.2, '输出 lb 必须是腾讯量比, 不是池内连板 lb')
+        self.assertNotIn('量比9.9', out[0]['reasons'])
+        # 基础10 + 板块10 + 低吸10 + 换手10 + 成交10 + lb_mid 5 = 55
+        self.assertEqual(out[0]['score'], 55)
+
+    def test_missing_tencent_volume_ratio_is_null_not_zero(self):
+        """腾讯量比拿不到 → lb=null 且不加分, 不按池内 lb 或 0 猜."""
+        rt = _rt_row(vol_ratio=None)
+        out = self._scan([_qs_row(lb=9.9)], {'600001': rt})
+        self.assertEqual(len(out), 1)
+        self.assertIsNone(out[0]['lb'])
+        self.assertFalse(any('量比' in r for r in out[0]['reasons']))
+        # 基础10 + 板块10 + 低吸10 + 换手10 + 成交10 = 50 (无 lb 加分)
+        self.assertEqual(out[0]['score'], 50)
+
+    def test_cross_day_does_not_use_next_day_volume_ratio(self):
+        """跨日/盘前池: 腾讯量比是 D+1 盘中口径, 不能当 D 信号."""
+        rt = {'600001': _rt_row(price=12.0, pct=9.0, vol_ratio=2.5)}
+        with mock.patch.object(run_all, 'fetch_push2ex_pool',
+                               return_value=([_qs_row(lb=9.9, price=10.0)], '20261216')), \
+                mock.patch.object(run_all, 'fetch_realtime', return_value=rt):
+            out = run_all.scan_pre_ambush('20261217', zt_list=ZT_LIST)
+        self.assertEqual(len(out), 1)
+        self.assertIsNone(out[0]['lb'], '跨日不能用次日量比冒充 D 量比')
 
     def test_mainboard_hard_filter(self):
         self.assertEqual(self._scan([_qs_row(code='300001')], {'300001': _rt_row('300001')}), [])

@@ -103,6 +103,16 @@ def fetch_sina_kline(code, days=90, use_cache=True):
 # 持有期常量 (豆包建议 3-5 天持有期, lessons #52)
 HOLDS = [1, 3, 5]
 
+# 归档收盘闸门: 15:05 前只出预览, 不写 history/<today>.json
+# (与 server.py 15:05 完整刷新、run_all HOT_SESSION_FINAL 同一时点)
+ARCHIVE_AFTER_CLOSE = '15:05'
+
+
+def is_after_close(now=None):
+    """当前是否已过收盘定稿时点 (15:05); 周末同样按时间判定 (非交易时段不写主档也无害)."""
+    now = now or datetime.now()
+    return now.strftime('%H:%M') >= ARCHIVE_AFTER_CLOSE
+
 # ============================================================
 # 归档口径闸门 (2026-12-16 补, P0 后扩到 zb_pool_abcd_v1 新契约)
 #   早期归档是开盘前/盘中快照, sentiment 只有旧的 blow_up_rate, 没有
@@ -224,14 +234,23 @@ def _print_archive_summary(archives, skipped):
 # ============================================================
 # 1. 归档当天 run_all 结果
 # ============================================================
-def archive_daily(sent=None, strategies=None, output_path=None):
+def archive_daily(sent=None, strategies=None, output_path=None, now=None):
     """
     把当天 run_all 结果归档到 history/YYYY-MM-DD.json.
     同日重复归档以最新结果为准覆盖; 旧版本转 _reN 备份 (保留追溯, 不参与统计).
     sent       = run_all analyze_sentiment() 的返回
     strategies = dict {'s1': [...], 's2': [...], ...}
     output_path = 默认 history/YYYY-MM-DD.json
+    now        = 归档时点 (默认当前时间); 15:05 前拒绝写默认当日主档, 只出预览
     """
+    now = now or datetime.now()
+    # 盘中归档会把未定稿的候选写进 history/, 覆盖收盘主档 (旧档还会转 _reN),
+    # 因此默认当日主档只在收盘定稿时点后写; 显式 output_path 不受限 (测试/回溯用).
+    if output_path is None and not is_after_close(now):
+        print(f"  ⏸ 盘中不归档 ({now.strftime('%H:%M')} < {ARCHIVE_AFTER_CLOSE}): "
+              f"只出预览, 收盘后再归档 (history/ 当日主档保持不变)")
+        return None
+
     # 读取 run_all 最新结果 (用户也可以传 sent/strategies 覆盖)
     run_json = os.path.join(_HERE, 'run_all_result.json')
     if os.path.exists(run_json):

@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -163,9 +164,10 @@ class ArchiveOverwriteTest(unittest.TestCase):
 
     def test_second_archive_overwrites_and_keeps_backup(self):
         self._write_result(75.0)
-        first = backtest.archive_daily()
+        after_close = datetime(2026, 12, 17, 15, 30)
+        first = backtest.archive_daily(now=after_close)
         self._write_result(73.58)
-        second = backtest.archive_daily()
+        second = backtest.archive_daily(now=after_close)
 
         self.assertEqual(first, second, "同日归档必须写同一个主档路径, 不再落到 _reN")
         with open(second, encoding="utf-8") as f:
