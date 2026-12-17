@@ -539,7 +539,7 @@ function hbTable(rows, emptyHint){
       <th colspan="5">特大单净额(亿)</th><th colspan="5">大单净额(亿)</th>
       <th rowspan="2">区间净额(亿)</th><th rowspan="2">连续净流入</th>
       <th rowspan="2" title="MA5&gt;MA10&gt;MA20; 金叉=MA5上穿MA10距今天数 / 站上=连续站上MA20天数 / 距MA20=现价偏离%">MA状态</th>
-      <th rowspan="2">妖股分</th>
+      <th rowspan="2" title="启动分 = 新鲜度(金叉/站上MA20) 30 + 量能(量比) 25 + 涨幅 20 + 换手 15 + 成交额 10；资金流只做同分次级键">启动分</th>
     </tr>
     <tr>
       <th>1日</th><th>2日</th><th>3日</th><th>5日</th><th>10日</th>
@@ -610,11 +610,7 @@ function hbDegradeNotes(rows, meta){
     reason: `量比缺失（${volUnknown} 只）`,
     fields: '放量门槛无法判断 → 不上榜'
   });
-  const zt10Unknown = asNum(meta.zt10_unknown) || 0;
-  if(zt10Unknown > 0) notes.push({
-    reason: `近 10 日涨停次数未知（${zt10Unknown} 只）`,
-    fields: '涨停基因评分按 0（不影响入榜）'
-  });
+  // zt10 自 M5 起不参与启动分 (字段保留在 JSON 里供追溯), 不再作为降级提示
   if(meta.reason==='universe_unavailable') notes.push({
     reason: '全市场列表不可用，榜单为空', fields: '不读旧 JSON、不用昨日数据补位'
   });
