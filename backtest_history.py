@@ -3,9 +3,14 @@
 📊 历史回测 (S1 数据层 + S2/S3 replay) — 独立脚本, 不改每日流程
 
 策略 replay: s1 s3 s5 s6 s8 s9 s10 (②④⑦ 是盘中/实时策略, 不进统计)
-  s3 / s6        入场 = D 收盘
-  s1/s5/s8/s9/s10 入场 = D+1 开盘
-  出场 = D+1 / D+3 / D+5 收盘
+  s6        入场 = D 收盘
+  s1/s3/s5/s8/s9/s10 入场 = D+1 开盘
+  **默认出场 = 合法 T+1** (2026-12-17 起唯一对外口径):
+    open 入场 (D+1 开盘买) -> D+2 收盘卖 (A 股 T+1 最早可卖点)
+    close 入场 (s6, D 收盘买) -> D+1 收盘卖
+  诊断出场 D+3 / D+5 收盘 (D 相对, 仅参考, 不对外)
+  旧口径 "D+1 开盘买、D+1 收盘卖" (当日回转) 不可执行, 仅 --legacy-d1-exit 内部调试,
+  报告会标「不可执行」, 禁止作为对外数字。
   s1 竞价纪律 2~7% 作用在 D+1 入场日 (gap = D+1 开盘 / D 收盘 - 1)
 
 用法:
@@ -53,7 +58,10 @@ UT = '7eea3edcaed734bea9cbfc24409ed989'
 PAGESIZE = 500
 MAX_PAGES = 6
 RETRIES = 3
-HOLDS = (1, 3, 5)
+HOLDS = (1, 3, 5)                 # 诊断持有期 (D 相对); 合法 T+1 单独统计
+LEGAL_EXIT_KEY = 'legal'          # 合法 T+1: 入场后第一个交易日收盘
+DIAG_EXIT_KEYS = ('d3', 'd5')     # 诊断持有期 (D 相对收盘, 仅参考)
+COST_PCT = 0.3                    # 对外口径: 双边成本 0.3% (逐笔扣减)
 
 # ── tushare (limit_list_d) ────────────────────────────────
 # token 只从环境变量读, 不落盘/不进日志/不进报告
@@ -845,7 +853,12 @@ def get_kline(code, kline_dir, days=120, use_cache=True, offline=False):
 
 
 def prefetch_klines(codes, kline_dir, workers=6, use_cache=True, offline=False):
-    """并发预热 K 线缓存, 返回 {code: [bars]}"""
+    """并发预热 K 线缓存, 返回 {code: [bars]}
+
+    KLINE_BARS 需覆盖最远信号日到其 D+5: 253 个交易日的窗口约需 260 根日 K,
+    取 400 根留足余量 (新浪按 datalen 返回最近 N 根)。
+    """
+    KLINE_BARS = 400
     out = {}
     todo = []
     for c in codes:
@@ -859,7 +872,7 @@ def prefetch_klines(codes, kline_dir, workers=6, use_cache=True, offline=False):
             todo.append(c)
     if todo:
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            for c, data in zip(todo, ex.map(lambda x: fetch_sina_kline(x, days=120, use_cache=False), todo)):
+            for c, data in zip(todo, ex.map(lambda x: fetch_sina_kline(x, days=KLINE_BARS, use_cache=False), todo)):
                 out[c] = data or []
                 if data:
                     try:
@@ -1076,8 +1089,16 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
 # ============================================================
 # 6. replay / 统计
 # ============================================================
-def replay_one(strategy, sig, day, klines):
-    """入场: s6 = D 收盘, 其余 (含 s3) = D+1 开盘; 出场 D+1/D+3/D+5 收盘"""
+def replay_one(strategy, sig, day, klines, legacy_same_day=False):
+    """入场: s6 = D 收盘, 其余 (含 s3) = D+1 开盘.
+
+    默认出场 = 合法 T+1: 入场后第一个交易日收盘.
+      open 入场 (D+1 开盘买)  -> D+2 收盘 (A 股 T+1 最早可卖点)
+      close 入场 (s6, D 收盘买) -> D+1 收盘
+    另给诊断出场 d3/d5 (D 相对收盘, 仅参考).
+    legacy_same_day=True 只用于内部调试: open 入场按 D+1 收盘卖 (当日回转, 不可执行),
+    报告必须标「不可执行」, 不得作为对外数字.
+    """
     kind = ENTRY_KIND[strategy]
     t = {'date': _iso(day), 'code': sig.get('code'), 'name': sig.get('name', ''),
          'score': sig.get('score'), 'entry_kind': kind,
@@ -1100,25 +1121,63 @@ def replay_one(strategy, sig, day, klines):
         t['status'] = 'bad_entry'
         return t
     t['entry_date'] = klines[j]['day']
-    for h in HOLDS:
-        k = i + h
+
+    def _record(key, k):
         if k >= len(klines):
-            t['exits'][f'd{h}'] = {'status': 'pending'}
-            continue
+            t['exits'][key] = {'status': 'pending'}
+            return
         try:
             px = float(klines[k]['close'])
         except Exception:
-            t['exits'][f'd{h}'] = {'status': 'bad_exit'}
-            continue
-        t['exits'][f'd{h}'] = {'status': 'ok', 'date': klines[k]['day'], 'price': px,
-                               'ret': round((px / t['entry_price'] - 1) * 100, 2) if t['entry_price'] else None}
+            t['exits'][key] = {'status': 'bad_exit'}
+            return
+        # 跌停判定: 出场日收盘 / 前一日收盘 - 1 <= -9.8% (主板 ±10%, 留 0.2pp 容差)
+        ld = None
+        if k > 0:
+            try:
+                prev = float(klines[k - 1]['close'])
+                ld = (px / prev - 1) * 100 <= -9.8 if prev else None
+            except Exception:
+                ld = None
+        t['exits'][key] = {'status': 'ok', 'date': klines[k]['day'], 'price': px,
+                           'ret': round((px / t['entry_price'] - 1) * 100, 2)
+                           if t['entry_price'] else None, 'ld': ld}
+
+    # 合法 T+1: 入场后第一个交易日收盘
+    _record(LEGAL_EXIT_KEY, j + 1)
+    # 诊断持有期: D+3 / D+5 收盘 (必须晚于入场日)
+    for h in (3, 5):
+        if i + h > j:
+            _record(f'd{h}', i + h)
+    # 旧口径 (仅调试): open 入场当日回转 D+1 收盘 = 入场日收盘, 不可执行
+    if legacy_same_day and kind == 'open':
+        _record('legacy', i + 1)
     return t
 
 
-def stats_for(trades, hold):
-    rets = [tr['exits'][f'd{hold}']['ret'] for tr in trades
-            if tr['exits'].get(f'd{hold}', {}).get('status') == 'ok'
-            and tr['exits'][f'd{hold}'].get('ret') is not None]
+def _pctl(sorted_vals, q):
+    """线性插值分位数 (无需 numpy); sorted_vals 已升序."""
+    n = len(sorted_vals)
+    if not n:
+        return None
+    if n == 1:
+        return sorted_vals[0]
+    pos = (n - 1) * q
+    lo = int(pos)
+    hi = min(lo + 1, n - 1)
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
+
+
+def stats_for(trades, hold, cost=0.0):
+    """hold 可为 int (兼容旧 d{h}) 或 exits 键名 ('legal'/'d3'/'d5').
+
+    cost>0 时逐笔扣双边成本 (对外口径 0.3%)。
+    """
+    key = f'd{hold}' if isinstance(hold, int) else str(hold)
+    rows = [tr['exits'][key] for tr in trades
+            if tr['exits'].get(key, {}).get('status') == 'ok'
+            and tr['exits'][key].get('ret') is not None]
+    rets = [r['ret'] - cost for r in rows]
     n = len(rets)
     out = {'n': n, 'pf': None}
     if not n:
@@ -1126,6 +1185,16 @@ def stats_for(trades, hold):
     wins = [r for r in rets if r > 0]
     losses = [r for r in rets if r <= 0]
     out['win_rate'] = round(len(wins) / n * 100, 1)
+    out['mean'] = round(sum(rets) / n, 2)
+    s = sorted(rets)
+    out['median'] = round(_pctl(s, 0.5), 2)
+    out['p10'] = round(_pctl(s, 0.10), 2)
+    out['min'] = round(s[0], 2)
+    out['max'] = round(s[-1], 2)
+    out['dd7'] = round(sum(1 for r in rets if r <= -7) / n * 100, 1)
+    ld_rows = [r for r in rows if r.get('ld') is not None]
+    out['limit_down'] = (round(sum(1 for r in ld_rows if r['ld']) / len(ld_rows) * 100, 1)
+                         if ld_rows else None)
     if n >= 10:
         out['avg_win'] = round(sum(wins) / len(wins), 2) if wins else None
         out['avg_loss'] = round(sum(losses) / len(losses), 2) if losses else None
@@ -1320,13 +1389,19 @@ def run(args):
     trades = {s: [] for s in strategies}
     for s in strategies:
         for sig in signals[s]:
-            trades[s].append(replay_one(s, sig, _norm_date(sig['date']), klines.get(sig['code']) or []))
-    stats = {s: {f'd{h}': stats_for(trades[s], h) for h in HOLDS} for s in strategies}
+            trades[s].append(replay_one(s, sig, _norm_date(sig['date']),
+                                        klines.get(sig['code']) or [],
+                                        legacy_same_day=args.legacy_d1_exit))
+    stat_keys = (LEGAL_EXIT_KEY,) + DIAG_EXIT_KEYS + (('legacy',) if args.legacy_d1_exit else ())
+    stats = {s: {k: stats_for(trades[s], k, cost=COST_PCT) for k in stat_keys}
+             for s in strategies}
 
     for s in strategies:
+        st = stats[s][LEGAL_EXIT_KEY]
         print(f'  🎯 {STRATEGY_NAMES[s]}: {len(signals[s])} 信号, '
-              f'D+1 n={stats[s]["d1"]["n"]} ' +
-              (f'胜率={stats[s]["d1"].get("win_rate", "-")}%' if stats[s]['d1'].get('n') else ''))
+              f'合法T+1 n={st["n"]} ' +
+              (f'胜率={st.get("win_rate", "-")}% 均值={st.get("mean", "-")}%'
+               if st.get('n') else ''))
 
     # --- 线上一致性 ---
     online = _read_json(os.path.join(_HERE, 'run_all_result.json')) or {}
@@ -1352,6 +1427,10 @@ def run(args):
             'start': _ymd(days[0]), 'end': _ymd(days[-1]),
             'trading_days': len(days), 'strategies': strategies,
             'holds': list(HOLDS), 'entry': {s: ENTRY_KIND[s] for s in strategies},
+            'exit_rule': 'legal_t1',
+            'exit_rule_desc': '合法 T+1: open 入场 D+2 收盘 / s6 close 入场 D+1 收盘',
+            'cost_pct': COST_PCT,
+            'legacy_d1_exit': bool(args.legacy_d1_exit),
             'qdate_policy': 'strict' if args.strict_qdate else 'content',
             'data_source': source,
             'data_source_note': note,
@@ -1397,13 +1476,16 @@ def _sig_desc(x):
 def _stats_line(st):
     if not st.get('n'):
         return '0 (无到期样本)'
-    line = f"n={st['n']} 胜率={st['win_rate']}%"
+    line = f"n={st['n']} 胜率={st['win_rate']}% 均值={st.get('mean', '-')}%"
+    line += f" 中位={st.get('median', '-')}% P10={st.get('p10', '-')}%"
+    line += f" 跌破-7%={st.get('dd7', '-')}%"
+    line += (f" 跌停={st['limit_down']}%" if st.get('limit_down') is not None else ' 跌停=-')
     if 'avg_win' in st:
         line += (f" 均盈={st['avg_win'] if st['avg_win'] is not None else '-'}%"
                  f" 均亏={st['avg_loss'] if st['avg_loss'] is not None else '-'}%"
                  f" 盈亏比={st['pf'] if st['pf'] is not None else '-'}")
     else:
-        line += ' (<10 笔, 按规格只给胜率)'
+        line += ' (<10 笔, 只给分布不下盈亏比结论)'
     return line
 
 
@@ -1415,7 +1497,12 @@ def write_markdown(path, p):
              f"- 数据源: `{m.get('data_source', 'eastmoney')}`"
              + (f" — {m['data_source_note']}" if m.get('data_source_note') else ''),
              f"- 入场价: " + ', '.join(f"{s}={ENTRY_DESC[m['entry'][s]]}" for s in m['strategies']),
-             f"- 出场价: D+1 / D+3 / D+5 收盘",
+             '- 出场价（对外唯一口径）: **合法 T+1 = 入场后第一个交易日收盘**'
+             '（open 入场 = D+2 收盘；s6 close 入场 = D+1 收盘）',
+             '- 诊断持有期: D+3 / D+5 收盘（D 相对，仅参考，不对外）',
+             f'- 成本: 逐笔扣双边 {COST_PCT}%（对外口径）',
+             ('- ⚠️ **旧口径 D+1 开盘买、D+1 收盘卖（当日回转）不可执行**，'
+              '本报告含 legacy 行仅供调试，禁止引用' if m.get('legacy_d1_exit') else ''),
              f"- 生成: {m['generated_at']}, 耗时 {m['elapsed_sec']}s", '',
              '## 1. 每日四池条数 (拉到 tc 为止)', '',
              '| 日期 | ZT | ZB | QS | 龙虎榜 | 备注 |', '|---|---|---|---|---|---|']
@@ -1457,11 +1544,16 @@ def write_markdown(path, p):
         lines.append('')
 
     lines += ['## 3. 结果统计', '',
-              's3/s6 入场 = D 收盘; s1/s5/s8/s9/s10 入场 = D+1 开盘; 出场 = D+1/D+3/D+5 收盘.', '',
-              '| 策略 | 持有期 | 统计 |', '|---|---|---|']
+              '对外唯一口径 = **合法 T+1**：open 入场（s1/s3/s5/s8/s9/s10）'
+              'D+1 开盘买 → D+2 收盘卖；s6 为 D 收盘买 → D+1 收盘卖。'
+              f'统计已逐笔扣双边 {COST_PCT}% 成本；D+3/D+5 仅为诊断持有期。', '',
+              '| 策略 | 口径 | 统计 |', '|---|---|---|']
+    exit_rows = [(LEGAL_EXIT_KEY, '合法T+1'), ('d3', 'D+3诊断'), ('d5', 'D+5诊断')]
+    if m.get('legacy_d1_exit'):
+        exit_rows.append(('legacy', '旧口径·不可执行'))
     for s in m['strategies']:
-        for h in HOLDS:
-            lines.append(f'| {s} | D+{h} | {_stats_line(p["stats"][s][f"d{h}"])} |')
+        for key, label in exit_rows:
+            lines.append(f'| {s} | {label} | {_stats_line(p["stats"][s][key])} |')
 
     oc = p.get('online_check') or {}
     lines += ['', '## 4. 线上一致性 (run_all_result.json)', '']
@@ -1553,8 +1645,9 @@ def write_selfcheck(path, p):
                    f'{len(bad_entry)} 笔无法入场: '
                    + ', '.join(f"{t['date']}/{t['code']}={t['status']}" for t in bad_entry[:8])
                    if bad_entry else f'全部可入场 (另有 {pending_entry} 笔 D+1 未到期)'))
-    pending = {s: sum(1 for t in p['trades'][s] for h in HOLDS
-                      if t['exits'].get(f'd{h}', {}).get('status') == 'pending')
+    pending = {s: sum(1 for t in p['trades'][s]
+                      for key in (LEGAL_EXIT_KEY, 'd3', 'd5', 'legacy')
+                      if t['exits'].get(key, {}).get('status') == 'pending')
                for s in m['strategies']}
     checks.append(('样本到期情况', 'PASS',
                    '未到期(待补): ' + ', '.join(f'{s}={n}' for s, n in pending.items())))
@@ -1609,6 +1702,8 @@ def main(argv=None):
     ap.add_argument('--out', default=os.path.join(_HERE, 'backtest_out'))
     ap.add_argument('--report-only', action='store_true', help='只用缓存重出报告 (不联网)')
     ap.add_argument('--probe-range', action='store_true', help='探测最远可回溯日期')
+    ap.add_argument('--legacy-d1-exit', action='store_true',
+                    help='内部调试: 复现旧口径 D+1 收盘卖 (open 入场=当日回转, 不可执行); 默认关闭')
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
     ap.add_argument('--strict-qdate', action='store_true',
                     help='严格复核: qdate 必须等于请求日, 否则该日失败')

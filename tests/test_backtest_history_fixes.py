@@ -144,5 +144,65 @@ class S1EntryGapTest(unittest.TestCase):
                          'D+1 gap 0.5% 的 600001 必须剔除; 无 D+1 K 线的 600002 保留')
 
 
+class LegalT1ExitTest(unittest.TestCase):
+    """默认出场必须是合法 T+1: open 入场(D+1 开盘) → D+2 收盘, 不得当日回转."""
+
+    DAY = date(2026, 12, 16)
+
+    def _klines(self):
+        return [
+            {'day': '2026-12-16', 'open': 10.0, 'close': 10.5},   # D
+            {'day': '2026-12-17', 'open': 10.4, 'close': 10.6},   # D+1 入场
+            {'day': '2026-12-18', 'open': 10.6, 'close': 10.9},   # D+2
+            {'day': '2026-12-21', 'open': 10.9, 'close': 11.0},
+        ]
+
+    def test_open_entry_exits_at_d2_close(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines())
+        self.assertEqual(tr['entry_date'], '2026-12-17', '入场仍为 D+1 开盘')
+        self.assertEqual(tr['entry_price'], 10.4)
+        legal = tr['exits']['legal']
+        self.assertEqual(legal['date'], '2026-12-18', '默认出场必须是 D+2 收盘')
+        self.assertEqual(legal['ret'], round((10.9 / 10.4 - 1) * 100, 2))
+
+    def test_default_never_sells_on_entry_day(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines())
+        ok = [v for v in tr['exits'].values() if v.get('status') == 'ok']
+        self.assertTrue(ok, '至少应有合法 T+1 出场')
+        for row in ok:
+            self.assertGreater(row['date'], tr['entry_date'],
+                               '任何默认出场都不得落在入场日(D+1 收盘 = 当日回转)')
+
+    def test_no_legacy_key_by_default(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines())
+        self.assertNotIn('legacy', tr['exits'], '旧口径只能由内部调试开关显式开启')
+
+    def test_s6_close_entry_exits_next_day(self):
+        tr = H.replay_one('s6', {'code': '600000'}, self.DAY, self._klines())
+        self.assertEqual(tr['entry_date'], '2026-12-16', 's6 入场仍是 D 收盘')
+        self.assertEqual(tr['exits']['legal']['date'], '2026-12-17',
+                         'close 入场的最早合法卖点是 D+1 收盘')
+
+    def test_legacy_flag_is_same_day_and_flagged(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines(),
+                          legacy_same_day=True)
+        self.assertEqual(tr['exits']['legacy']['date'], tr['entry_date'],
+                         'legacy 行就是「D+1 买 D+1 卖」的当日回转')
+
+
+class StatsDistributionTest(unittest.TestCase):
+    def test_stats_include_distribution_fields(self):
+        rets = [-10, -7, -3, -1, 0, 2, 5, 8, 10, 12]
+        trades = [{'exits': {'legal': {'status': 'ok', 'ret': r, 'ld': r <= -9.8}}}
+                  for r in rets]
+        st = H.stats_for(trades, 'legal')
+        self.assertEqual(st['n'], 10)
+        self.assertEqual(st['mean'], 1.6)
+        self.assertEqual(st['median'], 1.0)
+        self.assertEqual(st['dd7'], 20.0)
+        self.assertEqual(st['limit_down'], 10.0)
+        self.assertLess(st['p10'], st['median'])
+
+
 if __name__ == '__main__':
     unittest.main()

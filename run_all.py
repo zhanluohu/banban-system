@@ -38,11 +38,13 @@ STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
 PUSH_KEYS = [s['key'] for s in STRATS if s.get('push')]
 
 # 🧪 观察模式 (2026-12-17 产品定位调整): manifest 11 策略 push 全 false → PUSH_KEYS 为空,
-#    仓位一律 0. 依据 = 250 日可成交回测 + 基准对照: 7 策略全部负期望, 最好 s8 −0.29%.
+#    仓位一律 0. 依据 = 250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%):
+#    合成组合 -0.60%/笔、胜率 41.8%, 6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%).
 #    数据抓取/情绪指标/归档/回测/妖股榜/可买清单计算全都不动, 只是不推送、不给仓位.
 OBSERVE_STATUS = 'observe_only'
-OBSERVE_REASON = ('250 日可成交回测 + 基准对照: 7 策略全部负期望 (最好 s8 −0.29%), '
-                  '进入观察模式 → 不推送、不给仓位; 详见 docs/基准对照-20261217.md')
+OBSERVE_REASON = ('250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%): '
+                  '合成组合 -0.60%/笔、胜率 41.8%, 6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%); '
+                  '进入观察模式 → 不推送、不给仓位; 详见 docs/口径-gap与胜率归因.md §2.2')
 
 # 每策略输出上限 (只截断输出条数, 不改任何筛选门槛); 与冰点清空/权重截断取更严者
 MAX_PER_STRATEGY = 5
@@ -2725,8 +2727,9 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
     """
     仓位分配 —— 2026-12-17 起进入「观察模式」: 保留 phase 表仅用于展示, 输出一律 0 仓位.
 
-    观察模式 (trading_status=observe_only) 依据: 250 日可成交回测 + 基准对照
-    (docs/基准对照-20261217.md) —— 7 策略全部负期望, 最好 s8 −0.29%.
+    观察模式 (trading_status=observe_only) 依据: 250 日合法 T+1 回测
+    (docs/口径-gap与胜率归因.md §2.2) —— 合成组合 -0.60%/笔、胜率 41.8%,
+    6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%).
     因此:
       - executable=False, total_pos_pct=0, per_stock=0, max_stocks=0 (下游不得当可下单仓位)
       - phase 查表结果只写进 pos_phase_target / pos_shadow / pos_target_shadow (纯展示)

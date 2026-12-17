@@ -1,7 +1,7 @@
 """观察模式回归基线 (2026-12-17 产品定位调整).
 
 决定 (覆盖此前的「停推 s1/s5/s9/s10, 仍推 s3/s8」):
-  - 依据 250 日可成交回测 + 基准对照: 7 策略全部负期望, 最好 s8 −0.29%
+  - 依据 250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%): 合成 -0.60%/笔、胜率 41.8%, 6/7 策略净负
   - 11 策略 push 一律 false → PUSH_KEYS 为空 → 不推送
   - positioning 统一「观察 · 不占仓位」, push_note 写明依据
 代码与门槛不动, 看板照常展示 (数据/情绪/归档/回测/妖股榜/可买清单全保留).
@@ -55,7 +55,8 @@ class PushPolicyTest(unittest.TestCase):
             self.assertEqual(s.get("positioning"), "观察 · 不占仓位", f"{key} 定位必须是观察 · 不占仓位")
             note = s.get("push_note") or ""
             self.assertIn("250 日", note, f"{key} 必须写明 250 日回测依据")
-            self.assertIn("负期望", note, f"{key} 必须写明全部负期望")
+            self.assertIn("合法 T+1", note, f"{key} 必须写明合法 T+1 口径")
+            self.assertIn("净负", note, f"{key} 必须写明 6/7 策略净负的依据")
 
     def test_all_strategies_remain_in_json_keys(self):
         """观察模式 ≠ 下架: 11 策略仍参与扫描与 JSON 输出, 看板才有票可展示."""

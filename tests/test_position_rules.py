@@ -4,7 +4,7 @@
   0. 观察模式: _calc_position 保留 phase 表仅作展示 (pos_phase_target), 但输出
      executable=False / total_pos_pct=0 / per_stock_pct=0 / max_stocks=0;
      sentiment 带 trading_status="observe_only" 与一句话原因.
-     依据 = 250 日可成交回测 + 基准对照: 7 策略全部负期望 (最好 s8 −0.29%).
+     依据 = 250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%): 合成 -0.60%/笔、6/7 策略净负.
   以下为方案 C 时期的原始规格, 现仅保留 phase 表的数值校验:
   1. RULES 增加「情绪仓位」表: 冰点 0 / 分歧 15 / 震荡 20 / 回暖 25 / 主升 30
   2. 单日新开上限 = min(总仓, 18)，单票 = min(总仓/3, 6)，max_stocks 仍为 3
