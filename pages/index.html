@@ -40,6 +40,11 @@ section h2.st-h{gap:8px}
 .st-t{flex:0 0 auto;white-space:nowrap;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .st-h .cnt{flex:1 1 auto;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cold-note{background:#3a2a20;border:1px solid #ffb84d;border-radius:8px;padding:8px 12px;margin-bottom:12px;color:#ffb84d;font-size:12px;line-height:1.5}
+/* 🍂 板块退潮提示: 东财 hybk 行业口径, 只展示不改门槛 */
+.decay-note{margin:6px 0 8px;padding:7px 14px;background:#1b1710;border-left:3px solid #ffb84d;color:#d9b25f;font-size:11px;line-height:1.7}
+.decay-note b{color:#ffb84d;font-weight:600}
+.decay-note span{color:#8b9aab;font-size:10px}
+.decay-note.off{background:#151a20;border-left-color:#4b5a6b;color:#8b9aab}
 .row{display:flex;padding:10px 14px;border-bottom:1px solid #141b24;gap:10px;align-items:flex-start}
 .row:last-child{border-bottom:none}
 .row .idx{color:#4b5a6b;font-size:11px;width:18px;flex-shrink:0;padding-top:2px}
@@ -323,6 +328,9 @@ function renderRow(it, i, key){
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
+  // 20 个交易日涨幅 (r20): 后端 RULES['首板追高'] 同口径; 缺失显示 — 不按 0 猜
+  const r20 = asNum(it.r20);
+  meta.push(`20日涨幅${r20===null?' —':(r20>0?'+':'')+r20+'%'}`);
   // reasons 兼容 list 和字符串 (lessons #56: s10 曾输出字符串导致 .map 崩整页)
   const _rs = Array.isArray(it.reasons) ? it.reasons : (typeof it.reasons==='string' ? it.reasons.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []);
   const reasons = _rs.map(r=>`<span class="rs">${r}</span>`).join('');
@@ -357,6 +365,14 @@ function renderRow(it, i, key){
   const t1Note = danger
     ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态${dangerStatsText(STATE.dangerStats)}，今日不推送</div>`
     : '';
+  // 💹 高涨幅风险 (60 日 >80% 或 20 日 ≥80%, 同一折半逻辑): risk_flags 标记 + 建议仓位折半 (s1/s3/s5 才占仓位)
+  const riskFlags = Array.isArray(it.risk_flags) ? it.risk_flags.filter(f=>typeof f==='string') : [];
+  const posPct = asNum(it.suggest_pos_pct);
+  const halved = riskFlags.some(f=>f.indexOf('60日涨幅')>=0 || f.indexOf('20日涨幅')>=0);
+  const hotHtml = (riskFlags.length || posPct!==null)
+    ? `<div class="reasons">${riskFlags.map(f=>`<span class="rs rt">⚠️ ${esc(f)}</span>`).join('')}
+        ${posPct!==null?`<span class="rs">建议仓位 ${posPct}%${halved?'（已折半）':''}</span>`:''}</div>`
+    : '';
   return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
     <div class="main">
@@ -366,6 +382,7 @@ function renderRow(it, i, key){
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
       ${reasons?`<div class="reasons">${reasons}</div>`:''}
+      ${hotHtml}
       ${riskHtml}
       ${t1Note}
       ${plan}
@@ -429,10 +446,12 @@ function renderAll(){
   if(zbTotal!==null){
     stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">${zbExpr}</span>`:''}</div>`);
   }
+  // 炸板率只读真实口径 blow_up_true_rate = (A+B)/(C+B) 全市场; 旧 blow_up_rate(池内 zbc/总数)
+  // 仍在 API 里保留备查, 页面不再引用 (2026-12-17: 66.67 <-> 47.92 两个口径不可混看)
   if(rate!==null){
     const formula = (zbc!==null && zbp!==null && lim!==null)
       ? `<span class="fx">(${zbc}+${zbp})/(${lim}+${zbp})</span>` : '';
-    stats.push(`<div>炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
+    stats.push(`<div title="真实炸板率 blow_up_true_rate, 全市场 (A+B)/(C+B)">真实炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
   }
   if(asNum(s.max_lianban)!==null) stats.push(`<div>最高板 <b>${s.max_lianban}</b></div>`);
   if(asNum(s.lianban_count)!==null) stats.push(`<div>连板数 <b>${s.lianban_count}</b></div>`);
@@ -464,11 +483,17 @@ function renderAll(){
         ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
         : '今日无符合条件的票';
     const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
+    // ⑦ 实时名单来自浏览器 JSONP 直连东财 (无日K), 拿不到 r20 → 本实时名单不经过首板追高门槛,
+    //    门槛只作用于后端快照与归档 (推送/回测口径)
+    const liveNote = (st.live && STATE.live7 && list.length)
+      ? `<div class="st-desc">⚠️ 实时 JSONP 名单无日K → 20日涨幅显示 —；「首板追高 20日涨幅 ≤15%」（仅首板子集）不作用于本实时名单，只作用于后端快照与归档（推送/回测口径）</div>`
+      : '';
     // 实时 s7 走 SSE/JSONP 快照, 与后端截断信息不同源 → 不标注; 冰点清空后长度对不上也不标注
     const trunc = (!(st.live && STATE.live7) && truncMap[st.key] && list.length === truncMap[st.key].after)
       ? truncMap[st.key] : null;
     return `<section>
       ${renderCardHead(st, list.length, liveTag, trunc)}
+      ${liveNote}
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
       ${s3pv}
     </section>`;
@@ -729,6 +754,8 @@ function renderS3Preview(pv){
 }
 
 // ===== 板块热榜 =====
+// 🍂 退潮 = 东财 hybk 行业口径: 今日涨停家数 < 上一交易日同池口径; 只做展示提示,
+// 不改任何选股阈值/共振门槛 (题材持续性结论来自同花顺涨停原因, 两套分类不能互相套阈值)
 function renderSector(sb){
   const el = document.getElementById('sector');
   const cold = sb.observation_only;
@@ -738,16 +765,28 @@ function renderSector(sb){
   const concept = sb.concept_top || [];
   const industry = sb.industry_top || [];
   const hybk = sb.hybk_stats || [];
+  const dec = (sb.sector_decline && typeof sb.sector_decline==='object') ? sb.sector_decline : null;
+  const decBoards = (dec && Array.isArray(dec.boards)) ? dec.boards : [];
   const showAny = concept.length || industry.length || hybk.length;
   if(!showAny){
     html += `<div class="empty">今日无板块数据</div>`;
   } else {
+    if(dec && dec.available && decBoards.length){
+      const txt = decBoards.slice(0,6).map(b=>`${b.name}(${b.zt_prev}→${b.zt_today})`).join(' · ');
+      html += `<div class="decay-note">🍂 退潮板块（涨停家数今日 &lt; 上一交易日${dec.prev_date?` ${dec.prev_date}`:''}）：
+        <b>${txt}</b><br><span>仅展示提示 · 东财 hybk 行业口径 · 不改选股阈值/共振门槛</span></div>`;
+    } else if(dec && dec.available === false){
+      html += `<div class="decay-note off">🍂 退潮判定不可用（上一交易日涨停池缺失，不按 0 家猜）</div>`;
+    }
     if(hybk.length){
       html += `<div style="margin:6px 0 10px 0;font-size:13px;color:#dbe6f0">💰 涨停按行业归因 (今日主板涨停按 hybk 分组):</div>`;
       html += hybk.slice(0,6).map(h=>{
         const codes = h.stocks.map(s=>`${s.code}${s.name||''}(${s.lb}板)`).join(' ');
         const mlb = h.max_lb>=3 ? `<span class="tag tl">${h.max_lb}板高标</span>` : '';
         const watchTag = h.watch === true ? ` 🔥 关注` : '';
+        const decTag = h.declining === true
+          ? ` <span class="tag tw" title="今日涨停 ${h.zt_count} 只 &lt; 上一交易日 ${h.zt_prev} 只（东财 hybk 行业口径，仅展示不改门槛）">🍂退潮 ${h.zt_prev}→${h.zt_count}</span>`
+          : '';
         const rowStyle = h.watch === true ? 'color:#ffa94d' : 'color:#a7b5c4';
         const nameStyle = h.watch === true ? 'color:#ffa94d' : 'color:#dbe6f0';
         let leaderHtml = '';
@@ -757,7 +796,7 @@ function renderSector(sb){
             + '</div>';
         }
         return `<div style="font-size:12px;${rowStyle};padding:2px 0">
-          · <b style="${nameStyle}">${h.name}${watchTag}</b>: ${h.zt_count}只 ${mlb}<br>
+          · <b style="${nameStyle}">${h.name}${decTag}${watchTag}</b>: ${h.zt_count}只 ${mlb}<br>
           <span style="padding-left:16px;color:#7f8d9c">${codes}</span>${leaderHtml}</div>`;
       }).join('');
     }
