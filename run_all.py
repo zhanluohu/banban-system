@@ -72,17 +72,32 @@ RULES = {
     '回暖期': 25,           # 观察期结束后人工放开
     '主升期': 30,
   },
-  # 🛡️ T+1 风险闸门 v1 (docs/SPEC-T1-risk-gate-v1.md, 用户已拍板: 个股级 + 极宽松熔断)
+  # 🛡️ T+1 风险闸门 v2 (docs/SPEC-T1-risk-gate-v1.md §10)
+  #    2026-12-17 起: 策略级熔断 n=0 不可达 → 停用, T+1 拦截只由个股级闸门承担
   'T1风险': {
     '个股距MA20%': 15,      # 个股级: 距 MA20 > 15%
     '个股换手%': 15,        # 个股级: 换手 > 15%
-    '熔断跌7%': 25,         # 策略级: P(D+1 ≤ -7%) ≥ 25% → 整策略停推
-    '熔断跌停%': 10,        # 策略级: P(D+1 ≤ -9.8%) ≥ 10% → 整策略停推
+    # 个股级闸门的 60 日回放依据 (2026-12-17 复算; 命令见 command 字段)
+    '个股高危样本': {
+      'range': '20260915-20261216',
+      'n_unique': 196,      # 去重口径 (同一交易日同一代码跨策略只计一次)
+      'n_rows': 236,        # 候选行口径 (同一票出现在两张卡 = 两次独立推送)
+      'd1_loss': 48.5,      # D+1 亏损率 % (去重口径)
+      'd3_loss': 62.2,      # D+3 亏损率 %
+      'd5_loss': 65.2,      # D+5 亏损率 %
+      'd5_median': -7.23,   # D+5 收益中位 % (去重口径; s3 按 D+1 开盘可执行价)
+      'd1_limitdown': 8.5,  # D+1 跌停率 % (候选行口径)
+      'basis': 's1/s3/s5/s8/s9/s10=D+1 开盘, s6=D0 收盘; 出场=D+1/D+3/D+5 收盘',
+      'source': 'backtest_out/hb_20260915_20261216.md + 新浪日K + 同花顺涨停池换手 + 东财龙虎榜',
+      'command': 'python3 tools/t1_danger_stats.py --start 20260915 --end 20261216',
+    },
     '最小样本': 30,         # n<30 一律 unknown, 不拦也不当 0
     '跌7线': -7.0,          # 与铁律 -7% 止损同线
     '跌停线': -9.8,         # 主板 10% 跌停, 留 0.2 点四舍五入缓冲
-    # 不启用: 实测精确率 11.9% / 误杀 88% (SPEC §4.3), 只留档不参与计算
-    '未启用': [('保守', 18, 5), ('中性', 8, 2)],
+    # 策略级熔断: 归档 (策略, phase) 桶 n=0 → 阈值不可达, 2026-12-17 起停用
+    '策略熔断': 'disabled',
+    # 不启用: 18/5、8/2 实测精确率 11.9% / 误杀 88%; 25/10 因 n=0 不可达, 一并留档
+    '未启用': [('保守', 18, 5), ('中性', 8, 2), ('极宽松', 25, 10)],
   },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
@@ -106,8 +121,11 @@ MAX_NEW_POS_PCT = RULES['参数']['单日新开上限']
 # T+1 风险闸门阈值 (单一来源 = RULES['T1风险'], 测试与 run() 都读这里)
 T1_RULES = RULES['T1风险']
 T1_MIN_SAMPLE = T1_RULES['最小样本']
-T1_CIRCUIT_DOWN7 = T1_RULES['熔断跌7%']
-T1_CIRCUIT_LIMITDOWN = T1_RULES['熔断跌停%']
+T1_STOCK_STATS = T1_RULES['个股高危样本']
+T1_STRATEGY_CIRCUIT = T1_RULES['策略熔断']
+# 25%/10% 已停用 (仅保留为页面 high 标签线, 不触发任何停推)
+T1_LABEL_DOWN7 = T1_RULES['未启用'][2][1]
+T1_LABEL_LIMITDOWN = T1_RULES['未启用'][2][2]
 T1_DROP7_LINE = T1_RULES['跌7线']
 T1_LIMITDOWN_LINE = T1_RULES['跌停线']
 # 各策略真实入场基准 (SPEC §1.3): d0_close=D0 收盘买; d1_open=D+1 开盘买; none=无可比基准.
@@ -157,9 +175,8 @@ def print_rules_banner():
         print(f'  {tag:<2} {name:<14} {live:<6} → {desc}')
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
     print('  🛡️ T+1 闸门: 个股距MA20>%d%% 且(龙虎榜净卖 或 换手>%d%%) → 不推送; '
-          '策略 P(≤-7%%)≥%d%% 或 P(跌停)≥%d%% 才熔断; n<%d 一律 unknown'
-          % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'],
-             T1_CIRCUIT_DOWN7, T1_CIRCUIT_LIMITDOWN, T1_MIN_SAMPLE))
+          '策略级熔断已停用 (n=0 不可达), 拦截只走个股级; n<%d 一律 unknown'
+          % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'], T1_MIN_SAMPLE))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
     print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
@@ -181,11 +198,16 @@ def assert_rules_ready():
     assert RATE_FLOOR_DEGRADED == 72.0, '降级兜底下限必须是 72'
     assert T1_RULES['个股距MA20%'] == 15 and T1_RULES['个股换手%'] == 15, \
         'T+1 个股闸门阈值必须是 15%/15%'
-    assert T1_RULES['熔断跌7%'] == 25 and T1_RULES['熔断跌停%'] == 10, \
-        'T+1 策略熔断必须是极宽松 25%/10%'
+    assert T1_RULES['策略熔断'] == 'disabled', \
+        '策略级熔断 n=0 不可达, 已由个股级闸门替代, 不得重新启用'
     assert T1_RULES['最小样本'] == 30, 'T+1 最小样本必须是 30 (n<30 → unknown)'
-    assert [x[1] for x in T1_RULES['未启用']] == [18, 8], \
-        '未启用的 18%/5%、8%/2% 必须留档, 不许悄悄复用'
+    assert [x[1] for x in T1_RULES['未启用']] == [18, 8, 25], \
+        '未启用的 18%/5%、8%/2%、25%/10% 必须留档, 不许悄悄复用'
+    _st = T1_RULES['个股高危样本']
+    assert _st['n_unique'] >= T1_RULES['最小样本'] and _st['n_rows'] >= _st['n_unique'], \
+        '个股级样本量必须 >= 最小样本且行口径 >= 去重口径'
+    assert round(_st['d5_median'], 2) == -7.23 and round(_st['d1_limitdown'], 1) == 8.5, \
+        '个股级依据必须是复算值 -7.23% / 8.5% (tools/t1_danger_stats.py)'
 
 # ============================================================
 # 🛠️ 工具
@@ -2713,12 +2735,11 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
     }
 
 # ============================================================
-# 🛡️ T+1 风险闸门 v1 (docs/SPEC-T1-risk-gate-v1.md)
+# 🛡️ T+1 风险闸门 v2 (docs/SPEC-T1-risk-gate-v1.md §10)
 #    个股级: 距 MA20 >15% 且 (龙虎榜净卖 或 换手 >15%) → 不推送, 页面标红
-#    策略级: 只留极宽松熔断 P(D+1≤-7%)≥25% 或 P(跌停)≥10% → 整策略停推
+#    策略级: 归档桶 n=0 → 阈值不可达, 2026-12-17 起停用 (改由个股级闸门承担)
 #    样本 n<30 一律 unknown: 不拦、不当 0, 页面写「样本不足」
-#    统计: 运行时扫 history/*.json 已回填 d1_gain, 按 (策略, phase) 聚合;
-#          基准 = 归档日 D0 收盘 (risk_basis=d0_close), 不新增独立统计文件.
+#    统计: 运行时扫 history/*.json 已回填 d1_gain, 按 (策略, phase) 聚合只展示
 # ============================================================
 
 def t1_stock_flags(price, closes, turnover, lhb_net, rules=None):
@@ -2825,7 +2846,11 @@ def load_archive_t1_stats(history_dir=None):
 
 
 def compute_strategy_t1_risk(short, phase, stats_map, asof=None):
-    """单策略 × phase 的 T+1 风险字段 (SPEC §1.1). 缺样本/基准不可比 → unknown."""
+    """单策略 × phase 的 T+1 风险字段 (SPEC §1.1). 缺样本/基准不可比 → unknown.
+
+    2026-12-17 起策略级熔断停用 (归档桶 n=0, 阈值不可达), T+1 拦截只由个股级
+    闸门承担; 这里保留统计字段供页面观察, 不再产生 'high'/熔断.
+    """
     entry = (stats_map.get(short) or {}).get(phase) or {}
     n = int(entry.get('sample_n') or 0)
     out = {'d1_loss_prob': None, 'd1_down7_prob': None, 'd1_limitdown_prob': None,
@@ -2833,9 +2858,11 @@ def compute_strategy_t1_risk(short, phase, stats_map, asof=None):
            'risk_grade': 'unknown', 'sample_n': n,
            'sample_range': entry.get('sample_range'),
            'risk_basis': 'none', 'risk_src': 'none', 'risk_asof': asof,
-           'entry_basis': T1_ENTRY_BASIS.get(short, 'none')}
+           'entry_basis': T1_ENTRY_BASIS.get(short, 'none'),
+           'circuit_status': T1_STRATEGY_CIRCUIT}
     if n <= 0:
-        out['risk_note'] = '无已回填样本 (history 里没有该策略 d1_gain)'
+        out['risk_note'] = ('无已回填样本 (history 里没有该策略 d1_gain); '
+                            '策略级熔断已停用, 拦截只看个股级')
         return out
     out.update({'d1_loss_prob': entry['d1_loss_prob'],
                 'd1_down7_prob': entry['d1_down7_prob'],
@@ -2848,17 +2875,21 @@ def compute_strategy_t1_risk(short, phase, stats_map, asof=None):
                             f'→ 只展示不熔断')
         return out
     if n < T1_MIN_SAMPLE:
-        out['risk_note'] = f'样本不足 n={n} < {T1_MIN_SAMPLE}, 不拦也不当 0'
+        out['risk_note'] = (f'样本不足 n={n} < {T1_MIN_SAMPLE}, 不拦也不当 0; '
+                            f'策略级熔断已停用, 拦截只看个股级')
         return out
-    if (entry['d1_down7_prob'] >= T1_CIRCUIT_DOWN7
-            or entry['d1_limitdown_prob'] >= T1_CIRCUIT_LIMITDOWN):
+    if (entry['d1_down7_prob'] >= T1_LABEL_DOWN7
+            or entry['d1_limitdown_prob'] >= T1_LABEL_LIMITDOWN):
+        # 评级保留供页面观察, 但策略级熔断已停用 → 不产生任何整策略停推
         out['risk_grade'] = 'high'
-        out['risk_note'] = (f"P(D+1≤-7%)={entry['d1_down7_prob']}% / "
-                            f"P(跌停)={entry['d1_limitdown_prob']}% → 触发极宽松熔断")
+        out['risk_note'] = ('评级 high (超 25%/10%) 仅展示; 策略级熔断已停用, '
+                            '拦截只看个股级闸门')
     elif entry['d1_loss_prob'] >= 55:
         out['risk_grade'] = 'mid'
     else:
         out['risk_grade'] = 'low'
+    out['risk_note'] = out.get('risk_note') or ('策略级熔断已停用 (n=0 不可达), '
+                                               '仅展示统计; 拦截只看个股级闸门')
     return out
 
 
@@ -2924,34 +2955,30 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
                   f"({', '.join(f['t1_flags'])}) → 不推送")
     by_strategy = {short: compute_strategy_t1_risk(short, phase, stats_map, asof=date_str)
                    for short in CANON_SHORTS}
-    # 熔断只对会被推送的策略有意义 (s2/s4/s6/s9/s10/s11 本来不推)
-    circuit = [short for short in CANON_SHORTS
-               if by_strategy[short]['risk_grade'] == 'high' and BY_SHORT[short].get('push')]
+    # 策略级熔断 2026-12-17 起停用: 归档桶 n=0, 25%/10% 阈值不可达 → 由个股级闸门替代
+    circuit = []
     block = {
-        'version': 't1-risk-gate-v1',
+        'version': 't1-risk-gate-v2-stock-only',
         'asof': date_str,
         'phase': phase,
         'thresholds': {'stock_ma20_dev_pct': T1_RULES['个股距MA20%'],
                        'stock_turnover_pct': T1_RULES['个股换手%'],
-                       'circuit_down7_pct': T1_CIRCUIT_DOWN7,
-                       'circuit_limitdown_pct': T1_CIRCUIT_LIMITDOWN,
                        'min_sample': T1_MIN_SAMPLE,
                        'drop7_line': T1_DROP7_LINE,
                        'limitdown_line': T1_LIMITDOWN_LINE},
-        # 实测精确率 11.9% / 误杀 88% → 不启用, 只留档 (SPEC §4.3)
+        # 18/5、8/2 实测精确率 11.9% / 误杀 88%; 25/10 因 n=0 不可达 → 全部只留档
         'disabled_thresholds': [{'name': name, 'down7_pct': d7, 'limitdown_pct': ld}
                                 for name, d7, ld in T1_RULES['未启用']],
-        'by_strategy': by_strategy,
         'circuit': circuit,
+        'circuit_status': T1_STRATEGY_CIRCUIT,
+        # 个股级闸门的复算依据 (页面就近标注口径: 区间 / n / 买入价)
+        'danger_stats': dict(T1_STOCK_STATS),
+        'by_strategy': by_strategy,
         'stocks': {'total': len(rows), 'checked': checked, 'unknown': unknown,
                    'danger': len(danger_codes), 'danger_codes': sorted(danger_codes)},
     }
     print(f"  🛡️ T+1 闸门: 个股危险 {len(danger_codes)} 只 (已判定 {checked} / "
-          f"unknown {unknown}) · 策略熔断 {circuit or '无'}")
-    for short in circuit:
-        r = by_strategy[short]
-        print(f"  ⛔ T+1 熔断: {short} [{phase}] P(D+1≤-7%)={r['d1_down7_prob']}% / "
-              f"P(跌停)={r['d1_limitdown_prob']}% (n={r['sample_n']}) → 今日停推")
+          f"unknown {unknown}) · 策略级熔断已停用 (n=0 不可达, 由个股级替代)")
     return block, danger_codes
 
 
@@ -3234,8 +3261,8 @@ def run():
             lst.clear()
         print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 11 策略全部清空, 严格 0 仓')
 
-    # Part B-2: T+1 风险闸门 (SPEC-T1-risk-gate-v1.md): 个股级标红 + 策略级极宽松熔断
-    # 不删票 (观察/回测样本要保留); t1_danger 只用于 push_notify 跳过, 页面标红
+    # Part B-2: T+1 风险闸门 (SPEC-T1-risk-gate-v1.md §10): 个股级标红 + 推送剔除
+    # 策略级熔断已停用 (归档桶 n=0); 不删票, t1_danger 只用于 push_notify 跳过
     t1_block, t1_danger_codes = apply_t1_risk(strategy_vars, sent, date_str, zt_list=zt)
 
     # 5. 打印 (顺序 = manifest console_order, icon/title/cols 来自 manifest)
@@ -3330,10 +3357,10 @@ def run():
     print(f"\n  ✅ 结果已保存: {out_file}")
 
     # 8. 推送 (可选, WEBHOOK_URL 环境变量 = 企业微信/飞书机器人 Webhook)
-    #    停推观察 = manifest push_status=observe (s1/s5/s9/s10, T+1 负期望): 照常出票/展示, 只是不推送
+    #    停推观察 = manifest push_status=observe: 照常出票/展示, 只是不推送, 原因见 push_note
     _paused = [s for s in STRATS if s.get('push_status') == 'observe']
     if _paused:
-        print("  ⏸ 停推观察 (T+1 负期望, 代码保留): "
+        print("  ⏸ 停推观察 (原因见 manifest push_note, 代码保留): "
               + ' / '.join(f"{s['tag']}{s['name']}" for s in _paused))
     push_notify(out, sent, sb)
 
@@ -3354,20 +3381,15 @@ def push_notify(out, sent, sb):
         _true_rate = sent.get('blow_up_true_rate')
         _pool_txt = f"（池内 {sent.get('blow_up_rate')}%）" if sent.get('blow_up_rate') is not None else ''
         lines = [f"## 📈 打板系统 {date} 推送", f"**情绪**: {phase} ({'追板✅启用' if on else '追板❌暂停'})", f"**炸板率**: {_true_rate}%{_pool_txt} | **最高板**: {sent['max_lianban']}", f"**建议**: {advice}", ""]
-        # 策略结果: 只推 manifest 里 push=true 的 (2026-12-17 起 = s3/s7/s8;
-        # s1/s5/s9/s10 为 T+1 负期望 → push=false + push_status=observe, 停推观察)
+        # 策略结果: 只推 manifest 里 push=true 的 (2026-12-17 起 = s3/s8;
+        # s1/s5/s9/s10 T+1 负期望、s7 无收盘快照不可回测 → push=false + push_status=observe)
         _PUSH_LABELS = {'s1': '① 竞价追板', 's3': '③ 尾盘买入', 's5': '⑤ 2板接力',
                         's7': '⑦ 冲板预警', 's8': '⑧ T-1埋伏'}
         strat_names = [(BY_SHORT[short]['key'], _PUSH_LABELS.get(short, BY_SHORT[short]['name']), short)
                        for short in CANON_SHORTS if BY_SHORT[short].get('push')]
-        # T+1 闸门: 个股高危不推, 策略熔断整块不推 (页面仍标注, 只是不推)
-        _circuit = set((out.get('t1_risk') or {}).get('circuit') or [])
+        # T+1 个股级闸门: t1_danger 不推 (策略级熔断已停用, 保留 circuit 字段仅作契约)
         for key, label, short in strat_names:
             arr_all = out.get(key, []) or []
-            if short in _circuit:
-                lines.append(f"**{label}**: ⛔ T+1 熔断停推 "
-                             f"(该 phase P(D+1≤-7%)≥25% 或 P(跌停)≥10%)")
-                continue
             arr = [x for x in arr_all if not x.get('t1_danger')]
             _danger = len(arr_all) - len(arr)
             if arr:

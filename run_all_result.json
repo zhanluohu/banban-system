@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 15:39:32",
+  "time": "2026-12-17 16:23:53",
   "sentiment": {
     "phase": "震荡期",
     "advice": "真实炸板66.67% (61~67%)(涨停48炸23+炸板池新增27) → 严格纪律, 炸板立即清",
@@ -539,7 +539,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 15:39:47",
+    "generated_at": "20261217 16:24:08",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "震荡期",
@@ -598,7 +598,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 15:39:46",
+    "asof": "2026-12-17 16:24:07",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1041,18 +1041,16 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-17",
-      "elapsed_ms": 6471
+      "elapsed_ms": 7193
     }
   },
   "t1_risk": {
-    "version": "t1-risk-gate-v1",
+    "version": "t1-risk-gate-v2-stock-only",
     "asof": "20261217",
     "phase": "震荡期",
     "thresholds": {
       "stock_ma20_dev_pct": 15,
       "stock_turnover_pct": 15,
-      "circuit_down7_pct": 25,
-      "circuit_limitdown_pct": 10,
       "min_sample": 30,
       "drop7_line": -7.0,
       "limitdown_line": -9.8
@@ -1067,8 +1065,28 @@
         "name": "中性",
         "down7_pct": 8,
         "limitdown_pct": 2
+      },
+      {
+        "name": "极宽松",
+        "down7_pct": 25,
+        "limitdown_pct": 10
       }
     ],
+    "circuit": [],
+    "circuit_status": "disabled",
+    "danger_stats": {
+      "range": "20260915-20261216",
+      "n_unique": 196,
+      "n_rows": 236,
+      "d1_loss": 48.5,
+      "d3_loss": 62.2,
+      "d5_loss": 65.2,
+      "d5_median": -7.23,
+      "d1_limitdown": 8.5,
+      "basis": "s1/s3/s5/s8/s9/s10=D+1 开盘, s6=D0 收盘; 出场=D+1/D+3/D+5 收盘",
+      "source": "backtest_out/hb_20260915_20261216.md + 新浪日K + 同花顺涨停池换手 + 东财龙虎榜",
+      "command": "python3 tools/t1_danger_stats.py --start 20260915 --end 20261216"
+    },
     "by_strategy": {
       "s1": {
         "d1_loss_prob": null,
@@ -1084,7 +1102,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s2": {
         "d1_loss_prob": null,
@@ -1100,7 +1119,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s3": {
         "d1_loss_prob": null,
@@ -1116,7 +1136,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s4": {
         "d1_loss_prob": null,
@@ -1132,7 +1153,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s5": {
         "d1_loss_prob": null,
@@ -1148,7 +1170,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s6": {
         "d1_loss_prob": null,
@@ -1164,7 +1187,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s7": {
         "d1_loss_prob": null,
@@ -1180,7 +1204,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s8": {
         "d1_loss_prob": null,
@@ -1196,7 +1221,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s9": {
         "d1_loss_prob": null,
@@ -1212,7 +1238,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s10": {
         "d1_loss_prob": null,
@@ -1228,7 +1255,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
       "s11": {
         "d1_loss_prob": null,
@@ -1244,23 +1272,21 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
-    "circuit": [],
     "stocks": {
       "total": 52,
       "checked": 52,
       "unknown": 0,
-      "danger": 8,
+      "danger": 6,
       "danger_codes": [
         "002017",
         "002133",
         "002212",
         "600719",
-        "600797",
         "603080",
-        "603232",
         "603316"
       ]
     }
@@ -1268,247 +1294,12 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-17 15:39:47",
-    "status": "confirmed",
-    "rows": [
-      {
-        "rank": 1,
-        "code": "600444",
-        "name": "国机通用",
-        "seal_min": 781,
-        "zb": 0,
-        "lb": 1,
-        "to": 8.0,
-        "mv": 20.0,
-        "amt": 1.6,
-        "score": 85,
-        "reasons": [
-          "封板坚决"
-        ],
-        "price": 13.79,
-        "pct": 9.97,
-        "order_low": 13.76,
-        "order_high": 13.82,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 2,
-        "code": "600381",
-        "name": "青海春天",
-        "seal_min": 787,
-        "zb": 0,
-        "lb": 1,
-        "to": 7.7,
-        "mv": 32.0,
-        "amt": 2.4,
-        "score": 85,
-        "reasons": [
-          "封板坚决"
-        ],
-        "price": 5.51,
-        "pct": 9.98,
-        "order_low": 5.5,
-        "order_high": 5.52,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 3,
-        "code": "002724",
-        "name": "海洋王",
-        "seal_min": 804,
-        "zb": 0,
-        "lb": 1,
-        "to": 15.5,
-        "mv": 60.0,
-        "amt": 8.6,
-        "score": 85,
-        "reasons": [
-          "封板坚决"
-        ],
-        "price": 10.54,
-        "pct": 10.02,
-        "order_low": 10.52,
-        "order_high": 10.56,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 4,
-        "code": "001229",
-        "name": "魅视科技",
-        "seal_min": 809,
-        "zb": 0,
-        "lb": 1,
-        "to": 8.9,
-        "mv": 23.0,
-        "amt": 2.0,
-        "score": 85,
-        "reasons": [
-          "封板坚决"
-        ],
-        "price": 31.36,
-        "pct": 10.0,
-        "order_low": 31.3,
-        "order_high": 31.42,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 5,
-        "code": "001317",
-        "name": "三羊马",
-        "seal_min": 817,
-        "zb": 0,
-        "lb": 1,
-        "to": 7.8,
-        "mv": 35.0,
-        "amt": 2.6,
-        "score": 85,
-        "reasons": [
-          "封板坚决"
-        ],
-        "price": 40.87,
-        "pct": 10.01,
-        "order_low": 40.79,
-        "order_high": 40.95,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 6,
-        "code": "600785",
-        "name": "新华百货",
-        "seal_min": 648,
-        "zb": 1,
-        "lb": 1,
-        "to": 10.1,
-        "mv": 35.0,
-        "amt": 3.4,
-        "score": 70,
-        "reasons": [
-          "炸1次回封"
-        ],
-        "price": 10.96,
-        "pct": 10.04,
-        "order_low": 10.94,
-        "order_high": 10.98,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 7,
-        "code": "603335",
-        "name": "迪生力",
-        "seal_min": 673,
-        "zb": 1,
-        "lb": 1,
-        "to": 6.4,
-        "mv": 23.0,
-        "amt": 1.4,
-        "score": 70,
-        "reasons": [
-          "炸1次回封"
-        ],
-        "price": 5.27,
-        "pct": 10.02,
-        "order_low": 5.26,
-        "order_high": 5.28,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 8,
-        "code": "001382",
-        "name": "新亚电缆",
-        "seal_min": 606,
-        "zb": 1,
-        "lb": 1,
-        "to": 9.9,
-        "mv": 10.0,
-        "amt": 1.0,
-        "score": 55,
-        "reasons": [
-          "炸1次回封"
-        ],
-        "price": 15.54,
-        "pct": 9.98,
-        "order_low": 15.51,
-        "order_high": 15.57,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 9,
-        "code": "603051",
-        "name": "鹿山新材",
-        "seal_min": 615,
-        "zb": 2,
-        "lb": 1,
-        "to": 14.3,
-        "mv": 52.0,
-        "amt": 7.3,
-        "score": 55,
-        "reasons": [],
-        "price": 32.34,
-        "pct": 10.0,
-        "order_low": 32.28,
-        "order_high": 32.4,
-        "realtime_at": "2026-12-17 14:53:20"
-      },
-      {
-        "rank": 10,
-        "code": "603169",
-        "name": "兰石重装",
-        "seal_min": 649,
-        "zb": 1,
-        "lb": 1,
-        "to": 7.5,
-        "mv": 80.0,
-        "amt": 5.7,
-        "score": 55,
-        "reasons": [
-          "炸1次回封"
-        ],
-        "price": 6.14,
-        "pct": 10.04,
-        "order_low": 6.13,
-        "order_high": 6.15,
-        "realtime_at": "2026-12-17 14:53:20"
-      }
-    ],
+    "generated_at": "2026-12-17 16:24:08",
+    "status": "no_preview",
+    "rows": [],
     "confirmed_count": 10,
-    "diff": {
-      "added": [],
-      "removed": [],
-      "changed": [
-        {
-          "code": "002724",
-          "name": "海洋王",
-          "pct_1445": 10.02,
-          "close_pct": 10.02,
-          "score_1445": 85,
-          "score": 85,
-          "to_1445": 15.5,
-          "to": 15.8
-        },
-        {
-          "code": "600444",
-          "name": "国机通用",
-          "pct_1445": 9.97,
-          "close_pct": 9.97,
-          "score_1445": 85,
-          "score": 85,
-          "to_1445": 8.0,
-          "to": 8.1
-        },
-        {
-          "code": "603335",
-          "name": "迪生力",
-          "pct_1445": 10.02,
-          "close_pct": 10.02,
-          "score_1445": 70,
-          "score": 70,
-          "to_1445": 6.4,
-          "to": 6.5
-        }
-      ],
-      "same": 7
-    },
-    "note": "14:45 预判版 (不归档不进回测) · 下方为 15:05 确认差异"
+    "diff": null,
+    "note": "今日未在 14:35~15:05 运行, 没有 14:45 预判版可比"
   },
   "s1_chase_next_day": [
     {
@@ -1551,7 +1342,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -1606,7 +1398,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1638,7 +1431,7 @@
       "ma20": 3.56,
       "ma20_dev": 2.1,
       "turnover": 25.6,
-      "lhb_net": 2.23,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "换手 25.6%"
@@ -1658,7 +1451,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1690,7 +1484,7 @@
       "ma20": 20.41,
       "ma20_dev": 27.5,
       "turnover": 12.3,
-      "lhb_net": 0.72,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "距MA20 +27.5%"
@@ -1710,7 +1504,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1762,7 +1557,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1812,7 +1608,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1862,7 +1659,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1894,7 +1692,7 @@
       "ma20": 15.39,
       "ma20_dev": 13.5,
       "turnover": 23.1,
-      "lhb_net": 0.65,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "换手 23.1%"
@@ -1914,7 +1712,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -1956,7 +1755,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -1996,7 +1796,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2016,7 +1817,7 @@
       "ma20": 9.94,
       "ma20_dev": 6.1,
       "turnover": 15.8,
-      "lhb_net": 0.58,
+      "lhb_net": 0.86,
       "t1_danger": false,
       "t1_flags": [
         "换手 15.8%"
@@ -2036,7 +1837,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2074,7 +1876,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2112,7 +1915,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2150,7 +1954,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2190,7 +1995,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2228,7 +2034,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2266,7 +2073,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2306,7 +2114,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -2339,7 +2148,7 @@
       "ma20": 3.56,
       "ma20_dev": 2.1,
       "turnover": 25.6,
-      "lhb_net": 2.23,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "换手 25.6%"
@@ -2359,7 +2168,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2411,7 +2221,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2442,7 +2253,7 @@
       "ma20": 20.41,
       "ma20_dev": 27.5,
       "turnover": 12.3,
-      "lhb_net": 0.72,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "距MA20 +27.5%"
@@ -2462,7 +2273,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2513,7 +2325,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2562,7 +2375,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2593,7 +2407,7 @@
       "ma20": 15.39,
       "ma20_dev": 13.5,
       "turnover": 23.1,
-      "lhb_net": 0.65,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "换手 23.1%"
@@ -2613,7 +2427,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -2654,7 +2469,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2693,7 +2509,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2731,7 +2548,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2751,12 +2569,11 @@
       "ma20": 2.28,
       "ma20_dev": 18.1,
       "turnover": 15.4,
-      "lhb_net": -0.05,
+      "lhb_net": null,
       "t1_danger": true,
       "t1_flags": [
         "距MA20 +18.1%",
-        "换手 15.4%",
-        "龙虎榜净卖 -0.05亿"
+        "换手 15.4%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -2773,7 +2590,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2811,7 +2629,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2831,7 +2650,7 @@
       "ma20": 9.61,
       "ma20_dev": 9.9,
       "turnover": 16.1,
-      "lhb_net": 0.24,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "换手 16.1%"
@@ -2851,7 +2670,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2889,7 +2709,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2927,7 +2748,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -2965,7 +2787,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d0_close",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -3005,7 +2828,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3045,7 +2869,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "none",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -3083,7 +2908,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3118,7 +2944,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3153,7 +2980,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3190,7 +3018,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3225,7 +3054,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3262,7 +3092,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3297,7 +3128,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3314,12 +3146,11 @@
       "ma20": 13.33,
       "ma20_dev": 25.9,
       "turnover": 18.1,
-      "lhb_net": -0.32,
+      "lhb_net": null,
       "t1_danger": true,
       "t1_flags": [
         "距MA20 +25.9%",
-        "换手 18.1%",
-        "龙虎榜净卖 -0.32亿"
+        "换手 18.1%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -3336,7 +3167,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
@@ -3379,7 +3211,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3399,12 +3232,11 @@
       "ma20": 5.87,
       "ma20_dev": 26.9,
       "turnover": 27.0,
-      "lhb_net": -0.39,
+      "lhb_net": null,
       "t1_danger": true,
       "t1_flags": [
         "距MA20 +26.9%",
-        "换手 27.0%",
-        "龙虎榜净卖 -0.39亿"
+        "换手 27.0%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -3421,7 +3253,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3442,12 +3275,11 @@
       "ma20": 2.28,
       "ma20_dev": 18.1,
       "turnover": 15.4,
-      "lhb_net": -0.05,
+      "lhb_net": null,
       "t1_danger": true,
       "t1_flags": [
         "距MA20 +18.1%",
-        "换手 15.4%",
-        "龙虎榜净卖 -0.05亿"
+        "换手 15.4%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -3464,7 +3296,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3484,7 +3317,7 @@
       "ma20": 20.41,
       "ma20_dev": 27.5,
       "turnover": 12.3,
-      "lhb_net": 0.72,
+      "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
         "距MA20 +27.5%"
@@ -3504,11 +3337,100 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
   "s10_dragon_tiger": [
+    {
+      "code": "000678",
+      "name": "襄阳轴承",
+      "score": 105,
+      "pct": 10.01,
+      "mv": 84.84,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+3.1亿",
+        "买占比73%",
+        "今日触板放量",
+        "今日封板"
+      ],
+      "lhb": true,
+      "lhb_date": "20261217",
+      "lhb_explain": "主力做T，成功率41.52%",
+      "lhb_net_buy": 3.09,
+      "ma20": 18.55,
+      "ma20_dev": -0.5,
+      "turnover": 20.7,
+      "lhb_net": 3.09,
+      "t1_danger": false,
+      "t1_flags": [
+        "换手 20.7%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "d1_open",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
+    {
+      "code": "002045",
+      "name": "国光电器",
+      "score": 105,
+      "pct": 9.97,
+      "mv": 68.85,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+1.3亿",
+        "买占比75%",
+        "今日触板放量",
+        "今日封板"
+      ],
+      "lhb": true,
+      "lhb_date": "20261217",
+      "lhb_explain": "普通席位买入，成功率40.80%",
+      "lhb_net_buy": 1.3,
+      "ma20": 9.31,
+      "ma20_dev": 31.5,
+      "turnover": 6.0,
+      "lhb_net": 1.3,
+      "t1_danger": false,
+      "t1_flags": [
+        "距MA20 +31.5%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261217",
+        "entry_basis": "d1_open",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
     {
       "code": "002724",
       "name": "海洋王",
@@ -3517,19 +3439,19 @@
       "mv": 81.32,
       "reasons": [
         "龙虎榜上榜",
-        "净买+0.6亿",
-        "买占比66%",
+        "净买+0.9亿",
+        "买占比70%",
         "今日触板放量",
         "今日封板"
       ],
       "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "主力做T，成功率55.74%",
-      "lhb_net_buy": 0.58,
+      "lhb_date": "20261217",
+      "lhb_explain": "普通席位买入，成功率44.71%",
+      "lhb_net_buy": 0.86,
       "ma20": 9.94,
       "ma20_dev": 6.1,
       "turnover": 15.8,
-      "lhb_net": 0.58,
+      "lhb_net": 0.86,
       "t1_danger": false,
       "t1_flags": [
         "换手 15.8%"
@@ -3549,7 +3471,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
@@ -3565,13 +3488,13 @@
         "今日封板"
       ],
       "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "主力做T，成功率30.87%",
-      "lhb_net_buy": 0.23,
+      "lhb_date": "20261217",
+      "lhb_explain": "1家机构买入，成功率42.52%",
+      "lhb_net_buy": 0.16,
       "ma20": 8.87,
       "ma20_dev": 1.5,
       "turnover": 34.1,
-      "lhb_net": 0.23,
+      "lhb_net": 0.16,
       "t1_danger": false,
       "t1_flags": [
         "换手 34.1%"
@@ -3591,74 +3514,32 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     {
-      "code": "603232",
-      "name": "格尔软件",
-      "score": 85,
-      "pct": 6.72,
-      "mv": 50.58,
+      "code": "002514",
+      "name": "*ST宝馨",
+      "score": 95,
+      "pct": 9.93,
+      "mv": 11.95,
       "reasons": [
         "龙虎榜上榜",
-        "净买+0.1亿",
-        "今日触板放量"
+        "净买+0.0亿",
+        "今日触板放量",
+        "今日封板"
       ],
       "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率42.13%",
-      "lhb_net_buy": 0.12,
-      "ma20": 17.4,
-      "ma20_dev": 25.0,
-      "turnover": 29.2,
-      "lhb_net": 0.12,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +25.0%",
-        "换手 29.2%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
-      }
-    },
-    {
-      "code": "600103",
-      "name": "青山纸业",
-      "score": 80,
-      "pct": 3.71,
-      "mv": 80.31,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+2.2亿",
-        "买占比80%"
-      ],
-      "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "普通席位买入，成功率39.50%",
-      "lhb_net_buy": 2.23,
-      "ma20": 3.56,
-      "ma20_dev": 2.1,
-      "turnover": 25.6,
-      "lhb_net": 2.23,
+      "lhb_date": "20261217",
+      "lhb_explain": "1家机构买入，成功率47.48%",
+      "lhb_net_buy": 0.0,
+      "ma20": 2.01,
+      "ma20_dev": -17.4,
+      "turnover": 5.5,
+      "lhb_net": 0.0,
       "t1_danger": false,
-      "t1_flags": [
-        "换手 25.6%"
-      ],
+      "t1_flags": [],
       "t1_status": "ok",
       "risk": {
         "d1_loss_prob": null,
@@ -3674,49 +3555,8 @@
         "risk_src": "none",
         "risk_asof": "20261217",
         "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
-      }
-    },
-    {
-      "code": "600797",
-      "name": "浙大网新",
-      "score": 80,
-      "pct": -10.04,
-      "mv": 85.59,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+1.6亿",
-        "买占比63%"
-      ],
-      "lhb": true,
-      "lhb_date": "20261216",
-      "lhb_explain": "浙江资金买入，成功率29.66%",
-      "lhb_net_buy": 1.57,
-      "ma20": 6.92,
-      "ma20_dev": 20.4,
-      "turnover": 29.5,
-      "lhb_net": 1.57,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +20.4%",
-        "换手 29.5%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain)"
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     }
   ],
