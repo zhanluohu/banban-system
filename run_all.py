@@ -37,6 +37,9 @@ CONSOLE_ORDER = MANIFEST.get('console_order') or CANON_SHORTS
 STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
 PUSH_KEYS = [s['key'] for s in STRATS if s.get('push')]
 
+# 每策略输出上限 (只截断输出条数, 不改任何筛选门槛); 与冰点清空/权重截断取更严者
+MAX_PER_STRATEGY = 5
+
 # ============================================================
 # 🛡️ 规则 (单一权威源, PROMPT.md 从此引用, 改这里=改所有地方)
 # ============================================================
@@ -3099,6 +3102,24 @@ def build_s3_preview(zt_list, s3_confirmed, date_str, now=None, prev_result=None
 
 # ============================================================
 
+def cap_strategy_output(mapping, limit=None):
+    """每策略输出上限: 按各策略现有排序原地保留前 limit 只 (只删尾部, 不改顺序).
+
+    mapping: [(short, list), ...] — 与冰点清空/权重截断共用同一份列表对象,
+    因此调用点必须在它们之后, 三者的结果自然取更严者.
+    返回被截断策略的元信息 {json_key: {limit, before, after}}, 供前端标注「已截取前 N」.
+    """
+    limit = MAX_PER_STRATEGY if limit is None else limit
+    truncated = {}
+    for short, lst in mapping:
+        if len(lst) > limit:
+            before = len(lst)
+            del lst[limit:]
+            truncated[BY_SHORT[short]['key']] = {'limit': limit, 'before': before, 'after': limit}
+            print(f'  ✂️ 每策略上限 {limit} 只: {short} {before} → {limit}')
+    return truncated
+
+
 def run():
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
     assert_rules_ready()
@@ -3261,6 +3282,10 @@ def run():
             lst.clear()
         print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 11 策略全部清空, 严格 0 仓')
 
+    # Part B-1.5: 每策略输出上限 5 只 (用户要求: 卡片太多看不过来; 不改任何筛选门槛)
+    # 必须在冰点清空/权重截断之后: 只删尾部 → 与已有分档截断取更严者 (lessons #63/#64)
+    truncated = cap_strategy_output(mapping)
+
     # Part B-2: T+1 风险闸门 (SPEC-T1-risk-gate-v1.md §10): 个股级标红 + 推送剔除
     # 策略级熔断已停用 (归档桶 n=0); 不删票, t1_danger 只用于 push_notify 跳过
     t1_block, t1_danger_codes = apply_t1_risk(strategy_vars, sent, date_str, zt_list=zt)
@@ -3351,6 +3376,10 @@ def run():
            's3_preview_1445': s3_preview}
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
         out[key] = strategy_vars[short]
+    # 前端标注: 被每策略上限截断过的策略 (before/after/limit); counts 与列表长度同源
+    out['strategy_truncation'] = truncated
+    out['counts'] = {key: len(strategy_vars[short])
+                     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS)}
     out['strategy_weights_used'] = weights if weights else None
     with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)

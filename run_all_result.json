@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 16:23:53",
+  "time": "2026-12-17 16:44:14",
   "sentiment": {
     "phase": "震荡期",
     "advice": "真实炸板66.67% (61~67%)(涨停48炸23+炸板池新增27) → 严格纪律, 炸板立即清",
@@ -539,7 +539,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 16:24:08",
+    "generated_at": "20261217 16:44:28",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "震荡期",
@@ -598,7 +598,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 16:24:07",
+    "asof": "2026-12-17 16:44:27",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1041,7 +1041,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-17",
-      "elapsed_ms": 7193
+      "elapsed_ms": 5769
     }
   },
   "t1_risk": {
@@ -1277,12 +1277,11 @@
       }
     },
     "stocks": {
-      "total": 52,
-      "checked": 52,
+      "total": 37,
+      "checked": 37,
       "unknown": 0,
-      "danger": 6,
+      "danger": 5,
       "danger_codes": [
-        "002017",
         "002133",
         "002212",
         "600719",
@@ -1294,10 +1293,10 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-17 16:24:08",
+    "generated_at": "2026-12-17 16:44:28",
     "status": "no_preview",
     "rows": [],
-    "confirmed_count": 10,
+    "confirmed_count": 5,
     "diff": null,
     "note": "今日未在 14:35~15:05 运行, 没有 14:45 预判版可比"
   },
@@ -1611,110 +1610,6 @@
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
-    },
-    {
-      "rank": 6,
-      "code": "600793",
-      "name": "宜宾纸业",
-      "pct": 1.06,
-      "buy_power": 0.81,
-      "gap_up": -0.73,
-      "vol_yi": 3.24,
-      "total_mv": 27.0,
-      "hit6": 4,
-      "weak": {
-        "W1": false,
-        "W2": false,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 67,
-      "reasons": [
-        "弱转强4/6",
-        "站上开盘价",
-        "D-1涨停",
-        "成交3.2亿"
-      ],
-      "ma20": 13.36,
-      "ma20_dev": 14.2,
-      "turnover": 12.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 7,
-      "code": "002009",
-      "name": "天奇股份",
-      "pct": 0.23,
-      "buy_power": 0.93,
-      "gap_up": 2.07,
-      "vol_yi": 14.67,
-      "total_mv": 70.23,
-      "hit6": 4,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "score": 67,
-      "reasons": [
-        "弱转强4/6",
-        "不低开",
-        "D-1涨停",
-        "成交14.7亿"
-      ],
-      "ma20": 15.39,
-      "ma20_dev": 13.5,
-      "turnover": 23.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 23.1%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
     }
   ],
   "s3_eod_buy": [
@@ -1900,205 +1795,6 @@
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 6,
-      "code": "600785",
-      "name": "新华百货",
-      "seal_min": 648,
-      "zb": 1,
-      "lb": 1,
-      "to": 10.1,
-      "mv": 35.0,
-      "amt": 3.4,
-      "score": 70,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "ma20": 10.33,
-      "ma20_dev": 6.1,
-      "turnover": 10.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 7,
-      "code": "603335",
-      "name": "迪生力",
-      "seal_min": 673,
-      "zb": 1,
-      "lb": 1,
-      "to": 6.5,
-      "mv": 23.0,
-      "amt": 1.4,
-      "score": 70,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "ma20": 4.48,
-      "ma20_dev": 17.5,
-      "turnover": 6.5,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +17.5%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 8,
-      "code": "001382",
-      "name": "新亚电缆",
-      "seal_min": 606,
-      "zb": 1,
-      "lb": 1,
-      "to": 9.9,
-      "mv": 10.0,
-      "amt": 1.0,
-      "score": 55,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "ma20": 13.98,
-      "ma20_dev": 11.2,
-      "turnover": 9.9,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 9,
-      "code": "603051",
-      "name": "鹿山新材",
-      "seal_min": 615,
-      "zb": 2,
-      "lb": 1,
-      "to": 14.3,
-      "mv": 52.0,
-      "amt": 7.3,
-      "score": 55,
-      "reasons": [],
-      "ma20": 25.78,
-      "ma20_dev": 25.4,
-      "turnover": 14.3,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +25.4%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 10,
-      "code": "603169",
-      "name": "兰石重装",
-      "seal_min": 649,
-      "zb": 1,
-      "lb": 1,
-      "to": 7.5,
-      "mv": 80.0,
-      "amt": 5.7,
-      "score": 55,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "ma20": 5.3,
-      "ma20_dev": 15.9,
-      "turnover": 7.5,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +15.9%"
-      ],
       "t1_status": "ok",
       "risk": {
         "d1_loss_prob": null,
@@ -2378,58 +2074,6 @@
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
-    },
-    {
-      "rank": 6,
-      "code": "002009",
-      "name": "天奇股份",
-      "pct": 0.23,
-      "vol_yi": 14.67,
-      "total_mv": 70.23,
-      "hit": 5,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": false,
-        "W6": false,
-        "W7": true,
-        "W8": true
-      },
-      "score": 75,
-      "reasons": [
-        "弱转强5/8",
-        "未封过",
-        "成交14.7亿",
-        "振幅8.8%"
-      ],
-      "ma20": 15.39,
-      "ma20_dev": 13.5,
-      "turnover": 23.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 23.1%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
     }
   ],
   "s5_two_board_relay": [],
@@ -2611,164 +2255,6 @@
       "ma20": 13.7,
       "ma20_dev": 9.2,
       "turnover": 5.3,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 6,
-      "code": "603399",
-      "name": "永杉锂业",
-      "pct": -1.68,
-      "vol_yi": 8.88,
-      "lb": 1,
-      "mv": 55.0,
-      "score": 55,
-      "reasons": [
-        "回调-1.7%",
-        "温和回调",
-        "中小市值"
-      ],
-      "ma20": 9.61,
-      "ma20_dev": 9.9,
-      "turnover": 16.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 16.1%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 7,
-      "code": "002641",
-      "name": "公元股份",
-      "pct": -1.42,
-      "vol_yi": 2.69,
-      "lb": 1,
-      "mv": 40.0,
-      "score": 55,
-      "reasons": [
-        "回调-1.4%",
-        "温和回调",
-        "中小市值"
-      ],
-      "ma20": 3.16,
-      "ma20_dev": 10.2,
-      "turnover": 6.4,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 8,
-      "code": "000676",
-      "name": "智度股份",
-      "pct": -1.18,
-      "vol_yi": 11.21,
-      "lb": 1,
-      "mv": 85.0,
-      "score": 60,
-      "reasons": [
-        "回调-1.2%",
-        "温和回调",
-        "振幅4.7%"
-      ],
-      "ma20": 6.33,
-      "ma20_dev": 6.0,
-      "turnover": 13.3,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 9,
-      "code": "603933",
-      "name": "睿能科技",
-      "pct": -1.06,
-      "vol_yi": 5.34,
-      "lb": 1,
-      "mv": 37.0,
-      "score": 55,
-      "reasons": [
-        "回调-1.1%",
-        "温和回调",
-        "中小市值"
-      ],
-      "ma20": 15.91,
-      "ma20_dev": 11.8,
-      "turnover": 13.9,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -3039,119 +2525,6 @@
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "603088",
-      "name": "宁波精达",
-      "pct": 0.83,
-      "mv": 47.7,
-      "flag": "D",
-      "score": 65,
-      "reasons": [
-        "温和回调D-1跌-1.3%缩量"
-      ],
-      "vol_ratio": 0.78,
-      "ma20": 9.29,
-      "ma20_dev": 18.3,
-      "turnover": 3.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +18.3%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "600793",
-      "name": "宜宾纸业",
-      "pct": 1.06,
-      "mv": 26.7,
-      "flag": "C",
-      "score": 65,
-      "reasons": [
-        "D-1炸3次回封/换手9%"
-      ],
-      "vol_ratio": 1.35,
-      "ma20": 13.36,
-      "ma20_dev": 14.2,
-      "turnover": 12.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261217",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "002017",
-      "name": "东信和平",
-      "pct": 3.84,
-      "mv": 93.8,
-      "flag": "B",
-      "score": 50,
-      "reasons": [
-        "堆量阳3→4%"
-      ],
-      "vol_ratio": 1.15,
-      "ma20": 13.33,
-      "ma20_dev": 25.9,
-      "turnover": 18.1,
-      "lhb_net": null,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +25.9%",
-        "换手 18.1%"
-      ],
       "t1_status": "ok",
       "risk": {
         "d1_loss_prob": null,
@@ -3561,6 +2934,46 @@
     }
   ],
   "s11_pre_ambush": [],
+  "strategy_truncation": {
+    "s2_intraday_predict": {
+      "limit": 5,
+      "before": 7,
+      "after": 5
+    },
+    "s3_eod_buy": {
+      "limit": 5,
+      "before": 10,
+      "after": 5
+    },
+    "s4_eod_predict_next": {
+      "limit": 5,
+      "before": 6,
+      "after": 5
+    },
+    "s6_dragon_pullback": {
+      "limit": 5,
+      "before": 9,
+      "after": 5
+    },
+    "s8_prev_day_setup": {
+      "limit": 5,
+      "before": 8,
+      "after": 5
+    }
+  },
+  "counts": {
+    "s1_chase_next_day": 1,
+    "s2_intraday_predict": 5,
+    "s3_eod_buy": 5,
+    "s4_eod_predict_next": 5,
+    "s5_two_board_relay": 0,
+    "s6_dragon_pullback": 5,
+    "s7_charge_alert": 2,
+    "s8_prev_day_setup": 5,
+    "s_weak_turn": 4,
+    "s10_dragon_tiger": 5,
+    "s11_pre_ambush": 0
+  },
   "strategy_weights_used": {
     "s2": {
       "冰点/退潮": {

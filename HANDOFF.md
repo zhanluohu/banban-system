@@ -134,17 +134,17 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 3694 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘时间窗、JSON 输出、注册表自检 | `run()` `run_all.py:3102`；`apply_t1_risk()` `:2896`；`build_s3_preview()` `:3054`；`scan_hot_boards()` `:1490`；`__main__` `3691` |
+| `run_all.py` | 3723 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3123`；`apply_t1_risk()` `:2899`；`build_s3_preview()` `:3057`；`cap_strategy_output()` `:3105`；`scan_hot_boards()` `:1493`；`__main__` `3720-3723` |
 | `weak_turn.py` | 175 行 | s9 弱转强（独立模块，import `run_all` 工具函数） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 712 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1641 行 | 60 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略） | `main()` `backtest_history.py:1600`；`run()` `:1168` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
 | `start.sh` | 210 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 972 行 | 唯一前端产物（manifest 驱动的策略卡片与速查图例 + T+1 闸门 + s3 双段） | `loadStatic()` `:880`；`renderAll()` `:395`；`renderBoards()` `:618`；`renderT1Risk()` `:658`；`renderS3Preview()` `:682` |
+| `pages/index.html` | 980 行 | 唯一前端产物（manifest 驱动的策略卡片与速查图例 + T+1 闸门 + s3 双段 + 「已截取前 5」标注） | `loadStatic()` `:888`；`renderAll()` `:398`；`renderBoards()` `:626`；`renderT1Risk()` `:666`；`renderS3Preview()` `:690` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1124 行 | 64 条有效教训（编号 #1–#69；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
-| `INDEX.md` | 371 行 | 事实上的 README（含过期数字，见 §12） | — |
+| `INDEX.md` | 373 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 284 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 148 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
 | `docs/` | 7 文件 | gap 与胜率归因、漂移台账、s11 五档 spec、妖股榜 v2 spec（新）+ 旧妖股榜 spec（已被取代）、T+1 风险闸门方案、评审记录.jsonl | 见 §11 |
