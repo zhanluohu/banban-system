@@ -1,0 +1,10 @@
+{"pr": 2, "date": "2026-12-16", "verdict": "需修改", "issues_total": 5, "issues_blocking": 3, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 3, "date": "2026-12-16", "verdict": null, "issues_total": null, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": null}
+{"pr": 4, "date": "2026-12-16", "verdict": null, "issues_total": null, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": null}
+{"pr": 5, "date": "2026-12-17", "verdict": "需修改", "issues_total": 5, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 6, "date": "2026-12-17", "verdict": "需修改", "issues_total": 5, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 7, "date": "2026-12-17", "verdict": "需修改", "issues_total": 3, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 8, "date": "2026-12-17", "verdict": "需修改", "issues_total": null, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 9, "date": "2026-12-17", "verdict": "需修改", "issues_total": 5, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 10, "date": "2026-12-17", "verdict": "需修改", "issues_total": 3, "issues_blocking": 3, "false_positive": null, "missed": null, "fixed_before_merge": false}
+{"pr": 11, "date": "2026-12-17", "verdict": null, "issues_total": null, "issues_blocking": null, "false_positive": null, "missed": null, "fixed_before_merge": null}
