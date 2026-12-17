@@ -1,6 +1,6 @@
 {
   "date": "20261217",
-  "time": "2026-12-17 12:23:34",
+  "time": "2026-12-17 12:37:36",
   "sentiment": {
     "phase": "分歧期",
     "advice": "真实炸板70.0% (67~72%)(涨停37炸19+炸板池新增23) → 追板减半, 只做最强龙头",
@@ -490,7 +490,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261217 12:23:41",
+    "generated_at": "20261217 12:37:45",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -549,7 +549,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-17 12:23:41",
+    "asof": "2026-12-17 12:37:44",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -720,7 +720,7 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-17",
-      "elapsed_ms": 619
+      "elapsed_ms": 838
     }
   },
   "s1_chase_next_day": [
@@ -1347,18 +1347,33 @@
   ],
   "s7_charge_alert": [
     {
+      "code": "605179",
+      "name": "一鸣食品",
+      "pct": 8.08,
+      "to": 5.7,
+      "gap": 1.77,
+      "lb": 2.2,
+      "mv": 95,
+      "amt": 5.13,
+      "score": 60,
+      "reasons": [
+        "距板1.8%",
+        "量比2.2"
+      ]
+    },
+    {
       "code": "000818",
       "name": "航锦科技",
       "pct": 7.15,
       "to": 15.4,
       "gap": 2.64,
-      "lb": 13.9,
+      "lb": 13.6,
       "mv": 80,
       "amt": 12.32,
       "score": 60,
       "reasons": [
         "距板2.6%",
-        "量比13.9"
+        "量比13.6"
       ]
     }
   ],

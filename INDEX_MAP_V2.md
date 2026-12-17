@@ -17,7 +17,7 @@
 | 哪些数据源不能依赖？ | `push2.eastmoney.com`、`push2his.eastmoney.com` 沙箱 **不可达**；`ifzq.gtimg.cn` 已被 WAF 封（501） |
 | 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；60 日回测必须走同花顺 `--source ths` 或 tushare |
 | 资金流怎么取多日？ | 用 **emdatah5** 的 `getDBHistoryData`，不要等 push2his；东财与新浪资金流**不可混用**；已接入今日妖股榜 |
-| 怎么验收？ | `python3 -m pytest -q`（当前 188 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
+| 怎么验收？ | `python3 -m pytest -q`（当前 192 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
 
 ---
 
@@ -203,7 +203,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 回测 | `test_backtest_stats.py`、`test_backtest_history_fixes.py` | `--stats` 九列表头/数据行、历史回测修复 |
 | API 集成 | `test_dashboard_api.py` | `/api/dashboard` phase 与 JSON 一致；默认跳过，手动 `BANBAN_RUN_INTEGRATION=1` |
 
-**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **188 passed, 5 skipped, 4 subtests passed**（含新增 `test_start_modes.py` 的 6 条模式回归）。
+**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **192 passed, 5 skipped, 4 subtests passed**（含 `test_start_modes.py` 的 6 条模式回归与 `test_validate_result.py` / `test_doc_numbers.py` 的结构/文档闸门回归）。
 
 ### CI workflow
 

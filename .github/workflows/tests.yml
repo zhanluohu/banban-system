@@ -17,5 +17,7 @@ jobs:
           python-version: "3.11"
       - name: Install dev deps
         run: pip install -r requirements-dev.txt
+      - name: Doc numbers gate
+        run: python3 tools/check_doc_numbers.py
       - name: Run regression tests
         run: python -m pytest -q

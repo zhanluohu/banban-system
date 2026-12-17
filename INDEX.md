@@ -64,7 +64,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 147K / 3066 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
+| `run_all.py` | 147K / 3071 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断；s11 为影子版） | 先 grep `RULES` / `run()` + lessons #51 (http_get retry) |
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 29K / 701 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1639 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，D+1/D+3/D+5 收盘出场） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
@@ -72,13 +72,13 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 7.9K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
-| `agents/PROMPT.md` | 8.0K / 114 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 75K / 978 行 | 历史教训 **58 条**（编号 #1–#63；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 35K / 672 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜一张表（小市值 Top5）+ 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
+| `agents/PROMPT.md` | 8.0K / 143 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
+| `memory/lessons.md` | 75K / 995 行 | 历史教训 **58 条**（编号 #1–#63；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `pages/index.html` | 35K / 716 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片 + 今日妖股榜一张表（小市值 Top5）+ 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存） | 改完必须过页面双自检 |
 | `run_all_result.json` | 33K | 每日 JSON 输出（start.sh 自动 cp 到 pages/） | 含 `sentiment` / `data_freshness` / `hot_boards` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
-| `tests/` | 17 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性） | CI: `.github/workflows/tests.yml` |
-| `.github/workflows/tests.yml` | 518B | push/PR 跑 `pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
+| `tests/` | 19 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验） | CI: `.github/workflows/tests.yml` |
+| `.github/workflows/tests.yml` | 597B | push/PR 先跑 `tools/check_doc_numbers.py` 文档数字闸门，再跑 `pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 同日重跑覆盖主档，旧版转 `_reN` 备份（备份不参与统计）；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`degraded`(bool) 齐全，另需 `zb_qdate` 或 `zb_qdate_source`（池 qdate 滞后/缺失时写 `zb_qdate=null` + 来源标注，不静默跳过）才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
 | `backtest_out/` | 自动创建 | 历史回测报告 `hb_*.md` + 自检 `selfcheck_*.md`（JSON 不入库） | 只读产物，可重跑覆盖 |
@@ -247,6 +247,15 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 
 **注意**: `--all` 是四连（含 `--weight`）；`start.sh` 默认模式已跑 archive/backfill/stats/weight（`start.sh:42-66` 的 `MODE=full` 分支），权重会随闸门刷新；`--intraday` 整段跳过这四步。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
 **胜率只认哪一套**: 可引用的胜率只有 `backtest_history.py --source ths` 的 replay（60 日；**s9 因 QS 池只回溯约 15 日，实际 15 个交易日**）；归档回填当前**合格归档 1 份、已回填 0**（持有期未满 5 日），`strategy_weights.json` 的 win_rate 是小样本旧档，不可引用。数据源/区间/筛选/n 见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)。
+
+## 🧰 防幻觉工具（4 个）
+
+| 工具 | 一行说明 | 验收命令 |
+|------|---------|---------|
+| [tools/validate_result.py](tools/validate_result.py) | `run_all_result.json` 结构闸门：顶层字段 + manifest 派生策略键 + 候选 code/reasons/score/plan 类型，只报第一处错误 | `python3 tools/validate_result.py`（exit 0=结构合格） |
+| [tools/check_doc_numbers.py](tools/check_doc_numbers.py) | 比对 INDEX.md / INDEX_MAP_V2.md / PROMPT.md 里的「文件名+行数」「lessons 条数」「策略数」与磁盘实际，不一致 exit 1 | `python3 tools/check_doc_numbers.py` |
+| [tools/review_stats.py](tools/review_stats.py) | 读 `docs/评审记录.jsonl` 输出 issue 总数、阻断率、驳回率、平均问题数、按周趋势（`--markdown` 出表） | `python3 tools/review_stats.py [--markdown]` |
+| [docs/评审记录.jsonl](docs/评审记录.jsonl) | 评审度量数据（每行 `{pr,date,verdict,issues_total,issues_blocking,false_positive,missed,fixed_before_merge}`，未知填 null） | `python3 tools/review_stats.py` |
 
 ## 🕰️ 历史回测 (backtest_history.py，独立脚本)
 
