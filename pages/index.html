@@ -169,7 +169,7 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <!-- 🧪 观察模式: 常驻提示 (不可折叠), 不随数据/折叠状态消失, 不做成可关的提示条 -->
 <div id="observe_banner">
   <span class="ob-tag">🧪 观察期</span>
-  <span class="ob-txt">策略处于观察期 · <b>不构成买入建议</b> · 250 日回测全部负期望（最好 −0.29%）· 详见 docs/基准对照-20261217.md</span>
+  <span class="ob-txt">策略处于观察期 · <b>不构成买入建议</b> · 250 日合法 T+1 重算：合成组合 −0.60%/笔、胜率 41.8%（6/7 策略净负）· 详见 docs/口径-gap与胜率归因.md</span>
 </div>
 
 <div id="banner" style="display:none">
@@ -195,13 +195,13 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <details id="hist_conclusion" open>
   <summary><span>📉 历史结论（250 日 · 固定文字，非今日信号）</span><span class="hc-tip">点此收起/展开</span></summary>
   <ul class="hc-list">
-    <li><b>策略全部负期望</b> — 7 个策略在可成交价、扣 0.3% 双边成本后全部为负，最好 s8 −0.29%</li>
-    <li><b>合成组合大幅跑输基准</b> — 打板合成 250 日 −66.9%，同期沪深 300 −13.2%</li>
-    <li><b>出场越久越差</b> — 隔日卖（D+1）优于持有到 D+3 / D+5，持有期越长回撤越大</li>
-    <li><b>成本可致命</b> — 日换仓 0.3% 双边成本，可把「打平」做成「腰斩」</li>
+    <li><b>合成组合仍为负</b> — 250 日合法 T+1（D+1 开盘买、D+2 收盘卖、扣 0.3%）：n=10,204、胜率 41.8%、均值 −0.60%；7 策略中 6 个净均值为负，s5 仅 +0.08%（中位 −0.55%），不构成 edge</li>
+    <li><b>基准对照待按新口径重算</b> — 旧基准对照是 D+1 当日回转（不可执行）口径，已作废；重算完成前不展示收益率数字</li>
+    <li><b>出场越久越差</b> — 合法 T+1（D+2 收盘卖）优于持有到 D+3 / D+5，持有期越长回撤越大</li>
+    <li><b>成本可致命</b> — 每次换仓 0.3% 双边成本，可把「打平」做成「腰斩」</li>
     <li><b>本系统不提供买入建议</b> — 只做观察与研究，任何名单都不构成买入建议</li>
   </ul>
-  <div class="hc-src">依据：docs/基准对照-20261217.md · 闸门叠加回测 / 策略出场规则回测（详见复盘报告，待入库）</div>
+  <div class="hc-src">依据：docs/口径-gap与胜率归因.md §2.2 · backtest_out/hb_20251205_20261217.md（250 日合法 T+1）</div>
 </details>
 
 <footer>

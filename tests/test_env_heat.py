@@ -117,12 +117,12 @@ class EnvBlockTest(unittest.TestCase):
     def test_history_block_cites_reports(self):
         src = INDEX_HTML.read_text(encoding="utf-8")
         block = src.split('id="hist_conclusion"', 1)[1].split("</details>", 1)[0]
-        # 基准对照已入库; 另两份报告仓库内没有 → 页面必须写明「待入库」, 不许写成已存在路径
-        self.assertIn("docs/基准对照-20261217.md", block)
-        self.assertIn("待入库", block)
-        for missing in ("docs/闸门叠加回测-20261217.md", "docs/策略出场规则回测-20261217.md"):
-            self.assertNotIn(missing, block)
-        for phrase in ("−0.29%", "−66.9%", "−13.2%", "不提供买入建议"):
+        # 2026-12-17 起唯一对外口径 = 合法 T+1; 旧当日回转的基准对照数字必须从页面移除
+        self.assertIn("docs/口径-gap与胜率归因.md", block)
+        self.assertIn("重算", block)
+        self.assertNotIn("−0.29%", block)
+        self.assertNotIn("−66.9%", block)
+        for phrase in ("−0.60%", "41.8%", "不提供买入建议"):
             self.assertIn(phrase, block)
 
     def test_env_bar_has_no_hardcoded_metrics(self):
