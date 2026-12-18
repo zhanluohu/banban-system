@@ -1,11 +1,11 @@
 {
   "date": "2026-12-18",
-  "timestamp": "2026-12-18 16:33:21",
+  "timestamp": "2026-12-18 16:35:01",
   "sentiment": {
     "phase": "分歧期",
     "blow_up_rate": 60.0,
     "blow_up_true_rate": 70.15,
-    "zbd_count": 16,
+    "zbd_count": 15,
     "degraded": false,
     "blow_up_basis": "zb_pool",
     "strategies_on": true,
@@ -29,14 +29,6 @@
     }
   ],
   "s2": [
-    {
-      "code": "600444",
-      "name": "国机通用",
-      "score": 73,
-      "lb": 2,
-      "zb": 0,
-      "seal_min": 9999
-    },
     {
       "code": "600381",
       "name": "青海春天",
@@ -122,22 +114,6 @@
       "seal_min": 9999
     },
     {
-      "code": "000678",
-      "name": "襄阳轴承",
-      "score": 91,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999
-    },
-    {
-      "code": "603335",
-      "name": "迪生力",
-      "score": 91,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999
-    },
-    {
       "code": "600381",
       "name": "青海春天",
       "score": 100,
@@ -182,14 +158,6 @@
       "seal_min": 9999
     },
     {
-      "code": "002968",
-      "name": "新大正",
-      "score": 30,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999
-    },
-    {
       "code": "600654",
       "name": "中安科",
       "score": 70,
@@ -209,6 +177,14 @@
       "code": "002235",
       "name": "安妮股份",
       "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "001382",
+      "name": "新亚电缆",
+      "score": 30,
       "lb": 1,
       "zb": 0,
       "seal_min": 9999
