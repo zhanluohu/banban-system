@@ -2478,6 +2478,15 @@ def strategy5_2板接力(zt_list):
             'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
             'to':round(z['换手率'],1),'mv':round(mv,0),
             'amt':round(z['成交额']/1e8,1),
+            'score': None,  # 硬门槛策略不做可解释评分 (s2/s4/s6 才走 SCORE_W_*)
+            'reasons': [
+                '2板接力',
+                '连板2板',
+                '炸板%d次换手充分' % z['炸板次数'],
+                '换手率%.1f%%≥8%%' % z['换手率'],
+                '流通市值%.0f亿≤%d亿' % (mv, MAX_MV),
+                '10:30前封板',
+            ],
         })
     results.sort(key=lambda x:x['seal_min'])
     for i,r in enumerate(results): r['rank']=i+1
