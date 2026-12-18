@@ -81,7 +81,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1177 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
-| `tests/` | 29 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
+| `tests/` | 30 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
 | `.github/workflows/tests.yml` | 735B | push/PR 依次跑 `tools/check_doc_numbers.py` 文档数字闸门、实跑 `tools/review_stats.py`（文本 + `--markdown`）、`pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 同日重跑覆盖主档，旧版转 `_reN` 备份（备份不参与统计）；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`degraded`(bool) 齐全，另需 `zb_qdate` 或 `zb_qdate_source`（池 qdate 滞后/缺失时写 `zb_qdate=null` + 来源标注，不静默跳过）才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
@@ -89,6 +89,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论参考；依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx），**实际跑不通** |
 | `INDEX_MAP_V2.md` | 本文件配套 | 仓库索引地图 v2：入口/代码/数据源/策略/技能/测试部署/lessons 主题索引 | 速查入口，细节仍以 INDEX.md 为准 |
 | [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md) | — | **口径唯一来源**：实盘/回测/归档的 gap 公式与等价性、7 策略胜率逐条归因（数据源/区间/筛选/n）、2026-12-16 线上一致性对照 | 引用胜率或 gap 结论前先读 |
+| [docs/持有期路径与退出规则-250日-v1.md](docs/持有期路径与退出规则-250日-v1.md) | — | 250 日 replay 的 D+2/D+3/D+5/D+10 路径 + A/B/C 三套退出规则（收盘/盘中两口径）；全部合法 T+1、剔一字板、扣 0.3%，n<30 标样本不足 | 由 `tools/hold_path_exit_rules.py` 生成；改退出规则前先读 |
 
 ---
 
@@ -276,10 +277,11 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 **注意**: `--all` 是四连（含 `--weight`）；`start.sh` 默认模式已跑 archive/backfill/stats/weight（`start.sh:42-66` 的 `MODE=full` 分支），权重会随闸门刷新；`--intraday` 整段跳过这四步。归档从今天才开始，回填需要次日收盘后跑，样本 ≥10 天才有统计意义 (lessons #45)。
 **胜率只认哪一套**: 可引用的胜率只有 `backtest_history.py --source ths` 的 replay，且出场必须是**合法 T+1**（D+1 开盘买、D+2 收盘卖、扣 0.3%；250 日；**s9 因 QS 池只回溯约 15 日**）；旧「D+1 买 D+1 卖」当日回转数字全部作废。归档回填当前**合格归档 1 份、已回填 0**（持有期未满 5 日），`strategy_weights.json` 的 win_rate 是小样本旧档，不可引用。数据源/区间/筛选/n 见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)。
 
-## 🧰 防幻觉工具（4 个）
+## 🧰 防幻觉工具（5 个）
 
 | 工具 | 一行说明 | 验收命令 |
 |------|---------|---------|
+| [tools/hold_path_exit_rules.py](tools/hold_path_exit_rules.py) | 250 日 replay 持有期路径 + A/B/C 退出规则复算（合法 T+1、剔一字板、扣 0.3%）；只读 `hb_*.md`，不改选股 | `python3 tools/hold_path_exit_rules.py --start 20251205 --end 20261217 --offline` |
 | [tools/validate_result.py](tools/validate_result.py) | `run_all_result.json` 结构闸门：顶层字段 + manifest 派生策略键 + 候选 code/reasons/score/plan 类型，只报第一处错误 | `python3 tools/validate_result.py`（exit 0=结构合格） |
 | [tools/check_doc_numbers.py](tools/check_doc_numbers.py) | 比对 INDEX.md / INDEX_MAP_V2.md / PROMPT.md 里的「文件名+行数」「lessons 条数」「策略数」与磁盘实际，不一致 exit 1 | `python3 tools/check_doc_numbers.py` |
 | [tools/review_stats.py](tools/review_stats.py) | 读 `docs/评审记录.jsonl` 输出 issue 总数、阻断率、驳回率、平均问题数、按周趋势（`--markdown` 出表） | `python3 tools/review_stats.py [--markdown]` |

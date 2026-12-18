@@ -1,6 +1,6 @@
 {
   "date": "20261218",
-  "time": "2026-12-18 18:31:20",
+  "time": "2026-12-18 18:41:56",
   "sentiment": {
     "phase": "分歧期",
     "advice": "真实炸板70.15% (67~72%)(涨停50炸30+炸板池新增17) → 追板减半, 只做最强龙头",
@@ -693,7 +693,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261218 18:31:38",
+    "generated_at": "20261218 18:42:13",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -752,7 +752,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-18 18:31:38",
+    "asof": "2026-12-18 18:42:13",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1134,7 +1134,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-18",
-      "elapsed_ms": 10720
+      "elapsed_ms": 8765
     }
   },
   "t1_risk": {
@@ -1435,7 +1435,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-18 18:31:38",
+    "generated_at": "2026-12-18 18:42:13",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
