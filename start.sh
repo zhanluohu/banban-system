@@ -175,7 +175,7 @@ else
     CLI=""; CLI_SRC="none"
 fi
 # 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh
-SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"
+SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
 echo "🔗 站点: $SITE_ID"
 echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
 echo '{}' > /tmp/exec_cfg.json

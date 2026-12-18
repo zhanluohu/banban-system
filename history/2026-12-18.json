@@ -1,0 +1,329 @@
+{
+  "date": "2026-12-18",
+  "timestamp": "2026-12-18 15:08:26",
+  "sentiment": {
+    "phase": "分歧期",
+    "blow_up_rate": 60.0,
+    "blow_up_true_rate": 70.15,
+    "zbd_count": 16,
+    "degraded": false,
+    "blow_up_basis": "zb_pool",
+    "strategies_on": true,
+    "max_lianban": 3,
+    "phase_version": "v2-fullmarket",
+    "rate_caliber": "full_market",
+    "caliber": "zb_pool_abcd_v1",
+    "zb_qdate": "20261218",
+    "zb_qdate_source": "zb_pool",
+    "zb_pool_count": 17,
+    "zb_new_count": 17
+  },
+  "s1": [
+    {
+      "code": "001317",
+      "name": "三羊马",
+      "score": 57,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 624
+    }
+  ],
+  "s2": [
+    {
+      "code": "600444",
+      "name": "国机通用",
+      "score": 73,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600381",
+      "name": "青海春天",
+      "score": 93,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "001229",
+      "name": "魅视科技",
+      "score": 83,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "001208",
+      "name": "华菱线缆",
+      "score": 75,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600468",
+      "name": "百利电气",
+      "score": 75,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s3": [
+    {
+      "code": "000572",
+      "name": "海马汽车",
+      "score": 85,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 595
+    },
+    {
+      "code": "001317",
+      "name": "三羊马",
+      "score": 85,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 624
+    },
+    {
+      "code": "600868",
+      "name": "梅雁吉祥",
+      "score": 85,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 665
+    },
+    {
+      "code": "600658",
+      "name": "电子城",
+      "score": 85,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 781
+    },
+    {
+      "code": "603690",
+      "name": "至纯科技",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 832
+    }
+  ],
+  "s4": [
+    {
+      "code": "600468",
+      "name": "百利电气",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "000678",
+      "name": "襄阳轴承",
+      "score": 91,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603335",
+      "name": "迪生力",
+      "score": 91,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600381",
+      "name": "青海春天",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "001229",
+      "name": "魅视科技",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s5": [
+    {
+      "code": "000573",
+      "name": "粤宏远Ａ",
+      "score": null,
+      "lb": 2,
+      "zb": 4,
+      "seal_min": 570
+    },
+    {
+      "code": "603578",
+      "name": "三星新材",
+      "score": null,
+      "lb": 2,
+      "zb": 6,
+      "seal_min": 588
+    }
+  ],
+  "s6": [
+    {
+      "code": "002881",
+      "name": "美格智能",
+      "score": 40,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002968",
+      "name": "新大正",
+      "score": 30,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600654",
+      "name": "中安科",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002969",
+      "name": "嘉美包装",
+      "score": 45,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002235",
+      "name": "安妮股份",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s7": [],
+  "s8": [
+    {
+      "code": "002968",
+      "name": "新大正",
+      "score": 100,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002881",
+      "name": "美格智能",
+      "score": 80,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603080",
+      "name": "新疆火炬",
+      "score": 70,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002235",
+      "name": "安妮股份",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603051",
+      "name": "鹿山新材",
+      "score": 65,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s9": [
+    {
+      "code": "603098",
+      "name": "森特股份",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002687",
+      "name": "乔治白",
+      "score": 55,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600335",
+      "name": "国机汽车",
+      "score": 45,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s10": [
+    {
+      "code": "002045",
+      "name": "国光电器",
+      "score": 105,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "002724",
+      "name": "海洋王",
+      "score": 105,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600719",
+      "name": "大连热电",
+      "score": 105,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "603169",
+      "name": "兰石重装",
+      "score": 95,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    },
+    {
+      "code": "600785",
+      "name": "新华百货",
+      "score": 95,
+      "lb": 1,
+      "zb": 0,
+      "seal_min": 9999
+    }
+  ],
+  "s11": []
+}
