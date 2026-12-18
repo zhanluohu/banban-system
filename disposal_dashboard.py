@@ -11,6 +11,15 @@ from datetime import datetime, date
 SYSTEM_DIR = os.path.dirname(os.path.abspath(__file__))
 RESULT = os.path.join(SYSTEM_DIR, 'run_all_result.json')
 
+# ====== 账户信息 ======
+# 总资金: 你实际总资产 (用于铁律金额换算)
+# 打板账户: 实际投入打板的资金 (200 万体量建议 40-50 万, lessons #61)
+# 仓位%: 自动按打板账户算, 不是总资产
+CAPITAL = 2_000_000        # 总资产 (填你的实际数字)
+TRADE_CAPITAL = 500_000    # 打板账户 (填你实际分层的数字)
+SINGLE_PCT = 0.06          # 单票上限 % (lessons #49, 你要改就改这里)
+TOTAL_PCT  = 0.30          # 总仓上限 % (lessons #49)
+
 # ====== 你的持仓 ======
 # code: 6 位纯数字
 # entry_price: 买入价
@@ -135,23 +144,34 @@ def main():
     strategies_on = sent['strategies_on']
     ts = datetime.now().strftime('%F %T')
 
+    single_limit = TRADE_CAPITAL * SINGLE_PCT
+    total_limit  = TRADE_CAPITAL * TOTAL_PCT
+
     print(f"{'='*64}")
     print(f"📅 {ts}")
     print(f"   情绪: {phase}  |  炸板率: {blow_up}%  |  最高板: {max_lb}  |  追板: {'✅' if strategies_on else '❌'}")
+    print(f"   账户: 总资产 ¥{CAPITAL:,}  |  打板账户 ¥{TRADE_CAPITAL:,}")
+    print(f"   铁律: 单票 ≤ ¥{single_limit:,.0f} ({SINGLE_PCT:.0%})  |  总仓 ≤ ¥{total_limit:,.0f} ({TOTAL_PCT:.0%})")
     print(f"{'='*64}")
 
     if not HOLDINGS:
         print("\nℹ️  没有持仓, 填到脚本 HOLDINGS 列表里")
         print("    格式: {'code':'000572', 'entry_price':3.22, 'entry_date':'2026-12-16', 'lb_history':2, 'zbs_today':1}")
         print("    zbs_today = 今日盘中炸板次数 (0/1/2/3+, 盘中手动更新)")
+        print(f"    账户参数改顶部: CAPITAL={CAPITAL:,}  TRADE_CAPITAL={TRADE_CAPITAL:,}")
     else:
         rt = fetch_realtime([h['code'] for h in HOLDINGS])
         total_pnl = 0
+        total_exposure = 0  # 打板账户实际占用
         for h in HOLDINGS:
             q = rt.get(h['code'], {})
             price = q.get('price', h['entry_price'])
             loss = (price - h['entry_price']) / h['entry_price'] * 100
             total_pnl += loss
+            # 估算占用 = entry_price 对应本金的当前市值
+            market_val = h.get('shares', 0) * price if h.get('shares') else (h['entry_price'] / h['entry_price']) * h.get('cost', h['entry_price'])
+            if h.get('cost'):
+                total_exposure += h['cost']
             d = days_held(h['entry_date'])
             action, reason = disposal_rule(
                 phase, blow_up, h['lb_history'], loss, max_lb, strategies_on,
@@ -170,14 +190,13 @@ def main():
         print(f"\n📊 组合浮盈亏: {total_pnl:+.1f}%")
 
     print(f"\n{'='*64}")
-    print(f"🔒 Lessons #60 铁律速查:")
-    print(f"  冰点期(炸板率≥50%) → 0 仓")
-    print(f"  -7% → 任何时期硬止损 (Lessons 原铁律)")
-    print(f"  ⭐ 强票(≥2连板) 最小持有 D+3")
-    print(f"  ⭐ 龙头(≥3连板) 主升期炸板≥4次才清")
-    print(f"  ⭐ 弱票: 炸板≥3次清, 亏≥-10%清")
-    print(f"  ⭐ 强票炸板 ≠ 走坏 (二六三 3连板 12-10 不涨停后 12-16 又涨停)")
-    print(f"  总仓 ≤ 30%, 单票 ≤ 6%")
+    print(f"🔒 铁律速查 (lessons #49/#57-61):")
+    print(f"  ① 冰点期(炸板率≥50%) → 0 仓  |  -7% → 任何时期硬止损")
+    print(f"  ② 强票(≥2连板) 最小持有 D+3  |  龙头(≥3连板) 主升期炸板≥4次才清")
+    print(f"  ③ 弱票: 炸板≥3次清  亏≥-10%清")
+    print(f"  ④ 单票 ≤ ¥{single_limit:,.0f} ({SINGLE_PCT:.0%})  |  总仓 ≤ ¥{total_limit:,.0f} ({TOTAL_PCT:.0%})")
+    print(f"  ⑤ 200万+资金: 打板账户 ≤ 总资产 25% (lessons #61), 其余做中线")
+    print(f"  ⑥ 手续费月均 ≈ 打板账户 × 0.75% (每天 1 来回 0.03%)")
 
 if __name__ == '__main__':
     main()
