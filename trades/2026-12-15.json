@@ -1,0 +1,47 @@
+{
+  "file_caliber": "real_fill_v1",
+  "note": "真实成交记录。缺数据一律 null，不推断、不补值；derived 字段标注推导依据。",
+  "trades": [
+    {
+      "id": "T20261215-001230",
+      "code": "001230",
+      "name": "劲旅环境",
+      "market": "深市主板",
+      "side": "long",
+      "buy_date": "2026-12-15",
+      "buy_date_source": "derived",
+      "buy_date_basis": "用户未报日期；16.24 精确等于 2026-12-15 开盘价（新浪日线 sz001230），且为 s5 在 2026-12-14 出票后的 D+1 开盘入场价",
+      "buy_price": 16.24,
+      "buy_price_note": "用户口述「16.24 左右」",
+      "sell_date": null,
+      "sell_date_basis": "用户未报日期；13.90 只落在 2026-12-16 盘中区间 13.85~14.91 内，其余交易日（12-15 最低 14.59 / 12-17 最低 14.23 / 12-18 最低 14.22）均无法在该价成交",
+      "sell_price": 13.9,
+      "qty": null,
+      "qty_note": "用户未报数量",
+      "strategy": "s5",
+      "strategy_name": "s5 2板接力",
+      "strategy_source": "backtest_out/hb_20251205_20261217.md:974（2026-12-14 出票，该文件生成于 2026-12-17 20:35，为重跑产物；2026-12-14 当日线上归档缺失）",
+      "emotion_phase_at_buy": null,
+      "emotion_phase_note": "2026-12-14 无归档文件；history/legacy/2026-12-15.json 的「冰点/退潮」为 D0 收盘后快照且为旧口径档（blow_up_rate 52.0 无 blow_up_true_rate），不可回溯为买入时点档位",
+      "system_recommended": true,
+      "gross_return_pct": -14.41,
+      "net_return_pct": -14.5,
+      "fee_caliber": "佣金万2.5双边 + 印花税0.05%卖出 + 过户费0.001%双边（未含最低5元佣金，数量缺失无法判定是否触发）",
+      "rule_based_exit": {
+        "price": 14.48,
+        "date": "2026-12-16",
+        "basis": "开盘价；D0(12-15) 盘中已破 -4%/-7% 但 T+1 不可卖",
+        "gross_return_pct": -10.84,
+        "net_return_pct": -10.93
+      },
+      "execution_gap_vs_rule_pp": -3.57,
+      "attribution": {
+        "signal_error": "main",
+        "entry_error": "none_under_rules",
+        "stop_rule_error": "none",
+        "execution_error": "sell 13.90 below rule exit 14.48"
+      },
+      "data_gaps": ["sell_date", "qty", "emotion_phase_at_buy", "commission_rate"]
+    }
+  ]
+}
