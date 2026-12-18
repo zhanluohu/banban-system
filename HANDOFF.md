@@ -135,16 +135,16 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 4096 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3452`；`apply_t1_risk()` `:3087`；`attach_price_returns()` `:3189`；`attach_suggest_pos()` `:3272`；`build_s3_preview()` `:3386`；`cap_strategy_output()` `:3434`；`scan_hot_boards()` `:1577`；`_s3_order_range()` `:3316`；`_calc_position()` `:2724`；`build_zt_heat()` `:2821`；`__main__` `4090-4093` |
+| `run_all.py` | 4105 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3452`；`apply_t1_risk()` `:3087`；`attach_price_returns()` `:3189`；`attach_suggest_pos()` `:3272`；`build_s3_preview()` `:3386`；`cap_strategy_output()` `:3434`；`scan_hot_boards()` `:1577`；`_s3_order_range()` `:3316`；`_calc_position()` `:2724`；`build_zt_heat()` `:2821`；`__main__` `4090-4093` |
 | `weak_turn.py` | 175 行 | s9 弱转强（独立模块，import `run_all` 工具函数） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 712 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1736 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场） | `main()` `backtest_history.py:1693`；`run()` `:1237` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
-| `start.sh` | 210 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
+| `start.sh` | 217 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 1106 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**） | `loadStatic()` `:1014`；`renderAll()` `:462`；`renderBoards()` `:697`；`renderT1Risk()` `:737`；`renderS3Preview()` `:761`；`renderEnv()` `:811`；`renderSector()` `:850`；`renderRow()` `:334` |
+| `pages/index.html` | 1140 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**） | `loadStatic()` `:1014`；`renderAll()` `:462`；`renderBoards()` `:697`；`renderT1Risk()` `:737`；`renderS3Preview()` `:761`；`renderEnv()` `:811`；`renderSector()` `:850`；`renderRow()` `:334` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
-| `memory/lessons.md` | 1124 行 | 64 条有效教训（编号 #1–#69；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
+| `memory/lessons.md` | 1348 行 | 68 条有效教训（编号 #1–#73；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
 | `INDEX.md` | 382 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 285 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 155 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
@@ -563,7 +563,7 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 | `INDEX.md` | 371 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
 | `INDEX_MAP_V2.md` | 284 | 速查索引（入口/代码/数据源/策略/测试/lessons 主题） | 与 INDEX 同步；不复述细节 |
 | `agents/PROMPT.md` | 155 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
-| `memory/lessons.md` | 1124 | 64 条有效教训（#1–#69；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
+| `memory/lessons.md` | 1348 | 68 条有效教训（#1–#73；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
 | `docs/口径-gap与胜率归因.md` | 239 行 | **gap/胜率专题唯一来源**：公式、等价性、逐策略 n/胜率、作废数字 | 胜率或 gap 口径变化 |
 | `docs/文档漂移台账.md` | 60 行 | 文档/代码不一致台账（39 条，阻断 0） | 发现漂移先记账；修掉后追加「已修于 <commit>」不删行 |
 | `docs/SPEC-s11-五档埋伏-v4.md` | 474 行 | s11 五档规格 | 改 s11 档位/止损/止盈/撤单 |
