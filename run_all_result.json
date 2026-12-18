@@ -1,6 +1,6 @@
 {
   "date": "20261218",
-  "time": "2026-12-18 17:36:03",
+  "time": "2026-12-18 18:03:05",
   "sentiment": {
     "phase": "分歧期",
     "advice": "真实炸板70.15% (67~72%)(涨停50炸30+炸板池新增17) → 追板减半, 只做最强龙头",
@@ -693,7 +693,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261218 17:36:20",
+    "generated_at": "20261218 18:03:21",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -752,7 +752,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-18 17:36:18",
+    "asof": "2026-12-18 18:03:21",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1134,7 +1134,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-18",
-      "elapsed_ms": 6946
+      "elapsed_ms": 6861
     }
   },
   "t1_risk": {
@@ -1370,8 +1370,8 @@
       }
     },
     "stocks": {
-      "total": 36,
-      "checked": 36,
+      "total": 34,
+      "checked": 34,
       "unknown": 0,
       "danger": 5,
       "danger_codes": [
@@ -1435,7 +1435,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-18 17:36:20",
+    "generated_at": "2026-12-18 18:03:21",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
@@ -2274,106 +2274,7 @@
       }
     }
   ],
-  "s5_two_board_relay": [
-    {
-      "rank": 1,
-      "code": "000573",
-      "name": "粤宏远Ａ",
-      "seal_min": 570,
-      "zb": 4,
-      "lb": 2,
-      "to": 12.6,
-      "mv": 32.0,
-      "amt": 4.0,
-      "score": null,
-      "reasons": [
-        "2板接力",
-        "连板2板",
-        "炸板4次换手充分",
-        "换手率12.6%≥8%",
-        "流通市值32亿≤100亿",
-        "10:30前封板"
-      ],
-      "r20": 50.45,
-      "r60": 37.4,
-      "risk_flags": [],
-      "ma20": 3.97,
-      "ma20_dev": 27.8,
-      "turnover": 12.6,
-      "lhb_net": 0.55,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +27.8%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    },
-    {
-      "rank": 2,
-      "code": "603578",
-      "name": "三星新材",
-      "seal_min": 588,
-      "zb": 6,
-      "lb": 2,
-      "to": 11.5,
-      "mv": 16.0,
-      "amt": 1.8,
-      "score": null,
-      "reasons": [
-        "2板接力",
-        "连板2板",
-        "炸板6次换手充分",
-        "换手率11.5%≥8%",
-        "流通市值16亿≤100亿",
-        "10:30前封板"
-      ],
-      "r20": 11.18,
-      "r60": -36.3,
-      "risk_flags": [],
-      "ma20": 8.0,
-      "ma20_dev": 11.9,
-      "turnover": 11.5,
-      "lhb_net": 0.1,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    }
-  ],
+  "s5_two_board_relay": [],
   "s6_dragon_pullback": [
     {
       "rank": 1,
@@ -3192,7 +3093,7 @@
     "s2_intraday_predict": 5,
     "s3_eod_buy": 5,
     "s4_eod_predict_next": 5,
-    "s5_two_board_relay": 2,
+    "s5_two_board_relay": 0,
     "s6_dragon_pullback": 5,
     "s7_charge_alert": 0,
     "s8_prev_day_setup": 5,
@@ -3274,7 +3175,7 @@
   },
   "cross_check": {
     "ok": true,
-    "checked": 36,
+    "checked": 34,
     "issues": 0,
     "items": []
   }
