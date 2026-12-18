@@ -241,3 +241,149 @@ class ArchiveOverwriteTest(unittest.TestCase):
         archives, _skipped = backtest.load_valid_archives()
         self.assertEqual(len(archives), 1, "_re 备份不得进入统计")
         self.assertEqual(archives[0][1]["sentiment"]["blow_up_true_rate"], 73.58)
+
+
+def _k(day, close, high=None, low=None, open_=None):
+    """最简新浪日K行 (字段与 fetch_sina_kline 一致)."""
+    c = float(close)
+    return {"day": day, "open": str(open_ if open_ is not None else c),
+            "high": str(high if high is not None else c),
+            "low": str(low if low is not None else c), "close": str(c),
+            "volume": "1000"}
+
+
+class HoldBackfillTest(unittest.TestCase):
+    """D+3/D+5 回填: 未到期只标 pending, 终值保持 None, 禁止插值/提前收盘价冒充.
+
+    口径要求 (docs/D+5回填-口径与结果-v1.md §1): 与既有 D+1 完全一致,
+    只改持有终点 —— 买入 = 归档日 D0 收盘, 卖出 = 第 h 个交易日收盘.
+    """
+
+    def _row(self):
+        return {"code": "002565", "name": "顺灏股份", "score": 105}
+
+    def test_pending_when_horizon_not_reached(self):
+        row = self._row()
+        # 归档日 12-18, K 线只到 12-18 → D+1/D+3/D+5 全部未到期
+        klines = [_k("2026-12-17", 8.46), _k("2026-12-18", 9.31)]
+        n, status = backtest._fill_one_row(row, klines, "2026-12-18")
+        self.assertEqual(n, 0)
+        for h in (1, 3, 5):
+            self.assertIsNone(row[f"d{h}_gain"], f"D+{h} 未到期不得写终值")
+            self.assertEqual(status[h], backtest.PENDING)
+            self.assertEqual(row[f"d{h}_status"], backtest.PENDING)
+
+    def test_d1_filled_while_d5_pending(self):
+        """D+1 已到期、D+5 未到期: 只填 D+1, D+5 仍是 pending=None."""
+        row = self._row()
+        klines = [_k("2026-12-17", 8.46), _k("2026-12-18", 9.31), _k("2026-12-21", 10.24)]
+        n, status = backtest._fill_one_row(row, klines, "2026-12-18")
+        self.assertEqual(n, 1)
+        self.assertEqual(status[1], backtest.FILLED)
+        self.assertAlmostEqual(row["d1_gain"], round((10.24 / 9.31 - 1) * 100, 2))
+        self.assertEqual(row["d1_day"], "2026-12-21")
+        self.assertEqual(status[3], backtest.PENDING)
+        self.assertEqual(status[5], backtest.PENDING)
+        self.assertIsNone(row["d5_gain"])
+
+    def test_d5_filled_only_after_five_trading_days(self):
+        row = self._row()
+        klines = [_k("2026-12-18", 10.0), _k("2026-12-21", 10.1), _k("2026-12-22", 10.2),
+                  _k("2026-12-23", 10.3), _k("2026-12-24", 10.4), _k("2026-12-25", 10.5)]
+        n, status = backtest._fill_one_row(row, klines, "2026-12-18")
+        self.assertEqual(n, 3)
+        self.assertEqual(status[5], backtest.FILLED)
+        self.assertEqual(row["d5_gain"], 5.0)     # 10.5/10.0-1, 与 D+1 同口径 (未扣费)
+        self.assertEqual(row["d5_day"], "2026-12-25")
+
+    def test_d1_caliber_unchanged_no_fee(self):
+        """既有 D+1 是「未扣费」口径: 扩 D+5 时不许自行加 0.3% 成本."""
+        row = self._row()
+        klines = [_k("2026-12-18", 10.0, high=10.5), _k("2026-12-21", 11.0, high=11.2)]
+        backtest._fill_one_row(row, klines, "2026-12-18")
+        self.assertEqual(row["d1_gain"], 10.0)
+        self.assertEqual(row["d1_max_gain"], 12.0)
+
+    def test_existing_filled_value_frozen(self):
+        """已写入的终值不重算 (口径变更必须另开 SPEC, 不许悄悄改历史数字)."""
+        row = self._row()
+        row["d5_gain"] = -7.23
+        self.assertIsNone(row.get("d5_status"))
+        klines = [_k("2026-12-18", 10.0), _k("2026-12-21", 10.1), _k("2026-12-22", 10.2),
+                  _k("2026-12-23", 10.3), _k("2026-12-24", 10.4), _k("2026-12-25", 99.0)]
+        _n, status = backtest._fill_one_row(row, klines, "2026-12-18")
+        self.assertEqual(status[5], backtest.FILLED)
+        self.assertEqual(row["d5_gain"], -7.23, "已回填终值不得被重算覆盖")
+
+    def test_backfill_writes_pending_for_today_archive(self):
+        """今天归档也必须处理: 旧实现按「距今 <5 天」整份跳过, 导致 D+1 永远空."""
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / ".cache"
+            cache.mkdir()
+            hist = Path(tmp) / "history"
+            hist.mkdir()
+            fdate = time.strftime("%Y-%m-%d")
+            payload = {
+                "date": fdate,
+                "sentiment": {"phase": "分歧期", "blow_up_true_rate": 70.15,
+                              "caliber": "zb_pool_abcd_v1"},
+                "s10": [{"code": "002565", "name": "顺灏股份", "score": 105}],
+            }
+            fp = hist / f"{fdate}.json"
+            fp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            klines = [_k(fdate, 9.31)]
+            with mock.patch.object(backtest, "_HERE", tmp), \
+                    mock.patch.object(backtest, "fetch_sina_kline", return_value=klines):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    backtest.backfill_results(history_path=str(hist))
+            self.assertIn("pending", out.getvalue())
+            row = json.loads(fp.read_text(encoding="utf-8"))["s10"][0]
+            self.assertIsNone(row["d5_gain"])
+            self.assertEqual(row["d5_status"], backtest.PENDING)
+
+
+class HoldStatsTest(unittest.TestCase):
+    """D+5 统计: n<30 一律「样本不足」, 不给结论; 未回填不进分母."""
+
+    def _write_archive(self, hist, fdate, gains):
+        rows = [{"code": f"60000{i}", "name": "甲", "score": 80,
+                 "d5_gain": g, "d5_status": "filled" if g is not None else "pending"}
+                for i, g in enumerate(gains)]
+        payload = {"date": fdate,
+                   "sentiment": {"phase": "震荡期", "blow_up_true_rate": 66.0,
+                                 "blow_up_basis": "zb_pool", "zbd_count": 12,
+                                 "zb_pool_count": 18, "zb_new_count": 18,
+                                 "zb_qdate": "20261218", "degraded": False,
+                                 "caliber": "zb_pool_abcd_v1",
+                                 "phase_version": "v2-fullmarket",
+                                 "rate_caliber": "full_market"},
+                   "s3": rows}
+        (hist / f"{fdate}.json").write_text(json.dumps(payload, ensure_ascii=False),
+                                           encoding="utf-8")
+
+    def test_small_sample_marked_insufficient(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp) / "history"
+            hist.mkdir()
+            self._write_archive(hist, "2026-12-01", [-5.0, 1.0, None])
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                backtest.print_hold_stats(history_path=str(hist))
+        text = out.getvalue()
+        self.assertIn("持有期统计", text)
+        self.assertIn("样本不足", text)
+        self.assertNotIn("可参考", text)
+        self.assertIn("pending=1", text)
+
+    def test_pending_not_counted_as_zero(self):
+        """未回填行不进分母: 3 行全部 pending 时 n=0, 胜率必须是 '--' 不是 0%."""
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp) / "history"
+            hist.mkdir()
+            self._write_archive(hist, "2026-12-18", [None, None, None])
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                backtest.print_hold_stats(history_path=str(hist))
+        line = next(ln for ln in out.getvalue().splitlines() if ln.startswith("s3") and "D+5" in ln)
+        parts = line.split()
+        self.assertEqual(parts[3], "0", f"样本 n 应为 0: {line!r}")
+        self.assertIn("--", line)
+        self.assertNotIn("0.0%", line)

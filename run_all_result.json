@@ -1,6 +1,6 @@
 {
   "date": "20261218",
-  "time": "2026-12-18 18:03:05",
+  "time": "2026-12-18 18:31:20",
   "sentiment": {
     "phase": "分歧期",
     "advice": "真实炸板70.15% (67~72%)(涨停50炸30+炸板池新增17) → 追板减半, 只做最强龙头",
@@ -693,7 +693,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261218 18:03:21",
+    "generated_at": "20261218 18:31:38",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -752,7 +752,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-18 18:03:21",
+    "asof": "2026-12-18 18:31:38",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1134,7 +1134,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-18",
-      "elapsed_ms": 6861
+      "elapsed_ms": 10720
     }
   },
   "t1_risk": {
@@ -1435,7 +1435,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-18 18:03:21",
+    "generated_at": "2026-12-18 18:31:38",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
@@ -3102,43 +3102,85 @@
     "s11_pre_ambush": 0
   },
   "strategy_weights_used": {
-    "s2": {
+    "s1": {
       "冰点/退潮": {
         "1": {
           "win_rate": 1.0,
-          "avg_gain": 3.925,
+          "avg_gain": 2.85,
+          "samples": 1,
+          "weight": 0.5
+        }
+      }
+    },
+    "s10": {
+      "冰点/退潮": {
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 3.28,
           "samples": 2,
           "weight": 0.5
+        }
+      },
+      "震荡期": {
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 6.116,
+          "samples": 5,
+          "weight": 1.0
+        }
+      }
+    },
+    "s2": {
+      "冰点/退潮": {
+        "1": {
+          "win_rate": 0.0,
+          "avg_gain": -2.0,
+          "samples": 2,
+          "weight": 0.5
+        }
+      },
+      "震荡期": {
+        "1": {
+          "win_rate": 0.4,
+          "avg_gain": -1.184,
+          "samples": 5,
+          "weight": 0.16
         }
       }
     },
     "s3": {
       "冰点/退潮": {
         "1": {
-          "win_rate": 1.0,
-          "avg_gain": 9.97,
+          "win_rate": 0.5,
+          "avg_gain": -0.1,
           "samples": 2,
           "weight": 0.5
+        }
+      },
+      "震荡期": {
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 5.654,
+          "samples": 5,
+          "weight": 1.0
         }
       }
     },
     "s4": {
       "冰点/退潮": {
         "1": {
-          "win_rate": 1.0,
-          "avg_gain": 3.07,
+          "win_rate": 0.0,
+          "avg_gain": -4.455,
           "samples": 2,
           "weight": 0.5
         }
-      }
-    },
-    "s5": {
-      "冰点/退潮": {
+      },
+      "震荡期": {
         "1": {
-          "win_rate": 1.0,
-          "avg_gain": 10.0,
-          "samples": 1,
-          "weight": 0.5
+          "win_rate": 0.4,
+          "avg_gain": -1.388,
+          "samples": 5,
+          "weight": 0.16
         }
       }
     },
@@ -3146,19 +3188,17 @@
       "冰点/退潮": {
         "1": {
           "win_rate": 0.0,
-          "avg_gain": -9.98,
+          "avg_gain": -5.69,
           "samples": 2,
           "weight": 0.5
         }
-      }
-    },
-    "s7": {
-      "冰点/退潮": {
+      },
+      "震荡期": {
         "1": {
-          "win_rate": 1.0,
-          "avg_gain": 8.58,
-          "samples": 1,
-          "weight": 0.5
+          "win_rate": 0.4,
+          "avg_gain": 0.208,
+          "samples": 5,
+          "weight": 0.16
         }
       }
     },
@@ -3166,9 +3206,35 @@
       "冰点/退潮": {
         "1": {
           "win_rate": 0.0,
-          "avg_gain": -9.98,
+          "avg_gain": -1.085,
           "samples": 2,
           "weight": 0.5
+        }
+      },
+      "震荡期": {
+        "1": {
+          "win_rate": 0.6,
+          "avg_gain": 3.904,
+          "samples": 5,
+          "weight": 0.36
+        }
+      }
+    },
+    "s9": {
+      "冰点/退潮": {
+        "1": {
+          "win_rate": 1.0,
+          "avg_gain": 4.67,
+          "samples": 2,
+          "weight": 0.5
+        }
+      },
+      "震荡期": {
+        "1": {
+          "win_rate": 0.5,
+          "avg_gain": 3.22,
+          "samples": 4,
+          "weight": 0.25
         }
       }
     }

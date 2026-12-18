@@ -1,6 +1,6 @@
 {
   "date": "2026-12-18",
-  "timestamp": "2026-12-18 18:03:22",
+  "timestamp": "2026-12-18 18:31:38",
   "sentiment": {
     "phase": "分歧期",
     "blow_up_rate": 60.0,
@@ -26,7 +26,16 @@
       "score": 57,
       "lb": 2,
       "zb": 0,
-      "seal_min": 624
+      "seal_min": 624,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s2": [
@@ -36,7 +45,16 @@
       "score": 73,
       "lb": 2,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600381",
@@ -44,7 +62,16 @@
       "score": 93,
       "lb": 2,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "001229",
@@ -52,7 +79,16 @@
       "score": 83,
       "lb": 2,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "001208",
@@ -60,7 +96,16 @@
       "score": 75,
       "lb": 2,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600468",
@@ -68,7 +113,16 @@
       "score": 75,
       "lb": 2,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s3": [
@@ -78,7 +132,16 @@
       "score": 85,
       "lb": 1,
       "zb": 0,
-      "seal_min": 595
+      "seal_min": 595,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "001317",
@@ -86,7 +149,16 @@
       "score": 85,
       "lb": 2,
       "zb": 0,
-      "seal_min": 624
+      "seal_min": 624,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600868",
@@ -94,7 +166,16 @@
       "score": 85,
       "lb": 1,
       "zb": 0,
-      "seal_min": 665
+      "seal_min": 665,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600658",
@@ -102,7 +183,16 @@
       "score": 85,
       "lb": 1,
       "zb": 0,
-      "seal_min": 781
+      "seal_min": 781,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "603690",
@@ -110,7 +200,16 @@
       "score": 70,
       "lb": 1,
       "zb": 0,
-      "seal_min": 832
+      "seal_min": 832,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s4": [
@@ -120,7 +219,16 @@
       "score": 100,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "000678",
@@ -128,7 +236,16 @@
       "score": 91,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "603335",
@@ -136,7 +253,16 @@
       "score": 91,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600381",
@@ -144,7 +270,16 @@
       "score": 100,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "001229",
@@ -152,7 +287,16 @@
       "score": 100,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s5": [],
@@ -163,7 +307,16 @@
       "score": 40,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002968",
@@ -171,7 +324,16 @@
       "score": 30,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600654",
@@ -179,7 +341,16 @@
       "score": 70,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002969",
@@ -187,7 +358,16 @@
       "score": 45,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002235",
@@ -195,7 +375,16 @@
       "score": 70,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s7": [],
@@ -206,7 +395,16 @@
       "score": 100,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002881",
@@ -214,7 +412,16 @@
       "score": 80,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "603080",
@@ -222,7 +429,16 @@
       "score": 70,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002235",
@@ -230,7 +446,16 @@
       "score": 65,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "603051",
@@ -238,7 +463,16 @@
       "score": 65,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s9": [
@@ -248,7 +482,16 @@
       "score": 55,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002687",
@@ -256,7 +499,16 @@
       "score": 55,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "600335",
@@ -264,7 +516,16 @@
       "score": 45,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s10": [
@@ -274,7 +535,16 @@
       "score": 105,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002565",
@@ -282,7 +552,16 @@
       "score": 105,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "002724",
@@ -290,7 +569,16 @@
       "score": 105,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "000721",
@@ -298,7 +586,16 @@
       "score": 105,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     },
     {
       "code": "603316",
@@ -306,7 +603,16 @@
       "score": 105,
       "lb": 1,
       "zb": 0,
-      "seal_min": 9999
+      "seal_min": 9999,
+      "d1_gain": null,
+      "d1_max_gain": null,
+      "d3_gain": null,
+      "d3_max_gain": null,
+      "d5_gain": null,
+      "d5_max_gain": null,
+      "d1_status": "pending",
+      "d3_status": "pending",
+      "d5_status": "pending"
     }
   ],
   "s11": []

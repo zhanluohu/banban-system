@@ -5,8 +5,10 @@
 功能:
   archive_daily       归档 (--archive / --all)
   backfill_results     新浪日K回填 D+1/D+3/D+5 (--backfill / --all)
+                       各持有期独立到期: 未到期写 status=pending, 终值 null, 不插值
   print_signal_health  按 策略×score×phase 统计 D+1 胜率/均盈/均亏/盈亏比 (--stats / --all)
-                       (持有期 D+1/D+3/D+5 的维度只在 --weight 导出时使用)
+  print_hold_stats     按策略统计 D+3/D+5 胜率/期望/跌破-7%/跌停/P10/中位 (--stats / --all)
+                       (n<30 标「样本不足」; 口径与 D+1 回填完全一致, 只改持有终点)
   rule_diff            新旧规则候选集/phase 对比 (--rule-diff)
   export_weights       策略×phase×持有期 权重导出 (--weight)
 
@@ -27,7 +29,8 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
-                     CALIBER_V1, sentiment_caliber, RULES)
+                     CALIBER_V1, sentiment_caliber, RULES,
+                     T1_MIN_SAMPLE, T1_DROP7_LINE, T1_LIMITDOWN_LINE)
 
 # 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..11
 def _load_strategy_registry():
@@ -355,7 +358,74 @@ def archive_daily(sent=None, strategies=None, output_path=None):
 # 2. 回填 D+1 / D+3 / D+5 多持有期真实表现
 #    用新浪日 K 线 (交易日) 计算真实收盘价收益
 #    lessons #52: 回填不能只用 fetch_realtime 快照
+#
+#    口径 (2026-12-18 定, 与既有 d1_gain 完全一致, 只改持有终点):
+#      买入价 = 归档日 D0 收盘 (buy_idx = K 线里第一个 >= 归档日的交易日)
+#      卖出价 = 买入日之后第 h 个交易日收盘
+#      不扣手续费、不剔一字板 (这两项与 D+1 现状一致, 迁移口径属「待定」,
+#      见 docs/D+5回填-口径与结果-v1.md §2, 不在回填里自行加)
+#    各持有期独立到期: D+1 已出而 D+5 未出时, D+5 写 pending (gain=None),
+#    禁止用插值或提前的收盘价冒充终值.
 # ============================================================
+FILLED, PENDING, NO_KLINE, NO_ENTRY = 'filled', 'pending', 'no_kline', 'no_entry'
+STATUS_FIELD = 'd{h}_status'
+
+
+def _is_num(v):
+    """bool 是 int 子类, 统计/回填一律排除 (lesson #56 类型契约)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _fill_one_row(row, klines, fdate):
+    """按持有期独立回填一行, 返回 (本次新回填条数, {hold: status}).
+
+    已写入的终值冻结不重算 (口径变更必须另开 SPEC); 未到期的持有期只写
+    None + status=pending, 不拿更早的收盘价顶替.
+    """
+    status = {}
+    for h in HOLDS:
+        if _is_num(row.get(f'd{h}_gain')):
+            status[h] = FILLED
+        else:
+            # 先清成 None: 旧实现可能留下空串/非数字, 统一成 number|null 契约
+            row[f'd{h}_gain'] = None
+            row[f'd{h}_max_gain'] = None
+            status[h] = None
+    todo = [h for h in HOLDS if status[h] is None]
+    filled = 0
+    buy_idx = None
+    if todo and klines:
+        # 买入日索引 = 第一个 >= 归档日的交易日 (与既有 D+1 完全同一行代码)
+        buy_idx = next((i for i, k in enumerate(klines) if k['day'] >= fdate), None)
+    if todo and not klines:
+        for h in todo:
+            status[h] = NO_KLINE
+    elif todo and buy_idx is None:
+        for h in todo:
+            status[h] = NO_ENTRY
+    elif todo:
+        buy_close = float(klines[buy_idx]['close'])
+        for h in todo:
+            sell_idx = buy_idx + h
+            if sell_idx >= len(klines):
+                status[h] = PENDING      # 第 h 个交易日还没走到 → 终值未出
+                continue
+            sc = float(klines[sell_idx]['close'])
+            ph = max(float(klines[j]['high']) for j in range(buy_idx + 1, sell_idx + 1))
+            row[f'd{h}_gain'] = round((sc / buy_close - 1) * 100, 2)
+            row[f'd{h}_max_gain'] = round((ph / buy_close - 1) * 100, 2)
+            row[f'd{h}_day'] = klines[sell_idx]['day']
+            status[h] = FILLED
+            filled += 1
+    # 持有期内最高涨幅: 只统计已出终值的持有期, 未到期不参与
+    mgs = [row.get(f'd{h}_max_gain') for h in HOLDS if _is_num(row.get(f'd{h}_max_gain'))]
+    if mgs:
+        row['d_max_gain_overall'] = round(max(mgs), 2)
+    for h, st in status.items():
+        row[STATUS_FIELD.format(h=h)] = st
+    return filled, status
+
+
 def backfill_results(history_path=None):
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
@@ -363,7 +433,6 @@ def backfill_results(history_path=None):
         print(f"  ℹ️ history/ 目录不存在, 跳过回填")
         return
 
-    max_hold = max(HOLDS)  # 5
     today = datetime.now().strftime('%Y-%m-%d')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
     files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
@@ -375,20 +444,12 @@ def backfill_results(history_path=None):
     for fp in files:
         name = os.path.basename(fp).replace('.json', '')
         try:
-            d = datetime.strptime(name, '%Y-%m-%d')
+            datetime.strptime(name, '%Y-%m-%d')
         except ValueError:
-            continue
-        min_age = (datetime.now() - d).days
-        if min_age < max_hold:
-            print(f"  ⏩ 跳过 {name} (距今 {min_age} 天 < {max_hold} 天)")
             continue
         candidates.append((fp, name))
 
-    if not candidates:
-        print(f"  ℹ️ 无文件满足 ≥ {max_hold} 天持有期回填条件")
-        return
-
-    print(f"  🔍 需要回填的归档文件: {len(candidates)} 个")
+    print(f"  🔍 需要回填的归档文件: {len(candidates)} 个 (按持有期独立到期, 未到期标 pending)")
 
     all_codes = set()
     file_structure = []
@@ -419,57 +480,32 @@ def backfill_results(history_path=None):
         for fut in as_completed(futs):
             c = futs[fut]
             try: kc[c] = fut.result()
-            except: kc[c] = []
+            except Exception: kc[c] = []
 
     backfills = 0
-    skipped = 0
+    status_count = {}
     for fp, refs, data, fdate in file_structure:
         changed = False
         for short, idx, code, full_key in refs:
             rows = data[full_key] if full_key in data else data[short]
             row = rows[idx]
-            if all(f'd{h}_gain' in row for h in HOLDS):
-                continue
-            klines = kc.get(code, [])
-            if not klines:
-                skipped += 1
-                for h in HOLDS:
-                    row[f'd{h}_gain'] = None
-                continue
-            # 找买入日索引 (归档日或之后最近交易日)
-            buy_idx = None
-            for i, k in enumerate(klines):
-                if k['day'] >= fdate:
-                    buy_idx = i
-                    break
-            if buy_idx is None:
-                skipped += 1; continue
-            buy_close = float(klines[buy_idx]['close'])
-            max_gain_overall = -999
-            for hold in HOLDS:
-                sell_idx = buy_idx + hold
-                if sell_idx >= len(klines):
-                    row[f'd{hold}_gain'] = None
-                    row[f'd{hold}_max_gain'] = None
-                    continue
-                sc = float(klines[sell_idx]['close'])
-                gain = round((sc/buy_close - 1)*100, 2)
-                ph = max(float(klines[j]['high']) for j in range(buy_idx+1, sell_idx+1))
-                mg = round((ph/buy_close - 1)*100, 2)
-                row[f'd{hold}_gain'] = gain
-                row[f'd{hold}_max_gain'] = mg
-                row[f'd{hold}_day'] = klines[sell_idx]['day']
-                if mg > max_gain_overall:
-                    max_gain_overall = mg
-                backfills += 1
-            if max_gain_overall > -999:
-                row['d_max_gain_overall'] = round(max_gain_overall, 2)
+            n_fill, status = _fill_one_row(row, kc.get(code, []), fdate)
+            backfills += n_fill
+            for h, st in status.items():
+                status_count[(h, st)] = status_count.get((h, st), 0) + 1
             changed = True
         if changed:
             with open(fp, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2, default=str)
 
-    print(f"  ✅ 回填完成: {backfills} 条回填 | {skipped} 条跳过  (回填日={today})")
+    detail = []
+    for h in HOLDS:
+        parts = [f'{st}={status_count.get((h, st), 0)}'
+                 for st in (FILLED, PENDING, NO_KLINE, NO_ENTRY)
+                 if status_count.get((h, st), 0)]
+        detail.append(f"D+{h} " + ('/'.join(parts) if parts else '无样本'))
+    print(f"  ✅ 回填完成: {backfills} 条新终值  (回填日={today})")
+    print(f"  ⏳ 各持有期状态: {' | '.join(detail)}  (pending=未到期, 终值保持 null)")
 
 
 # ============================================================
@@ -553,6 +589,79 @@ def print_signal_health(history_path=None):
         overall_wr = f"{win_rows/total_rows*100:.1f}%"
         overall_pf = f"{sum_profit/total_rows:+.2f}"
         print(f"{'📌 合计':<34} {total_rows:>5} {total_rows:>6} {overall_wr:>7} {'':>7} {'':>7} {overall_pf:>6}")
+    print()
+
+
+# ============================================================
+# 3-B. 按策略输出 D+3 / D+5 持有期风险统计
+#      口径 = 与 --backfill 的 D+1 完全一致 (只改持有终点):
+#      买入 = 归档日 D0 收盘, 卖出 = 第 h 个交易日收盘, 未扣费/未剔一字板
+#      (未扣费/未剔一字板与 D+1 现状一致; 迁移到合法 T+1 口径属「待定」,
+#       见 docs/D+5回填-口径与结果-v1.md §2)
+#      未到期 (pending) 不进分母, 不许当 0; n<30 一律「样本不足」不给结论
+# ============================================================
+def _p10(gains):
+    """P10 = 10% 分位 (线性插值, statistics.quantiles inclusive); n<2 直接返回唯一值."""
+    import statistics
+    if len(gains) == 1:
+        return gains[0]
+    return statistics.quantiles(gains, n=10, method='inclusive')[0]
+
+
+def print_hold_stats(history_path=None, holds=(3, 5)):
+    if history_path is None:
+        history_path = os.path.join(_HERE, 'history')
+    archives, skipped = load_valid_archives(history_path)
+    _print_archive_summary(archives, skipped)
+    if not archives:
+        print("  ℹ️ 无合格归档, 跳过持有期统计")
+        return
+
+    rows_by_short = {s: [] for s in STRATEGY_KEYS}
+    for fp, data in archives:
+        for short in STRATEGY_KEYS:
+            full_key = STRATEGY_FULL.get(short, short)
+            rows_by_short[short].extend(data.get(full_key, data.get(short, [])) or [])
+
+    print(f"\n{'═'*96}")
+    print(f"📈 持有期统计 D+{ '/D+'.join(str(h) for h in holds) }  (归档回填口径: D0 收盘买 → 第 h 日收盘卖; 未扣费/未剔一字板)")
+    print(f"   n<{T1_MIN_SAMPLE} 一律「样本不足」; 未到期 (pending) 不进分母, 终值保持 null 不插值")
+    print(f"{'═'*96}")
+    header = (f"{'策略':<4} {'持有':<4} {'候选':>4} {'样本n':>5} {'未出终值':>7} "
+              f"{'胜率':>7} {'期望%':>7} {'跌7%':>6} {'跌停%':>6} {'P10':>7} {'中位':>7} {'结论':<8}")
+    print(header)
+    print('-' * len(header))
+
+    unfilled_detail = {}
+    for short in STRATEGY_KEYS:
+        rows = rows_by_short[short]
+        for hold in holds:
+            gains = [float(r[f'd{hold}_gain']) for r in rows if _is_num(r.get(f'd{hold}_gain'))]
+            unfilled = [r for r in rows if not _is_num(r.get(f'd{hold}_gain'))]
+            for r in unfilled:
+                st = r.get(STATUS_FIELD.format(h=hold)) or 'unknown'
+                unfilled_detail[(hold, st)] = unfilled_detail.get((hold, st), 0) + 1
+            n = len(gains)
+            if n == 0:
+                cells = ['--'] * 7
+                verdict = '样本不足'
+            else:
+                wr = sum(1 for g in gains if g > 0) / n
+                avg = sum(gains) / n
+                down7 = sum(1 for g in gains if g <= T1_DROP7_LINE) / n
+                limitdown = sum(1 for g in gains if g <= T1_LIMITDOWN_LINE) / n
+                cells = [f"{wr*100:.1f}%", f"{avg:+.2f}", f"{down7*100:.1f}%",
+                         f"{limitdown*100:.1f}%", f"{_p10(gains):+.2f}",
+                         f"{sorted(gains)[n//2]:+.2f}" if n % 2 else
+                         f"{(sorted(gains)[n//2-1]+sorted(gains)[n//2])/2:+.2f}"]
+                verdict = '样本不足' if n < T1_MIN_SAMPLE else '可参考'
+            print(f"{short:<4} D+{hold:<2} {len(rows):>4} {n:>5} {len(unfilled):>7} "
+                  f"{cells[0]:>7} {cells[1]:>7} {cells[2]:>6} {cells[3]:>6} "
+                  f"{cells[4]:>7} {cells[5]:>7} {verdict:<8}")
+
+    if unfilled_detail:
+        parts = [f"D+{h} {st}={cnt}" for (h, st), cnt in sorted(unfilled_detail.items())]
+        print(f"  ⏳ 未出终值明细: {' | '.join(parts)}  (pending=未到期, no_kline=拉不到日K)")
     print()
 
 
@@ -701,6 +810,7 @@ def main():
 
     if args.stats or args.all:
         print_signal_health()
+        print_hold_stats()
 
     if args.rule_diff:
         rule_diff()
