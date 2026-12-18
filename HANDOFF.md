@@ -135,7 +135,7 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 4126 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3452`；`apply_t1_risk()` `:3087`；`attach_price_returns()` `:3189`；`attach_suggest_pos()` `:3272`；`build_s3_preview()` `:3386`；`cap_strategy_output()` `:3434`；`scan_hot_boards()` `:1577`；`_s3_order_range()` `:3316`；`_calc_position()` `:2724`；`build_zt_heat()` `:2821`；`__main__` `4090-4093` |
+| `run_all.py` | 4127 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、JSON 输出、注册表自检 | `run()` `run_all.py:3452`；`apply_t1_risk()` `:3087`；`attach_price_returns()` `:3189`；`attach_suggest_pos()` `:3272`；`build_s3_preview()` `:3386`；`cap_strategy_output()` `:3434`；`scan_hot_boards()` `:1577`；`_s3_order_range()` `:3316`；`_calc_position()` `:2724`；`build_zt_heat()` `:2821`；`__main__` `4090-4093` |
 | `weak_turn.py` | 175 行 | s9 弱转强（独立模块，import `run_all` 工具函数） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 714 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1736 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场） | `main()` `backtest_history.py:1693`；`run()` `:1237` |

@@ -2467,6 +2467,7 @@ def strategy5_2板接力(zt_list):
         if not is_mainboard(z['代码']): continue
         if z['连板数'] != 2: continue
         if z['炸板次数'] < 1: continue  # 炸过才有人换手
+        if z['炸板次数'] > 2: continue  # 铁律#8「炸≥3 不做」的 s5 上限 (docs/裁决-s5炸板次数门槛-v1.md §0.1)
         if z['换手率'] < 8: continue
         sm = seal_to_min(z['首次封板时间'])
         if sm >= 630: continue  # 10:30前封
