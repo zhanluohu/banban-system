@@ -200,12 +200,13 @@
       "high": "price —— 前复权",
       "low": "price —— 前复权",
       "close": "price —— 前复权",
+      "chg_vs_prev_close_pct": "pct —— 当日收盘 / 上一交易日收盘 - 1，不扣费",
       "ma10": "price —— 前复权，近 10 收盘均值",
       "ma20": "price —— 前复权，近 20 收盘均值",
       "close_below_ma20": "boolean —— 收盘 < MA20 即当日失效（收盘口径，已定）",
-      "broken_20d_low": "boolean —— 取值方式（盘中最低/收盘）未定，写值时在 notes 注明",
+      "broken_20d_low": "boolean —— 当日最低价 < 基线 20 日低；取值方式（盘中最低/收盘）未定，已在 notes 注明用的是当日最低",
       "line80_crossed": "boolean —— 收盘 > 80% 线；作用未定（Q7），只记录不判定",
-      "triggered": "boolean —— 当日收盘价 ≥ 触发价 记 true；盘中触及不算",
+      "triggered": "boolean —— 当日收盘价 ≥ 触发价 记 true（当日状态，非首次触发标记）；盘中触及不算",
       "trigger_date": "date —— 首次触发日（D0），未触发为 null",
       "trigger_price_ref": "price —— 当日生效的触发价（MA10 或 MA20）",
       "entry_price_basis": "string 或 null —— D+1_open（对外口径）/ actual_fill（用户实际成交时）",
@@ -223,10 +224,21 @@
       "start": "D+1（2026-12-17 后的第一个交易日，预期 2026-12-18）",
       "end_rule": "D+20 个交易日（自 D+1 起计 20 个交易日）",
       "end_date": null,
-      "end_date_note": "end_date 待 D+1 实际交易日确定后回填，不预估",
-      "days_observed": 0,
-      "last_observed_date": "2026-12-17",
-      "observation_note": "2026-12-17 之后暂无交易日数据：新浪日 K 最后一根为 2026-12-17。daily 数组留空，待 D+1 按 daily_record_schema 追加。"
+      "end_date_note": "D+20 需交易日历（含元旦休市）才能落日期，不预估；按已观测天数推算",
+      "days_observed": 1,
+      "last_observed_date": "2026-12-18",
+      "observation_note": "已追加 D+1（2026-12-18）收盘数据，15 只各 1 条；下一根为 D+2。"
+    },
+    "daily_data_sources": {
+      "2026-12-18": {
+        "status": "收盘数据",
+        "close_confirmed": true,
+        "channel": "腾讯前复权日 K（web.ifzq.gtimg.cn/appstock/app/fqkline/get, param=qfq）+ 腾讯实时快照交叉核对",
+        "fetched_at": "2026-12-18 17:08 CST",
+        "cross_check": "腾讯快照 tick=20261218161441，现价/最高/最低与日 K 一致（如 603666 收 29.56、高 32.60、低 29.16）",
+        "baseline_reproducibility": "同一前复权序列可复现 2026-12-17 的 15 只收盘价与 MA20（15/15 一致），故 MA10/MA20 与前一日基线同源同口径",
+        "note": "取数时已过收盘（17:08），不是盘中价冒充收盘价。"
+      }
     },
     "baseline_trigger_check": {
       "caliber": "前复权（表内触发价与收盘价）",
@@ -241,7 +253,42 @@
       },
       "gap_note": "gap = 收盘 / 触发价 - 1；缓冲最薄的是伊利 0.21%、景津 0.22%、美亚 0.69%",
       "note": "按新口径，15 只 2026-12-17 收盘全部 ≥ 触发价 → D0=2026-12-17 全部记为已触发。首个交易日收盘不破线即全部进入观察窗口；任一只首个交易日收盘 < MA20/触发价，则当天记失效、不进窗口。"
-    }
+    },
+    "group_comparison": [
+      {
+        "date": "2026-12-18",
+        "metric": "当日收盘 / 2026-12-17 收盘 - 1（前复权，不扣费）",
+        "invalid_caliber": "收盘 < 当日前复权 MA20",
+        "group_A": {
+          "definition": "用户 2026-12-17 排在最前的三只",
+          "codes": ["601689", "002690", "002270"],
+          "n": 3,
+          "mean_pct": -1.23,
+          "median_pct": 0.58,
+          "invalidated_codes": ["601689"],
+          "values_pct": { "601689": -5.38, "002690": 1.10, "002270": 0.58 }
+        },
+        "group_B": {
+          "definition": "名单其余 12 只",
+          "codes": ["603666", "002959", "002293", "600398", "600312", "603279", "002520", "605318", "601033", "001211", "002931", "600887"],
+          "n": 12,
+          "mean_pct": -0.73,
+          "median_pct": 0.0,
+          "invalidated_codes": ["603666"],
+          "values_pct": {
+            "603666": -6.13, "002959": 0.29, "002293": 1.14, "600398": -0.29, "600312": 1.47,
+            "603279": 0.30, "002520": -2.07, "605318": -1.80, "601033": -0.84, "001211": -3.79,
+            "002931": 1.40, "600887": 1.56
+          }
+        },
+        "key_stocks_trigger_status": {
+          "601689": { "close": 49.75, "trigger": 50.02, "above": false, "note": "已跌破触发线，同时跌破当日 MA20 50.11 → 失效" },
+          "002690": { "close": 19.30, "trigger": 18.96, "above": true, "note": "仍在触发线上方 1.79%" },
+          "002270": { "close": 20.79, "trigger": 20.19, "above": true, "note": "仍在触发线上方 2.97%" }
+        },
+        "note": "n=3 / n=12，单日样本，不做统计结论；A 组均值被拓普一只拉低。"
+      }
+    ]
   },
   "stocks": [
     {
@@ -266,13 +313,38 @@
         },
         "mismatches": []
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
-        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+            "tracking": {
+        "status": "invalidated", "days_observed": 1, "last_observed_date": "2026-12-18",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": true, "invalid_reason": "收<MA20",
+        "entry_price_basis": "D+1_open", "entry_price": 31.49, "hold_return_pct": -6.43,
+        "note": "D+1（2026-12-18）已记录；收 29.56 < MA20，当日失效"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 31.49,
+          "high": 32.6,
+          "low": 29.16,
+          "close": 29.56,
+          "chg_vs_prev_close_pct": -6.13,
+          "ma10": 30.5,
+          "ma20": 29.92,
+          "close_below_ma20": true,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": false,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 30.46,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 31.49,
+          "hold_return_pct": -6.43,
+          "hold_return_ref_from_d0_close_pct": -6.13,
+          "invalidated": true,
+          "invalid_reason": "收<MA20",
+          "status": "invalidated",
+          "notes": "收 29.56 < MA20 29.92 → 失效（收<MA20）。盘中最高 32.60 曾上触发价 30.46，按收盘口径不算触发；未破基线 20 日低 22.26"
+        }
+      ]
     },
     {
       "code": "601689",
@@ -297,13 +369,38 @@
         "mismatches": [],
         "note": "数值一致。触发价按 2026-12-17 定死口径改为 MA20 50.02（原 MA10 49.01 作废），触发=失效线；不复权审计值仅供参考。"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
-        "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+            "tracking": {
+        "status": "invalidated", "days_observed": 1, "last_observed_date": "2026-12-18",
+        "triggered": true, "trigger_date": "2026-12-17", "invalidated": true, "invalid_reason": "收<MA20",
+        "entry_price_basis": "D+1_open", "entry_price": 52.69, "hold_return_pct": -5.88,
+        "note": "D+1（2026-12-18）已记录；收 49.75 同时跌破触发价与 MA20，当日失效"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 52.69,
+          "high": 53.18,
+          "low": 49.3,
+          "close": 49.75,
+          "chg_vs_prev_close_pct": -5.38,
+          "ma10": 49.33,
+          "ma20": 50.11,
+          "close_below_ma20": true,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": false,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 50.02,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 52.69,
+          "hold_return_pct": -5.88,
+          "hold_return_ref_from_d0_close_pct": -5.38,
+          "invalidated": true,
+          "invalid_reason": "收<MA20",
+          "status": "invalidated",
+          "notes": "收 49.75 同时低于触发价 50.02 与 MA20 50.11 → 触发=失效线，当日失效；未破基线 20 日低 43.53"
+        }
+      ]
     },
     {
       "code": "002959",
@@ -328,13 +425,38 @@
         "mismatches": [],
         "note": "MA10 39.40 原文未给；触发价 = 失效线（见 Q2）"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 38.2, "hold_return_pct": -0.48,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 38.2,
+          "high": 38.96,
+          "low": 37.7,
+          "close": 38.13,
+          "chg_vs_prev_close_pct": 0.29,
+          "ma10": 39.36,
+          "ma20": 37.69,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 37.46,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 38.2,
+          "hold_return_pct": -0.48,
+          "hold_return_ref_from_d0_close_pct": 0.29,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 38.13 ≥ 触发价 37.46、≥ MA20 37.69，仍在窗口；买入到收盘的浮亏被 0.3% 双边费吃掉"
+        }
+      ]
     },
     {
       "code": "002293",
@@ -359,13 +481,38 @@
         "mismatches": [],
         "note": "MA10 13.37 原文未给；触发价 = 失效线（见 Q2）"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 13.29, "hold_return_pct": 0.23,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 13.29,
+          "high": 13.44,
+          "low": 13.03,
+          "close": 13.36,
+          "chg_vs_prev_close_pct": 1.14,
+          "ma10": 13.43,
+          "ma20": 12.98,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 12.96,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 13.29,
+          "hold_return_pct": 0.23,
+          "hold_return_ref_from_d0_close_pct": 1.14,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 13.36 ≥ 触发价 12.96、≥ MA20 12.98，仍在窗口"
+        }
+      ]
     },
     {
       "code": "600398",
@@ -393,13 +540,38 @@
         ],
         "note": "close/MA20/20日低/距MA20 一致；60 日涨幅差 5.8pp 与原文「除权+5.8pp」完全对应，属前复权 vs 不复权口径差异。另：距 MA20 3.8% 超出读表说明「0.2%~3.6%」上界。"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 6.9, "hold_return_pct": -0.01,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 6.9,
+          "high": 7.02,
+          "low": 6.88,
+          "close": 6.92,
+          "chg_vs_prev_close_pct": -0.29,
+          "ma10": 6.96,
+          "ma20": 6.72,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 6.69,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 6.9,
+          "hold_return_pct": -0.01,
+          "hold_return_ref_from_d0_close_pct": -0.29,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 6.92 ≥ 触发价 6.69、≥ MA20 6.72，仍在窗口；D+1 开盘买入到收盘扣费后打平"
+        }
+      ]
     },
     {
       "code": "600312",
@@ -427,13 +599,38 @@
         ],
         "note": "close/MA20/20日低/距MA20 一致；原文未标除权，但 60 日涨幅偏高 1.6pp，方向与除权调整一致，需确认。"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 23.75, "hold_return_pct": 1.51,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 23.75,
+          "high": 24.44,
+          "low": 23.74,
+          "close": 24.18,
+          "chg_vs_prev_close_pct": 1.47,
+          "ma10": 24.28,
+          "ma20": 23.34,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 23.23,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 23.75,
+          "hold_return_pct": 1.51,
+          "hold_return_ref_from_d0_close_pct": 1.47,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 24.18 ≥ 触发价 23.23、≥ MA20 23.34，仍在窗口"
+        }
+      ]
     },
     {
       "code": "002270",
@@ -461,13 +658,38 @@
         ],
         "note": "按 2026-12-17 定死口径（前复权）15.2% 有效、保留入选；不复权 13.5% 低于 15% 下限，只进审计列，不作剔除依据。"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 20.73, "hold_return_pct": -0.01,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 20.73,
+          "high": 20.97,
+          "low": 20.56,
+          "close": 20.79,
+          "chg_vs_prev_close_pct": 0.58,
+          "ma10": 20.33,
+          "ma20": 19.68,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 20.19,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 20.73,
+          "hold_return_pct": -0.01,
+          "hold_return_ref_from_d0_close_pct": 0.58,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 20.79 ≥ 触发价 20.19、≥ MA20 19.68，仍在窗口；扣费后当日打平"
+        }
+      ]
     },
     {
       "code": "603279",
@@ -495,13 +717,38 @@
         ],
         "note": "close/MA20/20日低/距MA20 一致；60 日涨幅差 5.7pp 与原文「除权+5.7pp」对应。"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 13.45, "hold_return_pct": 0.15,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 13.45,
+          "high": 13.56,
+          "low": 13.3,
+          "close": 13.51,
+          "chg_vs_prev_close_pct": 0.3,
+          "ma10": 13.47,
+          "ma20": 13.09,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 13.44,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 13.45,
+          "hold_return_pct": 0.15,
+          "hold_return_ref_from_d0_close_pct": 0.3,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 13.51 ≥ 触发价 13.44、≥ MA20 13.09，仍在窗口；距触发价仅 0.52%"
+        }
+      ]
     },
     {
       "code": "002520",
@@ -525,13 +772,38 @@
         },
         "mismatches": []
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 7.26, "hold_return_pct": -2.78,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 7.26,
+          "high": 7.38,
+          "low": 7.06,
+          "close": 7.08,
+          "chg_vs_prev_close_pct": -2.07,
+          "ma10": 7.0,
+          "ma20": 6.84,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 6.94,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 7.26,
+          "hold_return_pct": -2.78,
+          "hold_return_ref_from_d0_close_pct": -2.07,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 7.08 ≥ 触发价 6.94、≥ MA20 6.84，仍在窗口"
+        }
+      ]
     },
     {
       "code": "605318",
@@ -555,13 +827,38 @@
         },
         "mismatches": []
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 95.0, "hold_return_pct": -3.18,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 95.0,
+          "high": 97.08,
+          "low": 91.0,
+          "close": 92.26,
+          "chg_vs_prev_close_pct": -1.8,
+          "ma10": 91.87,
+          "ma20": 87.78,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 92.04,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 95.0,
+          "hold_return_pct": -3.18,
+          "hold_return_ref_from_d0_close_pct": -1.8,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 92.26 ≥ 触发价 92.04、≥ MA20 87.78，仍在窗口；距触发价仅 0.24%，盘中最低 91.00 已破"
+        }
+      ]
     },
     {
       "code": "601033",
@@ -585,13 +882,38 @@
         },
         "mismatches": []
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 16.77, "hold_return_pct": -1.91,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 16.77,
+          "high": 16.8,
+          "low": 16.42,
+          "close": 16.5,
+          "chg_vs_prev_close_pct": -0.84,
+          "ma10": 16.06,
+          "ma20": 15.61,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 15.94,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 16.77,
+          "hold_return_pct": -1.91,
+          "hold_return_ref_from_d0_close_pct": -0.84,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 16.50 ≥ 触发价 15.94、≥ MA20 15.61，仍在窗口"
+        }
+      ]
     },
     {
       "code": "001211",
@@ -615,13 +937,38 @@
         },
         "mismatches": []
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 28.43, "hold_return_pct": -5.68,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 28.43,
+          "high": 28.43,
+          "low": 26.73,
+          "close": 26.9,
+          "chg_vs_prev_close_pct": -3.79,
+          "ma10": 27.07,
+          "ma20": 26.63,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": false,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 26.94,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 28.43,
+          "hold_return_pct": -5.68,
+          "hold_return_ref_from_d0_close_pct": -3.79,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 26.90 已低于触发价 26.94（差 0.04），但仍在 MA20 26.63 上方 → 未失效，触发线已破"
+        }
+      ]
     },
     {
       "code": "002690",
@@ -645,13 +992,38 @@
         },
         "mismatches": []
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 19.1, "hold_return_pct": 0.75,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 19.1,
+          "high": 19.4,
+          "low": 18.97,
+          "close": 19.3,
+          "chg_vs_prev_close_pct": 1.1,
+          "ma10": 19.07,
+          "ma20": 18.35,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 18.96,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 19.1,
+          "hold_return_pct": 0.75,
+          "hold_return_ref_from_d0_close_pct": 1.1,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 19.30 ≥ 触发价 18.96、≥ MA20 18.35，仍在窗口"
+        }
+      ]
     },
     {
       "code": "002931",
@@ -676,13 +1048,38 @@
         "mismatches": [],
         "note": "触发价 47.56 与失效线 47.46 只差 0.10 元（0.2%），触发/失效判定顺序敏感（见 Q2）"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 ≥ 触发价）；观察窗口 D+1–D+20，待首个交易日收盘确认不破线"
+        "entry_price_basis": "D+1_open", "entry_price": 50.89, "hold_return_pct": 1.1,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 50.89,
+          "high": 55.55,
+          "low": 50.52,
+          "close": 51.6,
+          "chg_vs_prev_close_pct": 1.4,
+          "ma10": 48.17,
+          "ma20": 48.11,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 47.56,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 50.89,
+          "hold_return_pct": 1.1,
+          "hold_return_ref_from_d0_close_pct": 1.4,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 51.60 ≥ 触发价 47.56、≥ MA20 48.11，仍在窗口；盘中最高 55.55，冲高回落"
+        }
+      ]
     },
     {
       "code": "600887",
@@ -714,13 +1111,38 @@
         ],
         "note": "按前复权 MA20 33.31，2026-12-17 收盘 33.38 在线上方，基线日不失效；不复权审计列（MA20 33.68）显示收盘 33.38 已在其下方，故标「一日内可能失效」：首个收盘跌破 MA20 当天作废。"
       },
-      "tracking": {
-        "status": "triggered", "days_observed": 0, "last_observed_date": "2026-12-17",
+            "tracking": {
+        "status": "triggered", "days_observed": 1, "last_observed_date": "2026-12-18",
         "triggered": true, "trigger_date": "2026-12-17", "invalidated": false, "invalid_reason": null,
-        "entry_price_basis": null, "entry_price": null, "hold_return_pct": null,
-        "note": "D0=2026-12-17（收盘 33.38 ≥ 触发价 33.31，仅高 0.21%）；首个收盘跌破 MA20 当天作废，不进/终止窗口"
+        "entry_price_basis": "D+1_open", "entry_price": 33.11, "hold_return_pct": 2.09,
+        "note": "D+1（2026-12-18）已记录；收盘不破线，留在观察窗口（跟踪至 D+20）"
       },
-      "daily": []
+      "daily": [
+        {
+          "date": "2026-12-18",
+          "open": 33.11,
+          "high": 33.95,
+          "low": 33.08,
+          "close": 33.9,
+          "chg_vs_prev_close_pct": 1.56,
+          "ma10": 34.12,
+          "ma20": 33.36,
+          "close_below_ma20": false,
+          "broken_20d_low": false,
+          "line80_crossed": false,
+          "triggered": true,
+          "trigger_date": "2026-12-17",
+          "trigger_price_ref": 33.31,
+          "entry_price_basis": "D+1_open",
+          "entry_price": 33.11,
+          "hold_return_pct": 2.09,
+          "hold_return_ref_from_d0_close_pct": 1.56,
+          "invalidated": false,
+          "invalid_reason": null,
+          "status": "triggered",
+          "notes": "收 33.90 ≥ 触发价 33.31、≥ MA20 33.36，未作废；首个收盘跌破 MA20 当天作废（今日未跌破）"
+        }
+      ]
     }
   ]
 }
