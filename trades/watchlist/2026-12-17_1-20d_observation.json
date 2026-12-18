@@ -288,6 +288,94 @@
         },
         "note": "n=3 / n=12，单日样本，不做统计结论；A 组均值被拓普一只拉低。"
       }
+    ],
+    "attribution_notes": [
+      {
+        "date": "2026-12-18",
+        "code": "601689",
+        "name": "拓普集团",
+        "change_pct": -5.38,
+        "intraday": {
+          "open": 52.69,
+          "open_vs_prev_close_pct": 0.21,
+          "low_open": false,
+          "high": 53.18,
+          "high_time": "09:48",
+          "low": 49.30,
+          "low_time": "14:20",
+          "close": 49.75,
+          "path": "高开→09:48 见高→上午震荡走弱(11:30 -2.80%)→午后开盘段 13:00-14:00 跌 2.99%→14:20 见低→尾盘回升(14:30 至收盘 +0.48%)",
+          "pattern": "全天单边走弱、午后加速，非尾盘跳水",
+          "volume_shares": 46102429,
+          "volume_prev5_avg_shares": 42301073,
+          "volume_ratio": 1.09,
+          "turnover_pct": 2.65,
+          "turnover_prev5_avg_pct": 2.43,
+          "source": "腾讯分时（2026-12-18，267 点）+ 腾讯快照 + 新浪日 K 量"
+        },
+        "index": {
+          "sh000001_pct": 0.10,
+          "sz399001_pct": -0.84,
+          "sz399006_pct": -1.19
+        },
+        "sector": {
+          "name": "汽车零部件/交运设备",
+          "official_index_pct": null,
+          "official_index_status": "未取到（东财 push2 板块接口在本沙箱不可达，返回空）",
+          "proxy": "同板块 5 只主板可比公司等权",
+          "peers_pct": {
+            "603305": -2.18, "603179": -7.42, "002126": -5.21, "002050": -3.83, "600699": -5.29
+          },
+          "proxy_mean_pct": -4.79,
+          "proxy_median_pct": -5.21
+        },
+        "capital_flow": {
+          "main_net_yuan": -278804294,
+          "extra_large_net_yuan": -99757702,
+          "large_net_yuan": -179046592,
+          "medium_net_yuan": -110899392,
+          "small_net_yuan": 389703680,
+          "main_net_prev_day_yuan": -257644960,
+          "source": "东财 emdatah5 ZJLX 日序列（2026-12-18 行）"
+        },
+        "announcements": null,
+        "announcements_status": "未取到当日公告：东财公告接口最近一条为 2026-12-05「提质增效重回报 2.0」，12-17/12-18 无新公告",
+        "dragon_tiger": null,
+        "dragon_tiger_status": "未取到：东财龙虎榜接口 2026-12-18 返回空（未上榜）",
+        "northbound": null,
+        "northbound_status": "未取到：两个北向持股报表接口均报错/不存在",
+        "conclusion": "板块系统性拖累为主：汽车零部件可比公司中位 -5.21% 与拓普 -5.38% 基本同步，大盘只解释小部分；个股无公告、无龙虎榜，主力连续两日净流出属放大项，不构成个股独立事件证据。"
+      },
+      {
+        "date": "2026-12-18",
+        "code": "002690",
+        "name": "美亚光电",
+        "change_pct": 1.10,
+        "sector": {
+          "name": "机械设备-专用设备",
+          "official_index_pct": null,
+          "official_index_status": "未取到（同因）",
+          "peers_pct": { "603337": -5.38, "002833": 0.22, "603203": -0.84 },
+          "proxy_mean_pct": -2.00,
+          "proxy_median_pct": -0.84
+        },
+        "conclusion": "逆板块上涨（同业中位 -0.84%），与拓普不是同一因素。"
+      },
+      {
+        "date": "2026-12-18",
+        "code": "002270",
+        "name": "华明装备",
+        "change_pct": 0.58,
+        "sector": {
+          "name": "电气设备-输变电设备",
+          "official_index_pct": null,
+          "official_index_status": "未取到（同因）",
+          "peers_pct": { "600312": 1.47, "002028": -0.25, "000400": 1.31, "600406": 0.16, "002452": 0.26 },
+          "proxy_mean_pct": 0.59,
+          "proxy_median_pct": 0.26
+        },
+        "conclusion": "与同业基本同步（中位 +0.26%），板块持平偏强，与拓普不是同一因素。"
+      }
     ]
   },
   "stocks": [
@@ -398,7 +486,7 @@
           "invalidated": true,
           "invalid_reason": "收<MA20",
           "status": "invalidated",
-          "notes": "收 49.75 同时低于触发价 50.02 与 MA20 50.11 → 触发=失效线，当日失效；未破基线 20 日低 43.53"
+          "notes": "收 49.75 同时低于触发价 50.02 与 MA20 50.11 → 触发=失效线，当日失效；未破基线 20 日低 43.53。归因：高开 52.69(+0.21%)后 09:48 见高 53.18，午后开盘段加速下跌，14:20 见低 49.30(-6.24%)，尾盘回升 +0.48%；量 4610 万股=前5日均量 1.09 倍、换手 2.65%。上证 +0.10%、深成 -0.84%、创业板 -1.19%；汽车零部件 5 只可比公司中位 -5.21%（拓普 -5.38%）。主力净流出 2.79 亿（连续两日流出），无公告、无龙虎榜；官方板块指数未取到。判定：板块系统性拖累为主，无个股独立事件证据。详见 meta.attribution_notes[2026-12-18/601689]"
         }
       ]
     },
