@@ -11,14 +11,27 @@ from datetime import datetime, date
 SYSTEM_DIR = os.path.dirname(os.path.abspath(__file__))
 RESULT = os.path.join(SYSTEM_DIR, 'run_all_result.json')
 
-# ====== 账户信息 ======
-# 总资金: 你实际总资产 (用于铁律金额换算)
-# 打板账户: 实际投入打板的资金 (200 万体量建议 40-50 万, lessons #61)
-# 仓位%: 自动按打板账户算, 不是总资产
-CAPITAL = 2_000_000        # 总资产 (填你的实际数字)
-TRADE_CAPITAL = 500_000    # 打板账户 (填你实际分层的数字)
-SINGLE_PCT = 0.06          # 单票上限 % (lessons #49, 你要改就改这里)
-TOTAL_PCT  = 0.30          # 总仓上限 % (lessons #49)
+# ====== 账户信息 (lessons #62: 集中进攻龙头) ======
+# 资金量: 你实际总资产
+# 玩法: 'focus' = 集中进攻龙头 (单票 ≥ 30%, 杠杆可用)
+#       'spread' = 分散打板 (单票 ≤ 6%, lessons #49 旧铁律)
+# 下面的单票上限% / 总仓上限% 会根据玩法自动调整
+CAPITAL = 2_000_000
+STYLE   = 'focus'  # 'focus' 集中进攻 | 'spread' 分散打板
+
+# 铁律自动生成 (lessons #62):
+if STYLE == 'focus':
+    # 集中进攻龙头
+    SINGLE_PCT_DRAGON = 0.50    # 龙头 (≥3连板) 单票最高 50%
+    SINGLE_PCT_STRONG = 0.30    # 强票 (2连板)    单票最高 30%
+    SINGLE_PCT_WEAK   = 0.10    # 弱票 (<2连板)    单票最高 10%
+    TOTAL_MAX         = 1.50    # 总仓最高 150% (含 50% 杠杆)
+else:
+    # 分散打板 (lessons #49 旧铁律)
+    SINGLE_PCT_DRAGON = 0.06
+    SINGLE_PCT_STRONG = 0.06
+    SINGLE_PCT_WEAK   = 0.06
+    TOTAL_MAX         = 0.30
 
 # ====== 你的持仓 ======
 # code: 6 位纯数字
@@ -144,39 +157,49 @@ def main():
     strategies_on = sent['strategies_on']
     ts = datetime.now().strftime('%F %T')
 
-    single_limit = TRADE_CAPITAL * SINGLE_PCT
-    total_limit  = TRADE_CAPITAL * TOTAL_PCT
+    # 按玩法 + 连板数动态算上限 (lessons #62)
+    def limit_for(lb):
+        if lb >= 3: return CAPITAL * SINGLE_PCT_DRAGON
+        if lb >= 2: return CAPITAL * SINGLE_PCT_STRONG
+        return CAPITAL * SINGLE_PCT_WEAK
 
-    print(f"{'='*64}")
+    total_limit_abs = CAPITAL * TOTAL_MAX
+
+    print(f"{'='*70}")
     print(f"📅 {ts}")
     print(f"   情绪: {phase}  |  炸板率: {blow_up}%  |  最高板: {max_lb}  |  追板: {'✅' if strategies_on else '❌'}")
-    print(f"   账户: 总资产 ¥{CAPITAL:,}  |  打板账户 ¥{TRADE_CAPITAL:,}")
-    print(f"   铁律: 单票 ≤ ¥{single_limit:,.0f} ({SINGLE_PCT:.0%})  |  总仓 ≤ ¥{total_limit:,.0f} ({TOTAL_PCT:.0%})")
-    print(f"{'='*64}")
+    print(f"   账户: 总资产 ¥{CAPITAL:,}  |  玩法: {'🔥 集中进攻龙头' if STYLE=='focus' else '分散打板'}")
+    if STYLE == 'focus':
+        print(f"   铁律: 龙头 ≤¥{CAPITAL*SINGLE_PCT_DRAGON:,.0f} ({SINGLE_PCT_DRAGON:.0%})  强票 ≤¥{CAPITAL*SINGLE_PCT_STRONG:,.0f} ({SINGLE_PCT_STRONG:.0%})  弱票 ≤¥{CAPITAL*SINGLE_PCT_WEAK:,.0f} ({SINGLE_PCT_WEAK:.0%})  总仓 ≤¥{total_limit_abs:,.0f} ({TOTAL_MAX:.0%})")
+    else:
+        print(f"   铁律: 单票 ≤¥{CAPITAL*SINGLE_PCT_DRAGON:,.0f} ({SINGLE_PCT_DRAGON:.0%})  总仓 ≤¥{total_limit_abs:,.0f} ({TOTAL_MAX:.0%})")
+    print(f"{'='*70}")
 
     if not HOLDINGS:
         print("\nℹ️  没有持仓, 填到脚本 HOLDINGS 列表里")
-        print("    格式: {'code':'000572', 'entry_price':3.22, 'entry_date':'2026-12-16', 'lb_history':2, 'zbs_today':1}")
+        print("    格式: {'code':'000572', 'entry_price':3.22, 'entry_date':'2026-12-16', 'lb_history':2, 'zbs_today':1, 'invested':200_000}")
+        print("    invested = 你实际投入的本金 (lessons #62 铁律会和这个对比)")
         print("    zbs_today = 今日盘中炸板次数 (0/1/2/3+, 盘中手动更新)")
-        print(f"    账户参数改顶部: CAPITAL={CAPITAL:,}  TRADE_CAPITAL={TRADE_CAPITAL:,}")
+        print(f"    账户参数改顶部: CAPITAL={CAPITAL:,}  STYLE='{STYLE}'")
     else:
         rt = fetch_realtime([h['code'] for h in HOLDINGS])
         total_pnl = 0
-        total_exposure = 0  # 打板账户实际占用
+        total_invested = 0
         for h in HOLDINGS:
             q = rt.get(h['code'], {})
             price = q.get('price', h['entry_price'])
             loss = (price - h['entry_price']) / h['entry_price'] * 100
             total_pnl += loss
-            # 估算占用 = entry_price 对应本金的当前市值
-            market_val = h.get('shares', 0) * price if h.get('shares') else (h['entry_price'] / h['entry_price']) * h.get('cost', h['entry_price'])
-            if h.get('cost'):
-                total_exposure += h['cost']
+            invested = h.get('invested', 0)
+            total_invested += invested
             d = days_held(h['entry_date'])
             action, reason = disposal_rule(
                 phase, blow_up, h['lb_history'], loss, max_lb, strategies_on,
                 d, h.get('zbs_today', 0)
             )
+            inv_limit = limit_for(h['lb_history'])
+            over = invested - inv_limit if invested else 0
+            over_str = f"⚠️ 超上限 ¥{over:,.0f}" if over > 0 else "✓ 合规"
 
             strong_mark = '🔥龙头' if h['lb_history'] >= 3 else '💪强票' if h['lb_history'] >= 2 else '弱票'
             mark = '🎯' if '持有' in action or action in ('等回暖', '拿着', '死拿') else '❌' if '止损' in action or '清仓' in action else '⚠️'
@@ -184,19 +207,28 @@ def main():
             print(f"\n{mark} {h['code']} {q.get('name','?')}  [{strong_mark}]")
             print(f"  买入: {h['entry_price']} ({h['entry_date']}, 已持有 {d} 天)")
             print(f"  现价: {price}  盈亏: {loss:+.1f}%  今日炸板: {h.get('zbs_today', 0)} 次")
+            if invested:
+                pct_of_cap = invested / CAPITAL * 100
+                print(f"  投入: ¥{invested:,.0f} ({pct_of_cap:.1f}%总资产)  铁律上限: ¥{inv_limit:,.0f}  {over_str}")
             print(f"  处置: {action}")
             print(f"  理由: {reason}")
 
-        print(f"\n📊 组合浮盈亏: {total_pnl:+.1f}%")
+        print(f"\n📊 合计投入: ¥{total_invested:,.0f} ({total_invested/CAPITAL*100:.0f}%总资产)  组合盈亏: {total_pnl:+.1f}%")
+        if total_invested > total_limit_abs:
+            print(f"  ⚠️  总仓超 lessons #62 铁律上限 ¥{total_limit_abs:,.0f} ({total_invested/total_limit_abs*100:.0f}%)")
 
-    print(f"\n{'='*64}")
-    print(f"🔒 铁律速查 (lessons #49/#57-61):")
-    print(f"  ① 冰点期(炸板率≥50%) → 0 仓  |  -7% → 任何时期硬止损")
-    print(f"  ② 强票(≥2连板) 最小持有 D+3  |  龙头(≥3连板) 主升期炸板≥4次才清")
-    print(f"  ③ 弱票: 炸板≥3次清  亏≥-10%清")
-    print(f"  ④ 单票 ≤ ¥{single_limit:,.0f} ({SINGLE_PCT:.0%})  |  总仓 ≤ ¥{total_limit:,.0f} ({TOTAL_PCT:.0%})")
-    print(f"  ⑤ 200万+资金: 打板账户 ≤ 总资产 25% (lessons #61), 其余做中线")
-    print(f"  ⑥ 手续费月均 ≈ 打板账户 × 0.75% (每天 1 来回 0.03%)")
+    print(f"\n{'='*70}")
+    print(f"🔒 铁律速查 (lessons #57/#60/#62):")
+    print(f"  ① 冰点期 → 非强票 0 仓, 龙头强票(≥2连板)可保留等回暖")
+    print(f"  ② -7% → 任何时期硬止损 (lessons 原始铁律)")
+    print(f"  ③ 龙头(≥3连板) 主升期炸板≥4次才清, 最小 D+5")
+    print(f"  ④ 强票(2连板) 主升期炸板≥3次才清, 最小 D+3")
+    print(f"  ⑤ 弱票(<2连板) 炸板≥2次清, 亏≥-10%清")
+    if STYLE == 'focus':
+        print(f"  ⑥ 单票上限: 龙头≤¥{CAPITAL*SINGLE_PCT_DRAGON:,.0f}  强票≤¥{CAPITAL*SINGLE_PCT_STRONG:,.0f}  弱票≤¥{CAPITAL*SINGLE_PCT_WEAK:,.0f}")
+        print(f"  ⑦ 总仓上限 ¥{total_limit_abs:,.0f} ({TOTAL_MAX:.0%})  最高板≥5板可满仓, ≤2板去杠杆到50%")
+    else:
+        print(f"  ⑥ 单票 ≤¥{CAPITAL*SINGLE_PCT_DRAGON:,.0f}  总仓 ≤¥{total_limit_abs:,.0f} (lessons #49 分散铁律)")
 
 if __name__ == '__main__':
     main()
