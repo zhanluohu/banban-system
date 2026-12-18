@@ -464,6 +464,29 @@ function dangerStatsText(ds){
   return `（60 日回放 ${range}，${nTxt}，${basis}）D+5 中位 ${med}%、D+1 跌停率 ${ld}%`;
 }
 
+// 横幅炸板口径 (与「今日环境」/ run_all.py build_env_zb 同源):
+//   合计   = 池内炸板 A (blow_up_count) + 池外新增 B (zb_new_count, 与涨停池去重后)
+//   炸板率 = 合计 / (涨停 C + B)  → 小字把两个分项摆出来, 三个数可自行验算
+// zb_pool_count 是去重前的炸板池只数, 只在老快照缺 B 时兜底, 不参与新口径合计.
+function bannerZb(s){
+  s = (s && typeof s==='object') ? s : {};
+  const zbc = asNum(s.blow_up_count);        // 池内炸板 A
+  const zbNew = asNum(s.zb_new_count);       // 池外新增 B
+  const zbPool = asNum(s.zb_pool_count);     // 老快照兜底: 去重前只数
+  const out = zbNew!==null ? zbNew : zbPool;
+  const lim = asNum(s.limit_up_count ?? s.limit_up);
+  let total = null;
+  if(zbc!==null && out!==null) total = zbc + out;
+  else if(zbc!==null) total = zbc;
+  else if(out!==null) total = out;
+  let expr = '', formula = '';
+  if(zbc!==null && out!==null){
+    expr = `池内${zbc} + ${zbNew!==null?'池外新增':'炸板池'}${out}`;
+    if(lim!==null) formula = `(${zbc}+${out})/(${lim}+${out})`;
+  }
+  return {total, expr, formula};
+}
+
 function renderAll(){
   const d = STATE.last;
   if(!d) return;
@@ -476,12 +499,12 @@ function renderAll(){
     `${s.phase||'—'} <span class="${on?'on':'off'}" style="font-size:12px;font-weight:400">${on?'· 追板开启':'· 追板暂停'}</span>`;
   document.getElementById('bAdvice').textContent = s.advice || '';
 
-  // 炸板拆两个口径: blow_up_count(涨停池内炸板) + zb_pool_count(炸板池新增).
-  // 横幅显示合计 39 = 池内18 + 炸板池21, 炸板率小字标注真实公式 (18+21)/(32+21), 避免按 18/32 误算.
+  // 炸板拆两个口径: blow_up_count(涨停池内炸板 A) + zb_new_count(池外新增 B, 已与涨停池去重).
+  // 横幅合计/炸板率与「今日环境」区块、run_all.py build_env_zb 同源: 合计 = A+B, 炸板率 = (A+B)/(C+B).
+  // zb_pool_count 是去重前的炸板池只数, 只在老快照缺 B 时兜底; 拿它当 B 会在两池重叠时重复计数.
   const lim = asNum(s.limit_up_count ?? s.limit_up);
-  const zbc = asNum(s.blow_up_count);
-  const zbp = asNum(s.zb_pool_count);
   const rate = asNum(s.blow_up_true_rate);
+  const zb = bannerZb(s);
   const stats = [];
   if(lim!==null){
     // 涨停是全市场口径, 主板子集与策略池必须另注, 不能裸写一个数字
@@ -491,18 +514,13 @@ function renderAll(){
     if(pool!==null) caliber.push(`策略池${pool}`);
     stats.push(`<div>涨停 <b>${lim}</b><span class="fx">${caliber.join(' · ')}</span></div>`);
   }
-  let zbTotal = null, zbExpr = '';
-  if(zbc!==null && zbp!==null){ zbTotal = zbc + zbp; zbExpr = `池内${zbc} + 炸板池${zbp}`; }
-  else if(zbc!==null){ zbTotal = zbc; }
-  else if(zbp!==null){ zbTotal = zbp; }
-  if(zbTotal!==null){
-    stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">${zbExpr}</span>`:''}</div>`);
+  if(zb.total!==null){
+    stats.push(`<div>炸板 <b>${zb.total}</b>${zb.expr?`<span class="fx">${zb.expr}</span>`:''}</div>`);
   }
   // 炸板率只读真实口径 blow_up_true_rate = (A+B)/(C+B) 全市场; 旧 blow_up_rate(池内 zbc/总数)
   // 仍在 API 里保留备查, 页面不再引用 (2026-12-17: 66.67 <-> 47.92 两个口径不可混看)
   if(rate!==null){
-    const formula = (zbc!==null && zbp!==null && lim!==null)
-      ? `<span class="fx">(${zbc}+${zbp})/(${lim}+${zbp})</span>` : '';
+    const formula = zb.formula ? `<span class="fx">${zb.formula}</span>` : '';
     stats.push(`<div title="真实炸板率 blow_up_true_rate, 全市场 (A+B)/(C+B)">真实炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
   }
   if(asNum(s.max_lianban)!==null) stats.push(`<div>最高板 <b>${s.max_lianban}</b></div>`);

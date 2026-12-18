@@ -254,5 +254,85 @@ class EnvBarRenderTest(unittest.TestCase):
         self.assertNotIn("NaN", html)
 
 
+class BannerZbCaliberTest(unittest.TestCase):
+    """横幅炸板合计/炸板率必须用 zb_new_count, 不得把去重前的 zb_pool_count 当池外新增."""
+
+    def test_banner_uses_zb_new_count(self):
+        src = INDEX_HTML.read_text(encoding="utf-8")
+        fn = src.split("function renderAll(", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("bannerZb(s)", fn, "横幅必须走 bannerZb 统一口径")
+        code = "\n".join(l for l in fn.splitlines() if not l.strip().startswith("//"))
+        self.assertNotIn("zb_pool_count", code, "横幅不得直接引用去重前的 zb_pool_count")
+        self.assertIn("zb_new_count", _js_fn(src, "bannerZb"))
+
+
+@unittest.skipUnless(NODE, "node 不可用, 跳过横幅口径实跑")
+class BannerZbRenderTest(unittest.TestCase):
+    """横幅炸板口径实跑: 合计 = 池内 + 池外新增, 与 blow_up_true_rate 反算一致.
+
+    核心用例: 炸板池 20 只, 其中 3 只同时在涨停池 → 池外新增 B = 17, 合计 = 池内 + 17.
+    旧实现误用 zb_pool_count (20) 当 B, 会算成 池内 + 20, 炸板率也对不上真值.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        src = INDEX_HTML.read_text(encoding="utf-8")
+        cls.asnum_src = _js_fn(src, "asNum")
+        cls.banner_src = _js_fn(src, "bannerZb")
+
+    def _banner(self, sent):
+        script = "\n".join([
+            self.asnum_src,
+            self.banner_src,
+            f"process.stdout.write(JSON.stringify(bannerZb("
+            f"{json.dumps(sent, ensure_ascii=False)})));",
+        ])
+        proc = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, f"bannerZb 报错: {proc.stderr}")
+        return json.loads(proc.stdout)
+
+    def test_pool_overlap_only_counts_deduped_new(self):
+        """炸板池 20 只、其中 3 只同时在涨停池: 合计 = 池内 + (20-3), 与真实炸板率一致."""
+        zt = _zt(50, zbc=30)
+        zb = _zb([f"6030{i:02d}" for i in range(17)] + ["600000", "600001", "600002"])
+        sent = run_all.analyze_sentiment(zt, zb_pool=zb)
+        self.assertEqual((sent["zb_pool_count"], sent["zb_new_count"]), (20, 17))
+
+        banner = self._banner(sent)
+        self.assertEqual(banner["total"], sent["blow_up_count"] + (20 - 3),
+                         "合计必须 = 池内 30 + 池外新增 17, 不能加去重前的 20")
+        self.assertEqual(banner["total"], 47)
+        self.assertEqual(banner["expr"], "池内30 + 池外新增17",
+                         "分项必须标池外新增 (去重后), 不是炸板池 20")
+        self.assertAlmostEqual(
+            banner["total"] / (sent["limit_up_count"] + sent["zb_new_count"]) * 100,
+            sent["blow_up_true_rate"], delta=0.01,
+            msg="横幅合计反算的炸板率必须等于 blow_up_true_rate")
+        self.assertEqual(banner["formula"], "(30+17)/(50+17)")
+
+    def test_old_snapshot_falls_back_without_nan(self):
+        """老快照无 zb_new_count: 退回 zb_pool_count (保持旧行为), 不出现 undefined/NaN."""
+        banner = self._banner({"blow_up_count": 18, "zb_pool_count": 21, "limit_up_count": 32})
+        self.assertEqual(banner["total"], 39)
+        self.assertEqual(banner["expr"], "池内18 + 炸板池21")
+        self.assertEqual(banner["formula"], "(18+21)/(32+21)")
+        self.assertNotIn("undefined", json.dumps(banner, ensure_ascii=False))
+        self.assertNotIn("NaN", json.dumps(banner, ensure_ascii=False))
+
+    def test_zero_new_count_is_kept(self):
+        """zb_new_count=0 是合法值, 不得按 or 回退到 zb_pool_count."""
+        banner = self._banner({"blow_up_count": 18, "zb_new_count": 0,
+                               "zb_pool_count": 19, "limit_up_count": 32})
+        self.assertEqual(banner["total"], 18)
+        self.assertIn("池外新增0", banner["expr"])
+
+    def test_only_in_pool_count(self):
+        """只有池内炸板数: 合计 = 池内, 不拼半截表达式."""
+        banner = self._banner({"blow_up_count": 18, "limit_up_count": 32})
+        self.assertEqual(banner["total"], 18)
+        self.assertEqual(banner["expr"], "")
+        self.assertEqual(banner["formula"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
