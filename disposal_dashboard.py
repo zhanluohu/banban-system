@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# ====== 持仓处置仪表盘 v2 (lessons #60 — 强票最小持有期版) ======
+# ====== 持仓处置仪表盘 v2 (lessons #71 — 强票最小持有期版) ======
 # 跑法: python3 disposal_dashboard.py
 # 功能: 读 run_all_result.json 情绪 → 输出每只持仓该割还是该拿
-# 核心升级: 强票(≥2连板) 最小持有 D+3, 炸板≠清仓（Lessons #60 修卖飞）
+# 核心升级: 强票(≥2连板) 最小持有 D+3, 炸板≠清仓（Lessons #71 修卖飞）
 # 用法: 把持仓填到 HOLDINGS 列表, 每天盘中跑一次
 
 import json, os, sys, urllib.request
@@ -11,7 +11,7 @@ from datetime import datetime, date
 SYSTEM_DIR = os.path.dirname(os.path.abspath(__file__))
 RESULT = os.path.join(SYSTEM_DIR, 'run_all_result.json')
 
-# ====== 账户信息 (lessons #62v2: 三层账户) ======
+# ====== 账户信息 (lessons #73v2: 三层账户) ======
 # 用户最新: 总资产 800 万, 打板 300 万, 中长线 350 万, 现金 150 万
 # 铁律分母 = TRADE_CAPITAL (打板账户), 不是总资产!
 # STYLE: 'focus'=集中进攻龙头 | 'spread'=分散打板
@@ -21,10 +21,10 @@ LONG_CAPITAL = 3_500_000   # 中长线账户 (不受打板纪律约束)
 CASH         = 1_500_000   # 流动资金
 STYLE        = 'focus'     # 'focus' 集中进攻龙头 | 'spread' 分散打板
 
-# 铁律自动生成 (lessons #62v2):
+# 铁律自动生成 (lessons #73v2):
 # 重要: 铁律分母 = TRADE_CAPITAL, 不是 CAPITAL!
 if STYLE == 'focus':
-    # 集中进攻龙头 (lessons #62 改进)
+    # 集中进攻龙头 (lessons #73 改进)
     SINGLE_PCT_DRAGON = 0.50    # 龙头 (≥3连板) 单票最高 50% 打板账户
     SINGLE_PCT_STRONG = 0.30    # 强票 (2连板)    单票最高 30%
     SINGLE_PCT_WEAK   = 0.10    # 弱票 (<2连板)    单票最高 10%
@@ -82,7 +82,7 @@ def days_held(entry_date_str):
 # ====== 处置规则 (lessons #57→#60) ======
 # 核心升级: 强票(≥2连板) 不适用"炸板即清", 最小持有 D+3
 #          龙头(≥3连板) 更宽松, 炸板 ≥3次才清
-# 修 lessons #60: 之前"炸板即清"让 7 只里 6 只卖飞
+# 修 lessons #71: 之前"炸板即清"让 7 只里 6 只卖飞
 def disposal_rule(phase, blow_up, lb_history, loss_pct, max_lb, strategies_on,
                   days_in, zbs_today):
     """
@@ -160,7 +160,7 @@ def main():
     strategies_on = sent['strategies_on']
     ts = datetime.now().strftime('%F %T')
 
-    # 按玩法 + 连板数动态算上限 (lessons #62v2: 铁律分母 = TRADE_CAPITAL)
+    # 按玩法 + 连板数动态算上限 (lessons #73v2: 铁律分母 = TRADE_CAPITAL)
     def limit_for(lb):
         base = TRADE_CAPITAL
         if lb >= 3: return base * SINGLE_PCT_DRAGON
@@ -183,7 +183,7 @@ def main():
     if not HOLDINGS:
         print("\nℹ️  没有持仓, 填到脚本 HOLDINGS 列表里")
         print("    格式: {'code':'000572', 'entry_price':3.22, 'entry_date':'2026-12-16', 'lb_history':2, 'zbs_today':1, 'invested':200_000}")
-        print("    invested = 你实际投入的本金 (lessons #62 铁律会和这个对比)")
+        print("    invested = 你实际投入的本金 (lessons #73 铁律会和这个对比)")
         print("    zbs_today = 今日盘中炸板次数 (0/1/2/3+, 盘中手动更新)")
         print(f"    账户参数改顶部: CAPITAL={CAPITAL:,}  STYLE='{STYLE}'")
     else:
@@ -223,7 +223,7 @@ def main():
             print(f"  ⚠️  打板账户总仓超铁律上限 ¥{total_limit_abs:,.0f} ({total_invested/total_limit_abs*100:.0f}%)")
 
     print(f"\n{'='*70}")
-    print(f"🔒 铁律速查 (lessons #57/#60/#62v2):")
+    print(f"🔒 铁律速查 (lessons #57/#71/#73v2):")
     print(f"  ① 冰点期 → 非强票 0 仓, 龙头强票(≥2连板)可保留等回暖")
     print(f"  ② -7% → 任何时期硬止损 (lessons 原始铁律)")
     print(f"  ③ 龙头(≥3连板) 主升期炸板≥4次才清, 最小 D+5")

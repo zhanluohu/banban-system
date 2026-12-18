@@ -39,6 +39,12 @@ python3 run_all.py
 DONE=$(date +%s)
 echo "✅ 策略引擎跑完 ($((DONE-START))秒)"
 
+# 1.0 旁路自检 (tools/cross_check.py): 规则核对结果写回 JSON 顶层 cross_check
+#     只报不拦 — `|| true` 是硬要求: 自检自身失败绝不允许阻断部署
+#     (历史上部署假成功与闸门误拦两头都出过, 这里只做展示不做闸门)
+python3 tools/cross_check.py audit --write || true
+echo ""
+
 # 1.1~1.4 回测闭环 — 仅收盘后完整链路执行
 # 盘中发布模式整段跳过: 归档会覆盖 history/ 当日主档 (旧版转 _re 备份), 盘中不能改主档
 if [ "$MODE" = "full" ]; then
