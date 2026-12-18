@@ -1122,3 +1122,19 @@ Unhandled Promise rejection: (it.reasons || []).map is not a function
 - **`n=0` 不是「小概率」，是「没有样本」**：任何 `n<30` 的桶只能 `unknown`，不许当 0 也不许为了好看调阈值。
 - **中位/亏损率与推送口径可以不同分母**：中位按 (日期,代码) 去重避免同一票跨策略重复计；跌停率按候选行计，因为同一票出现在两张卡就是两次独立推送。两个 n 必须同时写出来（196 / 236），只写一个会被误读。
 - **s7 已经在归档/权重链路里 ≠ 能回测**：归档 slim 只存 6 字段，盘中预警价/涨幅/换手/成交额全丢，`backfill` 用 D0 收盘当买入价，与真实预警价不是一个口径。修复前先停推（`push:false` + `push_status:observe`），不要拿错误基准的 `d1_gain` 当证据。
+
+## #58b start.sh 部署跳过根因: trae-deploy 没执行权限 + SITE_ID 写错 (2026-12-18)
+
+**现象**: start.sh 一直输出 "⚠️ 部署跳过 (CLI 不可用, 来源: builtin)"，线上 traesite 永远是旧数据。
+
+**根因**:
+1. trae-deploy 脚本文件权限 `-rw-r--r--` 不是 `-rwxr-xr-x`。bash 自己用 `bash $CLI` 能跑但 `test -x` 或某些实现要求 +x。
+2. SITE_ID 常量写错: start.sh 里 `37q43okmd7zywz20dm3` 不存在，正确的是 `37nnich32djjngil31j`（traesite 原域名）。
+
+**修**:
+1. start.sh L170 加 `chmod +x "$CLI_BUILTIN" 2>/dev/null || true`
+2. start.sh L178 改 `SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"`
+
+**额外坑**: trae-deploy CLI 限制同站点只能有一个活跃部署（release_status=1），新 create 会报 "deploy target has an active deployment"。解决: pause → resume → create（或 wait 上一个 release 自然结束）。这是平台行为不是 bug，写这里备用。
+
+**验证**: bash start.sh → ✅ 部署成功，站点 37nnich32djjngil31j → 线上 10s 内更新到 12-18 数据。
