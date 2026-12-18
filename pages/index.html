@@ -39,14 +39,14 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
   border:1px solid #4a3f1c;border-radius:4px;padding:1px 7px;white-space:nowrap}
 #observe_banner .ob-txt b{color:#dbe6f0;font-weight:600}
 /* 🌡️ 今日环境: 一行式, 与 #banner 同色系但更轻 */
-#env_bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #1c2531;border-radius:10px;
+#env_bar,#cc_bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #1c2531;border-radius:10px;
   padding:9px 14px;margin-bottom:12px;background:#0e131a;font-size:11px;color:#8b9aab}
-#env_bar .env-t{font-weight:600;color:#c9d6e2;font-size:12px}
-#env_bar .env-i b{color:#dbe6f0;font-size:13px;font-weight:600;margin-left:3px}
-#env_bar .env-i b.env-hot{color:#ff8a5c}
-#env_bar .env-i b.env-cold{color:#5fa8d3}
-#env_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
-#env_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
+#env_bar .env-t,#cc_bar .env-t{font-weight:600;color:#c9d6e2;font-size:12px}
+#env_bar .env-i b,#cc_bar .env-i b{color:#dbe6f0;font-size:13px;font-weight:600;margin-left:3px}
+#env_bar .env-i b.env-hot,#cc_bar .env-i b.env-hot{color:#ff8a5c}
+#env_bar .env-i b.env-cold,#cc_bar .env-i b.env-cold{color:#5fa8d3}
+#env_bar .env-i i,#cc_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
+#env_bar .env-note,#cc_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
 /* 📉 历史结论（250 日）: 底部可折叠, 默认展开 */
 #hist_conclusion{margin:14px 0 6px;border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
 #hist_conclusion summary{cursor:pointer;padding:10px 14px;background:#121922;border-bottom:1px solid #1c2531;
@@ -180,6 +180,9 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <!-- 🌡️ 今日环境: 只读展示, 数据全取 JSON 的 env 字段 (页面不硬编码任何数字) -->
 <div id="env_bar" style="display:none"></div>
+
+<!-- 🔎 旁路自检 (tools/cross_check.py audit --write): 只报不拦, 旧快照无该字段则整行不显示 -->
+<div id="cc_bar" style="display:none"></div>
 
 <div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
 
@@ -506,6 +509,9 @@ function renderAll(){
 
   // ===== 🌡️ 今日环境 (一行式; 全部读 d.env, 缺字段显示 —, 不猜) =====
   renderEnv(d.env || {}, s);
+
+  // ===== 🔎 旁路自检 (d.cross_check, tools/cross_check.py 写入; 只报不拦) =====
+  renderCrossCheck(d.cross_check);
 
   // ===== 板块热榜 =====
   renderSector(d.sector || {});
@@ -844,6 +850,34 @@ function renderEnv(env, sent){
     + cell('跌停家数', dt, {note: dt===null?'未采集':''})
     + heatCell
     + `<span class="env-note">只读展示 · 不构成买卖建议</span>`;
+  box.style.display = 'block';
+}
+
+// ===== 🔎 旁路自检 (d.cross_check): 只报不拦, 一行极简提示 =====
+// 字段契约见 tools/cross_check.py: {ok, checked, issues, items[{strategy,code,name,kind,actual}]}
+// 旧快照没有 cross_check 时整行不显示; 有异常只列前 3 条, 不做折叠面板
+function renderCrossCheck(cc){
+  const box = document.getElementById('cc_bar');
+  if(!box) return;
+  if(!cc || typeof cc!=='object'){ box.style.display = 'none'; return; }
+  const checked = asNum(cc.checked);
+  const issues = asNum(cc.issues);
+  const items = Array.isArray(cc.items) ? cc.items : [];
+  const issueCount = issues===null ? items.length : issues;
+  let html = `<span class="env-t">🔎 旁路自检</span>`;
+  if(issueCount===0){
+    html += `<span class="env-i">结果 <b class="on">自检通过（${checked===null?'—':checked} 项）</b></span>`;
+  } else {
+    html += `<span class="env-i">结果 <b class="off">自检 ${issueCount} 项异常</b></span>`;
+    items.slice(0,3).forEach(it=>{
+      const row = (it && typeof it==='object') ? it : {};
+      const who = [row.name||'', row.code||''].filter(Boolean).join(' ');
+      html += `<span class="env-i">${esc(row.strategy||'—')} ${esc(who||'—')}`
+        + ` <i>${esc(row.kind||'—')} ${esc(row.actual||'')}</i></span>`;
+    });
+  }
+  html += `<span class="env-note">旁路自检 · 只报不拦</span>`;
+  box.innerHTML = html;
   box.style.display = 'block';
 }
 

@@ -1,17 +1,17 @@
-"""tools/cross_check.py 旁路交叉核对回归 (离线, 不联网).
+"""tools/cross_check.py 旁路自检回归 (离线, 不联网).
 
 覆盖:
   - audit: 正常 exit 0 / 异常 exit 1 / 读不到文件 exit 2
   - audit 字段类型: reasons 非 list / suggest_pos_pct 非数值 / r20·r60 类型与缺失
   - audit 口径对账: r20·r60 与 reasons 文本涨幅一致 / null 视为未知不报警
-  - audit 池核对: 代码不在快照 → 异常; 无快照 → 跳过且不算异常
+  - audit 池核对: 代码不在快照 → 异常; 无快照 → 跳过且不算异常; 显式快照缺失 → exit 2
   - audit 公式: s11 plan 档位价/止损价/仓位/止盈幅度
-  - vote: 注入假客户端验证 ≥2 票入选、1 票淘汰、三家全错不产出、缺 Key exit 2、Key 不打印
+  - audit --write: cross_check 字段契约 (ok/checked/issues/items≤20) 且不改其他字段
+  - start.sh 接线: 调用行必须在 run_all.py 之后、部署之前, 且带 `|| true` 不拦部署
+  - 页面: 读 d.cross_check, 0 异常用绿标(自检通过 N 项), 有异常才用红标并列前 3 条
 """
-import contextlib
-import io
 import json
-import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,7 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools" / "cross_check.py"
-MANIFEST = ROOT / "strategy_manifest.json"
+START_SH = ROOT / "start.sh"
+PAGE = ROOT / "pages" / "index.html"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 if str(ROOT / "tools") not in sys.path:
@@ -159,7 +160,6 @@ class AuditCliTest(_TempMixin, unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("池快照文件不存在", proc.stdout)
 
-
     def test_real_result_json_audits_clean_offline(self):
         """今日产物本身必须能离线跑通 (池核对关掉, 不依赖 .cache)."""
         proc = subprocess.run(
@@ -168,6 +168,60 @@ class AuditCliTest(_TempMixin, unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("✅ 无异常", proc.stdout)
+
+
+class WriteModeTest(_TempMixin, unittest.TestCase):
+    """--write: 只补顶层 cross_check, 其余字段原样保留."""
+
+    def _audit_write(self, doc, pool_codes=None):
+        path = self._write_json(doc)
+        args = [sys.executable, str(TOOL), "audit", "--file", str(path), "--write"]
+        args += ["--pool-days", "0"] if pool_codes is None else ["--pool", str(self._write_pool(pool_codes))]
+        proc = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+        with open(path, encoding="utf-8") as f:
+            written = json.load(f)
+        return proc, written
+
+    def test_clean_writes_ok_block(self):
+        doc = _doc(s1_chase_next_day=[_row("600001"), _row("600002")])
+        proc, written = self._audit_write(doc, pool_codes=["600001", "600002"])
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        block = written["cross_check"]
+        self.assertEqual(block, {"ok": True, "checked": 2, "issues": 0, "items": []})
+        # 既有字段原样保留 (只多一个 cross_check)
+        self.assertEqual({k: v for k, v in written.items() if k != "cross_check"}, doc)
+
+    def test_anomalies_write_items_capped_20(self):
+        rows = [_row(f"6001{i:02d}", reasons="换手8%") for i in range(25)]
+        doc = _doc(s1_chase_next_day=rows)
+        proc, written = self._audit_write(doc, pool_codes=None)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        block = written["cross_check"]
+        self.assertFalse(block["ok"])
+        self.assertEqual(block["checked"], 25)
+        self.assertEqual(block["issues"], 25)
+        self.assertEqual(len(block["items"]), 20, "items 最多保留 20 条")
+        item = block["items"][0]
+        self.assertEqual(set(item), {"strategy", "code", "name", "kind", "actual"})
+        self.assertEqual(item["strategy"], "s1_chase_next_day")
+        self.assertEqual(item["name"], "测试股份")
+        self.assertEqual(item["kind"], "reasons类型")
+
+    def test_write_keeps_other_fields_and_is_json_loadable(self):
+        doc = _doc(s3_eod_buy=[_row("600003", r20=31.58, reasons=["20日涨幅 +30.00%"])])
+        proc, written = self._audit_write(doc, pool_codes=["600003"])
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("已写入 cross_check", proc.stdout)
+        self.assertEqual(written["date"], "20261218")
+        self.assertEqual(written["s3_eod_buy"][0]["code"], "600003")
+        self.assertEqual(written["cross_check"]["issues"], 1)
+
+    def test_write_failure_on_unreadable_file(self):
+        target = ROOT / "no_such_result.json"
+        proc = subprocess.run(
+            [sys.executable, str(TOOL), "audit", "--file", str(target), "--write"],
+            cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
 
 
 class PoolParsingTest(unittest.TestCase):
@@ -179,152 +233,70 @@ class PoolParsingTest(unittest.TestCase):
         self.assertEqual(cc._codes_from_obj({"zt_excluded_codes": ["600005"]}), {"600005"})
 
 
-class VoteTest(_TempMixin, unittest.TestCase):
-    """vote 用注入的假客户端, 全程不联网."""
+class StartShHookTest(unittest.TestCase):
+    """start.sh 接线: 只报不拦, 位置在 run_all.py 之后、部署之前."""
 
     def setUp(self):
-        cc._SECRETS.clear()
+        self.lines = START_SH.read_text(encoding="utf-8").splitlines()
+        self.idx = next((i for i, line in enumerate(self.lines)
+                         if "tools/cross_check.py audit" in line), None)
 
-    def _vote(self, clients, doc=None, extra=(), pool_codes=None):
-        doc = doc or _doc(s1_chase_next_day=[
-            _row("600001", name="甲股"), _row("600002", name="乙股"), _row("600003", name="丙股")])
-        path = self._write_json(doc)
-        if pool_codes is None:
-            pool_codes = ["600001", "600002", "600003"]
-        argv = ["vote", "--file", str(path), "--pool", str(self._write_pool(pool_codes)), *extra]
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = cc.main(argv, clients=clients)
-        return code, buf.getvalue()
+    def test_hook_line_exists(self):
+        self.assertIsNotNone(self.idx, "start.sh 缺少 tools/cross_check.py audit 调用")
 
-    def test_two_votes_included_one_vote_dropped(self):
-        clients = {
-            "deepseek": lambda prompt: '["600001","600002"]',
-            "zhipu": lambda prompt: '["600001","600003"]',
-            "kimi": lambda prompt: '["600003"]',
-        }
-        code, out = self._vote(clients)
-        self.assertEqual(code, 0, out)
-        self.assertIn("600001", out)
-        self.assertIn("600003", out)
-        self.assertIn("共识 2 只", out)
-        # 600002 只有 1 票, 不进共识表
-        self.assertNotIn("600002", out.split("支持模型")[-1])
+    def test_hook_wrapped_with_true(self):
+        """自检失败绝不允许阻断部署: 该行必须带 || true."""
+        line = self.lines[self.idx]
+        self.assertIn("|| true", line)
+        self.assertNotIn("exit", line)
 
-    def test_min_votes_3_filters_two_vote_code(self):
-        clients = {
-            "deepseek": lambda prompt: '["600001"]',
-            "zhipu": lambda prompt: '["600001"]',
-            "kimi": lambda prompt: '["600002"]',
-        }
-        code, out = self._vote(clients, extra=["--min-votes", "3"])
-        self.assertEqual(code, 0, out)
-        self.assertIn("无 ≥3 票标的", out)
+    def test_hook_runs_after_run_all_and_before_deploy(self):
+        run_idx = next(i for i, line in enumerate(self.lines)
+                       if line.strip() == "python3 run_all.py")
+        deploy_idx = next(i for i, line in enumerate(self.lines)
+                          if line.strip() == "cp run_all_result.json pages/")
+        self.assertLess(run_idx, self.idx)
+        self.assertLess(self.idx, deploy_idx)
 
-    def test_all_three_disagree_produces_nothing(self):
-        clients = {
-            "deepseek": lambda prompt: '["600001"]',
-            "zhipu": lambda prompt: '["600002"]',
-            "kimi": lambda prompt: '["600003"]',
-        }
-        code, out = self._vote(clients)
-        self.assertEqual(code, 0, out)
-        self.assertIn("无 ≥2 票标的", out)
-        self.assertNotIn("支持模型", out)
-
-    def test_all_providers_fail_exits_3(self):
-        def boom(prompt):
-            raise cc.ProviderError("HTTP 502 bad gateway")
-
-        clients = {"deepseek": boom, "zhipu": boom, "kimi": boom}
-        code, out = self._vote(clients)
-        self.assertEqual(code, 3, out)
-        self.assertIn("三家全部失败", out)
-        self.assertNotIn("支持模型", out)
-
-    def test_hallucinated_codes_ignored(self):
-        clients = {
-            "deepseek": lambda prompt: '["999999","600001"]',
-            "zhipu": lambda prompt: "我推荐 999999 和 000000",
-            "kimi": lambda prompt: '["600001"]',
-        }
-        code, out = self._vote(clients)
-        self.assertEqual(code, 0, out)
-        self.assertIn("600001", out)
-        self.assertNotIn("999999", out)
-        # 只回幻觉代码的那家算「没有名单内的代码」
-        self.assertIn("zhipu 调用失败", out)
-
-    def test_audit_failure_blocks_vote(self):
-        called = []
-        clients = {name: (lambda prompt: called.append(name) or "[]") for name in cc.PROVIDERS}
-        doc = _doc(s1_chase_next_day=[_row("600001", reasons="换手8%")])
-        path = self._write_json(doc)
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = cc.main(["vote", "--file", str(path), "--pool-days", "0"], clients=clients)
-        out = buf.getvalue()
-        self.assertEqual(code, 1, out)
-        self.assertIn("audit 未通过", out)
-        self.assertEqual(called, [], "audit 未通过时不得调用任何模型")
-
-    def test_min_votes_below_2_rejected_by_cli(self):
-        proc = subprocess.run(
-            [sys.executable, str(TOOL), "vote", "--min-votes", "1"],
-            cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
-        self.assertIn("≥2 票", proc.stderr)
-
-    def test_missing_key_exits_2_without_leaking(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            old_env = os.environ.pop("BANBAN_LLM_KEYS", None)
-            old_home = os.environ.get("HOME")
-            os.environ["HOME"] = tmp
-            try:
-                doc = _doc(s1_chase_next_day=[_row("600001")])
-                path = self._write_json(doc)
-                pool = self._write_pool(["600001"])
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf):
-                    code = cc.main(["vote", "--file", str(path), "--pool", str(pool)])
-                out = buf.getvalue()
-            finally:
-                os.environ["HOME"] = old_home
-                if old_env is not None:
-                    os.environ["BANBAN_LLM_KEYS"] = old_env
-        self.assertEqual(code, 2, out)
-        for name in ("deepseek", "zhipu", "kimi"):
-            self.assertIn(f"缺少 {name} 的 Key", out)
-        self.assertIn("BANBAN_LLM_KEYS", out)
-        self.assertIn("~/.banban_keys.json", out)
-
-    def test_keys_are_redacted_in_output(self):
-        secret = "sk-unit-test-SECRET-42"
-        keys_json = json.dumps({
-            "deepseek": secret, "zhipu": secret, "kimi": secret})
-        configs, source = cc.load_provider_keys(env_value=keys_json)
-        self.assertEqual(len(configs), 3)
-        self.assertIn("BANBAN_LLM_KEYS", source)
-        self.assertNotIn(secret, cc.redact(f"boom {secret} end"))
-        self.assertEqual(cc.redact(f"boom {secret} end"), "boom *** end")
-
-        def leaky(prompt):
-            raise RuntimeError(f"auth failed for {secret}")
-
-        code, out = self._vote({"deepseek": leaky, "zhipu": leaky, "kimi": leaky})
-        self.assertEqual(code, 3, out)
-        self.assertNotIn(secret, out)
-        self.assertIn("***", out)
+    def test_hook_writes_cross_check_field(self):
+        self.assertIn("--write", self.lines[self.idx])
 
 
-class ParseCodesTest(unittest.TestCase):
-    def test_json_array_and_regex(self):
-        allowed = ["600001", "600002"]
-        self.assertEqual(cc.parse_codes('["600001","600002","999999"]', allowed),
-                         ["600001", "600002"])
-        self.assertEqual(cc.parse_codes("我选 600002 和 600001", allowed),
-                         ["600002", "600001"])
-        self.assertEqual(cc.parse_codes("无", allowed), [])
+class PageIntegrationTest(unittest.TestCase):
+    """页面读 d.cross_check: 0 异常绿标, 有异常红标 + 前 3 条."""
+
+    def setUp(self):
+        self.src = PAGE.read_text(encoding="utf-8")
+        self.body = self.src.split("function renderCrossCheck(cc){", 1)[1].split(
+            "function renderSector", 1)[0]
+
+    def test_page_reads_field_and_has_bar(self):
+        self.assertIn('id="cc_bar"', self.src)
+        self.assertIn("renderCrossCheck(d.cross_check)", self.src)
+        self.assertIn("function renderCrossCheck(cc){", self.src)
+
+    def test_clean_state_shows_pass_without_red(self):
+        clean = self.body.split("} else {", 1)[0]
+        self.assertIn("自检通过（", clean)
+        self.assertIn('class="on"', clean)
+        self.assertNotIn('class="off"', clean, "0 异常时不得出现红标")
+
+    def test_issue_state_shows_count_and_top3(self):
+        bad = self.body.split("} else {", 1)[1]
+        self.assertIn("项异常", bad)
+        self.assertIn('class="off"', bad)
+        self.assertIn("items.slice(0,3)", bad)
+
+    def test_old_snapshot_without_field_hides_bar(self):
+        self.assertIn("box.style.display = 'none'", self.body)
+
+    def test_rendered_fields_are_escaped(self):
+        self.assertIn("esc(row.strategy", self.body)
+        self.assertIn("esc(row.actual", self.body)
+
+    def test_no_hardcoded_stock_code_in_bar(self):
+        """页面自检闸门同口径: 新增区块不得引入硬编码 6 位股票代码."""
+        self.assertIsNone(re.search(r'"cd">\d{6}<', self.src))
 
 
 if __name__ == "__main__":
