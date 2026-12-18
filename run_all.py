@@ -2824,8 +2824,10 @@ def load_zt_count_history(history_dir=None):
             continue
         sent = d.get('sentiment') or {}
         n = sent.get('limit_up_count')
-        date = str(d.get('date') or base[:8])
-        if isinstance(n, int) and n >= 0 and len(date) == 8:
+        # 归档的 date 有两种写法: backtest.archive_daily 写 'YYYY-MM-DD', 引擎/旧档写 'YYYYMMDD';
+        # 只在读取侧归一成 8 位 (不改归档字段格式), 否则带连字符的档一律被当成非法日期跳过
+        date = str(d.get('date') or base[:8]).replace('-', '')
+        if isinstance(n, int) and n >= 0 and len(date) == 8 and date.isdigit():
             out[date] = n
     return out
 
@@ -3937,9 +3939,11 @@ def _scan_index_html(path):
     with open(path, encoding='utf-8') as f:
         src = f.read()
     block = src.split('const STRATS = [', 1)[1].split('];', 1)[0]
-    pat = re.compile(r"\{key:'([^']+)',\s*name:'([^']+)',\s*tip:'([^']*)'(?:,\s*live:(true|false))?\}")
-    return [{'key': m.group(1), 'name': m.group(2), 'tip': m.group(3),
-             'live': m.group(4) == 'true'} for m in pat.finditer(block)]
+    # 前端 STRATS 只留 key/live, 名称/说明/定位由 manifest 派生; 早期带 name/tip 的写法仍兼容读取
+    pat = re.compile(r"\{key:'([^']+)'(?:,\s*name:'([^']+)',\s*tip:'[^']*')?"
+                     r"(?:,\s*live:(true|false))?\}")
+    return [{'key': m.group(1), 'name': m.group(2), 'live': m.group(3) == 'true'}
+            for m in pat.finditer(block)]
 
 def check_registry():
     """逐项比对 strategy_manifest.json 与各处注册点, 打印差异表"""
@@ -4083,7 +4087,7 @@ def check_registry():
             sdiff.append(f"{s['key']} label 期望 {s['summary_label']} / 实际 {sh_map.get(s['key'])}")
     add('start.sh keys/labels', not sdiff, '; '.join(sdiff))
 
-    # 13. index.html STRATS (顺序 + name/tip/live)
+    # 13. index.html STRATS (顺序 + live; 名称/说明/定位由 manifest 派生, 页面不再手写)
     front = _scan_index_html(os.path.join(root, 'pages', 'index.html'))
     fdiff = []
     f_keys = [x['key'] for x in front]
@@ -4094,10 +4098,9 @@ def check_registry():
         x = fmap.get(s['key'])
         if not x:
             fdiff.append(f"{s['key']} 不在 STRATS"); continue
-        if x['name'] != s['front']['name']:
+        # 只有页面还留着 name 副本时才比对 (历史写法), 否则以 manifest 为唯一来源
+        if x['name'] is not None and x['name'] != s['front']['name']:
             fdiff.append(f"{s['key']} name 不一致")
-        if x['tip'] != s['front']['tip']:
-            fdiff.append(f"{s['key']} tip 不一致")
         if x['live'] != s['live']:
             fdiff.append(f"{s['key']} live 期望 {s['live']} / 实际 {x['live']}")
     add('index.html STRATS', not fdiff, '; '.join(fdiff))

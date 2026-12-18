@@ -303,6 +303,8 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'blow_up_basis': blow_up_basis,
         'strategies_on': sent.get('strategies_on', True),
         'max_lianban':   sent.get('max_lianban', 0),
+        # 涨停家数 = 热度分母 (run_all.load_zt_count_history 只认这个字段, 同义同类型 int)
+        'limit_up_count': sent.get('limit_up_count'),
         # 口径版本: v1=主板口径(旧) / v2-fullmarket=全市场口径 + 72/67/61/≥7 阈值
         'phase_version': sent.get('phase_version') or 'v1',
         'rate_caliber':  sent.get('rate_caliber') or 'main_board',

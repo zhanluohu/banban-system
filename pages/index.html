@@ -216,18 +216,20 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 </div>
 
 <script>
+// 只留 key / live: 名称、说明 (tip)、定位一律由 strategy_manifest.json 派生 (renderCardHead/metaOf),
+// 这里不再手写文案, 避免 manifest 改了页面还是旧话术
 const STRATS = [
-  {key:'s8_prev_day_setup',     name:'💡 T-1埋伏',      tip:'前一日形态好（龙回头/堆量/炸板回封）→ 次日竞价关注'},
-  {key:'s_weak_turn',           name:'💪 弱转强精选',   tip:'今日-5~+5% 且 D-1强（涨停/涨≥3%）→ 次日涨停候选, 振幅小+绿盘+板块共振优先'},
-  {key:'s7_charge_alert',     name:'⚡ 冲板预警',     tip:'7~9.5% 未封板 + 放量 → 盯 5 分钟内是否冲板', live:true},
-  {key:'s1_chase_next_day',   name:'① 次日竞价追板', tip:'尾盘封板 → 次日9:25竞价+2~5%挂涨停排队'},
-  {key:'s3_eod_buy',          name:'③ 尾盘选票·次日开盘买', tip:'D0 收盘出名单 → D+1 开盘买；14:45 挂单价仅参考, 不构成可成交指令'},
-  {key:'s5_two_board_relay',  name:'⑤ 2板接力',      tip:'连板=2 + 炸≥1 + 10:30前封 + 换手≥8%'},
-  {key:'s2_intraday_predict', name:'② 盘中预判',     tip:'0~5% 弱转强信号命中≥4 → 当日可能涨停'},
-  {key:'s4_eod_predict_next', name:'④ 尾盘预判',     tip:'0~5% 弱转强命中≥5 + 未封过 → 次日涨停'},
-  {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'},
-  {key:'s10_dragon_tiger',    name:'🐉 龙虎榜异动',   tip:'东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)'},
-  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重; D+1 五档 L1/L2/L3+M1/M2 各1.2%(满配6%), 正档限价不追市价'}
+  {key:'s8_prev_day_setup'},
+  {key:'s_weak_turn'},
+  {key:'s7_charge_alert',     live:true},
+  {key:'s1_chase_next_day'},
+  {key:'s3_eod_buy'},
+  {key:'s5_two_board_relay'},
+  {key:'s2_intraday_predict'},
+  {key:'s4_eod_predict_next'},
+  {key:'s6_dragon_pullback'},
+  {key:'s10_dragon_tiger'},
+  {key:'s11_pre_ambush'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 

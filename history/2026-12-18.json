@@ -1,6 +1,6 @@
 {
   "date": "2026-12-18",
-  "timestamp": "2026-12-18 17:12:24",
+  "timestamp": "2026-12-18 17:36:20",
   "sentiment": {
     "phase": "分歧期",
     "blow_up_rate": 60.0,
@@ -10,6 +10,7 @@
     "blow_up_basis": "zb_pool",
     "strategies_on": true,
     "max_lianban": 3,
+    "limit_up_count": 50,
     "phase_version": "v2-fullmarket",
     "rate_caliber": "full_market",
     "caliber": "zb_pool_abcd_v1",
