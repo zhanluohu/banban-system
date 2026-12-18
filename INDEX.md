@@ -29,7 +29,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | 2 | 新鲜度闸门: `JSON.date == 今天` | 拒绝部署旧数据 |
 | 3 | 页面自检双闸门: 无 `"cd">6位代码<` 硬编码 + `STRATS` 顺序与 `strategy_manifest.json` 的 `front.order` 一致 | 拒绝部署坏页面 |
 | 4 | JSON 结构闸门: `tools/validate_result.py`（manifest 派生策略键 + code/reasons/score/plan 类型） | 拒绝部署结构坏数据 |
-| 5 | traesite 部署 `ok:true`（CLI 缺失时打印「部署跳过」，不算失败） | 上线 |
+| 5 | traesite 部署 `ok:true`（CLI 缺失或失败时打印「❌ 部署失败：原因」，不算失败） | 上线 |
 
 **`--intraday`（盘中发布）只走 1 → 2 → 3 → 4 → 5，跳过整段回测闭环：**
 
@@ -72,7 +72,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 30K / 712 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1736 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
-| `start.sh` | 7.7K / 217 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
+| `start.sh` | 10K / 233 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
@@ -208,7 +208,7 @@ Step 3. 🚧 页面双自检          # ① 无 '"cd">6位代码<' 硬编码；�
 Step 4. 🚧 JSON 结构闸门       # tools/validate_result.py: 顶层字段 + manifest 派生策略键 + 候选 code/reasons/score/plan 类型
 Step 5. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37q43okmd7zywz20dm3, 可用 BANBAN_SITE_ID 覆盖)
                                # 部署 CLI 解析: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ /trae/shared/.../deploy-plugin 副本
-                               # 默认模式: 都找不到只打印「部署跳过」；--intraday: 找不到或 ok!=true → exit 1
+                               # 默认模式: 都找不到打印「❌ 部署失败：原因」；--intraday: 找不到或 ok!=true → exit 1
 ```
 
 **盘中发布用法**（交易日每小时一次，cron 示例）：
@@ -228,7 +228,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 ## 🌐 部署 & 线上页面
 
 - **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
-- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:163` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式三者都没有时打印「部署跳过」但不 exit 1，`--intraday` 则 exit 1
+- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:163` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式部署失败时同样打印 `❌ 部署失败：<原因>` 但不 exit 1，`--intraday` 则 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: `bash start.sh` 收盘后刷新一次；盘中需要更新走 `bash start.sh --intraday`（每小时一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新

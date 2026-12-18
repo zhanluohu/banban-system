@@ -140,7 +140,7 @@ python3 -m pytest -q
 | `backtest.py` | 712 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1736 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场） | `main()` `backtest_history.py:1693`；`run()` `:1237` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
-| `start.sh` | 217 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
+| `start.sh` | 233 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
 | `pages/index.html` | 1140 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**） | `loadStatic()` `:1014`；`renderAll()` `:462`；`renderBoards()` `:697`；`renderT1Risk()` `:737`；`renderS3Preview()` `:761`；`renderEnv()` `:811`；`renderSector()` `:850`；`renderRow()` `:334` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
@@ -492,7 +492,7 @@ C = 涨停池只数                      （total）
 | 178 | `echo '{}' > /tmp/exec_cfg.json`（必须是文件，不能进程替换） | — |
 | 181 | `trae-deploy deployments create --site-id ... --type static-web ...` | 输出不含 `"ok":true` → 进入失败分支 |
 | 184-191 | 部署成功；`--intraday` 失败 → 打印日志尾部并 `exit 1` | 盘中硬失败 |
-| 192-196 | 默认模式部署失败 → 只警告“部署跳过”，**不 exit 1** | 软失败 |
+| 192-200 | 默认模式部署失败 → 打印 `❌ 部署失败：<原因>`，**不 exit 1** | 软失败（日志不再留成功字样） |
 | 198-208 | 回显模式/线上地址/结果/手册/教训（路径写死 `/workspace/banban-system`） | — |
 
 ### 9.3 站点 ID、环境变量、部署 CLI
@@ -543,7 +543,7 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 | 现象 | 根因 | 处理 |
 |---|---|---|
 | `❌ 数据日期是 X, 不是今天` | 系统日期/时区错，或跑的是旧 JSON | 校时；重跑 `run_all.py`；不要改断言或跳过闸门 |
-| `部署跳过 (CLI 不可用)` | 三级 CLI 都不存在 | 设 `BANBAN_DEPLOY_CLI`；或接受“只出 JSON 不上线” |
+| `❌ 部署失败：<原因>` | CLI 缺失或接口报错（如 deploy target not found） | 设 `BANBAN_DEPLOY_CLI` / 核对站点 ID；或接受“只出 JSON 不上线” |
 | s1 全部被过滤（`1 → 0`） | 腾讯实时失败/缺 key → `gap_up` 缺省 0 | 查 `http_get` warning 与腾讯可达性；这是“拒绝出票”，不是 bug |
 | 情绪为「未知」/`degraded` | ZT 池空、`zbc/lbc` 缺失、ZB qdate 滞后 | 看 `sentiment.degraded_reason`；宁可降级也不放宽 |
 | 妖股榜空/不足 5 只 | 并集后逐层漏斗淘汰（封板/市值/成交/涨停基因） | 看控制台漏斗与 `meta.shortfall`、`meta.zt_excluded_codes`；不放宽门槛凑数 |

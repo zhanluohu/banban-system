@@ -181,7 +181,7 @@ else
     CLI=""; CLI_SRC="none"
 fi
 # 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh
-SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"
+SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
 echo "🔗 站点: $SITE_ID"
 echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
 echo '{}' > /tmp/exec_cfg.json
@@ -190,15 +190,31 @@ DEPLOY_LOG=/tmp/banban_deploy.log
 if [ -n "$CLI" ] && bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" > "$DEPLOY_LOG" 2>&1 && grep -q '"ok":true' "$DEPLOY_LOG"; then
     DEPLOY_OK=1
 fi
+# 部署失败原因: CLI 缺失直接说明; 否则从 CLI 日志取 error.message / error.code
+deploy_fail_reason() {
+    if [ -z "$CLI" ]; then
+        echo "未找到部署 CLI (来源: $CLI_SRC)"
+        return
+    fi
+    local msg
+    msg=$(grep -o '"message":"[^"]*"' "$DEPLOY_LOG" 2>/dev/null | head -1 | sed 's/^"message":"//; s/"$//')
+    if [ -z "$msg" ]; then
+        msg=$(grep -o '"code":"[^"]*"' "$DEPLOY_LOG" 2>/dev/null | head -1 | sed 's/^"code":"//; s/"$//')
+    fi
+    echo "${msg:-见 $DEPLOY_LOG}"
+}
 if [ "$DEPLOY_OK" = "1" ]; then
     echo "✅ 部署成功"
-elif [ "$MODE" = "intraday" ]; then
-    # 盘中模式: 部署是唯一产物, 失败必须非 0, 不允许静默跳过
-    echo "❌ 部署失败 (CLI 来源: $CLI_SRC, CLI: ${CLI:-<未找到>}) — 盘中模式不允许跳过部署"
-    tail -5 "$DEPLOY_LOG" 2>/dev/null || true
-    exit 1
 else
-    echo "⚠️ 部署跳过 (CLI 不可用, 来源: $CLI_SRC)"
+    # 失败必须一眼可见: 打 ❌ 行 + 原因; 该分支不出现任何成功字样
+    echo "❌ 部署失败：$(deploy_fail_reason)"
+    echo "   CLI 来源: $CLI_SRC | 站点: $SITE_ID"
+    tail -5 "$DEPLOY_LOG" 2>/dev/null || true
+    if [ "$MODE" = "intraday" ]; then
+        echo "   盘中模式: 部署是唯一产物, 失败即 exit 1"
+        exit 1
+    fi
+    echo "   完整链路: 按既有语义保留 exit 0, 但本次未上线"
     echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
     echo "   指定方式: BANBAN_DEPLOY_CLI=/path/to/trae-deploy bash start.sh"
     echo "   站点覆盖: BANBAN_SITE_ID=<site-id> bash start.sh (当前 $SITE_ID)"
