@@ -46,6 +46,8 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
 #env_bar .env-i b.env-hot,#cc_bar .env-i b.env-hot{color:#ff8a5c}
 #env_bar .env-i b.env-cold,#cc_bar .env-i b.env-cold{color:#5fa8d3}
 #env_bar .env-i i,#cc_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
+/* 炸板合计的分项 (池内 + 池外): 要与数字一起读清, 比普通脚注亮一档 */
+#env_bar .env-i i.zb-split{color:#a7b5c4;font-size:10px}
 #env_bar .env-note,#cc_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
 /* 📉 历史结论（250 日）: 底部可折叠, 默认展开 */
 #hist_conclusion{margin:14px 0 6px;border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
@@ -841,12 +843,27 @@ function renderEnv(env, sent){
       {cls, note:`${asNum(heat.ratio)!==null?heat.ratio+'× 中位':'—'}`});
   }
   const dt = asNum(e.dt_count);
+  // 炸板家数: 合计 = 池内炸板(env.zb_count) + 池外新增(env.zb_new_count), 与真实炸板率同源
+  // 例: 涨停 50 / 炸板 47（池内 30 + 池外 17）→ 70.15% = 47 ÷ (50 + 17), 两个分项摆出来即可验算
+  const zbTotal = asNum(e.zb_total_count);
+  const zbIn = pick('zb_count','blow_up_count');
+  const zbNew = pick('zb_new_count');
+  let zbCell;
+  if(zbTotal!==null){
+    // 分项齐全才摆括号; 只有合计 (理论上不该发生) 时只显示合计, 不拼半截表达式
+    const zbParts = (zbIn!==null && zbNew!==null)
+      ? `<i class="zb-split">（池内 ${zbIn} + 池外 ${zbNew}）</i>` : '';
+    zbCell = `<span class="env-i">炸板家数 <b>${zbTotal}</b>${zbParts}</span>`;
+  } else {
+    // 老快照无合计字段: 退回原显示 (只给池内炸板数), 不拼 undefined 也不报错
+    zbCell = cell('炸板家数', pick('zb_count','blow_up_count'));
+  }
   box.innerHTML = `<span class="env-t">🌡️ 今日环境</span>`
     + cell('情绪档位', e.phase || s.phase || null)
     + cell('真实炸板率', pick('blow_up_true_rate'), {note:'%'})
     + cell('最高板', pick('max_board','max_lianban'))
     + cell('涨停家数', pick('zt_count','limit_up_count'))
-    + cell('炸板家数', pick('zb_count','blow_up_count'))
+    + zbCell
     + cell('跌停家数', dt, {note: dt===null?'未采集':''})
     + heatCell
     + `<span class="env-note">只读展示 · 不构成买卖建议</span>`;

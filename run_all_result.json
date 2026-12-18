@@ -1,6 +1,6 @@
 {
   "date": "20261218",
-  "time": "2026-12-18 16:38:49",
+  "time": "2026-12-18 17:12:05",
   "sentiment": {
     "phase": "分歧期",
     "advice": "真实炸板70.15% (67~72%)(涨停50炸30+炸板池新增17) → 追板减半, 只做最强龙头",
@@ -40,6 +40,9 @@
     "max_board": 3,
     "zt_count": 50,
     "zb_count": 30,
+    "zb_pool_count": 17,
+    "zb_new_count": 17,
+    "zb_total_count": 47,
     "dt_count": null,
     "zt_heat": {
       "window": 60,
@@ -690,7 +693,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261218 16:39:03",
+    "generated_at": "20261218 17:12:23",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "分歧期",
@@ -749,7 +752,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-18 16:39:03",
+    "asof": "2026-12-18 17:12:21",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1131,7 +1134,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-18",
-      "elapsed_ms": 5685
+      "elapsed_ms": 8903
     }
   },
   "t1_risk": {
@@ -1370,12 +1373,13 @@
       "total": 36,
       "checked": 36,
       "unknown": 0,
-      "danger": 4,
+      "danger": 5,
       "danger_codes": [
         "000721",
         "001208",
         "603051",
-        "603080"
+        "603080",
+        "603316"
       ]
     }
   },
@@ -1431,7 +1435,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-18 16:39:03",
+    "generated_at": "2026-12-18 17:12:23",
     "status": "no_preview",
     "rows": [],
     "confirmed_count": 5,
@@ -1883,7 +1887,7 @@
       "ma20": 2.36,
       "ma20_dev": 10.1,
       "turnover": 8.5,
-      "lhb_net": null,
+      "lhb_net": 0.87,
       "t1_danger": false,
       "t1_flags": [],
       "t1_status": "ok",
@@ -1926,7 +1930,7 @@
       "ma20": 3.43,
       "ma20_dev": 25.8,
       "turnover": 10.7,
-      "lhb_net": null,
+      "lhb_net": 0.49,
       "t1_danger": false,
       "t1_flags": [
         "距MA20 +25.8%"
@@ -2346,7 +2350,7 @@
       "ma20": 8.0,
       "ma20_dev": 11.9,
       "turnover": 11.5,
-      "lhb_net": null,
+      "lhb_net": 0.1,
       "t1_danger": false,
       "t1_flags": [],
       "t1_status": "ok",
@@ -2765,7 +2769,7 @@
       "ma20": 26.44,
       "ma20_dev": 21.7,
       "turnover": 25.2,
-      "lhb_net": null,
+      "lhb_net": 0.39,
       "t1_danger": true,
       "t1_flags": [
         "距MA20 +21.7%",
@@ -2924,53 +2928,6 @@
     }
   ],
   "s10_dragon_tiger": [
-    {
-      "code": "002119",
-      "name": "康强电子",
-      "score": 105,
-      "pct": 9.98,
-      "mv": 82.26,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+2.6亿",
-        "买占比76%",
-        "今日触板放量",
-        "今日封板"
-      ],
-      "lhb": true,
-      "lhb_date": "20261218",
-      "lhb_explain": "2家机构买入，成功率40.49%",
-      "lhb_net_buy": 2.58,
-      "r20": 16.78,
-      "r60": -9.57,
-      "risk_flags": [],
-      "ma20": 19.6,
-      "ma20_dev": 11.8,
-      "turnover": 21.7,
-      "lhb_net": 2.58,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 21.7%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
     {
       "code": "002642",
       "name": "荣联科技",
@@ -3138,6 +3095,54 @@
       "t1_flags": [
         "距MA20 +46.2%",
         "换手 31.0%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": null,
+        "d1_down7_prob": null,
+        "d1_limitdown_prob": null,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": null,
+        "risk_grade": "unknown",
+        "sample_n": 0,
+        "sample_range": null,
+        "risk_basis": "none",
+        "risk_src": "none",
+        "risk_asof": "20261218",
+        "entry_basis": "d1_open",
+        "circuit_status": "disabled",
+        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
+      }
+    },
+    {
+      "code": "603316",
+      "name": "诚邦股份",
+      "score": 105,
+      "pct": 10.0,
+      "mv": 40.07,
+      "reasons": [
+        "龙虎榜上榜",
+        "净买+1.0亿",
+        "买占比77%",
+        "今日触板放量",
+        "今日封板"
+      ],
+      "lhb": true,
+      "lhb_date": "20261218",
+      "lhb_explain": "买一主买，成功率39.01%",
+      "lhb_net_buy": 0.98,
+      "r20": 61.55,
+      "r60": -5.01,
+      "risk_flags": [],
+      "ma20": 10.78,
+      "ma20_dev": 33.7,
+      "turnover": 21.3,
+      "lhb_net": 0.98,
+      "t1_danger": true,
+      "t1_flags": [
+        "距MA20 +33.7%",
+        "换手 21.3%"
       ],
       "t1_status": "ok",
       "risk": {

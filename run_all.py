@@ -2856,6 +2856,22 @@ def build_zt_heat(history_dir=None, today_count=None, date_str=None):
                   'note': f'今日 {today_count} / 中位 {median:g} = {ratio:g} 倍'})
     return block
 
+
+def build_env_zb(sent):
+    """今日环境 env 的炸板分量 (与 sentiment 同名同义; 缺字段一律 None, 不猜):
+      zb_count       = 池内炸板 A   (sentiment.blow_up_count)
+      zb_pool_count  = 炸板池只数   (sentiment.zb_pool_count, 与涨停池去重前)
+      zb_new_count   = 池外新增 B   (sentiment.zb_new_count, 与涨停池去重后)
+      zb_total_count = 炸板合计 A+B (缺失任一分子项即 None, 页面退回旧显示)
+    真实炸板率同源可反算: zb_total_count / (zt_count + zb_new_count)。
+    """
+    in_pool, new_rows = sent.get('blow_up_count'), sent.get('zb_new_count')
+    total = None
+    if isinstance(in_pool, int) and isinstance(new_rows, int):
+        total = in_pool + new_rows
+    return {'zb_count': in_pool, 'zb_pool_count': sent.get('zb_pool_count'),
+            'zb_new_count': new_rows, 'zb_total_count': total}
+
 # ============================================================
 # 🚀 main
 # ============================================================
@@ -3713,7 +3729,9 @@ def run():
                'blow_up_true_rate': sent.get('blow_up_true_rate'),
                'max_board': sent.get('max_board'),
                'zt_count': sent.get('limit_up_count'),
-               'zb_count': sent.get('blow_up_count'),
+               # 炸板三个数必须能互相验算: 合计 = 池内 A + 池外新增 B,
+               # 真实炸板率 = 合计 / (涨停 + 池外新增) → 页面显示「炸板 47（池内 30 + 池外 17）」
+               **build_env_zb(sent),
                'dt_count': sent.get('dt_count'),          # 跌停家数: 当前数据源不采集 → None
                'zt_heat': build_zt_heat(today_count=sent.get('limit_up_count'),
                                         date_str=date_str),
