@@ -34,8 +34,8 @@
 
 **线上与部署**：
 
-- 线上站点：`https://37q43okmd7zywz20dm3.traesite.cn/`（默认 `SITE_ID`，`start.sh:175`）。
-- 部署方式：`bash start.sh` 生成 JSON → `cp run_all_result.json pages/` → 组装 `/tmp/banban-deploy/public/`（`start.sh:124-126`）→ 调 traesite CLI 以 `static-web` 发布（`start.sh:181`）。
+- 线上站点：`https://37q43okmd7zywz20dm3.traesite.cn/`（默认 `SITE_ID`，`start.sh:177`）。
+- 部署方式：`bash start.sh` 生成 JSON → `cp run_all_result.json pages/` → 组装 `/tmp/banban-deploy/public/`（`start.sh:132-134`）→ 调 traesite CLI 以 `static-web` 发布（`start.sh:199`）。
 - 本次观测（2026-12-17 约 12:30）：站点 `/` 返回 200；本地根 JSON 为 `date=20261217 time=2026-12-17 12:23:34 phase=分歧期`（`aa01ac6` 合并后产物）。
 - **部署不是自动的**：Flask 的 `full_refresh()` 只更新内存，不复制 `pages/`、不调部署 CLI（`server.py:341-372`）。
 
@@ -140,12 +140,12 @@ python3 -m pytest -q
 | `backtest.py` | 714 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1736 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场） | `main()` `backtest_history.py:1693`；`run()` `:1237` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
-| `start.sh` | 233 行 | 一键运行（full/intraday 两模式）+ 四道闸门 + 部署 | 顺序见 §9.2 |
+| `start.sh` | 248 行 | 一键运行（full/intraday 两模式，`--no-deploy` 可叠加跳过部署）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
 | `pages/index.html` | 1177 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**） | `loadStatic()` `:1014`；`renderAll()` `:462`；`renderBoards()` `:697`；`renderT1Risk()` `:737`；`renderS3Preview()` `:761`；`renderEnv()` `:811`；`renderSector()` `:850`；`renderRow()` `:334` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1348 行 | 68 条有效教训（编号 #1–#73；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
-| `INDEX.md` | 382 行 | 事实上的 README（含过期数字，见 §12） | — |
+| `INDEX.md` | 396 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 285 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 155 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
 | `docs/` | 8 文件 | gap 与胜率归因、漂移台账、s11 五档 spec、**妖股榜 M5 合并 spec（新，口径）** + 妖股榜 v2 spec（数据源/漏斗）+ 旧妖股榜 spec（已被取代）、T+1 风险闸门方案、评审记录.jsonl | 见 §11 |
@@ -499,12 +499,12 @@ C = 涨停池只数                      （total）
 
 | 项 | 值 / 解析顺序 | 锚点 |
 |---|---|---|
-| Site ID | 默认 `37q43okmd7zywz20dm3`；`BANBAN_SITE_ID` 覆盖 | `start.sh:175` |
-| 部署 CLI | ① `BANBAN_DEPLOY_CLI` ② builtin `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` ③ shared `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` | `start.sh:162-173` |
+| Site ID | 默认 `37q43okmd7zywz20dm3`；`BANBAN_SITE_ID` 覆盖 | `start.sh:177` |
+| 部署 CLI | ① `BANBAN_DEPLOY_CLI` ② builtin `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` ③ shared `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` | `start.sh:175-193` |
 | 本沙箱实际 | builtin **不存在**；shared **存在** → 部署来源会是 `shared`（本次未运行部署） | `ls` 实测 |
 | Flask 端口 | `BANBAN_PORT`，默认 5055 | `server.py:546` |
 | Webhook | `BANBAN_WEBHOOK` 或 `WEBHOOK_URL`；未设静默跳过 | `run_all.py:2888-2890` |
-| 执行配置 | 必须先写 `/tmp/exec_cfg.json` | `start.sh:178`、`INDEX.md:337` |
+| 执行配置 | 必须先写 `/tmp/exec_cfg.json` | `start.sh:196`、`INDEX.md:337` |
 
 ---
 
@@ -528,13 +528,13 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 | 策略引擎 | `python3 run_all.py` | exit 0；打印 11 策略与情绪 |
 | 一键 + 部署 | `bash start.sh` | exit 0；JSON `date`=今天；页面双自检过；部署可跳过但打印来源 |
 | 新鲜度 | `start.sh:69-75` | `date` == `date +%Y%m%d`（CI 用环境变量关闭） |
-| 页面硬编码 | `start.sh:128-131` | 无 `"cd">6位数字<` |
-| 页面顺序 | `start.sh:134-156` | `STRATS` key 顺序 == manifest `front.order` |
+| 页面硬编码 | `start.sh:140-145` | 无 `"cd">6位数字<` |
+| 页面顺序 | `start.sh:146-169` | `STRATS` key 顺序 == manifest `front.order` |
 | 注册表 | `python3 run_all.py --check-registry` | **14/14 一致，exit 0**（本次实测） |
 | 后端 | `bash start_flask.sh` + `curl -s localhost:5055/api/dashboard` | 返回含 `"phase"`；`phase` == JSON `sentiment.phase` |
 | 前端 | 浏览器打开并看控制台 | 无 JS 报错；冰点/空表/降级提示正确 |
 | 回归 | `python3 -m pytest -q` | 192 passed / 5 skipped / 0 failed（约 185s）|
-| JSON 契约 | `python3 tools/validate_result.py` | exit 0；部署前由 `start.sh:157-161` 自动执行 |
+| JSON 契约 | `python3 tools/validate_result.py` | exit 0；部署前由 `start.sh:170-174` 自动执行 |
 | 文档数字 | `python3 tools/check_doc_numbers.py` | exit 0；CI 在 pytest 前执行 |
 | CI | GitHub Actions `tests.yml` | PR 上 `pytest -q` 绿 |
 
@@ -676,7 +676,7 @@ lessons #55 原文是“12 环”，实际清单有 13 个落点（最后一项 
 | 2 | `run_all.py:2684` | `    sent = resolve_sentiment(zt_sent_pool, date=date_str)` | ✅ 存在且是情绪入口 |
 | 3 | `run_all.py:1489` | `            zt_excluded.append(code)` | ✅ 存在且对应“涨停/封板剔除” |
 | 4 | `pages/index.html:711` | `setInterval(()=>{ if(cstIsTrading()) fetchLive7(); }, 60000);  // 盘中每分钟刷新 ⑦` | ✅ 存在且证明 60s 只刷 s7 |
-| 5 | `start.sh:175` | `SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"` | ✅ 存在且是站点 ID 默认/覆盖 |
+| 5 | `start.sh:177` | `SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"` | ✅ 存在且是站点 ID 默认/覆盖 |
 
 补充核对（非抽样，因直接影响结论）：`server.py:251` = `_FULL_TIME = (15, 5)`（15:05 完整刷新）；`run_all.py:2807` = 冰点期强制清空注释（确认 §6.2/§7.4/§12 的漂移判断）。
 

@@ -105,8 +105,8 @@ JSON sentiment 补 `blow_up_basis`、归档补 `blow_up_true_rate` / `zbd_count`
    隔天未跑 `bash start.sh` 时相关用例会失败，这是闸门本意，不能改断言。
    CI 检出的是历史快照，因此 workflow 设 `BANBAN_SKIP_FRESHNESS=1` 只关掉本地新鲜度语义。
 2. **start.sh 按脚本目录定位**：`start.sh:10` 是 `cd "$(dirname "$0")"`，任意检出目录都能跑；
-   写死路径只剩完成回显（`start.sh:204-206`）与部署 CLI 内置路径（`start.sh:163`，可用 `BANBAN_DEPLOY_CLI` 覆盖），
-   缺失时默认模式只跳过部署、`--intraday` 报错退出。
+   写死路径只剩完成回显（`start.sh:236-246`）与部署 CLI 内置路径（`start.sh:182`，可用 `BANBAN_DEPLOY_CLI` 覆盖），
+   缺失时默认模式只跳过部署、`--intraday` 报错退出；`--no-deploy` 显式跳过部署调用（CI 用）。
 3. **依赖**：`requirements-dev.txt` 提供 pytest 与 Flask；未装 Flask 时 `/api/dashboard` 集成用例跳过。
 4. **网络与 refresh-light 抖动**：默认套件零网络。集成用例需要东财/腾讯/新浪，且
    server 启动会跑 `run_all.py`；12~18 秒的 refresh-light 抖动为已知波动项。

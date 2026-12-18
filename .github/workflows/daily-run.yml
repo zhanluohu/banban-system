@@ -1,0 +1,119 @@
+name: daily-run
+
+# 用户电脑关机时的兜底: GitHub 托管 runner 上跑收盘链路 (用户不买云, 只用免费额度)
+# 触发: 北京时间 15:20 = UTC 07:20, 周一到周五; 节假日由「交易日判定」步骤跳过
+# 手动补跑: Actions 页面 Run workflow (workflow_dispatch)
+on:
+  schedule:
+    - cron: "20 7 * * 1-5"
+  workflow_dispatch:
+
+# 归档要 commit 回仓库; 除此之外不需要其他权限
+permissions:
+  contents: write
+
+# 定时 + 手动补跑不并发, 避免同一天两次 archive 抢 history/ 主档
+concurrency:
+  group: daily-run
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖 (只 Flask + pytest, 与线上一致)
+        run: pip install -r requirements-dev.txt
+
+      # 周末 cron 已排除; 法定节假日 push2ex 会返回上一交易日池, 这里用 qdate 判定,
+      # 非交易日直接跳过 (不归档旧池冒充今天). 请求失败则 exit 1, 与「休市」区分开.
+      - name: 交易日判定 (push2ex qdate)
+        id: trading_day
+        run: |
+          python3 - <<'PY'
+          import datetime, os, sys
+          import run_all  # 复用唯一数据源实现, 不另写一份请求逻辑
+
+          today = datetime.datetime.now().strftime('%Y%m%d')
+          meta = run_all._fetch_push2ex_pool('ZT', today)
+          if meta is None:
+              print(f'::error::东财涨停池请求失败 (date={today}), 无法判定交易日')
+              sys.exit(1)
+          print(f"push2ex qdate={meta['date']} requested={today} 主板涨停数={meta['count']}")
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as fh:
+              fh.write(f"fresh={'1' if meta['fresh'] else '0'}\n")
+              fh.write(f"qdate={meta['date']}\n")
+          if not meta['fresh']:
+              print(f"::notice::非交易日或当日池未更新 (qdate={meta['date']}), 本次跳过")
+          PY
+
+      # 不带 --no-deploy 的话 runner 上没有 trae-deploy, 只能打出「部署失败」还 exit 0,
+      # 等于假成功; 这里显式不部署, 退出码保持真实 (见文件末尾说明)
+      - name: 跑收盘链路 (start.sh --no-deploy)
+        if: steps.trading_day.outputs.fresh == '1'
+        run: bash start.sh --no-deploy
+
+      # 归档只提交 history/ 与权重; run_all_result.json 每日 80KB 且页面副本本身不入库,
+      # 提交它只会喂胖仓库, 站点用 artifact 取 (见下一步)
+      - name: 归档提交回仓库
+        if: steps.trading_day.outputs.fresh == '1'
+        run: |
+          git config user.name "banban-bot"
+          git config user.email "banban-bot@users.noreply.github.com"
+          git add history/ strategy_weights.json
+          if git diff --cached --quiet; then
+            echo "无归档变更, 不提交"
+          else
+            git commit -m "chore(archive): $(date +%F) 收盘归档 [skip ci]"
+            git push
+          fi
+
+      - name: 上传站点产物 (index.html + JSON)
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: banban-site-${{ github.run_number }}
+          path: |
+            pages/index.html
+            pages/run_all_result.json
+            pages/strategy_manifest.json
+            run_all_result.json
+          retention-days: 30
+
+      - name: 结果摘要
+        if: always()
+        env:
+          FRESH: ${{ steps.trading_day.outputs.fresh }}
+          QDATE: ${{ steps.trading_day.outputs.qdate }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          lines = ['### banban 收盘运行', '',
+                   f"- 交易日判定: fresh={os.environ.get('FRESH')} (qdate={os.environ.get('QDATE')})"]
+          src = pathlib.Path('run_all_result.json')
+          if src.is_file():
+              d = json.loads(src.read_text(encoding='utf-8'))
+              s = d['sentiment']
+              lines.append(f"- 数据日期 {d['date']} | 情绪 {s['phase']} | 真实炸板率 "
+                           f"{s['blow_up_true_rate']}% | 最高板 {s['max_lianban']}")
+              m = json.loads(pathlib.Path('strategy_manifest.json').read_text(encoding='utf-8'))
+              parts = [f"{st['short']}={len(d.get(st['key']) or [])}"
+                       for st in sorted(m['strategies'], key=lambda x: x['order'])]
+              lines.append('- 各策略出票: ' + ' '.join(parts))
+          lines += ['', '**线上发布: 本次未执行** — GitHub runner 没有 trae-deploy CLI, 站点不会更新;'
+                        ' 站点产物见本次 run 的 Artifacts (banban-site-*)。']
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
+              fh.write('\n'.join(lines) + '\n')
+          PY

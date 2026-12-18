@@ -72,7 +72,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 30K / 714 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1736 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
-| `start.sh` | 10K / 233 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
+| `start.sh` | 10K / 248 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布）；`--no-deploy` 可叠加，保留全部闸门只跳过部署 CLI（CI runner 用） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
@@ -222,13 +222,27 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 - **不碰回测闭环**：`--archive/--backfill/--stats/--weight` 整段在 `if [ "$MODE" = "full" ]` 分支里，盘中分支根本不会执行，所以 `history/` 当日主档不会被覆盖，也不会产生 `_re` 备份（不是靠备份兜底）。
 - **退出码严格**：引擎失败（`set -e`）、闸门不过（`exit 1`）、部署失败（`exit 1`）都是非 0；未知参数 `exit 2`。
 - **默认模式不变**：`bash start.sh` 无参数 = 收盘后完整链路，部署失败仍按旧语义只告警。
+- **`--no-deploy`**：完整链路 + 四道闸门照跑，只跳过部署 CLI 调用（`start.sh:179`），退出码仍是真实结果；CI runner 没有 `trae-deploy` 时用它，避免「部署假成功」。
+
+### ☁️ 关机兜底：GitHub Actions 定时跑（`.github/workflows/daily-run.yml`）
+
+用户电脑关机时由 GitHub 托管 runner 跑收盘链路（免费额度，不买云）：
+
+| 项 | 值 |
+|---|---|
+| 触发 | `cron: 20 7 * * 1-5`（UTC 07:20 = 北京 15:20，周一~周五）+ 手动 `workflow_dispatch` |
+| 节假日 | 「交易日判定」用 push2ex `qdate` 比对今天，非交易日直接跳过（不拿旧池冒充今天）；请求本身失败则 `exit 1` |
+| 执行 | `bash start.sh --no-deploy`（归档/回填/统计/权重 + 四道闸门全跑），退出码原样透传，无 `|| true` |
+| 归档 | `history/` + `strategy_weights.json` 提交回仓库（`[skip ci]`）；单日归档约 8K，一年约 2M |
+| 不入库 | `run_all_result.json`（每日 80K，页面副本本身 gitignore）→ 站点产物走 Actions Artifacts |
+| 能力边界 | **不能更新线上 traesite 站点**：runner 上没有 `trae-deploy` CLI（非公开分发、需 Trae 账号凭证），本仓库也没有把 CLI 放进仓库；线上要更新仍需在装有 CLI 的机器执行 `bash start.sh` |
 
 ---
 
 ## 🌐 部署 & 线上页面
 
 - **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
-- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:163` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式部署失败时同样打印 `❌ 部署失败：<原因>` 但不 exit 1，`--intraday` 则 exit 1
+- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:182` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式部署失败时同样打印 `❌ 部署失败：<原因>` 但不 exit 1，`--intraday` 则 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: `bash start.sh` 收盘后刷新一次；盘中需要更新走 `bash start.sh --intraday`（每小时一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新
@@ -357,7 +371,7 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 | **GitHub** | `https://github.com/zhanluohu/banban-system.git` |
 | **Site ID** | `37q43okmd7zywz20dm3`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
 | **推送** | `BANBAN_WEBHOOK` 环境变量（未设则静默跳过） |
-| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:163` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
+| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:182` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
 | **后端端口** | `BANBAN_PORT`（默认 5055） |
 | **execution-config** | 必须先 `echo '{}' > /tmp/exec_cfg.json`（不能用进程替换） |
 

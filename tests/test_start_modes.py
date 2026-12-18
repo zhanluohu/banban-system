@@ -161,6 +161,24 @@ class StartModeTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertEqual(self._backtest_calls(), [])
 
+    def test_no_deploy_runs_full_chain_without_calling_cli(self):
+        """--no-deploy: 完整链路与四道闸门照跑, 但一次部署 CLI 都不调 (CI runner 无 CLI).
+
+        用 fail_cli 当探测器: 若误调 CLI 必然出现「❌ 部署失败」.
+        """
+        proc = self._run(["--no-deploy"], self.fail_cli)
+        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertEqual(
+            self._backtest_calls(),
+            ["--archive", "--backfill", "--stats", "--weight"],
+            "--no-deploy 不得跳过回测闭环",
+        )
+        self.assertIn("跳过线上部署", proc.stdout)
+        self.assertNotIn("部署成功", proc.stdout)
+        self.assertNotIn("❌ 部署失败", proc.stdout)
+        self.assertIn("本次未发布", proc.stdout)
+        self.assertTrue((self.root / "pages" / "run_all_result.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
