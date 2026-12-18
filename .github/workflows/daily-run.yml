@@ -44,6 +44,7 @@ jobs:
           python3 - <<'PY'
           import datetime, os, sys
           import run_all  # 复用唯一数据源实现, 不另写一份请求逻辑
+          # 用私有函数: 需要区分「请求失败」(退出 1) 与「qdate != 今天」(休市, 跳过)
 
           today = datetime.datetime.now().strftime('%Y%m%d')
           meta = run_all._fetch_push2ex_pool('ZT', today)
@@ -59,7 +60,7 @@ jobs:
           PY
 
       # 不带 --no-deploy 的话 runner 上没有 trae-deploy, 只能打出「部署失败」还 exit 0,
-      # 等于假成功; 这里显式不部署, 退出码保持真实 (见文件末尾说明)
+      # 等于假成功; 这里显式不部署, 退出码保持真实 (引擎/闸门失败 → 本 step 非 0 → job 红)
       - name: 跑收盘链路 (start.sh --no-deploy)
         if: steps.trading_day.outputs.fresh == '1'
         run: bash start.sh --no-deploy
