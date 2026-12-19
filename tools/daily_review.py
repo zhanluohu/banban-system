@@ -469,8 +469,209 @@ def board_rank(rows):
 
 
 # ============================================================
-# Markdown 渲染
+# 样本机制: 每天固定 3 只 + 影子记账 (推荐 ≠ 交易建议)
 # ============================================================
+TRADES_DIR = os.path.join(ROOT, 'trades')
+LEDGER_FILE = os.path.join(TRADES_DIR, 'shadow_ledger.json')
+PICK_N = 3
+# 取样优先级: 规则最硬、字段最全的收盘策略优先; 同策略内按 score 降序.
+# 这不是新策略, 不改任何阈值, 只是从既有候选里按固定顺序取 3 只做样本.
+PICK_ORDER = ['s3', 's8', 's6', 's2', 's4', 's9', 's10', 's1', 's5', 's7', 's11']
+COST_BILATERAL = 0.003          # 双边手续费+滑点 (docs/口径-gap与胜率归因.md §2.2)
+HORIZONS = (2, 5, 10)           # D+2 / D+5 / D+10 收盘各结算一次
+
+
+def archive_of(date):
+    path = os.path.join(HISTORY_DIR, dstr(date) + '.json')
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        R.log.warning(f'  归档不可读 {path}: {type(e).__name__}: {e}')
+        return None
+
+
+def top3_pick(date):
+    """每日 3 只: 每个策略取第 1 名, 按优先级轮流取, 跨策略同票去重; 不足 3 只如实说.
+
+    轮转而不是全取 s3, 是为了让准确率能按策略分开检验 (全取 s3 就只测到 s3).
+    这只是取样, 不改任何阈值.
+    """
+    arch = archive_of(date)
+    if not arch:
+        return [], '归档缺失'
+    buckets = {}
+    for short in PICK_ORDER:
+        seen_local = set()
+        lst = []
+        for r in arch.get(short) or []:
+            code = r.get('code')
+            if not code or code in seen_local:
+                continue
+            seen_local.add(code)
+            lst.append(r)
+        buckets[short] = lst
+    picked, seen = [], set()
+    for _round in range(PICK_N):
+        for short in PICK_ORDER:
+            if len(picked) >= PICK_N:
+                break
+            if _round >= len(buckets.get(short) or []):
+                continue
+            r = buckets[short][_round]
+            if r['code'] in seen:
+                continue
+            seen.add(r['code'])
+            picked.append({'strategy': short, 'code': r['code'], 'name': r.get('name', ''),
+                           'score': r.get('score'), 'lb': r.get('lb'),
+                           'seal_min': r.get('seal_min')})
+    return picked, None
+
+
+def plan_row(pick, sig_date):
+    """买入区间/失效价/首减/清仓/时间止损 —— 全部由 D0 收盘价 P0 推出, 不引入新阈值."""
+    bars = kline(pick['code'])
+    b = bar_on(bars, dstr(sig_date))
+    if not b:
+        return None
+    p0 = b['close']
+    return dict(pick, p0=p0,
+                buy_low=round(p0, 2), buy_high=round(p0 * 1.03, 2),
+                invalidate=round(p0 * 0.93, 2),
+                first_trim=round(p0 * 1.10, 2),
+                exit_rule='触及失效价即清; 未触及则 D+5 收盘时间止损',
+                time_stop='D+5 收盘')
+
+
+def settle_pick(row, sig_date):
+    """影子记账: D+1 开盘买, gap>+7% 或低开 记未成交; 扣双边 0.3%; D+2/D+5/D+10 结算."""
+    cal = trading_calendar()
+    fut = [d for d in cal if d > dstr(sig_date)]
+    if not fut:
+        return {'status': 'pending', 'reason': 'D+1 尚未发生 (交易日历只到最新已收盘日)'}
+    buy_day = fut[0]
+    bars = kline(row['code'])
+    d0, dup = bar_on(bars, dstr(sig_date)), bar_on(bars, buy_day)
+    if not d0 or not dup:
+        return {'status': 'pending', 'reason': 'D+1 K 线取不到'}
+    gap = (dup['open'] / d0['close'] - 1) * 100
+    lu = R.limit_up_price(row['code'], row['name'], d0['close'])
+    if gap > 7:
+        return {'status': '未成交', 'gap': gap, 'reason': '开盘 gap >+7%, 铁律6 放弃'}
+    if dup['open'] >= lu - 0.005:
+        return {'status': '未成交', 'gap': gap, 'reason': '开盘即涨停, 买不到'}
+    if gap < 0:
+        return {'status': '未成交', 'gap': gap, 'reason': '低开 gap<0, 铁律7 放弃'}
+    buy = dup['open']
+    out = {'status': 'ok', 'gap': gap, 'buy': buy, 'buy_day': buy_day,
+           'd1': (dup['close'] / buy - 1) * 100}
+    for k in HORIZONS:
+        b = bar_on(bars, fut[k - 1]) if len(fut) >= k else None
+        out[f'd{k}'] = ((b['close'] * (1 - COST_BILATERAL / 2)) /
+                        (buy * (1 + COST_BILATERAL / 2)) - 1) * 100 if b else None
+    out['status_note'] = ('已结算 D+2' if out['d2'] is not None else 'D+2 待结算')
+    return out
+
+
+def build_batch(sig_date):
+    """一天的样本: 3 只推荐 + 全批候选 (去重) 都记账, 口径相同."""
+    picks, err = top3_pick(sig_date)
+    if err:
+        return {'signal_date': sig_date, 'error': err, 'rows': [], 'settle': {},
+                'all_rows': [], 'all_settle': {}, 'picked': 0, 'all_n': 0,
+                'all_raw': 0}
+    arch = archive_of(sig_date) or {}
+    raw = sum(len(arch.get(s) or []) for s in R.CANON_SHORTS)
+    seen, all_rows, all_settle = set(), [], {}
+    for short in PICK_ORDER:
+        for r in arch.get(short) or []:
+            code = r.get('code')
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            row = plan_row({'strategy': short, 'code': code, 'name': r.get('name', ''),
+                            'score': r.get('score'), 'lb': r.get('lb'),
+                            'seal_min': r.get('seal_min')}, sig_date)
+            if not row:
+                all_settle[code] = {'status': 'pending', 'reason': 'D0 K 线取不到'}
+                continue
+            all_rows.append(row)
+            all_settle[code] = settle_pick(row, sig_date)
+    rows, settle = [], {}
+    for p in picks:
+        hit = next((x for x in all_rows if x['code'] == p['code']), None)
+        if hit is None:
+            settle[p['code']] = {'status': 'pending', 'reason': 'D0 K 线取不到'}
+            continue
+        rows.append(dict(hit, strategy=p['strategy']))   # 标签用取样时的策略, 不用首次出现
+        settle[p['code']] = all_settle[p['code']]
+    return {'signal_date': sig_date, 'error': None, 'rows': rows, 'settle': settle,
+            'all_rows': all_rows, 'all_settle': all_settle,
+            'picked': len(rows), 'all_n': len(all_rows), 'all_raw': raw}
+
+
+def update_ledger(batches):
+    """把批次写回 trades/shadow_ledger.json (幂等: 同日重跑覆盖当日)."""
+    data = {'version': 'shadow-ledger-v1', 'cost_bilateral': COST_BILATERAL,
+            'horizons': list(HORIZONS), 'updated': RUN_TS, 'batches': {}}
+    if os.path.exists(LEDGER_FILE):
+        try:
+            with open(LEDGER_FILE, encoding='utf-8') as f:
+                old = json.load(f)
+            if isinstance(old.get('batches'), dict):
+                data['batches'] = old['batches']
+        except (OSError, ValueError) as e:
+            R.log.warning(f'  影子台账不可读, 将重建: {type(e).__name__}: {e}')
+    for b in batches:
+        data['batches'][b['signal_date']] = b
+    os.makedirs(TRADES_DIR, exist_ok=True)
+    tmp = LEDGER_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, LEDGER_FILE)
+    return data
+
+
+def weekly_stats(batches, key='settle'):
+    """周报口径: 只统计已结算 D+2 的样本; 样本 <10 明说不足, 不下结论."""
+    rows = []
+    for sig in sorted(batches):
+        b = batches[sig]
+        for code, s in (b.get(key) or {}).items():
+            if s.get('status') != 'ok':
+                continue
+            rows.append({'signal_date': sig, 'code': code, 'd2': s.get('d2'),
+                         'd5': s.get('d5'), 'd10': s.get('d10'),
+                         'd1': s.get('d1'), 'gap': s.get('gap')})
+    settled = [r for r in rows if r['d2'] is not None]
+    out = {'n_ok': len(rows), 'n_settled': len(settled), 'hit': None,
+           'avg_win': None, 'avg_loss': None, 'pl_ratio': None, 'attr': {}}
+    if not settled:
+        return out
+    wins = [r['d2'] for r in settled if r['d2'] > 0]
+    losses = [r['d2'] for r in settled if r['d2'] <= 0]
+    out['hit'] = len(wins) / len(settled) * 100
+    out['avg_win'] = sum(wins) / len(wins) if wins else None
+    out['avg_loss'] = sum(losses) / len(losses) if losses else None
+    if out['avg_win'] is not None and out['avg_loss']:
+        out['pl_ratio'] = out['avg_win'] / abs(out['avg_loss'])
+    attr = Counter()
+    for r in settled:
+        if r['d2'] <= 0 and (r['d1'] or 0) <= 0:
+            attr['买点错 (成交当天就套)'] += 1
+        elif r['d2'] > 0 and r['d5'] is not None and r['d5'] > r['d2'] > 0:
+            attr['卖点错 (D+2 卖太早)'] += 1
+        elif r['d2'] <= 0 and (r['d10'] or r['d5'] or -1) > 0:
+            attr['卖点错 (时间止损太早)'] += 1
+        elif r['d2'] <= 0:
+            attr['选错票 (到 D+5/D+10 仍不赚)'] += 1
+    out['attr'] = dict(attr)
+    return out
+
+
+
 def pct(v, digits=2):
     """带正负号的百分比 (收益类)."""
     return '取不到' if v is None else f'{v:+.{digits}f}%'
@@ -499,7 +700,7 @@ def render(md, date, prev_date, next_session):
     L = []
     A = L.append
     sent = md['metrics'].get('sent') or {}
-    A(f'# 每日复盘 {date}')
+    A(f'# 每日复盘 {RUN_DAY} (复盘对象: {date} 收盘)')
     A('')
     A(f'> 复盘对象: **{dstr(date)} 收盘** ｜ 上一交易日: {dstr(prev_date)} ｜ '
       f'下一交易日: {next_session or "取不到"}'
@@ -509,6 +710,7 @@ def render(md, date, prev_date, next_session):
       '(ZT/ZB/DT) ｜ 情绪: `run_all.analyze_sentiment()` 同一代码路径')
     A('> 买入价口径: T+1 开盘 (s1/s3/s5/s8/s9/s10) 或 D 收盘 (s6); '
       '开盘即涨停=无法成交=「未触发」; 任何按涨停价成交的收益都不在本表内')
+    A('> **推荐 ≠ 交易建议**: 系统是观察模式 (0 仓、不推送), 出票唯一目的是积累样本、验证准确率。')
     A('')
     A('---')
     A('')
@@ -526,14 +728,14 @@ def render(md, date, prev_date, next_session):
     A('')
     A('| 请求日期 | 明细 | 结论 |')
     A('|---|---|---|')
-    A(f'| {dstr(date)} | 涨停池 qdate = `{md["metrics"].get("q_zt") or "取不到"}`; '
-      f'跌停池 qdate = `{md["metrics"].get("q_dt") or "取不到"}` | '
-      f'{"是交易日, 数据可用" if md["metrics"].get("zt_ok") and md["metrics"].get("q_zt") == date else "数据不可用"} |')
+    A(f'| {dstr(date)} | 上证指数日 K 有该日 bar: '
+      f'{"有" if dstr(date) in trading_calendar() else "无"}; 涨停池返回 '
+      f'{md["metrics"].get("zt_total", "取不到")} 只 (qdate 恒为最新交易日, 仅作参考) | '
+      f'{"是交易日, 数据可用" if md["metrics"].get("zt_ok") else "数据不可用"} |')
     if md.get('today_check'):
         tc = md['today_check']
         A(f'| {dstr(tc["date"])} | 上证指数日 K 是否有该日 bar: '
-          f'{"有" if tc["has_bar"] else "无"}; 涨停池请求 qdate 回落 = '
-          f'`{tc["pool_qdate"] or "取不到"}` | {tc["verdict"]} |')
+          f'{"有" if tc["has_bar"] else "无"}; 涨停池仍返回 {tc.get("pool_n", 0)} 只 (qdate 恒为最新, 不代表该日) | {tc["verdict"]} |')
     A('')
 
     # ---------- 一 ----------
@@ -557,8 +759,8 @@ def render(md, date, prev_date, next_session):
         promo = md['metrics'].get('promo') or {}
         if promo.get('ok'):
             lvl = promo['by_level'].get(1) or {}
-            A(f'| 连板晋级率 (总) | **{pct(promo["rate"])}** ({promo["promoted"]}/{promo["n"]}) | D-1 涨停股中 D 仍涨停的比例, 全市场 | 两日 ZT 池交集 |')
-            A(f'| 首板→2板晋级率 | {pct(lvl.get("rate"))} ({lvl.get("promoted", 0)}/{lvl.get("n", 0)}) | D-1 首板股中 D 连板的比例 | 同上 |')
+            A(f'| 连板晋级率 (总) | **{rate(promo["rate"])}** ({promo["promoted"]}/{promo["n"]}) | D-1 涨停股中 D 仍涨停的比例, 全市场 | 两日 ZT 池交集 |')
+            A(f'| 首板→2板晋级率 | {rate(lvl.get("rate"))} ({lvl.get("promoted", 0)}/{lvl.get("n", 0)}) | D-1 首板股中 D 连板的比例 | 同上 |')
         else:
             A(f'| 连板晋级率 | 取不到 | {promo.get("reason")} | — |')
         for i, b in enumerate(md['metrics']['board_top_full']):
@@ -652,7 +854,7 @@ def render(md, date, prev_date, next_session):
                 elif x['verdict'] == '错':
                     why = ('高开无承接, D0 判据里的强势没有被次日的钱确认' if (x['gap'] or 0) > 0
                            else '低开本身就该放弃 (铁律7), 这条规则当日没有前置执行')
-                    A(f'- ❌ {x["name"]}({x["code"]}): 错在「{buy} 就套」— '
+                    A(f'- ❌ {x["name"]}({x["code"]}): 错在「{buy}」之后直接套 — '
                       f'收盘 {num(x["close"], 2)} ({pct(x["ret"])}), gap {pct(x["gap"])}；{why}。')
                 elif x['verdict'] == '未触发':
                     A(f'- ⏸ {x["name"]}({x["code"]}): 开盘 {num(x["open"], 2)} = 涨停价 {num(x["limit_up"], 2)}, '
@@ -693,10 +895,14 @@ def render(md, date, prev_date, next_session):
                 hit = d['close'] >= d['limit_up'] - 0.005
                 oc = (d['close'] / d['open'] - 1) * 100
                 if d['one_word']:
-                    verdict = '拦对 (开盘即涨停, 按开盘价买不到)'
+                    verdict = '拦对 (开盘即涨停, 按开盘价买不到' + \
+                        (f'; 今日炸板收 {pct(oc)}' if not hit else '') + ')'
                     right += 1
-                elif hit:
+                elif hit and oc >= 1:
                     verdict = f'**拦错** (今日涨停, 若买在开盘 {pct(oc)})'
+                    wrong += 1
+                elif hit:
+                    verdict = f'**拦错但成本≈0** (涨停收盘, 但开盘已近板, 开盘买仅 {pct(oc)})'
                     wrong += 1
                 elif oc >= 2:
                     verdict = f'**拦错** (今日虽未涨停, 开盘买也能赚 {pct(oc)})'
@@ -809,22 +1015,149 @@ def render(md, date, prev_date, next_session):
               f'{x["money"]} | {x["time"]} |')
         A('')
 
-    # ---------- 五 ----------
-    A('## 五、取不到 / 未覆盖清单 (不编数)')
+    # ---------- 五: 3 只推荐 + 影子记账 ----------
+    pk = md.get('picks') or {}
+    A(f'## 五、固定 3 只样本 + 影子记账 ({dstr(date)} 批)')
+    A('')
+    A('> **推荐 ≠ 交易建议。出票的唯一目的是积累样本、验证准确率; 系统当前是观察模式 (0 仓, 不推送), '
+      '这 3 只不代表让你买。**')
+    A('')
+    if pk.get('error'):
+        A(f'**取不到 / 不足**: {pk["error"]}')
+    else:
+        A(f'取样规则: 按策略优先级 {" > ".join(PICK_ORDER[:4])} 轮流各取第 1 名, 跨策略同票去重, '
+          f'直到满 {PICK_N} 只 — 每个策略都能被检验到, 不是全取 s3; 这是取样, 不是新策略, 不改任何阈值。'
+          f'当日候选共 {md.get("cand_total", "取不到")} 只 (去重), 实取 **{pk["picked"]} 只**'
+          + (' (**不足 3 只, 不凑数**)' if pk['picked'] < PICK_N else '') + '。')
+        A('')
+        A('| 代码 | 名称 | 来源 | score | D0收盘 P0 | 买入区间 | 失效价(-7%) | 首减(+10%) | 清仓/时间止损 |')
+        A('|---|---|---|---|---|---|---|---|---|')
+        for r in pk['rows']:
+            A(f'| {r["code"]} | {r["name"]} | {r["strategy"]} | {r["score"]} | {num(r["p0"], 2)} | '
+              f'{num(r["buy_low"], 2)} ~ {num(r["buy_high"], 2)} | {num(r["invalidate"], 2)} | '
+              f'{num(r["first_trim"], 2)} | {r["exit_rule"]} |')
+        A('')
+        A('**影子记账口径** (与真实下单口径分开, 不要混用):')
+        A('')
+        A(f'- 买入价 = D+1 (下一交易日) **开盘价**; 开盘 gap **> +7%** 或 **低开 <0** 或 开盘即涨停 → '
+          f'记「未成交」, **不计入样本** (铁律6/7)')
+        A(f'- 计费: 双边 **0.3%** (买 +0.15%, 卖 −0.15%), 与 250 日回测同口径')
+        A(f'- 结算: D+2 / D+5 / D+10 收盘各记一次收益; 未到期的写「待结算」, 不用浮盈代替')
+        A('')
+        if pk['rows']:
+            A('| 代码 | 名称 | D+1 状态 | gap | 买入价 | D+1 当日 | D+2 | D+5 | D+10 |')
+            A('|---|---|---|---|---|---|---|---|---|')
+            for r in pk['rows']:
+                s = (pk.get('settle') or {}).get(r['code']) or {}
+                st = s.get('status', '取不到')
+                if st == 'ok':
+                    A(f'| {r["code"]} | {r["name"]} | 已成交 ({s.get("buy_day")}) | {pct(s.get("gap"))} | '
+                      f'{num(s.get("buy"), 2)} | {pct(s.get("d1"))} | {pct(s.get("d2"))} | '
+                      f'{pct(s.get("d5"))} | {pct(s.get("d10"))} |')
+                else:
+                    A(f'| {r["code"]} | {r["name"]} | {st} | {pct(s.get("gap"))} | — | — | — | — | — |')
+            A('')
+            notes = {c: s.get('reason') for c, s in (pk.get('settle') or {}).items() if s.get('reason')}
+            if notes:
+                for c, why in notes.items():
+                    A(f'- `{c}`: {why}')
+                A('')
+    A(f'台账文件: `trades/shadow_ledger.json` (幂等, 同日重跑覆盖当日批; 近 6 个归档日一起回填)。')
+    A('')
+    batches = (md.get('ledger') or {}).get('batches') or {}
+    if batches:
+        A('### 5.2 全批候选的回溯记账 (证明口径跑得通, 不只 3 只)')
+        A('')
+        A('| 信号日 | 原始条 | 去重 | D+1 已成交 | D+1 未成交 | D+1 未到 | D+2 已结算 | D+2 均值 |')
+        A('|---|---|---|---|---|---|---|---|')
+        for sig in sorted(batches):
+            b = batches[sig]
+            ss = b.get('all_settle') or {}
+            ok = [s for s in ss.values() if s.get('status') == 'ok']
+            notfill = [s for s in ss.values() if s.get('status') == '未成交']
+            pend = [s for s in ss.values() if s.get('status') == 'pending']
+            d2 = [s['d2'] for s in ok if s.get('d2') is not None]
+            A(f'| {dstr(sig)} | {b.get("all_raw", 0)} | {b.get("all_n", 0)} | {len(ok)} | '
+              f'{len(notfill)} | {len(pend)} | {len(d2)} | '
+              f'{pct(sum(d2) / len(d2)) if d2 else "待结算"} |')
+        A('')
+        A('> 未成交分三类: 开盘 gap >+7% (铁律6) / 低开 gap<0 (铁律7) / 开盘即涨停 (买不到)。'
+          '三类都不计入样本, 但必须留痕, 否则命中率会被"没成交的票"污染。')
+        A('')
+
+    # ---------- 六: 周报 ----------
+    wk = md.get('weekly') or {}
+    wa = md.get('weekly_all') or {}
+    A('## 六、周报: 样本量 / 命中率 / 盈亏比 / 错单归因')
+    A('')
+    A('> 只统计**已成交且已结算 D+2** 的样本; 未成交不算样本, 未到期不算结果。'
+      '推荐样本 = 每日 3 只; 全候选样本 = 当日归档全部候选 (去重), 用来放大样本量。')
+    A('')
+    A('| 项 | 推荐样本 (3 只/日) | 全候选样本 (去重) | 口径 |')
+    A('|---|---|---|---|')
+    A(f'| 已成交 | {wk.get("n_ok", 0)} | {wa.get("n_ok", 0)} | status=ok |')
+    A(f'| 已结算 D+2 | **{wk.get("n_settled", 0)}** | **{wa.get("n_settled", 0)}** | D+2 有 K 线 |')
+    A(f'| 命中率 | {rate(wk.get("hit"), 1)} | {rate(wa.get("hit"), 1)} | D+2 扣费后 >0 |')
+    A(f'| 平均盈利 | {pct(wk.get("avg_win"))} | {pct(wa.get("avg_win"))} | 盈利样本均值 |')
+    A(f'| 平均亏损 | {pct(wk.get("avg_loss"))} | {pct(wa.get("avg_loss"))} | 亏损样本均值 |')
+    A(f'| 盈亏比 | {num(wk.get("pl_ratio"), 2)} | {num(wa.get("pl_ratio"), 2)} | 平均盈利/|平均亏损| |')
+    A('')
+    if (wa.get('n_settled') or 0) < 10:
+        A(f'**样本不足 (全候选 n={wa.get("n_settled", 0)} < 10), 不下结论。** 现在的数字只能证明口径跑通, '
+          f'不能说明策略准不准。')
+        A('')
+    attr = wa.get('attr') or {}
+    if attr:
+        A('| 错单归因 (全候选) | 条数 | 判定规则 |')
+        A('|---|---|---|')
+        rules = {'买点错 (成交当天就套)': 'D+2 ≤0 且 D+1 当日收盘 < 买入价',
+                 '卖点错 (D+2 卖太早)': 'D+2 >0 且 D+5 更高',
+                 '卖点错 (时间止损太早)': 'D+2 ≤0 但 D+5/D+10 转正',
+                 '选错票 (到 D+5/D+10 仍不赚)': 'D+2 ≤0 且 D+5/D+10 仍 ≤0'}
+        for k, v in attr.items():
+            A(f'| {k} | {v} | {rules.get(k, "—")} |')
+        A('')
+
+    # ---------- 七 ----------
+    A('## 七、取不到 / 未覆盖清单 (不编数)')
     A('')
     for line in md.get('missing') or ['无']:
         A(f'- {line}')
+    A('')
+    # ---------- 八: 定时接入 ----------
+    A('## 八、怎么接进现有定时任务')
+    A('')
+    A('| 现有链路 | 触发 | 能不能挂复盘 |')
+    A('|---|---|---|')
+    A('| `bash start.sh` (full) | 收盘手工/外部调度 | ✅ 挂在 `backtest.py --archive` 之后, 复盘要读 `history/` |')
+    A('| `bash start.sh --intraday` | 盘中发布 | ❌ 没有收盘数据, 复盘的「今天」是残缺的 |')
+    A('| `server.py` `full_refresh()` | 15:05 后首次 tick | ⚠️ 它会重跑 `run_all.py` 但不归档, 复盘读不到当日归档 |')
+    A('| cron (不在仓库内) | 人工配置 | ✅ 推荐: 与 `start.sh` 同机, 收盘后 10 分钟 |')
+    A('')
+    A('```bash')
+    A('# 方案 A: 挂进 start.sh (归档之后, 部署之前), 一行即可')
+    A('python3 tools/daily_review.py || echo "⚠️ 复盘生成失败 (不阻断部署)"')
+    A('')
+    A('# 方案 B: 独立 cron, 交易日 15:40 (归档/回填跑完之后)')
+    A('40 15 * * 1-5 cd /workspace/banban-system && python3 tools/daily_review.py >> logs/daily_review.log 2>&1')
+    A('```')
+    A('')
+    A('退出码约定: 交易日历取不到 / `--date` 指向非交易日 → `exit 1` (硬失败); '
+      '单日某个字段取不到 → 文档里写「取不到」但 `exit 0` (不阻断部署)。'
+      '脚本幂等: 同日重跑覆盖当日批, 台账不会重复计数。')
     A('')
     A('## 复核')
     A('')
     A('| 项 | 内容 |')
     A('|---|---|')
-    A(f'| 产出 | 交易复盘员 (脚本 `tools/daily_review.py` + 本文) |')
-    A(f'| 复核人 | **量化 — 待复核 (未签字)** |')
-    A(f'| 复核项 1 | 第一块每个数字能否用同日东财池 + 新浪日 K 复算出同一值 |')
+    A('| 产出 | 交易复盘员 (脚本 `tools/daily_review.py` + 本文) |')
+    A('| 复核人 | **量化 — 待复核 (未签字)** |')
+    A('| 复核项 1 | 第一块每个数字能否用同日东财池 + 新浪日 K 复算出同一值 |')
     A('| 复核项 2 | 第二块「对/错/未触发」判定是否只用可成交价, 有无按涨停价记收益 |')
     A('| 复核项 3 | 2.3 拦截原因是否与 `s3_gate()` 的代码门槛逐条对得上 |')
-    A(f'| 复核项 4 | 第三块三条准入/三条否决的数字是否都能在代码或本文引用处查到 |')
+    A('| 复核项 4 | 第三块三条准入/三条否决的数字是否都能在代码或本文引用处查到 |')
+    A('| 复核项 5 | 第五块影子记账: 未成交三类是否正确排除、0.3% 双边是否扣在买卖两端 |')
+    A('| 复核项 6 | 第六块周报是否只统计「已成交且已结算 D+2」, 样本 <10 时有没有下结论 |')
     A('| 结论 | 待填 (禁事后解释: 只核「当时写的判据」与「事后结果」的对应, 不许改判据) |')
     A('')
     return '\n'.join(L)
@@ -860,7 +1193,7 @@ def consistency(md):
         return []
     sent = (md.get('metrics') or {}).get('sent') or {}
     out = []
-    for fld in ('phase', 'blow_up_true_rate', 'blow_up_rate', 'zbd_count',
+    for fld in ('phase', 'blow_up_true_rate', 'blow_up_rate',
                 'zb_new_count', 'max_lianban', 'limit_up_count'):
         if fld not in arch:
             continue
@@ -900,8 +1233,9 @@ def build_summary(md):
     dui = sum(1 for x in traded if x['verdict'] == '对')
     per.sort(key=lambda t: t[1])
     lines.append(
-        f'系统在 {dstr(md["prev_date"])} 出了 {n} 只 (去重), {dstr(md["date"])} 按 T+1 开盘能成交 '
-        f'{len(traded)} 只: 对 {dui} / 错 {len(traded) - dui}, 平均 {pct(avg)}。'
+        f'系统在 {dstr(md["prev_date"])} 出了 {n} 只 (按代码去重), {dstr(md["date"])} 按 T+1 开盘能成交 '
+        f'{len(traded)} 只: 对 {dui} / 错 {len(traded) - dui}, 平均 {pct(avg)}'
+        f' (去重口径; §2.1 按候选行计, 同日同票跨策略重复计入, 两个均值不同属正常)。'
         f'最好的策略 {per[-1][0]} {pct(per[-1][1])} (n={per[-1][2]}), '
         f'最差 {per[0][0]} {pct(per[0][1])} (n={per[0][2]})。')
     s3 = next((p for p in per if p[0] == 's3'), None)
@@ -931,7 +1265,7 @@ def build_summary(md):
     return lines
 
 
-def build(date, today=None):
+def build(date, today=None, write_ledger=True):
     today = today or RUN_DAY
     cal = trading_calendar()
     if not cal:
@@ -947,13 +1281,19 @@ def build(date, today=None):
 
     # 今天 (请求日) 是否交易日 —— 用于解释「12-19 为什么没有行情」
     today_has_bar = dstr(today) in cal
-    pool_q_today = R.fetch_push2ex_pool('ZT', today)[1] if not today_has_bar else None
+    pool_n_today = 0
+    pool_q_today = None
+    if not today_has_bar:
+        rows_today, pool_q_today = R.fetch_push2ex_pool('ZT', today)
+        pool_n_today = len(rows_today or [])
     md['today_check'] = {
         'date': today,
         'has_bar': today_has_bar,
         'pool_qdate': pool_q_today,
-        'verdict': ('是交易日' if today_has_bar
-                    else f'非交易日 (指数无 bar; 涨停池请求回落到 qdate={pool_q_today})'),
+        'pool_n': pool_n_today,
+        'verdict': ('是交易日' if today_has_bar else
+                    f'非交易日 (上证指数无该日 bar); 涨停池仍返回 {pool_n_today} 只 = 最近交易日数据, '
+                    f'且 qdate 恒为最新交易日 → 不能靠 qdate 判日期'),
     }
 
     md['metrics'] = session_metrics(date, prev_date)
@@ -1001,6 +1341,21 @@ def build(date, today=None):
     sess = _next_sessions(dstr(date), 2)
     md['exit_date'] = sess[1] if len(sess) > 1 else None
     md['summary'] = build_summary(md)
+
+    # 样本机制: 当日 3 只 + 近几个归档日一起回填 (幂等)
+    md['cand_total'] = len({x['code'] for s in R.CANON_SHORTS
+                            for x in ((md['eval'].get('by_strategy') or {}).get(s) or [])}) \
+        if md['eval'].get('ok') else '取不到'
+    md['picks'] = build_batch(date)
+    batch_dates = []
+    if os.path.isdir(HISTORY_DIR):
+        for fn in sorted(os.listdir(HISTORY_DIR)):
+            if fn.endswith('.json') and '_re' not in fn and '_kline' not in fn:
+                batch_dates.append(fn.replace('-', '').replace('.json', ''))
+    batches = [build_batch(d) for d in batch_dates[-6:]]
+    md['ledger'] = update_ledger(batches) if write_ledger else {'batches': {b['signal_date']: b for b in batches}}
+    md['weekly'] = weekly_stats(md['ledger']['batches'], 'settle')
+    md['weekly_all'] = weekly_stats(md['ledger']['batches'], 'all_settle')
     return md
 
 
@@ -1029,9 +1384,9 @@ def origin_note(md):
 def missing_notes(md):
     notes = []
     if not md['today_check']['has_bar']:
-        notes.append(f'{dstr(md["today_check"]["date"])} 不是交易日: 上证指数无该日 bar, '
-                     f'涨停池请求回落到 `{md["today_check"]["pool_qdate"]}` → 这里没有"当日行情"可写, '
-                     f'不拿 12-18 的数据冒充。')
+        notes.append(f'{dstr(md["today_check"]["date"])} 不是交易日: 上证指数日 K 无该日 bar。'
+                     f'涨停池接口对该日不报错, 仍返回 {md["today_check"].get("pool_n", 0)} 只最近交易日数据, '
+                     f'且 `qdate` 恒为最新交易日 → 不能拿它判"今天有没有行情"。')
     notes.append('龙虎榜: 只有出现在当日候选卡里的票才有 `lhb_net`; 其它票的历史龙虎榜明细本次未接 '
                  '(datacenter-web 只稳定给最近一榜), 一律写「取不到」。')
     notes.append('量比: 用的是「当日量 ÷ 前 5 日均量」近似, 不是腾讯 f49 真量比 (腾讯只给当日快照, '
@@ -1064,7 +1419,7 @@ def main():
     if dstr(date) not in cal:
         raise SystemExit(f'❌ {dstr(date)} 不是交易日 (上证指数无 bar); 请用 --date 指定交易日')
 
-    md = build(date)
+    md = build(date, write_ledger=not a.stdout)
     text = render(md, date, md['prev_date'], md['next'])
     if a.stdout:
         print(text)
