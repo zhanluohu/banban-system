@@ -99,8 +99,9 @@ jobs:
           retention-days: 30
 
       # ---- GitHub Pages 发布 (线上主站) ----
-      # enablement: true → 仓库还没开 Pages 时由本 workflow 自己开通 (Source=GitHub Actions),
-      # 免去手动点 Settings; 已开通则无副作用
+      # 前提: 仓库 owner 已在 Settings → Pages → Source 选 "GitHub Actions".
+      # enablement: true 只在「站点已开通但 workflow 拿不到状态」时兜底;
+      # 实测未开通时它会 403 (GITHUB_TOKEN 无 administration 权限), 不能代替手动开通.
       - name: 配置 Pages
         if: steps.trading_day.outputs.fresh == '1'
         uses: actions/configure-pages@v5
