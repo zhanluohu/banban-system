@@ -1,52 +1,52 @@
 {
-  "date": "20261218",
-  "time": "2026-12-18 10:36:08",
+  "date": "20261219",
+  "time": "2026-12-19 16:36:59",
   "sentiment": {
-    "phase": "回暖期",
-    "advice": "最高板3<7 且真实炸板58.82%<61% → 正常操作",
-    "strategies_on": true,
-    "limit_up_count": 37,
-    "blow_up_count": 16,
-    "limit_up_mainboard_count": 35,
-    "blow_up_rate": 43.24,
-    "blow_up_true_rate": 58.82,
-    "blow_up_rate_old": 43.24,
+    "phase": "冰点/退潮",
+    "advice": "真实炸板75.76% ≥72%(涨停39炸23+旧归档炸板27) → 追板全面暂停!",
+    "strategies_on": false,
+    "limit_up_count": 39,
+    "blow_up_count": 23,
+    "limit_up_mainboard_count": 39,
+    "blow_up_rate": 58.97,
+    "blow_up_true_rate": 75.76,
+    "blow_up_rate_old": 58.97,
     "zbd_count": 11,
-    "zb_pool_count": 14,
-    "zb_new_count": 14,
-    "blow_up_basis": "zb_pool",
+    "zb_pool_count": 0,
+    "zb_new_count": 27,
+    "blow_up_basis": "history",
     "caliber": "zb_pool_abcd_v1",
-    "zb_qdate": "20261218",
-    "zb_qdate_source": "zb_pool",
-    "degraded": false,
-    "degraded_reason": null,
+    "zb_qdate": "",
+    "zb_qdate_source": "zb_pool_stale:20261218",
+    "degraded": true,
+    "degraded_reason": "zb_pool_unavailable_history",
     "max_lianban": 3,
-    "lianban_count": 10,
+    "lianban_count": 9,
     "lianban3_count": 2,
     "max_board": 3,
     "max_board_ok": true,
     "rate_caliber": "full_market",
     "phase_version": "v2-fullmarket",
-    "limit_up_pool_count": 29,
+    "limit_up_pool_count": 39,
     "trading_status": "observe_only",
     "trading_status_note": "250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%): 合成组合 -0.60%/笔、胜率 41.8%, 6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%); 进入观察模式 → 不推送、不给仓位; 详见 docs/口径-gap与胜率归因.md §2.2",
     "executable": false,
     "position_pct": 0.0,
-    "position_phase_target": 20.0
+    "position_phase_target": 0.0
   },
   "env": {
-    "phase": "回暖期",
-    "blow_up_true_rate": 58.82,
+    "phase": "冰点/退潮",
+    "blow_up_true_rate": 75.76,
     "max_board": 3,
-    "zt_count": 37,
-    "zb_count": 16,
+    "zt_count": 39,
+    "zb_count": 23,
     "dt_count": null,
     "zt_heat": {
       "window": 60,
       "n": 1,
       "available": false,
       "median": null,
-      "today": 37,
+      "today": 39,
       "ratio": null,
       "level": "历史不足",
       "thresholds": {
@@ -59,16 +59,16 @@
     "observe_only": true
   },
   "blow_up_detail": {
-    "zt_count": 37,
-    "zt_zbc_count": 16,
-    "zb_count": 14,
-    "zb_new_count": 14,
-    "rate_new": 58.82,
-    "rate_old": 43.24,
-    "degraded": false,
-    "degraded_reason": null,
-    "source": "zb_pool",
-    "qdate": "20261218",
+    "zt_count": 39,
+    "zt_zbc_count": 23,
+    "zb_count": 0,
+    "zb_new_count": 27,
+    "rate_new": 75.76,
+    "rate_old": 58.97,
+    "degraded": true,
+    "degraded_reason": "zb_pool_unavailable_history",
+    "source": "history",
+    "qdate": "",
     "rate_caliber": "full_market",
     "phase_version": "v2-fullmarket",
     "max_board": 3,
@@ -76,17 +76,252 @@
   },
   "sector": {
     "concept_top": [],
-    "industry_top": [],
+    "industry_top": [
+      {
+        "code": "BK1329",
+        "name": "集成电路制造",
+        "pct": 1.77,
+        "flow_yi": 6.0,
+        "up": 7,
+        "down": 0,
+        "leader_code": "华虹宏力",
+        "leader_lb": 688347,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "华虹宏力"
+      },
+      {
+        "code": "BK1552",
+        "name": "超市",
+        "pct": 1.39,
+        "flow_yi": 0.33,
+        "up": 3,
+        "down": 4,
+        "leader_code": "国光连锁",
+        "leader_lb": 605188,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "国光连锁"
+      },
+      {
+        "code": "BK1572",
+        "name": "油气及炼化工程",
+        "pct": 1.13,
+        "flow_yi": 0.6,
+        "up": 2,
+        "down": 2,
+        "leader_code": "博迈科",
+        "leader_lb": 603727,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "博迈科"
+      },
+      {
+        "code": "BK1509",
+        "name": "水产饲料",
+        "pct": 5.1,
+        "flow_yi": 1.38,
+        "up": 4,
+        "down": 0,
+        "leader_code": "天马科技",
+        "leader_lb": 603668,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "天马科技"
+      },
+      {
+        "code": "BK1469",
+        "name": "涂料",
+        "pct": 1.44,
+        "flow_yi": -0.03,
+        "up": 1,
+        "down": 1,
+        "leader_code": "*ST亚士",
+        "leader_lb": 603378,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "*ST亚士"
+      },
+      {
+        "code": "BK1484",
+        "name": "公交",
+        "pct": 1.86,
+        "flow_yi": 0.14,
+        "up": 4,
+        "down": 1,
+        "leader_code": "海汽集团",
+        "leader_lb": 603069,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "海汽集团"
+      },
+      {
+        "code": "BK1611",
+        "name": "国有大型银行Ⅲ",
+        "pct": 1.11,
+        "flow_yi": 0.28,
+        "up": 6,
+        "down": 0,
+        "leader_code": "交通银行",
+        "leader_lb": 601328,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "交通银行"
+      },
+      {
+        "code": "BK1381",
+        "name": "燃气Ⅲ",
+        "pct": 1.07,
+        "flow_yi": 1.07,
+        "up": 24,
+        "down": 4,
+        "leader_code": "贵州燃气",
+        "leader_lb": 600903,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "贵州燃气"
+      },
+      {
+        "code": "BK1028",
+        "name": "燃气Ⅱ",
+        "pct": 1.07,
+        "flow_yi": 1.07,
+        "up": 24,
+        "down": 4,
+        "leader_code": "贵州燃气",
+        "leader_lb": 600903,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "贵州燃气"
+      },
+      {
+        "code": "BK1380",
+        "name": "水力发电",
+        "pct": 1.77,
+        "flow_yi": 0.79,
+        "up": 8,
+        "down": 2,
+        "leader_code": "梅雁吉祥",
+        "leader_lb": 600868,
+        "board_zb": 1,
+        "watch": true,
+        "leader_name": "梅雁吉祥"
+      }
+    ],
     "leaders": [
       {
-        "code": "002609",
-        "name": "捷顺科技",
+        "code": "002005",
+        "name": "德豪润达",
         "lb": 1,
-        "pct": 10.067113876342773,
+        "pct": 9.836065292358398,
         "zbc": 1
       }
     ],
     "hybk_stats": [
+      {
+        "name": "IT服务Ⅱ",
+        "zt_count": 3,
+        "max_lb": 2,
+        "zbc_sum": 7,
+        "zb_count": 3,
+        "zb_rate": 100.0,
+        "board_mood": "❌分歧大",
+        "stocks": [
+          {
+            "code": "002368",
+            "name": "太极股份",
+            "lb": 2,
+            "pct": 9.984639167785645,
+            "zbc": 3
+          },
+          {
+            "code": "002609",
+            "name": "捷顺科技",
+            "lb": 1,
+            "pct": 10.067113876342773,
+            "zbc": 2
+          },
+          {
+            "code": "002642",
+            "name": "荣联科技",
+            "lb": 1,
+            "pct": 10.019841194152832,
+            "zbc": 2
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "002368",
+            "name": "太极股份",
+            "lb": 2,
+            "pct": 9.984639167785645,
+            "zbc": 3
+          },
+          {
+            "code": "002609",
+            "name": "捷顺科技",
+            "lb": 1,
+            "pct": 10.067113876342773,
+            "zbc": 2
+          }
+        ],
+        "watch": true,
+        "zt_prev": 3,
+        "zt_delta": 0,
+        "declining": false
+      },
+      {
+        "name": "半导体",
+        "zt_count": 3,
+        "max_lb": 1,
+        "zbc_sum": 2,
+        "zb_count": 1,
+        "zb_rate": 33.3,
+        "board_mood": "⚠️有分歧",
+        "stocks": [
+          {
+            "code": "603316",
+            "name": "诚邦股份",
+            "lb": 1,
+            "pct": 10.0,
+            "zbc": 0
+          },
+          {
+            "code": "603690",
+            "name": "至纯科技",
+            "lb": 1,
+            "pct": 9.98964786529541,
+            "zbc": 0
+          },
+          {
+            "code": "002119",
+            "name": "康强电子",
+            "lb": 1,
+            "pct": 9.984947204589844,
+            "zbc": 2
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "603316",
+            "name": "诚邦股份",
+            "lb": 1,
+            "pct": 10.0,
+            "zbc": 0
+          },
+          {
+            "code": "603690",
+            "name": "至纯科技",
+            "lb": 1,
+            "pct": 9.98964786529541,
+            "zbc": 0
+          }
+        ],
+        "watch": true,
+        "zt_prev": 3,
+        "zt_delta": 0,
+        "declining": false
+      },
       {
         "name": "消费电子",
         "zt_count": 2,
@@ -128,53 +363,53 @@
           }
         ],
         "watch": true,
-        "zt_prev": 3,
-        "zt_delta": -1,
-        "declining": true
+        "zt_prev": 2,
+        "zt_delta": 0,
+        "declining": false
       },
       {
-        "name": "一般零售",
+        "name": "房地产开",
         "zt_count": 2,
         "max_lb": 2,
-        "zbc_sum": 0,
-        "zb_count": 0,
-        "zb_rate": 0.0,
-        "board_mood": "✅一致",
+        "zbc_sum": 4,
+        "zb_count": 1,
+        "zb_rate": 50.0,
+        "board_mood": "❌分歧大",
         "stocks": [
           {
-            "code": "600785",
-            "name": "新华百货",
+            "code": "000573",
+            "name": "粤宏远Ａ",
             "lb": 2,
-            "pct": 10.03649616241455,
-            "zbc": 0
+            "pct": 9.978307723999023,
+            "zbc": 4
           },
           {
-            "code": "605188",
-            "name": "国光连锁",
+            "code": "600658",
+            "name": "电子城",
             "lb": 1,
-            "pct": 10.039761543273926,
+            "pct": 9.948979377746582,
             "zbc": 0
           }
         ],
         "leader_stocks": [
           {
-            "code": "600785",
-            "name": "新华百货",
+            "code": "000573",
+            "name": "粤宏远Ａ",
             "lb": 2,
-            "pct": 10.03649616241455,
-            "zbc": 0
+            "pct": 9.978307723999023,
+            "zbc": 4
           },
           {
-            "code": "605188",
-            "name": "国光连锁",
+            "code": "600658",
+            "name": "电子城",
             "lb": 1,
-            "pct": 10.039761543273926,
+            "pct": 9.948979377746582,
             "zbc": 0
           }
         ],
-        "watch": true,
-        "zt_prev": 1,
-        "zt_delta": 1,
+        "watch": false,
+        "zt_prev": 2,
+        "zt_delta": 0,
         "declining": false
       },
       {
@@ -218,8 +453,8 @@
           }
         ],
         "watch": false,
-        "zt_prev": 1,
-        "zt_delta": 1,
+        "zt_prev": 2,
+        "zt_delta": 0,
         "declining": false
       },
       {
@@ -263,8 +498,8 @@
           }
         ],
         "watch": false,
-        "zt_prev": 0,
-        "zt_delta": 2,
+        "zt_prev": 2,
+        "zt_delta": 0,
         "declining": false
       },
       {
@@ -308,17 +543,17 @@
           }
         ],
         "watch": false,
-        "zt_prev": 0,
-        "zt_delta": 2,
+        "zt_prev": 2,
+        "zt_delta": 0,
         "declining": false
       },
       {
         "name": "通用设备",
         "zt_count": 2,
         "max_lb": 1,
-        "zbc_sum": 4,
-        "zb_count": 1,
-        "zb_rate": 50.0,
+        "zbc_sum": 7,
+        "zb_count": 2,
+        "zb_rate": 100.0,
         "board_mood": "❌分歧大",
         "stocks": [
           {
@@ -326,14 +561,14 @@
             "name": "神驰机电",
             "lb": 1,
             "pct": 10.006138801574707,
-            "zbc": 4
+            "zbc": 6
           },
           {
             "code": "002248",
             "name": "华东数控",
             "lb": 1,
             "pct": 9.96818733215332,
-            "zbc": 0
+            "zbc": 1
           }
         ],
         "leader_stocks": [
@@ -342,26 +577,116 @@
             "name": "神驰机电",
             "lb": 1,
             "pct": 10.006138801574707,
-            "zbc": 4
+            "zbc": 6
           },
           {
             "code": "002248",
             "name": "华东数控",
             "lb": 1,
             "pct": 9.96818733215332,
-            "zbc": 0
+            "zbc": 1
           }
         ],
         "watch": false,
-        "zt_prev": 1,
-        "zt_delta": 1,
+        "zt_prev": 2,
+        "zt_delta": 0,
+        "declining": false
+      },
+      {
+        "name": "化学制药",
+        "zt_count": 2,
+        "max_lb": 1,
+        "zbc_sum": 3,
+        "zb_count": 2,
+        "zb_rate": 100.0,
+        "board_mood": "❌分歧大",
+        "stocks": [
+          {
+            "code": "002693",
+            "name": "双成药业",
+            "lb": 1,
+            "pct": 10.068026542663574,
+            "zbc": 2
+          },
+          {
+            "code": "000566",
+            "name": "海南海药",
+            "lb": 1,
+            "pct": 9.883721351623535,
+            "zbc": 1
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "002693",
+            "name": "双成药业",
+            "lb": 1,
+            "pct": 10.068026542663574,
+            "zbc": 2
+          },
+          {
+            "code": "000566",
+            "name": "海南海药",
+            "lb": 1,
+            "pct": 9.883721351623535,
+            "zbc": 1
+          }
+        ],
+        "watch": false,
+        "zt_prev": 2,
+        "zt_delta": 0,
+        "declining": false
+      },
+      {
+        "name": "电力",
+        "zt_count": 2,
+        "max_lb": 1,
+        "zbc_sum": 11,
+        "zb_count": 1,
+        "zb_rate": 50.0,
+        "board_mood": "❌分歧大",
+        "stocks": [
+          {
+            "code": "600868",
+            "name": "梅雁吉祥",
+            "lb": 1,
+            "pct": 10.169490814208984,
+            "zbc": 0
+          },
+          {
+            "code": "600719",
+            "name": "大连热电",
+            "lb": 1,
+            "pct": 10.067113876342773,
+            "zbc": 11
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "600868",
+            "name": "梅雁吉祥",
+            "lb": 1,
+            "pct": 10.169490814208984,
+            "zbc": 0
+          },
+          {
+            "code": "600719",
+            "name": "大连热电",
+            "lb": 1,
+            "pct": 10.067113876342773,
+            "zbc": 11
+          }
+        ],
+        "watch": false,
+        "zt_prev": 2,
+        "zt_delta": 0,
         "declining": false
       },
       {
         "name": "通信设备",
         "zt_count": 1,
         "max_lb": 3,
-        "zbc_sum": 2,
+        "zbc_sum": 5,
         "zb_count": 1,
         "zb_rate": 100.0,
         "board_mood": "❌分歧大",
@@ -371,7 +696,7 @@
             "name": "汇源通信",
             "lb": 3,
             "pct": 10.035523414611816,
-            "zbc": 2
+            "zbc": 5
           }
         ],
         "leader_stocks": [
@@ -380,109 +705,16 @@
             "name": "汇源通信",
             "lb": 3,
             "pct": 10.035523414611816,
-            "zbc": 2
+            "zbc": 5
           }
         ],
         "watch": true,
-        "zt_prev": 2,
-        "zt_delta": -1,
-        "declining": true
-      },
-      {
-        "name": "房地产开",
-        "zt_count": 1,
-        "max_lb": 2,
-        "zbc_sum": 4,
-        "zb_count": 1,
-        "zb_rate": 100.0,
-        "board_mood": "❌分歧大",
-        "stocks": [
-          {
-            "code": "000573",
-            "name": "粤宏远Ａ",
-            "lb": 2,
-            "pct": 9.978307723999023,
-            "zbc": 4
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "000573",
-            "name": "粤宏远Ａ",
-            "lb": 2,
-            "pct": 9.978307723999023,
-            "zbc": 4
-          }
-        ],
-        "watch": false,
-        "zt_prev": 2,
-        "zt_delta": -1,
-        "declining": true
-      },
-      {
-        "name": "化学制品",
-        "zt_count": 1,
-        "max_lb": 2,
-        "zbc_sum": 0,
-        "zb_count": 0,
-        "zb_rate": 0.0,
-        "board_mood": "✅一致",
-        "stocks": [
-          {
-            "code": "000881",
-            "name": "中广核技",
-            "lb": 2,
-            "pct": 10.079999923706055,
-            "zbc": 0
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "000881",
-            "name": "中广核技",
-            "lb": 2,
-            "pct": 10.079999923706055,
-            "zbc": 0
-          }
-        ],
-        "watch": false,
-        "zt_prev": 2,
-        "zt_delta": -1,
-        "declining": true
-      },
-      {
-        "name": "照明设备",
-        "zt_count": 1,
-        "max_lb": 2,
-        "zbc_sum": 0,
-        "zb_count": 0,
-        "zb_rate": 0.0,
-        "board_mood": "✅一致",
-        "stocks": [
-          {
-            "code": "002724",
-            "name": "海洋王",
-            "lb": 2,
-            "pct": 9.96204948425293,
-            "zbc": 0
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "002724",
-            "name": "海洋王",
-            "lb": 2,
-            "pct": 9.96204948425293,
-            "zbc": 0
-          }
-        ],
-        "watch": false,
         "zt_prev": 1,
         "zt_delta": 0,
         "declining": false
       },
       {
-        "name": "家电零部",
+        "name": "化学制品",
         "zt_count": 1,
         "max_lb": 2,
         "zbc_sum": 1,
@@ -491,19 +723,19 @@
         "board_mood": "❌分歧大",
         "stocks": [
           {
-            "code": "603578",
-            "name": "三星新材",
+            "code": "000881",
+            "name": "中广核技",
             "lb": 2,
-            "pct": 9.950860023498535,
+            "pct": 10.079999923706055,
             "zbc": 1
           }
         ],
         "leader_stocks": [
           {
-            "code": "603578",
-            "name": "三星新材",
+            "code": "000881",
+            "name": "中广核技",
             "lb": 2,
-            "pct": 9.950860023498535,
+            "pct": 10.079999923706055,
             "zbc": 1
           }
         ],
@@ -511,161 +743,49 @@
         "zt_prev": 1,
         "zt_delta": 0,
         "declining": false
-      },
-      {
-        "name": "铁路公路",
-        "zt_count": 1,
-        "max_lb": 1,
-        "zbc_sum": 0,
-        "zb_count": 0,
-        "zb_rate": 0.0,
-        "board_mood": "✅一致",
-        "stocks": [
-          {
-            "code": "603069",
-            "name": "海汽集团",
-            "lb": 1,
-            "pct": 9.990663528442383,
-            "zbc": 0
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "603069",
-            "name": "海汽集团",
-            "lb": 1,
-            "pct": 9.990663528442383,
-            "zbc": 0
-          }
-        ],
-        "watch": false,
-        "zt_prev": 0,
-        "zt_delta": 1,
-        "declining": false
       }
     ],
     "sector_decline": {
-      "prev_date": "20261217",
+      "prev_date": "20261218",
       "available": true,
-      "boards": [
-        {
-          "name": "消费电子",
-          "zt_today": 2,
-          "zt_prev": 3
-        },
-        {
-          "name": "通信设备",
-          "zt_today": 1,
-          "zt_prev": 2
-        },
-        {
-          "name": "房地产开",
-          "zt_today": 1,
-          "zt_prev": 2
-        },
-        {
-          "name": "化学制品",
-          "zt_today": 1,
-          "zt_prev": 2
-        },
-        {
-          "name": "IT服务Ⅱ",
-          "zt_today": 1,
-          "zt_prev": 2
-        },
-        {
-          "name": "汽车零部",
-          "zt_today": 0,
-          "zt_prev": 4
-        },
-        {
-          "name": "电网设备",
-          "zt_today": 0,
-          "zt_prev": 3
-        },
-        {
-          "name": "专用设备",
-          "zt_today": 0,
-          "zt_prev": 2
-        },
-        {
-          "name": "包装印刷",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "造纸",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "专业服务",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "军工电子",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "房地产服",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "食品加工",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "计算机设",
-          "zt_today": 0,
-          "zt_prev": 1
-        },
-        {
-          "name": "农产品加",
-          "zt_today": 0,
-          "zt_prev": 1
-        }
-      ],
+      "boards": [],
       "note": "东财 hybk 行业口径 (今日 vs 上一交易日, 同为主板≤100亿非ST涨停池); 仅页面「退潮」提示, 不改选股阈值/共振门槛; 题材持续性结论来自同花顺涨停原因, 与 hybk 分类不通, 不跨口径套用"
     },
-    "observation_only": false,
-    "note": ""
+    "observation_only": true,
+    "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261218 10:36:28",
-    "is_weekend": false,
-    "trading_day": "交易日",
-    "market_phase": "回暖期",
+    "generated_at": "20261219 16:37:14",
+    "is_weekend": true,
+    "trading_day": "周末",
+    "market_phase": "冰点/退潮",
     "sources": [
       {
         "name": "策略池 (主板≤100亿)",
         "source": "东财 push2ex",
-        "count": 29,
-        "pct": "100% (今日)",
-        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 29 / 情绪口径 37"
+        "count": 39,
+        "pct": "95% (周末后首次)",
+        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 39 / 情绪口径 39"
       },
       {
         "name": "东财炸板池 (ZBPool)",
         "source": "东财 push2ex",
-        "count": 14,
-        "pct": "100% (今日)",
-        "field_coverage": "qdate 校验 + 全市场口径 (v2)"
+        "count": "降级",
+        "pct": "降级",
+        "field_coverage": "旧归档/盘中跳水兜底 (下限 72%)"
       },
       {
         "name": "QSPool (强势股池)",
         "source": "东财 push2ex",
-        "count": 79,
-        "pct": "100% (今日)",
+        "count": 91,
+        "pct": "95% (周末后首次)",
         "field_coverage": "换手🟢成交🟢"
       },
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 82,
-        "pct": "100% (今日)",
+        "count": 78,
+        "pct": "95% (周末后首次)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
       {
@@ -694,8 +814,8 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-18 10:36:27",
-    "session": "preview",
+    "asof": "2026-12-19 16:37:13",
+    "session": "final",
     "unit": {
       "price": "元",
       "pct": "%",
@@ -714,93 +834,24 @@
         "rank": 1,
         "code": "002369",
         "name": "卓翼科技",
-        "price": 5.34,
-        "pct": 4.91,
-        "total_mv": 30.22,
-        "turnover": 10.1,
-        "amount": 3.16,
-        "vol_ratio": 12.51,
+        "price": 5.4,
+        "pct": 6.09,
+        "total_mv": 30.62,
+        "turnover": 13.2,
+        "amount": 4.1,
+        "vol_ratio": 4.56,
         "ma": {
           "status": "ok",
-          "ma5": 4.992,
-          "ma10": 4.969,
-          "ma20": 4.88,
-          "cross_days": 0,
-          "days_above_ma20": 2,
-          "ma20_up": true,
-          "prev_slope": -2.158,
-          "dist_ma20": 9.43,
-          "r5": 8.32,
-          "r20": 13.14
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false
-        },
-        "zt5": 0,
-        "zt10": 0,
-        "flow": {
-          "main": {
-            "d1": 0.49,
-            "d2": 0.49,
-            "d3": 0.48,
-            "d5": 0.45,
-            "d10": 0.45
-          },
-          "lg": {
-            "d1": -0.0,
-            "d2": -0.01,
-            "d3": -0.02,
-            "d5": -0.05,
-            "d10": 0.02
-          },
-          "xl": {
-            "d1": 0.49,
-            "d2": 0.49,
-            "d3": 0.49,
-            "d5": 0.5,
-            "d10": 0.42
-          },
-          "range10_main": 0.45,
-          "streak_main": 1,
-          "streak_lg": 0,
-          "streak_xl": 1,
-          "streak_asof": "2026-12-17",
-          "asof": "2026-12-17",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": false,
-          "today_partial": null
-        },
-        "score": 67.0,
-        "tags": [
-          "MA5今日金叉"
-        ]
-      },
-      {
-        "rank": 2,
-        "code": "002915",
-        "name": "中欣氟材",
-        "price": 14.52,
-        "pct": 2.33,
-        "total_mv": 48.68,
-        "turnover": 4.1,
-        "amount": 1.81,
-        "vol_ratio": 6.03,
-        "ma": {
-          "status": "ok",
-          "ma5": 13.754,
-          "ma10": 13.322,
-          "ma20": 13.238,
+          "ma5": 5.108,
+          "ma10": 5.033,
+          "ma20": 4.92,
           "cross_days": 1,
-          "days_above_ma20": 5,
+          "days_above_ma20": 3,
           "ma20_up": true,
-          "prev_slope": -1.582,
-          "dist_ma20": 9.68,
-          "r5": 10.84,
-          "r20": 18.92
+          "prev_slope": -1.833,
+          "dist_ma20": 9.74,
+          "r5": 10.66,
+          "r20": 16.13
         },
         "shape": {
           "bull_align": true,
@@ -812,162 +863,104 @@
         "zt10": 0,
         "flow": {
           "main": {
-            "d1": 0.37,
-            "d2": 0.33,
-            "d3": 0.29,
-            "d5": 0.35,
-            "d10": 0.09
+            "d1": 0.7,
+            "d2": 1.19,
+            "d3": 1.18,
+            "d5": 1.19,
+            "d10": 1.17
           },
           "lg": {
-            "d1": 0.23,
-            "d2": 0.19,
-            "d3": 0.18,
-            "d5": 0.21,
-            "d10": 0.27
+            "d1": 0.25,
+            "d2": 0.25,
+            "d3": 0.25,
+            "d5": 0.24,
+            "d10": 0.3
           },
           "xl": {
-            "d1": 0.15,
-            "d2": 0.14,
-            "d3": 0.11,
-            "d5": 0.14,
-            "d10": -0.19
+            "d1": 0.44,
+            "d2": 0.94,
+            "d3": 0.94,
+            "d5": 0.94,
+            "d10": 0.87
           },
-          "range10_main": 0.09,
-          "streak_main": 1,
+          "range10_main": 1.17,
+          "streak_main": 2,
           "streak_lg": 1,
-          "streak_xl": 1,
-          "streak_asof": "2026-12-17",
-          "asof": "2026-12-17",
+          "streak_xl": 2,
+          "streak_asof": "2026-12-18",
+          "asof": "2026-12-18",
           "provisional": false,
           "inconsistent": false,
           "divergence": false,
           "today_partial": null
         },
-        "score": 43.5,
+        "score": 63.7,
         "tags": [
           "MA5金叉1日"
-        ]
-      },
-      {
-        "rank": 3,
-        "code": "603690",
-        "name": "至纯科技",
-        "price": 19.54,
-        "pct": 1.14,
-        "total_mv": 74.83,
-        "turnover": 3.9,
-        "amount": 2.92,
-        "vol_ratio": 1.94,
-        "ma": {
-          "status": "ok",
-          "ma5": 19.258,
-          "ma10": 19.067,
-          "ma20": 18.645,
-          "cross_days": 2,
-          "days_above_ma20": 4,
-          "ma20_up": true,
-          "prev_slope": 0.005,
-          "dist_ma20": 4.8,
-          "r5": 4.44,
-          "r20": 12.43
-        },
-        "shape": {
-          "bull_align": true,
-          "bottom_start": false,
-          "src": "sina",
-          "degraded": false
-        },
-        "zt5": 0,
-        "zt10": 0,
-        "flow": {
-          "main": {
-            "d1": -0.67,
-            "d2": 1.58,
-            "d3": 1.63,
-            "d5": 1.37,
-            "d10": 1.09
-          },
-          "lg": {
-            "d1": -0.28,
-            "d2": -0.15,
-            "d3": -0.01,
-            "d5": -0.19,
-            "d10": -0.15
-          },
-          "xl": {
-            "d1": -0.39,
-            "d2": 1.73,
-            "d3": 1.65,
-            "d5": 1.56,
-            "d10": 1.24
-          },
-          "range10_main": 1.09,
-          "streak_main": 0,
-          "streak_lg": 0,
-          "streak_xl": 0,
-          "streak_asof": "2026-12-17",
-          "asof": "2026-12-17",
-          "provisional": false,
-          "inconsistent": false,
-          "divergence": true,
-          "today_partial": null
-        },
-        "score": 26.6,
-        "tags": [
-          "MA5金叉2日",
-          "大单/特大单背离"
         ]
       }
     ],
     "meta": {
       "universe": 5582,
-      "pool_zt": 37,
+      "pool_zt": 50,
       "funnel": {
         "universe": 5582,
         "mainboard": 3193,
         "non_st": 3053,
-        "not_limit_up": 3018,
-        "pct": 1553,
-        "turnover": 144,
-        "amount": 106,
-        "mv": 81,
-        "vol_ratio": 70,
-        "ma_bull": 4,
-        "no_chase": 4,
-        "zt5_zero": 3
+        "not_limit_up": 3006,
+        "pct": 1194,
+        "turnover": 235,
+        "amount": 171,
+        "mv": 137,
+        "vol_ratio": 55,
+        "ma_bull": 2,
+        "no_chase": 2,
+        "zt5_zero": 1
       },
-      "shortfall": 2,
+      "shortfall": 4,
       "zt_excluded_codes": [
-        "600785",
+        "600396",
+        "600658",
+        "600719",
+        "600868",
         "603069",
-        "603080",
         "603109",
         "603163",
         "603307",
+        "603316",
         "603360",
         "603578",
         "603668",
+        "603690",
         "605188",
+        "000566",
         "000572",
         "000573",
         "000586",
+        "000635",
         "000721",
         "000796",
         "000881",
+        "000886",
         "000888",
+        "000955",
         "001317",
+        "002005",
+        "002017",
         "002031",
         "002045",
         "002119",
         "002163",
-        "002242",
         "002248",
         "002255",
         "002258",
         "002320",
+        "002368",
+        "002565",
         "002583",
         "002609",
         "002617",
+        "002642",
         "002660",
         "002682",
         "002693",
@@ -975,9 +968,9 @@
         "002724"
       ],
       "zt_excluded_detail": {
-        "p_gte_ztp": 35,
-        "sealed": 35,
-        "in_ztpool": 35
+        "p_gte_ztp": 46,
+        "sealed": 47,
+        "in_ztpool": 46
       },
       "mv_unknown_codes": [],
       "vol_ratio_unknown_codes": [],
@@ -987,22 +980,22 @@
       "insufficient_bars_codes": [],
       "no_chase_rejected_codes": [],
       "zt5_rejected_codes": [
-        "000676"
+        "603266"
       ],
       "zt10_unknown": 0,
       "flow_degraded": false,
       "partial": false,
       "degraded": false,
       "degraded_reasons": [],
-      "session": "preview",
-      "data_date": "2026-12-18",
-      "elapsed_ms": 10947
+      "session": "final",
+      "data_date": "2026-12-19",
+      "elapsed_ms": 7351
     }
   },
   "t1_risk": {
     "version": "t1-risk-gate-v2-stock-only",
-    "asof": "20261218",
-    "phase": "回暖期",
+    "asof": "20261219",
+    "phase": "冰点/退潮",
     "thresholds": {
       "stock_ma20_dev_pct": 15,
       "stock_turnover_pct": 15,
@@ -1055,7 +1048,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d1_open",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1072,7 +1065,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "none",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1089,7 +1082,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d1_open",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1106,7 +1099,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "none",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1123,7 +1116,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d1_open",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1140,7 +1133,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d0_close",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1157,7 +1150,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "none",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1174,7 +1167,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d1_open",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1191,7 +1184,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d1_open",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1208,7 +1201,7 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "d1_open",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
@@ -1225,21 +1218,18 @@
         "sample_range": null,
         "risk_basis": "none",
         "risk_src": "none",
-        "risk_asof": "20261218",
+        "risk_asof": "20261219",
         "entry_basis": "none",
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
     },
     "stocks": {
-      "total": 37,
-      "checked": 37,
+      "total": 0,
+      "checked": 0,
       "unknown": 0,
-      "danger": 2,
-      "danger_codes": [
-        "603370",
-        "603400"
-      ]
+      "danger": 0,
+      "danger_codes": []
     }
   },
   "return_gates": {
@@ -1263,13 +1253,13 @@
           "checked": 0,
           "passed": 0,
           "rejected": 0,
-          "not_first_board": 10,
+          "not_first_board": 0,
           "unknown": 0
         },
         "s7": {
-          "checked": 2,
+          "checked": 0,
           "passed": 0,
-          "rejected": 2,
+          "rejected": 0,
           "not_first_board": 0,
           "unknown": 0
         }
@@ -1278,1821 +1268,49 @@
     "r60": {
       "limit_pct": 80,
       "position_divisor": 2,
-      "codes": [
-        "000678"
-      ]
+      "codes": []
     },
     "r20_extreme": {
       "limit_pct": 80,
       "position_divisor": 2,
       "codes": [
-        "603051"
+        "603080"
       ]
     }
   },
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-18 10:36:28",
-    "status": "not_yet",
+    "generated_at": "2026-12-19 16:37:14",
+    "status": "blocked",
     "rows": [],
-    "confirmed_count": 5,
+    "confirmed_count": 0,
     "diff": null,
-    "note": "未到 14:35, 今日还没出预判版 (14:45 实时价)"
+    "note": "冰点期 0 仓 → 今日不出 s3 预判版"
   },
-  "s1_chase_next_day": [
-    {
-      "rank": 2,
-      "code": "001317",
-      "name": "三羊马",
-      "seal_min": 624,
-      "zb": 0,
-      "lb": 2,
-      "to": 12.8,
-      "mv": 38.0,
-      "amt": 4.8,
-      "score": 57,
-      "reasons": [
-        "换手13%",
-        "中小市值",
-        "早盘封板",
-        "2板"
-      ],
-      "r20": 31.58,
-      "r60": -9.26,
-      "risk_flags": [],
-      "ma20": 38.2,
-      "ma20_dev": 17.7,
-      "turnover": 12.8,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +17.7%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    }
-  ],
-  "s2_intraday_predict": [
-    {
-      "rank": 1,
-      "code": "600444",
-      "name": "国机通用",
-      "pct": 4.93,
-      "buy_power": 1.22,
-      "gap_up": 2.03,
-      "vol_yi": 2.1,
-      "total_mv": 21.19,
-      "hit6": 6,
-      "weak": {
-        "W1": true,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "lb": 2,
-      "score": 83,
-      "reasons": [
-        "弱转强6/6",
-        "不低开",
-        "站上开盘价",
-        "D-1涨停"
-      ],
-      "r20": 33.52,
-      "r60": 3.73,
-      "risk_flags": [],
-      "ma20": 11.83,
-      "ma20_dev": 22.2,
-      "turnover": 9.9,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +22.2%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 2,
-      "code": "001229",
-      "name": "魅视科技",
-      "pct": 1.69,
-      "buy_power": 1.36,
-      "gap_up": 1.31,
-      "vol_yi": 1.66,
-      "total_mv": 45.74,
-      "hit6": 6,
-      "weak": {
-        "W1": true,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "lb": 2,
-      "score": 83,
-      "reasons": [
-        "弱转强6/6",
-        "不低开",
-        "站上开盘价",
-        "D-1涨停"
-      ],
-      "r20": 26.6,
-      "r60": -12.27,
-      "risk_flags": [],
-      "ma20": 28.97,
-      "ma20_dev": 10.1,
-      "turnover": 7.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 3,
-      "code": "600468",
-      "name": "百利电气",
-      "pct": 0.88,
-      "buy_power": 1.09,
-      "gap_up": -0.35,
-      "vol_yi": 3.94,
-      "total_mv": 62.44,
-      "hit6": 5,
-      "weak": {
-        "W1": true,
-        "W2": false,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "lb": 2,
-      "score": 75,
-      "reasons": [
-        "弱转强5/6",
-        "站上开盘价",
-        "D-1涨停",
-        "成交3.9亿"
-      ],
-      "r20": 18.28,
-      "r60": -7.54,
-      "risk_flags": [],
-      "ma20": 5.12,
-      "ma20_dev": 12.6,
-      "turnover": 6.2,
-      "lhb_net": 0.38,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 4,
-      "code": "000678",
-      "name": "襄阳轴承",
-      "pct": 1.3,
-      "buy_power": 1.17,
-      "gap_up": -0.16,
-      "vol_yi": 15.11,
-      "total_mv": 85.95,
-      "hit6": 5,
-      "weak": {
-        "W1": true,
-        "W2": false,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "lb": 2,
-      "score": 65,
-      "reasons": [
-        "弱转强5/6",
-        "站上开盘价",
-        "D-1涨停",
-        "成交15.1亿"
-      ],
-      "r20": 10.07,
-      "r60": 107.21,
-      "risk_flags": [
-        "60日涨幅 +107.21% (> 80%)"
-      ],
-      "ma20": 18.63,
-      "ma20_dev": 0.3,
-      "turnover": 17.8,
-      "lhb_net": 3.09,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 17.8%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 5,
-      "code": "603335",
-      "name": "迪生力",
-      "pct": 2.28,
-      "buy_power": 1.15,
-      "gap_up": 2.47,
-      "vol_yi": 1.24,
-      "total_mv": 23.08,
-      "hit6": 5,
-      "weak": {
-        "W1": true,
-        "W2": true,
-        "W3": false,
-        "W4": true,
-        "W5": true,
-        "W6": true
-      },
-      "ever_sealed": true,
-      "lb": 2,
-      "score": 65,
-      "reasons": [
-        "弱转强5/6",
-        "不低开",
-        "D-1涨停",
-        "成交1.2亿"
-      ],
-      "r20": 31.07,
-      "r60": -13.32,
-      "risk_flags": [],
-      "ma20": 4.55,
-      "ma20_dev": 18.7,
-      "turnover": 5.4,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +18.7%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    }
-  ],
-  "s3_eod_buy": [
-    {
-      "rank": 1,
-      "code": "000572",
-      "name": "海马汽车",
-      "seal_min": 595,
-      "zb": 0,
-      "lb": 1,
-      "to": 10.1,
-      "mv": 57.0,
-      "amt": 5.6,
-      "score": 85,
-      "reasons": [
-        "封板坚决"
-      ],
-      "r20": 27.27,
-      "r60": -19.72,
-      "risk_flags": [],
-      "ma20": 2.92,
-      "ma20_dev": 19.7,
-      "turnover": 10.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +19.7%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    },
-    {
-      "rank": 2,
-      "code": "001317",
-      "name": "三羊马",
-      "seal_min": 624,
-      "zb": 0,
-      "lb": 2,
-      "to": 12.8,
-      "mv": 38.0,
-      "amt": 4.8,
-      "score": 85,
-      "reasons": [
-        "封板坚决"
-      ],
-      "r20": 31.58,
-      "r60": -9.26,
-      "risk_flags": [],
-      "ma20": 38.2,
-      "ma20_dev": 17.7,
-      "turnover": 12.8,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +17.7%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    },
-    {
-      "rank": 3,
-      "code": "002693",
-      "name": "双成药业",
-      "seal_min": 608,
-      "zb": 1,
-      "lb": 1,
-      "to": 9.5,
-      "mv": 33.0,
-      "amt": 3.1,
-      "score": 70,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "r20": 16.4,
-      "r60": -9.2,
-      "risk_flags": [],
-      "ma20": 7.3,
-      "ma20_dev": 10.8,
-      "turnover": 9.5,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    },
-    {
-      "rank": 4,
-      "code": "603307",
-      "name": "扬州金泉",
-      "seal_min": 599,
-      "zb": 0,
-      "lb": 1,
-      "to": 3.1,
-      "mv": 28.0,
-      "amt": 0.8,
-      "score": 60,
-      "reasons": [
-        "封板坚决"
-      ],
-      "r20": 30.69,
-      "r60": 18.74,
-      "risk_flags": [],
-      "ma20": 22.81,
-      "ma20_dev": 26.4,
-      "turnover": 3.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +26.4%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    },
-    {
-      "rank": 5,
-      "code": "002119",
-      "name": "康强电子",
-      "seal_min": 613,
-      "zb": 1,
-      "lb": 1,
-      "to": 18.1,
-      "mv": 82.0,
-      "amt": 14.5,
-      "score": 55,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "r20": 16.78,
-      "r60": -9.57,
-      "risk_flags": [],
-      "ma20": 19.6,
-      "ma20_dev": 11.8,
-      "turnover": 18.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 18.1%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    }
-  ],
-  "s4_eod_predict_next": [
-    {
-      "rank": 1,
-      "code": "001229",
-      "name": "魅视科技",
-      "pct": 1.69,
-      "vol_yi": 1.66,
-      "total_mv": 45.74,
-      "hit": 8,
-      "weak": {
-        "W1": true,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true,
-        "W7": true,
-        "W8": true
-      },
-      "score": 100,
-      "reasons": [
-        "弱转强8/8",
-        "未封过",
-        "外盘>内盘",
-        "成交1.7亿"
-      ],
-      "r20": 26.6,
-      "r60": -12.27,
-      "risk_flags": [],
-      "ma20": 28.97,
-      "ma20_dev": 10.1,
-      "turnover": 7.1,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 2,
-      "code": "001208",
-      "name": "华菱线缆",
-      "pct": 1.62,
-      "vol_yi": 5.59,
-      "total_mv": 80.18,
-      "hit": 7,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true,
-        "W7": true,
-        "W8": true
-      },
-      "score": 91,
-      "reasons": [
-        "弱转强7/8",
-        "未封过",
-        "成交5.6亿",
-        "涨1.6%"
-      ],
-      "r20": 19.43,
-      "r60": -8.06,
-      "risk_flags": [],
-      "ma20": 11.18,
-      "ma20_dev": 12.2,
-      "turnover": 13.9,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 3,
-      "code": "000678",
-      "name": "襄阳轴承",
-      "pct": 1.3,
-      "vol_yi": 15.11,
-      "total_mv": 85.95,
-      "hit": 7,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": true,
-        "W7": true,
-        "W8": true
-      },
-      "score": 91,
-      "reasons": [
-        "弱转强7/8",
-        "未封过",
-        "成交15.1亿",
-        "涨1.3%"
-      ],
-      "r20": 10.07,
-      "r60": 107.21,
-      "risk_flags": [
-        "60日涨幅 +107.21% (> 80%)"
-      ],
-      "ma20": 18.63,
-      "ma20_dev": 0.3,
-      "turnover": 17.8,
-      "lhb_net": 3.09,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 17.8%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 4,
-      "code": "600468",
-      "name": "百利电气",
-      "pct": 0.88,
-      "vol_yi": 3.94,
-      "total_mv": 62.44,
-      "hit": 6,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": false,
-        "W6": true,
-        "W7": true,
-        "W8": true
-      },
-      "score": 83,
-      "reasons": [
-        "弱转强6/8",
-        "未封过",
-        "成交3.9亿",
-        "站上开盘价"
-      ],
-      "r20": 18.28,
-      "r60": -7.54,
-      "risk_flags": [],
-      "ma20": 5.12,
-      "ma20_dev": 12.6,
-      "turnover": 6.2,
-      "lhb_net": 0.38,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 5,
-      "code": "603335",
-      "name": "迪生力",
-      "pct": 2.28,
-      "vol_yi": 1.24,
-      "total_mv": 23.08,
-      "hit": 6,
-      "weak": {
-        "W1": false,
-        "W2": true,
-        "W3": true,
-        "W4": true,
-        "W5": true,
-        "W6": false,
-        "W7": true,
-        "W8": true
-      },
-      "score": 83,
-      "reasons": [
-        "弱转强6/8",
-        "未封过",
-        "成交1.2亿",
-        "涨2.3%"
-      ],
-      "r20": 31.07,
-      "r60": -13.32,
-      "risk_flags": [],
-      "ma20": 4.55,
-      "ma20_dev": 18.7,
-      "turnover": 5.4,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +18.7%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "none",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    }
-  ],
-  "s5_two_board_relay": [
-    {
-      "rank": 1,
-      "code": "000573",
-      "name": "粤宏远Ａ",
-      "seal_min": 570,
-      "zb": 4,
-      "lb": 2,
-      "to": 12.2,
-      "mv": 32.0,
-      "amt": 3.9,
-      "score": null,
-      "reasons": [
-        "2板接力",
-        "连板2板",
-        "炸板4次换手充分",
-        "换手率12.2%≥8%",
-        "流通市值32亿≤100亿",
-        "10:30前封板"
-      ],
-      "r20": 50.45,
-      "r60": 37.4,
-      "risk_flags": [],
-      "ma20": 3.97,
-      "ma20_dev": 27.8,
-      "turnover": 12.2,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +27.8%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      },
-      "suggest_pos_pct": 0.0
-    }
-  ],
-  "s6_dragon_pullback": [
-    {
-      "rank": 1,
-      "code": "002968",
-      "name": "新大正",
-      "pct": -5.78,
-      "vol_yi": 1.21,
-      "lb": 1,
-      "mv": 20.0,
-      "score": 30,
-      "reasons": [
-        "回调-5.8%"
-      ],
-      "r20": 15.99,
-      "r60": -7.2,
-      "risk_flags": [],
-      "ma20": 8.05,
-      "ma20_dev": 7.2,
-      "turnover": 6.3,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 2,
-      "code": "002881",
-      "name": "美格智能",
-      "pct": -4.37,
-      "vol_yi": 5.07,
-      "lb": 1,
-      "mv": 79.0,
-      "score": 70,
-      "reasons": [
-        "回调-4.4%",
-        "温和回调",
-        "振幅4.8%",
-        "中小市值"
-      ],
-      "r20": 22.57,
-      "r60": -3.74,
-      "risk_flags": [],
-      "ma20": 38.13,
-      "ma20_dev": 8.1,
-      "turnover": 6.6,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 3,
-      "code": "600654",
-      "name": "中安科",
-      "pct": -3.48,
-      "vol_yi": 2.61,
-      "lb": 1,
-      "mv": 67.0,
-      "score": 70,
-      "reasons": [
-        "回调-3.5%",
-        "温和回调",
-        "振幅3.8%",
-        "中小市值"
-      ],
-      "r20": 14.46,
-      "r60": -8.28,
-      "risk_flags": [],
-      "ma20": 2.69,
-      "ma20_dev": 3.1,
-      "turnover": 4.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 4,
-      "code": "603758",
-      "name": "秦安股份",
-      "pct": -2.07,
-      "vol_yi": 2.31,
-      "lb": 1,
-      "mv": 42.0,
-      "score": 55,
-      "reasons": [
-        "回调-2.1%",
-        "温和回调",
-        "中小市值"
-      ],
-      "r20": 22.22,
-      "r60": -12.57,
-      "risk_flags": [],
-      "ma20": 8.53,
-      "ma20_dev": 10.9,
-      "turnover": 5.4,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "rank": 5,
-      "code": "603400",
-      "name": "华之杰",
-      "pct": -1.5,
-      "vol_yi": 2.76,
-      "lb": 1,
-      "mv": 14.0,
-      "score": 45,
-      "reasons": [
-        "回调-1.5%",
-        "温和回调"
-      ],
-      "r20": 33.52,
-      "r60": -24.61,
-      "risk_flags": [],
-      "ma20": 31.83,
-      "ma20_dev": 21.3,
-      "turnover": 19.5,
-      "lhb_net": 0.08,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +21.3%",
-        "换手 19.5%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d0_close",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    }
-  ],
+  "s1_chase_next_day": [],
+  "s2_intraday_predict": [],
+  "s3_eod_buy": [],
+  "s4_eod_predict_next": [],
+  "s5_two_board_relay": [],
+  "s6_dragon_pullback": [],
   "s7_charge_alert": [],
-  "s8_prev_day_setup": [
-    {
-      "code": "002968",
-      "name": "新大正",
-      "pct": -5.89,
-      "mv": 19.5,
-      "flag": "A",
-      "score": 100,
-      "reasons": [
-        "龙回头跌-6%/前日板",
-        "D-1炸2次回封/换手5%"
-      ],
-      "vol_ratio": 1.2,
-      "r20": 15.99,
-      "r60": -7.2,
-      "risk_flags": [],
-      "ma20": 8.05,
-      "ma20_dev": 7.2,
-      "turnover": 6.3,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "600719",
-      "name": "大连热电",
-      "pct": -6.04,
-      "mv": 30.1,
-      "flag": "D",
-      "score": 80,
-      "reasons": [
-        "温和回调D-1跌-3.7%缩量"
-      ],
-      "vol_ratio": 0.48,
-      "r20": 29.68,
-      "r60": -8.63,
-      "risk_flags": [],
-      "ma20": 5.95,
-      "ma20_dev": 17.5,
-      "turnover": 13.5,
-      "lhb_net": 0.59,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +17.5%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "603191",
-      "name": "望变电气",
-      "pct": -1.78,
-      "mv": 39.0,
-      "flag": "D",
-      "score": 80,
-      "reasons": [
-        "温和回调D-1跌-2.5%缩量"
-      ],
-      "vol_ratio": 0.34,
-      "r20": 18.11,
-      "r60": -12.11,
-      "risk_flags": [],
-      "ma20": 10.79,
-      "ma20_dev": 7.5,
-      "turnover": 4.2,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "002133",
-      "name": "广宇集团",
-      "pct": -6.69,
-      "mv": 20.7,
-      "flag": "D",
-      "score": 70,
-      "reasons": [
-        "温和回调D-1跌-2.9%缩量"
-      ],
-      "vol_ratio": 0.45,
-      "r20": 15.21,
-      "r60": -9.75,
-      "risk_flags": [],
-      "ma20": 2.29,
-      "ma20_dev": 8.9,
-      "turnover": 7.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "002235",
-      "name": "安妮股份",
-      "pct": -1.06,
-      "mv": 36.6,
-      "flag": "C",
-      "score": 65,
-      "reasons": [
-        "D-1炸9次回封/换手17%"
-      ],
-      "vol_ratio": 0.68,
-      "r20": 15.96,
-      "r60": -18.35,
-      "risk_flags": [],
-      "ma20": 6.1,
-      "ma20_dev": 7.3,
-      "turnover": 11.3,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    }
-  ],
-  "s_weak_turn": [
-    {
-      "code": "603400",
-      "name": "华之杰",
-      "pct": -1.5,
-      "d1_pct": 10.0,
-      "hs": 19.5,
-      "mv": 14.0,
-      "score": 70,
-      "reasons": [
-        "缩量0.71",
-        "绿盘-1.5%",
-        "D-1首板"
-      ],
-      "hybk": "通用设备",
-      "vol_ratio": 0.71,
-      "r20": 33.52,
-      "r60": -24.61,
-      "risk_flags": [],
-      "ma20": 31.83,
-      "ma20_dev": 21.3,
-      "turnover": 19.5,
-      "lhb_net": 0.08,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +21.3%",
-        "换手 19.5%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "002687",
-      "name": "乔治白",
-      "pct": -0.55,
-      "d1_pct": 7.32,
-      "hs": 3.7,
-      "mv": 30.2,
-      "score": 55,
-      "reasons": [
-        "缩量0.47",
-        "绿盘-0.6%",
-        "换手3.7%"
-      ],
-      "hybk": "服装家纺",
-      "vol_ratio": 0.47,
-      "r20": 42.11,
-      "r60": 15.9,
-      "risk_flags": [],
-      "ma20": 6.58,
-      "ma20_dev": 10.9,
-      "turnover": 3.7,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "000818",
-      "name": "航锦科技",
-      "pct": -0.59,
-      "d1_pct": 5.47,
-      "hs": 9.8,
-      "mv": 78.2,
-      "score": 55,
-      "reasons": [
-        "缩量0.50",
-        "绿盘-0.6%",
-        "换手9.8%"
-      ],
-      "hybk": "化学原料",
-      "vol_ratio": 0.5,
-      "r20": 35.03,
-      "r60": 2.94,
-      "risk_flags": [],
-      "ma20": 9.83,
-      "ma20_dev": 21.2,
-      "turnover": 9.8,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +21.2%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "603370",
-      "name": "华新精科",
-      "pct": -3.14,
-      "d1_pct": 4.83,
-      "hs": 14.7,
-      "mv": 30.0,
-      "score": 45,
-      "reasons": [
-        "缩量0.55",
-        "绿盘-3.1%"
-      ],
-      "hybk": "电机Ⅱ",
-      "vol_ratio": 0.55,
-      "r20": 71.73,
-      "r60": 31.07,
-      "risk_flags": [],
-      "ma20": 26.09,
-      "ma20_dev": 36.0,
-      "turnover": 14.7,
-      "lhb_net": -0.66,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +36.0%",
-        "龙虎榜净卖 -0.66亿"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "600335",
-      "name": "国机汽车",
-      "pct": 4.32,
-      "d1_pct": 6.51,
-      "hs": 3.0,
-      "mv": 86.3,
-      "score": 40,
-      "reasons": [
-        "缩量0.57",
-        "换手3.0%"
-      ],
-      "hybk": "汽车服务",
-      "vol_ratio": 0.57,
-      "r20": 21.89,
-      "r60": 11.56,
-      "risk_flags": [],
-      "ma20": 4.94,
-      "ma20_dev": 17.2,
-      "turnover": 3.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +17.2%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    }
-  ],
-  "s10_dragon_tiger": [
-    {
-      "code": "002045",
-      "name": "国光电器",
-      "score": 105,
-      "pct": 9.97,
-      "mv": 75.71,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+1.3亿",
-        "买占比75%",
-        "今日触板放量",
-        "今日封板"
-      ],
-      "lhb": true,
-      "lhb_date": "20261217",
-      "lhb_explain": "普通席位买入，成功率40.80%",
-      "lhb_net_buy": 1.3,
-      "r20": 67.62,
-      "r60": 47.1,
-      "risk_flags": [],
-      "ma20": 9.58,
-      "ma20_dev": 40.5,
-      "turnover": 2.6,
-      "lhb_net": 1.3,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +40.5%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "002724",
-      "name": "海洋王",
-      "score": 105,
-      "pct": 9.96,
-      "mv": 89.42,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+0.9亿",
-        "买占比70%",
-        "今日触板放量",
-        "今日封板"
-      ],
-      "lhb": true,
-      "lhb_date": "20261217",
-      "lhb_explain": "普通席位买入，成功率44.71%",
-      "lhb_net_buy": 0.86,
-      "r20": 32.76,
-      "r60": 69.69,
-      "risk_flags": [],
-      "ma20": 10.08,
-      "ma20_dev": 15.0,
-      "turnover": 10.1,
-      "lhb_net": 0.86,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "600785",
-      "name": "新华百货",
-      "score": 105,
-      "pct": 10.04,
-      "mv": 38.1,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+0.3亿",
-        "买占比63%",
-        "今日触板放量",
-        "今日封板"
-      ],
-      "lhb": true,
-      "lhb_date": "20261217",
-      "lhb_explain": "普通席位买入，成功率29.98%",
-      "lhb_net_buy": 0.32,
-      "r20": 27.08,
-      "r60": 20.48,
-      "risk_flags": [],
-      "ma20": 10.46,
-      "ma20_dev": 15.3,
-      "turnover": 8.3,
-      "lhb_net": 0.32,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +15.3%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "603169",
-      "name": "兰石重装",
-      "score": 95,
-      "pct": 8.63,
-      "mv": 87.13,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+0.9亿",
-        "买占比76%",
-        "今日触板放量"
-      ],
-      "lhb": true,
-      "lhb_date": "20261217",
-      "lhb_explain": "普通席位买入，成功率37.85%",
-      "lhb_net_buy": 0.92,
-      "r20": 42.09,
-      "r60": 8.48,
-      "risk_flags": [],
-      "ma20": 5.4,
-      "ma20_dev": 23.2,
-      "turnover": 6.2,
-      "lhb_net": 0.92,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +23.2%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "000678",
-      "name": "襄阳轴承",
-      "score": 80,
-      "pct": 1.3,
-      "mv": 85.95,
-      "reasons": [
-        "龙虎榜上榜",
-        "净买+3.1亿",
-        "买占比73%"
-      ],
-      "lhb": true,
-      "lhb_date": "20261217",
-      "lhb_explain": "主力做T，成功率41.52%",
-      "lhb_net_buy": 3.09,
-      "r20": 10.07,
-      "r60": 107.21,
-      "risk_flags": [
-        "60日涨幅 +107.21% (> 80%)"
-      ],
-      "ma20": 18.63,
-      "ma20_dev": 0.3,
-      "turnover": 17.8,
-      "lhb_net": 3.09,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 17.8%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261218",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    }
-  ],
+  "s8_prev_day_setup": [],
+  "s_weak_turn": [],
+  "s10_dragon_tiger": [],
   "s11_pre_ambush": [],
-  "strategy_truncation": {
-    "s2_intraday_predict": {
-      "limit": 5,
-      "before": 10,
-      "after": 5
-    },
-    "s4_eod_predict_next": {
-      "limit": 5,
-      "before": 6,
-      "after": 5
-    },
-    "s6_dragon_pullback": {
-      "limit": 5,
-      "before": 10,
-      "after": 5
-    },
-    "s8_prev_day_setup": {
-      "limit": 5,
-      "before": 8,
-      "after": 5
-    }
-  },
+  "strategy_truncation": {},
   "counts": {
-    "s1_chase_next_day": 1,
-    "s2_intraday_predict": 5,
-    "s3_eod_buy": 5,
-    "s4_eod_predict_next": 5,
-    "s5_two_board_relay": 1,
-    "s6_dragon_pullback": 5,
+    "s1_chase_next_day": 0,
+    "s2_intraday_predict": 0,
+    "s3_eod_buy": 0,
+    "s4_eod_predict_next": 0,
+    "s5_two_board_relay": 0,
+    "s6_dragon_pullback": 0,
     "s7_charge_alert": 0,
-    "s8_prev_day_setup": 5,
-    "s_weak_turn": 5,
-    "s10_dragon_tiger": 5,
+    "s8_prev_day_setup": 0,
+    "s_weak_turn": 0,
+    "s10_dragon_tiger": 0,
     "s11_pre_ambush": 0
   },
   "strategy_weights_used": {
