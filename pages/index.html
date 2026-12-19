@@ -106,6 +106,12 @@ table.hb .sub .tag{margin-right:3px}
 .hb-notes{padding:0 10px 6px;font-size:10px;line-height:1.7;color:#ffb84d}
 .hb-notes .fields{color:#8b9aab}
 .tag.tw{background:#3b2a0d;color:#ffb84d}
+/* 📚 题材标签 + 状态色 (纯展示, 不进排序/权重/推送) */
+.tag.tth{background:#1b2b3d;color:#9fb0c3;border:1px solid #2a3644;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.tag.tth-start{background:#0d3b26;color:#3ddc84;border-color:#1d5c3a}
+.tag.tth-accel{background:#3b1a0d;color:#ff9d5c;border-color:#5c2c14}
+.tag.tth-diverge{background:#3b2a0d;color:#ffb84d;border-color:#5c4517}
+.tag.tth-ebb{background:#22303f;color:#8fa6bb;border-color:#33475c}
 /* ===== 策略速查图例 + 定位标签 (只展示, 不参与选股/仓位/权重) ===== */
 #legend{margin-bottom:12px}
 #legend details{border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
@@ -339,6 +345,19 @@ function boardTag(code){
   if(/^(8|4|920)/.test(code)) return ['t30','30%板'];
   return ['t10','10%板'];
 }
+// 📚 题材状态色 (只展示, 不进排序/权重): 加速=橙 / 启动=绿 / 分歧=黄 / 退潮=灰蓝
+const THEME_CLS = {'加速':'tth-accel','启动':'tth-start','分歧':'tth-diverge','退潮':'tth-ebb'};
+function themeTag(it){
+  const th = (it.theme && typeof it.theme==='object') ? it.theme : null;
+  if(!th || !th.name) return '';
+  const st = String(th.state||'');
+  const all = Array.isArray(it.theme_all) ? it.theme_all.filter(x=>x && x.name) : [];
+  const detail = all.length
+    ? all.map(x=>`${x.name}(${x.state||'—'})`).join(' · ')
+    : `${th.name}(${st||'—'})`;
+  const more = all.length>1 ? ` +${all.length-1}` : '';
+  return `<span class="tag tth ${THEME_CLS[st]||''}" title="${esc('所属题材: '+detail)}">📚 ${esc(th.name)}·${esc(st||'—')}${more}</span>`;
+}
 function lbTag(lb){ if(lb>=2) return `<span class="tag tl">${lb}板</span>`; return ''; }
 function zbTag(zb){ if(zb>0) return `<span class="tag tz">炸${zb}</span>`; return ''; }
 function fmtSeal(m){
@@ -441,7 +460,7 @@ function renderRow(it, i, key){
     <div class="idx">${i+1}</div>
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
-        <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}
+        <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}${themeTag(it)}
         ${it.sealed===true?'<span class="tag tl">封住</span>':''}${it.touched_high===true&&it.sealed!==true?'<span class="tag tz">触板未封</span>':''}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>

@@ -141,6 +141,31 @@ RULES = {
     '偏热倍数': 1.2,
     '偏冷倍数': 0.8,
   },
+  # 📚 题材维度 (2026-12-19 新增, 纯展示: 不参与排序/权重/推送)
+  #    数据源: 同花顺题材榜 dataapi/limit_up/block_top (返回 20 个题材)
+  #    四个状态量: days=题材连续活跃天数(天) / limit_up_num=当日该题材涨停家数(家)
+  #               / continuous_plate_num=该题材连板家数(家) / high=N天M板 → 最高板 M(板)
+  #    分档判定顺序 (先命中先返回, 阈值全部读本表, 不许在函数里写死):
+  #      启动 → 加速 → 退潮 → 分歧 → 默认
+  '题材': {
+    '接口': 'https://data.10jqka.com.cn/dataapi/limit_up/block_top',
+    '每页': 20,
+    '快照目录': 'history/themes',
+    '状态阈值': {
+      # 刚活跃 ≤2 天且当日涨停 ≥3 家 = 启动 (新题材爆发)
+      '启动': {'连续活跃天数上限': 2, '涨停数下限': 3},
+      # 连续活跃 ≥3 天 + 连板梯队 ≥2 家 + 高度 ≥3 板 = 加速
+      '加速': {'连续活跃天数下限': 3, '连板数下限': 2, '最高板下限': 3},
+      # 涨停 ≤2 家, 或 涨停 ≤4 家且最高板 ≤2 = 退潮
+      '退潮': {'涨停数上限': 2, '弱势涨停数上限': 4, '弱势最高板上限': 2},
+      # 有高度(≥3 板)但没有连板梯队(≤1 家) = 分歧
+      '分歧': {'最高板下限': 3, '连板数上限': 1},
+    },
+    '默认状态': '分歧',
+    # 一只票属多个题材时, 按此顺序取「最强状态」展示 (前面的更强)
+    '强度顺序': ['加速', '启动', '分歧', '退潮'],
+    '状态全集': ['启动', '加速', '分歧', '退潮'],
+  },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
     ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
@@ -188,6 +213,22 @@ RET20_RISK = RULES['高涨幅风险']['20日涨幅%']
 RET60_POS_DIVISOR = RULES['高涨幅风险']['仓位折半']
 RET_KLINE_BARS = 70            # 日K 根数: 需 ≥61 根收盘 (60 个交易日前基准 + 今日一根)
 RET_KLINE_MIN_BARS = 61        # 低于此值视为缓存过短 → 不走缓存重取一次
+# 📚 题材榜 (纯展示): 阈值与状态全集唯一来源 = RULES['题材']
+CONCEPT_CFG = RULES['题材']
+CONCEPT_THRESH = CONCEPT_CFG['状态阈值']
+CONCEPT_STATES = CONCEPT_CFG['状态全集']
+CONCEPT_STRENGTH = CONCEPT_CFG['强度顺序']
+CONCEPT_API = CONCEPT_CFG['接口']
+CONCEPT_PAGE = CONCEPT_CFG['每页']
+# 字段契约: 名称 / 类型 / 单位 / 实测样例 (2026-12-19 生产机复测)
+CONCEPT_FIELDS = {
+    'name': {'type': 'str', 'unit': '中文 (UTF-8)', 'example': '芯片概念'},
+    'days': {'type': 'int', 'unit': '天 (连续活跃)', 'example': 4},
+    'limit_up_num': {'type': 'int', 'unit': '家 (当日该题材涨停)', 'example': 13},
+    'continuous_plate_num': {'type': 'int', 'unit': '家 (该题材连板)', 'example': 5},
+    'high': {'type': 'str', 'unit': 'N天M板 → 最高板 M', 'example': '9天5板'},
+    'change': {'type': 'float', 'unit': '% (题材涨幅)', 'example': -1.16},
+}
 # 口径版本: v2-fullmarket = 全市场口径 + 72/67/61 阈值; 旧归档 v1 不参与分桶比较
 PHASE_VERSION = 'v2-fullmarket'
 RATE_CALIBER = 'full_market'
@@ -224,6 +265,7 @@ def print_rules_banner():
         live = '(实时)' if '实时' in desc else '(快照)'
         print(f'  {tag:<2} {name:<14} {live:<6} → {desc}')
     print('  📊 板块归因: hybk 按行业聚合 + 龙头识别, 冰点期仅观察')
+    print('  📚 题材层: 同花顺题材榜 4 状态 (启动/加速/分歧/退潮), 纯展示; 不进排序/权重/推送')
     print('  🛡️ T+1 闸门: 个股距MA20>%d%% 且(龙虎榜净卖 或 换手>%d%%) → 不推送; '
           '策略级熔断已停用 (n=0 不可达), 拦截只走个股级; n<%d 一律 unknown'
           % (T1_RULES['个股距MA20%'], T1_RULES['个股换手%'], T1_MIN_SAMPLE))
@@ -266,6 +308,11 @@ def assert_rules_ready():
         '首板追高只对首板子集生效 (s1 lb==1 / s2 接力板数==1 / s7); s3、s5 不加该门槛'
     assert RET60_RISK == 80, '60 日涨幅风险线必须是 80%'
     assert RET60_POS_DIVISOR == 2, '60 日涨幅 >80% 的建议仓位必须折半 (÷2)'
+    assert set(CONCEPT_STATES) == {'启动', '加速', '分歧', '退潮'}, \
+        '题材状态必须且只能是 启动/加速/分歧/退潮 四档'
+    assert set(CONCEPT_STRENGTH) == set(CONCEPT_STATES), \
+        '题材强度顺序必须覆盖四档 (一只票多题材时按它取最强)'
+    assert CONCEPT_CFG['默认状态'] in CONCEPT_STATES, '题材默认状态必须是四档之一'
 
 # ============================================================
 # 🛠️ 工具
@@ -2411,6 +2458,230 @@ def print_sector(sb):
         print(f"  🍂 退潮提示 (hybk 口径, 仅展示不改门槛): {names}")
 
 # ============================================================
+# 📚 同花顺题材榜 (dataapi/limit_up/block_top) — 只采集/派生/展示
+#    约束: 不参与排序/权重/推送; 接口失败或数据日期不是当天 → 字段置空 + 告警,
+#          严禁用上一交易日的题材冒充今天 (状态量宁可缺失, 不给错值).
+# ============================================================
+def _concept_url(date_str):
+    return (f'{CONCEPT_API}?filter=HS,GEM2STAR&page=1&limit={CONCEPT_PAGE}'
+            f'&date={date_str}&_={int(time.time() * 1000)}')
+
+
+def _concept_high_board(text):
+    """同花顺 high 字段 → 最高板: 首板=1 / N连板=N / N天M板=M; 解析不了返回 None."""
+    s = str(text or '').strip()
+    if s == '首板':
+        return 1
+    m = re.match(r'^(\d+)天(\d+)板$', s)
+    if m:
+        return int(m.group(2))
+    m = re.match(r'^(\d+)连板$', s)
+    if m:
+        return int(m.group(1))
+    return None
+
+
+def _concept_data_date(rows):
+    """从 stock_list 的封板时间戳推断数据日期 (只用于「是不是今天」校验, 不参与评分)."""
+    hit = {}
+    for r in rows:
+        for s in (r.get('stock_list') or []):
+            if not isinstance(s, dict):
+                continue
+            for k in ('last_limit_up_time', 'first_limit_up_time'):
+                try:
+                    ts = int(float(s.get(k) or 0))
+                except (TypeError, ValueError):
+                    continue
+                if ts <= 0:
+                    continue
+                d = datetime.datetime.fromtimestamp(ts).strftime('%Y%m%d')
+                hit[d] = hit.get(d, 0) + 1
+    return max(hit, key=hit.get) if hit else None
+
+
+def classify_concept_state(days, limit_up_num, continuous_plate_num, high_board):
+    """四档状态纯函数: 启动 / 加速 / 退潮 / 分歧 (阈值全部读 RULES['题材']['状态阈值']).
+
+    判定顺序 (先命中先返回):
+      启动 = 连续活跃 ≤2 天且当日涨停 ≥3 家 (新题材爆发)
+      退潮 = 涨停 ≤2 家 (先于加速: 涨停家数太少, 有高度也不算加速)
+      加速 = 连续活跃 ≥3 天且连板 ≥2 家且最高板 ≥3
+      退潮 = 涨停 ≤4 家且最高板 ≤2
+      分歧 = 最高板 ≥3 但连板 ≤1 家 (有高度、无梯队)
+      其余 = RULES['题材']['默认状态']
+    """
+    t = CONCEPT_THRESH
+    if days <= t['启动']['连续活跃天数上限'] and limit_up_num >= t['启动']['涨停数下限']:
+        return '启动'
+    if limit_up_num <= t['退潮']['涨停数上限']:
+        return '退潮'
+    if (days >= t['加速']['连续活跃天数下限']
+            and continuous_plate_num >= t['加速']['连板数下限']
+            and high_board >= t['加速']['最高板下限']):
+        return '加速'
+    if (limit_up_num <= t['退潮']['弱势涨停数上限']
+            and high_board <= t['退潮']['弱势最高板上限']):
+        return '退潮'
+    if (high_board >= t['分歧']['最高板下限']
+            and continuous_plate_num <= t['分歧']['连板数上限']):
+        return '分歧'
+    return CONCEPT_CFG['默认状态']
+
+
+def _write_concept_snapshot(block, snapshot_dir=None):
+    """落当日快照 history/themes/YYYYMMDD.json (运行产物, 不进版本库)."""
+    base = snapshot_dir or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), CONCEPT_CFG['快照目录'])
+    try:
+        os.makedirs(base, exist_ok=True)
+        path = os.path.join(base, f"{block['asof']}.json")
+        payload = dict(block, fetched_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        return path
+    except OSError as e:
+        log.warning(f'  ⚠️ 题材快照写入失败: {type(e).__name__}: {e}')
+        return None
+
+
+def fetch_ths_concepts(date_str, snapshot_dir=None):
+    """拉同花顺题材榜 → 校验数据日期 → 派生状态 → 落当日快照.
+
+    返回顶层 themes 块 (字段类型固定, 失败时 items=[] 且 available=False).
+    """
+    def _fail(reason):
+        block = {'asof': date_str, 'source': 'ths_block_top', 'available': False,
+                 'degraded': True, 'reason': reason, 'data_date': None,
+                 'caliber': '同花顺题材榜原始口径 (全市场, 含创业板/科创板)',
+                 'fields': CONCEPT_FIELDS,
+                 'states': {s: 0 for s in CONCEPT_STATES},
+                 'dropped': 0, 'items': []}
+        log.warning(f'  ⚠️ 同花顺题材榜不可用: {reason} → 题材字段置空 (不用上一交易日冒充今天)')
+        _write_concept_snapshot(block, snapshot_dir)
+        return block
+
+    raw = http_get(_concept_url(date_str),
+                   headers={'Referer': 'https://data.10jqka.com.cn/'},
+                   timeout=15, max_retries=2)
+    if not raw:
+        return _fail('fetch_failed')
+    try:
+        j = json.loads(raw)
+    except ValueError as e:
+        return _fail(f'bad_json({type(e).__name__})')
+    if j.get('status_code') not in (0, None):
+        return _fail(f"api_status_{j.get('status_code')}")
+    rows = j.get('data')
+    if not isinstance(rows, list):
+        return _fail('bad_payload')
+    if not rows:
+        return _fail('empty')
+
+    # 教训 #15/#47: 写业务前先核对字段名/单位/编码
+    first = rows[0]
+    print('  🔎 题材榜字段核对: ' + ', '.join(
+        f'{k}={first.get(k)!r}' for k in
+        ('name', 'days', 'limit_up_num', 'continuous_plate_num', 'high', 'change')))
+    print('     单位: days=天 / limit_up_num=家 / continuous_plate_num=家 / '
+          'high=N天M板(取最高板) / change=%; 编码: UTF-8 中文')
+
+    data_date = _concept_data_date(rows)
+    if data_date and data_date != date_str:
+        return _fail(f'stale({data_date}!={date_str})')
+
+    items, dropped = [], 0
+    for r in rows:
+        zt = _to_int(r.get('limit_up_num'))
+        days = _to_int(r.get('days'))
+        cont = _to_int(r.get('continuous_plate_num'))
+        high_board = _concept_high_board(r.get('high'))
+        name = str(r.get('name') or '').strip()
+        if not name or None in (zt, days, cont, high_board):
+            dropped += 1
+            continue
+        try:
+            change = round(float(r.get('change')), 2)
+        except (TypeError, ValueError):
+            change = None
+        items.append({
+            'code': str(r.get('code') or ''),
+            'name': name,
+            'change': change,
+            'days': days,
+            'limit_up_num': zt,
+            'continuous_plate_num': cont,
+            'high': str(r.get('high') or ''),
+            'high_board': high_board,
+            'state': classify_concept_state(days, zt, cont, high_board),
+            'stocks': [str(s.get('code')) for s in (r.get('stock_list') or [])
+                       if isinstance(s, dict) and re.match(r'^\d{6}$', str(s.get('code') or ''))],
+        })
+    if not items:
+        return _fail('all_fields_invalid')
+
+    states = {s: 0 for s in CONCEPT_STATES}
+    for it in items:
+        states[it['state']] = states.get(it['state'], 0) + 1
+    block = {'asof': date_str, 'source': 'ths_block_top', 'available': True,
+             'degraded': dropped > 0,
+             'reason': f'fields_invalid({dropped})' if dropped else '',
+             'data_date': data_date,
+             'caliber': '同花顺题材榜原始口径 (全市场, 含创业板/科创板; 不重算主板子集)',
+             'fields': CONCEPT_FIELDS, 'states': states, 'dropped': dropped,
+             'items': items}
+    _write_concept_snapshot(block, snapshot_dir)
+    return block
+
+
+def print_concepts(tb):
+    """控制台摘要: 状态分布 + 前 5 个题材的四个状态量 (缺失就明说, 不猜)."""
+    if not tb:
+        return
+    if not tb.get('available'):
+        print(f"  📚 题材榜: ❌ 不可用 ({tb.get('reason')}) → 题材字段置空, 不沿用上一交易日")
+        return
+    st = tb['states']
+    print(f"  📚 同花顺题材榜: {len(tb['items'])} 个题材 | 数据日 {tb.get('data_date') or '未知'} | "
+          + ' '.join(f'{s}{st.get(s, 0)}' for s in CONCEPT_STATES)
+          + (f" | 字段不全剔除 {tb['dropped']}" if tb.get('dropped') else ''))
+    for t in tb['items'][:5]:
+        print(f"    · {t['name']}: {t['state']} | 连续{t['days']}天 涨停{t['limit_up_num']}家 "
+              f"连板{t['continuous_plate_num']}家 最高{t['high_board']}板 ({t['high']})")
+
+
+def attach_concept_to_candidates(strategy_vars, themes_block):
+    """给候选行补 theme(最强状态) / theme_all(全部所属题材) — 纯展示.
+
+    只加字段: 不改行顺序、不删行、不参与任何判定/权重. 一只票属多个题材时按
+    RULES['题材']['强度顺序'] 取最强状态展示, theme_all 也按该顺序排列.
+    """
+    if not themes_block or not themes_block.get('available'):
+        return 0
+    rank = {s: i for i, s in enumerate(CONCEPT_STRENGTH)}
+    by_code = {}
+    for t in themes_block.get('items') or []:
+        for code in t.get('stocks') or []:
+            by_code.setdefault(code, []).append(t)
+    touched = 0
+    for rows in (strategy_vars or {}).values():
+        for r in rows or []:
+            cand = by_code.get(str(r.get('code') or ''))
+            if not cand:
+                continue
+            ordered = sorted(cand, key=lambda t: (rank.get(t['state'], 99),
+                                                  -t['limit_up_num'], -t['days']))
+            best = ordered[0]
+            r['theme'] = {'name': best['name'], 'state': best['state'],
+                          'days': best['days'], 'zt_count': best['limit_up_num'],
+                          'cont_num': best['continuous_plate_num'],
+                          'high_board': best['high_board']}
+            r['theme_all'] = [{'name': t['name'], 'state': t['state']} for t in ordered]
+            touched += 1
+    return touched
+
+
+# ============================================================
 # 🔥 策略1: 次日竞价追板 (硬门槛优先 + 基因打分)
 # ============================================================
 def strategy1_竞价追板(zt_list):
@@ -3647,6 +3918,10 @@ def run():
     #     prev_zt/prev_date = D-1 同口径涨停池, 仅用于 hybk 行业「退潮」展示提示
     sb = scan_sector_board(zt, sent, prev_zt=d1_zt, prev_date=d1_date)
     print_sector(sb)
+
+    # 4.4 📚 同花顺题材榜 (纯展示: 不参与排序/权重/推送; 失败/非当日 → 置空 + 告警)
+    themes = fetch_ths_concepts(date_str)
+    print_concepts(themes)
     
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
     s4 = strategy4_尾盘预判(rt_d1, d1_zt, rt)
@@ -3746,6 +4021,10 @@ def run():
     sent['position_phase_target'] = pos_info.get('pos_phase_target', 0)
     # 💹 60 日涨幅 >80% 的票: 建议仓位在单票基准上折半 (只改展示字段, 不改总仓计算)
     attach_suggest_pos(strategy_vars, pos_info)
+    # 📚 题材标注: 只给最终候选加展示字段 (不改顺序/不删行/不参与任何判定)
+    _themed = attach_concept_to_candidates(strategy_vars, themes)
+    if _themed:
+        print(f"  📚 题材标注: {_themed} 只候选命中当日题材 (纯展示, 不进排序/权重)")
     counts = [len(strategy_vars[short]) for short in CANON_SHORTS]
     print_summary(sent, counts, pos_info)
     
@@ -3824,6 +4103,8 @@ def run():
                'max_board_ok': sent.get('max_board_ok'),
            },
            'sector': sb, 'data_freshness': freshness,
+           # 📚 同花顺题材榜: 当日全部题材 + 四档状态 (纯展示; 失败时 available=false/items=[])
+           'themes': themes,
            # 今日妖股榜: 纯展示榜单, 不是策略 → 不进 counts/权重/归档
            'hot_boards': hot_boards,
            # 🛡️ T+1 风险闸门: 个股危险标记 + 策略级熔断 (不改选股, 只拦推送)

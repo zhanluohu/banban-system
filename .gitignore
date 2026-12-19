@@ -18,6 +18,8 @@ history/*_re*.json
 # 回测 K 线缓存 (已迁出 history/, 旧文件防回流)
 .cache/
 history/_kline_*.json
+# 📚 同花顺题材榜每日快照 (运行产物, 与 history/*.json 策略归档分目录)
+history/themes/
 # 历史回测产物 (backtest_out/*.md 进版本库, JSON 不入库)
 backtest_out/*.json
 # 会话附件目录 (用户上传的凭证截图) 与凭证文件, 严禁入库

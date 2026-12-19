@@ -30,6 +30,10 @@ out = {
     'sentiment': {'phase': '震荡期', 'blow_up_true_rate': 63.0,
                   'max_lianban': 4, 'strategies_on': True},
     'hot_boards': {'session': 'preview', 'bull_start_top5': []},
+    'themes': {'asof': now.strftime('%Y%m%d'), 'source': 'stub', 'available': False,
+               'degraded': True, 'reason': 'stub', 'data_date': None,
+               'fields': {}, 'dropped': 0, 'items': [],
+               'states': {'启动': 0, '加速': 0, '分歧': 0, '退潮': 0}},
 }
 for s in manifest['strategies']:
     out[s['key']] = []

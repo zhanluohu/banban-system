@@ -85,6 +85,38 @@ def _check_plan(base, plan):
             _check_positive(f"{base}.plan.{group}.{tier}", price)
 
 
+def _check_themes(doc):
+    """themes 块: 当日全部题材 + 四档状态. 失败时 items=[] 也合法 (available=false)."""
+    tb = _require_dict(doc, "themes", "dict")
+    _require_str(tb, "asof", DATE_RE, "8 位数字字符串 (YYYYMMDD)")
+    for key in ("available", "degraded"):
+        if not isinstance(tb.get(key), bool):
+            raise SchemaError(f"themes.{key}", "bool", _describe(tb.get(key)))
+    if not isinstance(tb.get("reason"), str):
+        raise SchemaError("themes.reason", "str", _describe(tb.get("reason")))
+    items = tb.get("items")
+    if not isinstance(items, list):
+        raise SchemaError("themes.items", "list", _describe(items))
+    states = _require_dict(tb, "states", "dict")
+    for name in ("启动", "加速", "分歧", "退潮"):
+        v = states.get(name)
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise SchemaError(f"themes.states.{name}", "int >= 0", _describe(v))
+    for index, item in enumerate(items):
+        base = f"themes.items[{index}]"
+        if not isinstance(item, dict):
+            raise SchemaError(base, "dict", _describe(item))
+        _require_str(item, "name", expected="str")
+        if not isinstance(item.get("state"), str):
+            raise SchemaError(f"{base}.state", "str", _describe(item.get("state")))
+        for key in ("days", "limit_up_num", "continuous_plate_num", "high_board"):
+            v = item.get(key)
+            if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                raise SchemaError(f"{base}.{key}", "int >= 0", _describe(v))
+        if not isinstance(item.get("stocks"), list):
+            raise SchemaError(f"{base}.stocks", "list", _describe(item.get("stocks")))
+
+
 def _check_item(strategy_key, index, item):
     base = f"{strategy_key}[{index}]"
     if not isinstance(item, dict):
@@ -116,6 +148,12 @@ def _check_item(strategy_key, index, item):
         raise SchemaError(f"{base}.t1_danger", "bool", _describe(item["t1_danger"]))
     if "risk" in item and not isinstance(item["risk"], dict):
         raise SchemaError(f"{base}.risk", "dict", _describe(item["risk"]))
+
+    # 📚 题材标注 (旧快照可缺; 出现时类型必须稳定, 前端逐卡渲染)
+    if "theme" in item and not isinstance(item["theme"], dict):
+        raise SchemaError(f"{base}.theme", "dict", _describe(item["theme"]))
+    if "theme_all" in item and not isinstance(item["theme_all"], list):
+        raise SchemaError(f"{base}.theme_all", "list", _describe(item["theme_all"]))
 
 
 def load_manifest(path):
@@ -168,6 +206,9 @@ def validate(doc, strategy_keys):
             raise SchemaError("s3_preview_1445.rows", "list", _describe(pv.get("rows")))
         if "status" in pv and not isinstance(pv["status"], str):
             raise SchemaError("s3_preview_1445.status", "str", _describe(pv["status"]))
+
+    # 📚 题材层 (纯展示): 顶层 themes 必须存在且类型稳定
+    _check_themes(doc)
 
     if "strategies" in doc:
         container = _require_dict(doc, "strategies", "dict")
