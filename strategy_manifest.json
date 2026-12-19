@@ -1,8 +1,8 @@
 {
   "version": "v3.3",
   "updated": "2026-12-19",
-  "observe_keys": ["s2", "s4", "s7", "s11"],
-  "observe_note": "观察(非候选源)开关: 命中的策略只计算/只展示, 不占仓位、不推送、不进候选池输入(不进权重截断); 策略函数与筛选门槛全部保留。一键恢复 = 把要恢复的短码从 observe_keys 移除(全部恢复则清空为 []) 后重跑 run_all.py/start.sh, 无需改代码; 若要恢复推送还需同时把该策略 push 改回 true",
+  "disabled_keys": ["s7"],
+  "disabled_note": "停用开关: 命中的策略保留 manifest / JSON / 历史归档键(不删键, 历史样本不清零), 但后端不产出候选、前端不做 60s JSONP 自算、不推送、不占仓位; 一键恢复 = 从 disabled_keys 移除短码后重跑 run_all.py/start.sh, 无需改代码",
   "console_order": ["s1", "s3", "s5", "s2", "s4", "s6", "s7", "s8", "s9", "s10", "s11"],
   "strategies": [
     {

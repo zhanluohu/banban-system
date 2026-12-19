@@ -1,6 +1,6 @@
 {
   "date": "20261219",
-  "time": "2026-12-19 12:12:38",
+  "time": "2026-12-19 12:20:21",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板72.0% ≥72%(涨停39炸23+旧归档炸板17) → 追板全面暂停!",
@@ -77,21 +77,9 @@
     "max_board": 3,
     "max_board_ok": true
   },
-  "strategy_scope": {
-    "observe": [
-      "s2_intraday_predict",
-      "s4_eod_predict_next",
-      "s7_charge_alert",
-      "s11_pre_ambush"
-    ],
-    "position": [
-      "s1",
-      "s3",
-      "s5"
-    ],
-    "push": [],
-    "note": "observe = 只计算/只展示, 不占仓位、不推送、不进候选池输入(权重截断); 开关 = strategy_manifest.json 顶层 observe_keys, 移除短码即恢复"
-  },
+  "strategy_disabled": [
+    "s7"
+  ],
   "sector": {
     "concept_top": [],
     "industry_top": [],
@@ -642,7 +630,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261219 12:12:53",
+    "generated_at": "20261219 12:20:38",
     "is_weekend": true,
     "trading_day": "周末",
     "market_phase": "冰点/退潮",
@@ -701,7 +689,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-19 12:12:53",
+    "asof": "2026-12-19 12:20:38",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -790,7 +778,6 @@
     "meta": {
       "universe": 5582,
       "pool_zt": 50,
-      "candidate_source": false,
       "funnel": {
         "universe": 5582,
         "mainboard": 3193,
@@ -877,7 +864,7 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-19",
-      "elapsed_ms": 7523
+      "elapsed_ms": 9264
     }
   },
   "t1_risk": {
@@ -1170,7 +1157,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-19 12:12:53",
+    "generated_at": "2026-12-19 12:20:38",
     "status": "blocked",
     "rows": [],
     "confirmed_count": 0,

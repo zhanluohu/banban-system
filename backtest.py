@@ -35,12 +35,9 @@ def _load_strategy_registry():
         m = json.load(f)
     strats = sorted(m['strategies'], key=lambda s: s['order'])
     return ([s['short'] for s in strats], {s['short']: s['key'] for s in strats},
-            [s['short'] for s in strats if s.get('shadow')],
-            list(m.get('observe_keys') or []))
+            [s['short'] for s in strats if s.get('shadow')])
 
-STRATEGY_KEYS, STRATEGY_FULL, SHADOW_KEYS, OBSERVE_KEYS = _load_strategy_registry()
-# 不进权重导出: 影子 s11 + 观察(非候选源) s2/s4/s7/s11 (开关见 manifest observe_keys)
-WEIGHT_EXCLUDED = set(SHADOW_KEYS) | set(OBSERVE_KEYS)
+STRATEGY_KEYS, STRATEGY_FULL, SHADOW_KEYS = _load_strategy_registry()
 
 # ============================================================
 # 0. 新浪日 K 线 (东财 push2his/push2 沙箱 RemoteDisconnected, 腾讯 ifzq 501)
@@ -639,7 +636,7 @@ def export_weights(history_path=None, out_path=None):
             skipped_v1 += 1
             phase = 'v1-未分桶'
         for short in STRATEGY_KEYS:
-            if short in WEIGHT_EXCLUDED: continue   # 影子/观察(非候选源)不进权重导出 (lessons #59)
+            if short in SHADOW_KEYS: continue   # 影子策略不进权重导出 (lessons #59)
             full_key = STRATEGY_FULL.get(short, short)
             rows = d.get(full_key, d.get(short, []))
             for row in rows:

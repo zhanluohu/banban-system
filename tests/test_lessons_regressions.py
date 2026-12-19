@@ -166,9 +166,10 @@ class ReasonsTypeLesson56Test(unittest.TestCase):
             # 不能是字段丢失或脏数据; 有候选时仍逐条校验 reasons 必须是 list[str]。
             self.assertFalse((data.get("sentiment") or {}).get("strategies_on", True),
                              "无候选只允许出现在冰点/0 仓日, 不可静默丢失候选")
-            for key, rows in data.items():
-                if isinstance(rows, list):
-                    self.assertEqual(rows, [], f"{key} 在 0 仓日必须是空列表")
+            for key in run_all.STRATEGY_JSON_KEYS:
+                rows = data.get(key)
+                self.assertIsInstance(rows, list, f"{key} 必须是列表 (键不可删)")
+                self.assertEqual(rows, [], f"{key} 在 0 仓日必须是空列表")
             return
         self.assertGreater(checked, 0, "产物里没有任何 reasons 字段，无法验证类型契约")
 

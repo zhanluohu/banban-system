@@ -36,13 +36,12 @@ SUMMARY_LABELS = [s['summary_label'] for s in STRATS]
 CONSOLE_ORDER = MANIFEST.get('console_order') or CANON_SHORTS
 STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
 
-# 🧪 观察(非候选源)开关 (2026-12-19 用户拍板): s2/s4/s7/s11 只计算/只展示,
-#    不占仓位、不推送、不进候选池输入(不进权重截断); 策略函数与门槛全部保留.
-#    开关唯一落点 = strategy_manifest.json 顶层 observe_keys; 一键恢复 = 从数组移除短码(或清空)后重跑.
-OBSERVE_SHORTS = tuple(MANIFEST.get('observe_keys') or [])
-OBSERVE_KEYS = [s['key'] for s in STRATS if s['short'] in OBSERVE_SHORTS]
-POSITION_SHORTS = ('s1', 's3', 's5')   # 仓位模块只吃这三只 (run() 里 _calc_position 的入参)
-PUSH_KEYS = [s['key'] for s in STRATS if s.get('push') and s['short'] not in OBSERVE_SHORTS]
+# ⛔ 停用开关 (2026-12-19 用户拍板, 只停 s7): 保留 manifest / JSON / 历史归档键, 不删策略键;
+#    命中后后端不出票、前端不做 60s JSONP 自算、不推送、不占仓位.
+#    开关唯一落点 = strategy_manifest.json 顶层 disabled_keys; 一键恢复 = 移除短码后重跑.
+DISABLED_SHORTS = tuple(MANIFEST.get('disabled_keys') or [])
+DISABLED_KEYS = [s['key'] for s in STRATS if s['short'] in DISABLED_SHORTS]
+PUSH_KEYS = [s['key'] for s in STRATS if s.get('push') and s['short'] not in DISABLED_SHORTS]
 
 # 🧪 观察模式 (2026-12-17 产品定位调整): manifest 11 策略 push 全 false → PUSH_KEYS 为空,
 #    仓位一律 0. 依据 = 250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%):
@@ -1605,7 +1604,6 @@ def _hot_empty_board(session='final', reason='universe_unavailable', t0=None):
                         'kline': 'sina_daily_unadjusted'},
             'bull_start_top5': [],
             'meta': {'universe': 0, 'pool_zt': 0,
-                     'candidate_source': False,
                      'funnel': {k: 0 for k in HOT_FUNNEL_KEYS},
                      'shortfall': HOT_TOP_N,
                      'flow_failed_codes': [], 'kline_failed_codes': [],
@@ -1807,8 +1805,6 @@ def _scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
 
     meta = {
         'universe': len(market), 'pool_zt': len(zt_pool or []),
-        # 妖股榜只是展示榜: 不是候选源 (不进 counts/仓位/推送/权重/归档)
-        'candidate_source': False,
         'funnel': funnel,
         'shortfall': HOT_TOP_N - len(top),
         'zt_excluded_codes': zt_excluded, 'zt_excluded_detail': zt_detail,
@@ -3661,7 +3657,10 @@ def run():
     s2 = strategy2_盘中预判(rt_d1, d1_zt, rt)
     s4 = strategy4_尾盘预判(rt_d1, d1_zt, rt)
     s6 = strategy6_龙回头(rt_d1, d1_zt)
-    s7 = scan_charge_watch()
+    # ⛔ s7 停用: 保留函数与策略键, 只在开关命中时不产出候选 (前端 JSONP 自算同步关闭)
+    s7 = [] if 's7' in DISABLED_SHORTS else scan_charge_watch()
+    if 's7' in DISABLED_SHORTS:
+        print("  ⛔ s7 冲板预警已停用 (manifest disabled_keys): 后端不出票, 前端停止 60s JSONP 自算")
     s8 = scan_prev_day_setup()
     try:
         from weak_turn import scan_weak_turn
@@ -3699,8 +3698,7 @@ def run():
     if weights:
         phase = sent.get('phase', '')
         for short, lst in mapping:
-            # 影子 s11 与观察(非候选源) s2/s4/s7/s11 都不进权重截断
-            if BY_SHORT[short].get('shadow') or short in OBSERVE_SHORTS: continue
+            if BY_SHORT[short].get('shadow'): continue   # 影子策略不进权重截断 (lessons #59)
             hold = STRATEGY_HOLD.get(short, 1)
             phase_data = weights.get(short, {}).get(phase, {})
             hold_data = phase_data.get(hold, phase_data.get(1, {}))  # 没有推荐持有期则读 D+1
@@ -3740,7 +3738,9 @@ def run():
         cfg = BY_SHORT[short]['console']
         print_strategy(BY_SHORT[short]['order'], cfg['icon'], cfg['title'], strategy_vars[short],
                        [tuple(c) for c in cfg['cols']])
-        if short == 's7' and s7 and not sent['strategies_on']:
+        if short == 's7' and 's7' in DISABLED_SHORTS:
+            print("  ⛔ s7 已停用: 保留策略键与历史归档, 开关见 strategy_manifest.json disabled_keys")
+        elif short == 's7' and s7 and not sent['strategies_on']:
             print("  ⚠️ 冰点期 → ⑦只做观察, 不追! 等次日竞价确认")
         if short == 's10' and s10 and not sent['strategies_on']:
             print("  ⚠️ 冰点期 → ⑩龙虎榜只做观察, 等情绪回暖后跟进!")
@@ -3834,14 +3834,8 @@ def run():
                'max_board': sent.get('max_board'),
                'max_board_ok': sent.get('max_board_ok'),
            },
-           # 🧪 观察(非候选源)范围: 只展示, 不占仓位/不推送/不进候选池输入 (开关见 manifest observe_keys)
-           'strategy_scope': {
-               'observe': list(OBSERVE_KEYS),
-               'position': list(POSITION_SHORTS),
-               'push': list(PUSH_KEYS),
-               'note': ('observe = 只计算/只展示, 不占仓位、不推送、不进候选池输入(权重截断); '
-                        '开关 = strategy_manifest.json 顶层 observe_keys, 移除短码即恢复'),
-           },
+           # ⛔ 停用开关: 键仍在 JSON/counts/归档里, 只是不产出候选 (开关见 manifest disabled_keys)
+           'strategy_disabled': list(DISABLED_SHORTS),
            'sector': sb, 'data_freshness': freshness,
            # 今日妖股榜: 纯展示榜单, 不是策略 → 不进 counts/权重/归档
            'hot_boards': hot_boards,
@@ -3877,10 +3871,6 @@ def run():
     if _paused:
         print("  ⏸ 停推观察 (原因见 manifest push_note, 代码保留): "
               + ' / '.join(f"{s['tag']}{s['name']}" for s in _paused))
-    if OBSERVE_KEYS:
-        print("  🧪 非候选源 (只展示, 不占仓位/不推送/不进候选池输入): "
-              + ' / '.join(OBSERVE_SHORTS)
-              + f"  [开关: manifest observe_keys, 清空即恢复]")
     push_notify(out, sent, sb)
 
 def push_notify(out, sent, sb):
@@ -4080,14 +4070,15 @@ def check_registry():
     add('影子策略约束', shadow_shorts == ['s11'] and not shadow_bad,
         f'期望 shadow=[s11] 且不推送 / 实际 shadow={shadow_shorts} 推送={shadow_bad}')
 
-    # 0.2 观察(非候选源)开关: observe_keys 必须存在、不推送、不占仓位;
-    #     不作为硬编码白名单校验 → 恢复时从数组移除短码即可, 自检仍应通过
-    observe = manifest.get('observe_keys') or []
-    obs_unknown = [x for x in observe if x not in by_short]
-    obs_push = [x for x in observe if by_short.get(x, {}).get('push')]
-    obs_pos = [x for x in observe if x in POSITION_SHORTS]
-    add('观察(非候选源)开关', not obs_unknown and not obs_push and not obs_pos,
-        f'observe={observe} 未知短码={obs_unknown} 仍推送={obs_push} 仍占仓位={obs_pos}')
+    # 0.2 停用开关: disabled_keys 必须存在、保留策略键(不删键)、不推送、不占仓位;
+    #     不作为硬编码白名单校验 → 恢复时移除短码即可, 自检仍应通过
+    disabled = manifest.get('disabled_keys') or []
+    dis_unknown = [x for x in disabled if x not in by_short]
+    dis_push = [x for x in disabled if by_short.get(x, {}).get('push')]
+    dis_pos = [x for x in disabled if x in ('s1', 's3', 's5')]
+    dis_missing = [by_short[x]['key'] for x in disabled if x in by_short and by_short[x]['key'] not in canon_keys]
+    add('停用开关', not dis_unknown and not dis_push and not dis_pos and not dis_missing,
+        f'disabled={disabled} 未知短码={dis_unknown} 仍推送={dis_push} 仍占仓位={dis_pos} 键被删={dis_missing}')
 
     # 1. RULES['策略'] (顺序 + tag/name/desc)
     rules = [(t, k, n, d) for t, k, n, d in RULES['策略']]

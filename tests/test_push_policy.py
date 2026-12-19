@@ -18,7 +18,6 @@ import os
 import re
 import sys
 import inspect
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -28,16 +27,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import run_all  # noqa: E402
-import backtest  # noqa: E402
 
 MANIFEST = ROOT / "strategy_manifest.json"
 INDEX_HTML = ROOT / "pages" / "index.html"
 
 # 2026-12-17 观察模式: 全部 11 个策略 push=false (原「停推 5 个、仍推 s3/s8」已被覆盖)
 PUSH_KEYS_EXPECTED = []
-
-# 2026-12-19 用户拍板: s2/s4/s7/s11 统一置为观察(非候选源), 开关 = manifest.observe_keys
-OBSERVE_EXPECTED = ["s2", "s4", "s7", "s11"]
 
 
 def _manifest():
@@ -120,66 +115,35 @@ class PushPolicyTest(unittest.TestCase):
         with mock.patch("builtins.print"):
             self.assertEqual(run_all.check_registry(), 0)
 
-    # ===== 🧪 观察(非候选源)开关: s2/s4/s7/s11 =====
-    def test_manifest_observe_switch(self):
+    # ===== ⛔ s7 停用开关 (2026-12-19): 保留键, 只停产出与前端自算 =====
+    def test_manifest_disables_only_s7_and_keeps_key(self):
         m = _manifest()
-        self.assertEqual(m.get("observe_keys"), OBSERVE_EXPECTED,
-                         "观察开关必须落在 manifest 顶层 observe_keys")
-        self.assertIn("一键恢复", m.get("observe_note") or "",
-                      "manifest 必须写明怎么恢复")
-        shorts = {s["short"] for s in m["strategies"]}
-        self.assertEqual(set(OBSERVE_EXPECTED) - shorts, set(), "observe 短码必须都在 strategies 里")
+        self.assertEqual(m.get("disabled_keys"), ["s7"], "本轮只停 s7")
+        self.assertIn("一键恢复", m.get("disabled_note") or "")
+        shorts = {s["short"]: s for s in m["strategies"]}
+        self.assertIn("s7", shorts, "停用不能删策略键")
+        self.assertFalse(shorts["s7"].get("push"), "停用策略不推送")
+        self.assertIn("s7_charge_alert", run_all.STRATEGY_JSON_KEYS, "JSON 键必须保留")
+        self.assertEqual(list(run_all.DISABLED_SHORTS), ["s7"])
+        self.assertEqual(run_all.DISABLED_KEYS, ["s7_charge_alert"])
+        self.assertNotIn("s7_charge_alert", run_all.PUSH_KEYS)
 
-    def test_run_all_observe_scope(self):
-        self.assertEqual(list(run_all.OBSERVE_SHORTS), OBSERVE_EXPECTED)
-        want_keys = [s["key"] for s in _manifest()["strategies"] if s["short"] in OBSERVE_EXPECTED]
-        self.assertEqual(run_all.OBSERVE_KEYS, want_keys)
-        # 不推送 + 不占仓位: 两条硬约束
-        for key in run_all.OBSERVE_KEYS:
-            self.assertNotIn(key, run_all.PUSH_KEYS)
-        self.assertEqual(set(OBSERVE_EXPECTED) & set(run_all.POSITION_SHORTS), set())
-        self.assertIn("_calc_position(sent, s1, s3, s5)", inspect.getsource(run_all.run))
-
-    def test_observe_skips_weight_truncation(self):
+    def test_backend_s7_returns_empty_via_switch(self):
         src = inspect.getsource(run_all.run)
-        self.assertIn("short in OBSERVE_SHORTS", src,
-                      "观察策略必须跳过权重截断 (不进候选池输入)")
+        self.assertIn("s7 = [] if 's7' in DISABLED_SHORTS else scan_charge_watch()", src)
+        self.assertIn("'strategy_disabled': list(DISABLED_SHORTS)", src)
 
-    def test_weights_export_excludes_observe(self):
-        archive = [("2026-12-18.json", {
-            "date": "2026-12-18",
-            "sentiment": {"phase": "回暖期", "phase_version": "v2-fullmarket"},
-            "s1": [{"code": "600001", "score": 80, "d1_gain": 2.0}],
-            "s2": [{"code": "600002", "score": 70, "d1_gain": 3.0}],
-            "s4": [{"code": "600003", "score": 70, "d1_gain": 1.0}],
-            "s7": [{"code": "600004", "score": 70, "d1_gain": 2.0}],
-            "s11": [{"code": "600005", "score": 60, "d1_gain": 1.5}],
-        })]
-        with tempfile.TemporaryDirectory() as td:
-            with mock.patch.object(backtest, "load_valid_archives", return_value=(archive, [])):
-                weights = backtest.export_weights(history_path=td,
-                                                  out_path=os.path.join(td, "w.json"))
-        self.assertIn("s1", weights)
-        for short in OBSERVE_EXPECTED:
-            self.assertNotIn(short, weights, f"观察策略 {short} 不得进入权重导出")
-
-    def test_page_labels_observe_and_hotboard(self):
+    def test_frontend_s7_live_calc_disabled(self):
         src = INDEX_HTML.read_text(encoding="utf-8")
-        self.assertIn("observe_keys", src, "页面观察标签必须读 manifest.observe_keys")
-        self.assertIn("meta.observe", src)
-        self.assertIn("非候选源", src)
-        # 妖股榜标题必须明标非候选源
-        head = src.split("🔥 妖股榜 · 全市场主板多头刚启动", 1)[1][:300]
-        self.assertIn("非候选源", head)
-        # 四张观察卡不许残留「可买/推荐」话术
-        for phrase in ("可买", "推荐"):
-            self.assertNotIn(phrase, src.split("function renderCardHead", 1)[1].split("\nfunction ", 1)[0])
-
-    def test_hot_boards_not_candidate_source(self):
-        with (ROOT / "run_all_result.json").open(encoding="utf-8") as f:
-            meta = (json.load(f).get("hot_boards") or {}).get("meta") or {}
-        self.assertIs(meta.get("candidate_source"), False,
-                      "妖股榜 meta 必须明标非候选源")
+        self.assertIn("disabled_keys", src, "前端必须读 manifest.disabled_keys")
+        self.assertIn("metaOf('s7_charge_alert').disabled", src, "fetchLive7 必须被开关拦住")
+        self.assertIn("if(meta.disabled) return [];", src, "停用卡不得显示/覆盖后端名单")
+        self.assertIn("已停用", src)
+        # 停用后不再把 QSPool 的 lbc 当量比用: 自算链路整体不可达 (开关命中即 return)
+        fetch_src = src.split("function fetchLive7(", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("return;", fetch_src)
+        self.assertLess(fetch_src.index("return;"), fetch_src.index("calcCharge(pool)"),
+                        "开关判断必须在自算之前")
 
 
 if __name__ == "__main__":

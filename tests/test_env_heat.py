@@ -129,8 +129,7 @@ class EnvBlockTest(unittest.TestCase):
         block = src.split('id="hist_conclusion"', 1)[1].split("</details>", 1)[0]
         # 2026-12-17 起唯一对外口径 = 合法 T+1; 旧当日回转的基准对照数字必须从页面移除
         self.assertIn("docs/口径-gap与胜率归因.md", block)
-        # 2026-12-19 用户拍板: 基准对照整块删除 (页面占位一起清), 不再保留「待重算」占位
-        self.assertNotIn("基准对照", block)
+        self.assertIn("重算", block)
         self.assertNotIn("−0.29%", block)
         self.assertNotIn("−66.9%", block)
         for phrase in ("−0.60%", "41.8%", "不提供买入建议"):
