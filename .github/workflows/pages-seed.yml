@@ -50,4 +50,7 @@ jobs:
 
       - name: 回显 URL
         if: always()
-        run: echo "### 首次发布: ${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "### 首次发布 ${PAGE_URL}" >> "$GITHUB_STEP_SUMMARY"
