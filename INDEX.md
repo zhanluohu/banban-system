@@ -236,6 +236,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 | 归档 | `history/` + `strategy_weights.json` 提交回仓库（`[skip ci]`）；单日归档约 8K，一年约 2M |
 | 不入库 | `run_all_result.json`（每日 80K，页面副本本身 gitignore）→ 站点产物走 Actions Artifacts |
 | 发布 | 跑通后 `configure-pages`（`enablement: true` 自动开通）→ `upload-pages-artifact`（`pages/`）→ `deploy-pages`，站点 = https://zhanluohu.github.io/banban-system/ |
+| 首次启用 | **必须在 Settings → Pages → Source 选 "GitHub Actions"**（仓库 owner 手动一次）。`configure-pages` 的 `enablement: true` 在 GITHUB_TOKEN 下会 403 `Resource not accessible by integration`，实测无法代点；开通后可跑一次 `pages-seed.yml`（workflow_dispatch）立刻种上当天快照 |
 | traesite | CI 不发 traesite：runner 上没有 `trae-deploy` CLI（非公开分发、需 Trae 账号凭证）；需要时在本机 `bash start.sh` 发，保留作回退 |
 
 ---

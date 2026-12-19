@@ -1,13 +1,13 @@
 name: pages-seed
 
-# 一次性: 首次开通 GitHub Pages (Source=GitHub Actions) 并发布仓库当前快照.
-# 用途仅限「Pages 还没开过」时把站点种上来; 开通后本文件即删除,
-# 日常发布交给 daily-run.yml (交易日 15:20 跑完引擎后自动发 Pages).
-# 发布内容与 start.sh 的 pages/ 同构: index.html + run_all_result.json + strategy_manifest.json
+# 一次性: 发布仓库当前快照到 GitHub Pages (index.html + run_all_result.json + strategy_manifest.json)
+# 何时用: ① 首次开通 Pages 后想立刻看到站点（不必等下一个交易日）
+#         ② Pages 被重置/站点清空后重新种一份
+# 前提: 仓库 owner 已在 Settings → Pages → Source 选 "GitHub Actions"
+#       (GITHUB_TOKEN 与助手令牌都没有 administration 权限, 实测建站 403, 无法代点)
+# 日常发布不靠本文件, 由 daily-run.yml 在交易日收盘后自动发 Pages
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/pages-seed.yml']
+  workflow_dispatch:
 
 permissions:
   contents: read
