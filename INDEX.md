@@ -235,17 +235,13 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 | 执行 | `bash start.sh --no-deploy`（归档/回填/统计/权重 + 四道闸门全跑），退出码原样透传，无 `|| true` |
 | 归档 | `history/` + `strategy_weights.json` 提交回仓库（`[skip ci]`）；单日归档约 8K，一年约 2M |
 | 不入库 | `run_all_result.json`（每日 80K，页面副本本身 gitignore）→ 站点产物走 Actions Artifacts |
-| 发布 | 跑通后 `configure-pages`（`enablement: true` 自动开通）→ `upload-pages-artifact`（`pages/`）→ `deploy-pages`，站点 = https://zhanluohu.github.io/banban-system/ |
-| 首次启用 | **必须在 Settings → Pages → Source 选 "GitHub Actions"**（仓库 owner 手动一次）。`configure-pages` 的 `enablement: true` 在 GITHUB_TOKEN 下会 403 `Resource not accessible by integration`，实测无法代点；开通后可跑一次 `pages-seed.yml`（workflow_dispatch）立刻种上当天快照 |
-| traesite | CI 不发 traesite：runner 上没有 `trae-deploy` CLI（非公开分发、需 Trae 账号凭证）；需要时在本机 `bash start.sh` 发，保留作回退 |
+| 能力边界 | **不能更新线上 traesite 站点**：runner 上没有 `trae-deploy` CLI（非公开分发、需 Trae 账号凭证），本仓库也没有把 CLI 放进仓库；线上要更新仍需在装有 CLI 的机器执行 `bash start.sh` |
 
 ---
 
 ## 🌐 部署 & 线上页面
 
-- **线上（主）**: https://zhanluohu.github.io/banban-system/ —— GitHub Pages，由 `.github/workflows/daily-run.yml` 交易日收盘后自动发布；仓库是 public，Pages 免费
-- **线上（回退）**: https://37q43okmd7zywz20dm3.traesite.cn/ —— traesite，仍由本机 `bash start.sh` 部署（`BANBAN_SITE_ID` 可换站点），CI 侧不再依赖它
-- **两条发布通道互不影响**：Pages 走 `actions/deploy-pages`（发 `pages/` 目录），traesite 走 `trae-deploy`；`start.sh --no-deploy` 只跳过后者
+- **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
 - **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:182` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式部署失败时同样打印 `❌ 部署失败：<原因>` 但不 exit 1，`--intraday` 则 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: `bash start.sh` 收盘后刷新一次；盘中需要更新走 `bash start.sh --intraday`（每小时一次）
