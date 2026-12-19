@@ -915,8 +915,87 @@ def render(r):
     print('表格写入', os.path.join(CACHE, 'tables.md'))
 
 
+# ============================================================
+# 8. 单日信号扫描（只出信号，不假设 D+1 开盘）
+# ============================================================
+def cmd_scan(args):
+    cal = fetch_calendar()
+    d = args.date or cal[-1]
+    if d not in cal:
+        raise SystemExit('%s 不是交易日' % d)
+    di = cal.index(d)
+    days = [cal[di - k] for k in (2, 1, 0)]
+    pools = {}
+    for x in days:
+        p = _read_json(os.path.join(POOL_DIR, x.replace('-', '') + '.json'))
+        if not p:
+            raise SystemExit('缺 %s 涨停池，先跑 fetch' % x)
+        pools[x] = p
+    zt = {}
+    for x, p in pools.items():
+        for r in p['info']:
+            if is_mainboard(r['code']):
+                zt.setdefault(str(r['code']), set()).add(x)
+
+    out = []
+    for row in pools[d]['info']:
+        code, name = str(row.get('code')), str(row.get('name') or '')
+        if not is_mainboard(code):
+            continue
+        if 'ST' in name.upper() or '退' in name:
+            continue
+        k = _read_json(os.path.join(KLINE_DIR, code + '.json'))
+        if not k or not k.get('data'):
+            continue
+        bars = k['data']
+        m = {b['day']: i for i, b in enumerate(bars)}
+        if d not in m:
+            continue
+        i = m[d]
+        if i + 1 < 60:
+            continue
+        ztd = zt.get(code, set())
+        cnt3 = sum(1 for x in days if x in ztd)
+        consec = 0
+        while di - consec >= 0 and cal[di - consec] in ztd:
+            consec += 1
+        if cnt3 not in (1, 2) or consec >= 3:
+            continue
+        f = adj_factor(bars)
+        hi = max(bars[j]['h'] * f[j] for j in range(max(0, i - 249), i + 1))
+        close = bars[i]['c']
+        drop = close * f[i] / hi - 1
+        if drop > -args.drop:
+            continue
+        out.append({'code': code, 'name': name, 'close': close, 'drop': drop,
+                    'cnt3': cnt3, 'consec': consec, 'hi': hi, 'bars': len(bars),
+                    'high_days': row.get('high_days'), 'turnover': row.get('turnover_rate')})
+
+    out.sort(key=lambda x: x['drop'])
+    print('D0=%s 候选 %d 只（主板/非ST/上市≥60日/近3日1-2板/跌幅≥%.0f%%）'
+          % (d, len(out), args.drop * 100))
+    if not out:
+        return
+    print('| 代码 | 名称 | D0收盘 | 250日高 | 跌幅 | 结构 | 买入区间 | 加仓位(成本×0.93) | 止盈(+5%) | 止损(-10%) |')
+    print('|---|---|---:|---:|---:|---|---|---|---|---|')
+    for x in out:
+        c = x['close']
+        print('| %s | %s | %.2f | %.2f | %.1f%% | %s | %.2f~%.2f | %.2f~%.2f | %.2f~%.2f | %.2f~%.2f |'
+              % (x['code'], x['name'], c, x['hi'], x['drop'] * 100,
+                 x['high_days'] or ('%d连板' % x['consec']),
+                 c, c * 1.07, c * 0.93, c * 1.07 * 0.93,
+                 c * 1.05, c * 1.07 * 1.05, c * 0.90, c * 1.07 * 0.90))
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['fetch', 'run'])
+    ap.add_argument('cmd', choices=['fetch', 'run', 'scan'])
+    ap.add_argument('--date', default=None)
+    ap.add_argument('--drop', type=float, default=0.50)
     a = ap.parse_args()
-    cmd_fetch(a) if a.cmd == 'fetch' else cmd_run(a)
+    if a.cmd == 'fetch':
+        cmd_fetch(a)
+    elif a.cmd == 'run':
+        cmd_run(a)
+    else:
+        cmd_scan(a)
