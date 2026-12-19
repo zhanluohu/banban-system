@@ -68,8 +68,8 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 205K / 4127 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
-| `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
+| `run_all.py` | 205K / 4194 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `weak_turn.py` | 8.0K / 182 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 30K / 714 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1736 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
 | `start.sh` | 10K / 248 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布）；`--no-deploy` 可叠加，保留全部闸门只跳过部署 CLI（CI runner 用） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
@@ -78,7 +78,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 155 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 85K / 1348 行 | 历史教训 **68 条**（编号 #1–#73；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1177 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
+| `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1188 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 29 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
@@ -149,6 +149,12 @@ MA 状态与 `zt5`/`zt10` 用新浪日 K 60 根不复权（盘中不含今日 K 
 **评分口径**: 除 ⑤ s5 外，①~⑪ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；s5 只有硬门槛、不输出 score。`score` 的角色按策略区分：**s1/s3/s7/s8 参与硬门槛**（分别为 `score≥50/≥50/≥55/≥45`）并参与排序；**s9/s10/s11 不设 score 门槛**，但参与排序与 top N 截断；**s2/s4/s6 仅展示/解释**，不参与硬门槛与排序。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量，s11 见 `SCORE_W_S11`。
 
 **输出条数上限**: `run_all.py` 的 `cap_strategy_output()` 统一把每个策略（含影子 s11）截到 `MAX_PER_STRATEGY=5` 只——按各策略既有排序只删尾部，不改任何筛选门槛；与冰点清空/权重截断取更严者。被截断的策略写进 JSON `strategy_truncation`（`limit/before/after`），前端卡片标注「（已截取前 5）」；JSON `counts` 与各策略列表长度同源。
+
+**🧾 候选字段契约（盘口原始值，2026-12-19 补；只补字段，不改判定/门槛/排序/仓位）**: 目的是让「炸板≤2」「封板<14:40」这类铁律能逐只复核。名字义与源头必须一一对应，源头没有的一律不补（禁止估、禁止近似值顶替）：
+- **D0 口径**（`zb`/`seal_min` 来自东财 ZTPool 的 `zbc`/`fbt`；`amp`/`gap_up`/`sealed`/`touched_high` 来自腾讯 `fetch_realtime`）：`zb`=当日炸板次数(int)、`seal_min`=首次封板时间(当日分钟数, 9999=未知)、`amp`=振幅%(float)、`gap_up`=开盘涨幅%(float)、`sealed`=现价≥涨停价×0.995(bool)、`touched_high`=当日最高≥涨停价×0.995(bool)。
+- **D-1 口径**（`d1_zb`/`d1_seal_min`，来自 **D-1 ZTPool** 的 `zbc`/`fbt`，不是今日）：`d1_zb`=D-1 炸板次数(int|None)、`d1_seal_min`=D-1 封板分钟数(int|None)。候选不在 D-1 涨停池（QSPool 来源）→ `None`。
+- **谁有哪个字段**：s1/s3/s5 有 `zb`/`seal_min` + 腾讯四项（run() 复用全池 `rt`，不新增请求）；s2/s4/s6/s8/s9 有腾讯四项 + `d1_zb`/`d1_seal_min`；s7/s10/s11 只有腾讯四项（QSPool/龙虎榜**没有** `zbc`/`fbt`，见 lessons #62 → 不可补）；s11 池跨日/盘前时腾讯是 D+1 口径 → 四项一律 `None`（与 `vol.ratio` 同样处理）。
+- **缺值语义**：`None` = 源头取不到（前端不渲染，不按 0 显示）；`seal_min=9999` = 池里有行但 `fbt` 缺失/无法解析（既有哨兵）。归档 `backtest.py` 仍只落 `code/name/score/lb/zb/seal_min`，本轮不扩归档字段。
 
 ---
 

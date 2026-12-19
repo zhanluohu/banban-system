@@ -378,6 +378,16 @@ function renderRow(it, i, key){
   if(it.pct!==undefined) meta.push(`涨${it.pct}%`);
   if(it.gap!==undefined) meta.push(`距板${it.gap}%`);
   if(it.seal_min!==undefined) meta.push(fmtSeal(it.seal_min));
+  // 盘口原始值 (后端只补字段): 缺失/非数字 (null/undefined/缺失 key) 一律不渲染, 不按 0 显示
+  const amp = asNum(it.amp);
+  if(amp!==null) meta.push(`振幅${amp}%`);
+  const gapUp = asNum(it.gap_up);
+  if(gapUp!==null) meta.push(`开盘${gapUp>0?'+':''}${gapUp}%`);
+  // D-1 口径 (来源 D-1 涨停池, 不是今日): 有值才显示, 缺失说明源头没有该字段
+  const d1zb = asNum(it.d1_zb);
+  if(d1zb!==null && d1zb>0) meta.push(`D-1炸${d1zb}`);
+  const d1sm = asNum(it.d1_seal_min);
+  if(d1sm!==null && d1sm<1440) meta.push(`D-1 ${Math.floor(d1sm/60)}:${String(d1sm%60).padStart(2,'0')}封`);
   // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #59)
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
@@ -432,6 +442,7 @@ function renderRow(it, i, key){
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
         <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}
+        ${it.sealed===true?'<span class="tag tl">封住</span>':''}${it.touched_high===true&&it.sealed!==true?'<span class="tag tz">触板未封</span>':''}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
