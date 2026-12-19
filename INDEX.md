@@ -29,7 +29,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | 2 | 新鲜度闸门: `JSON.date == 今天` | 拒绝部署旧数据 |
 | 3 | 页面自检双闸门: 无 `"cd">6位代码<` 硬编码 + `STRATS` 顺序与 `strategy_manifest.json` 的 `front.order` 一致 | 拒绝部署坏页面 |
 | 4 | JSON 结构闸门: `tools/validate_result.py`（manifest 派生策略键 + code/reasons/score/plan 类型） | 拒绝部署结构坏数据 |
-| 5 | traesite 部署 `ok:true`（CLI 缺失时打印「部署跳过」，不算失败） | 上线 |
+| 5 | traesite 部署 `ok:true`（CLI 缺失或失败时打印「❌ 部署失败：原因」，不算失败） | 上线 |
 
 **`--intraday`（盘中发布）只走 1 → 2 → 3 → 4 → 5，跳过整段回测闭环：**
 
@@ -68,18 +68,18 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 203K / 4096 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
-| `weak_turn.py` | 8.0K / 175 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 30K / 712 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
+| `run_all.py` | 205K / 4194 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `weak_turn.py` | 8.0K / 182 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
+| `backtest.py` | 30K / 714 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1736 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
-| `start.sh` | 7.7K / 210 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
+| `start.sh` | 10K / 248 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布）；`--no-deploy` 可叠加，保留全部闸门只跳过部署 CLI（CI runner 用） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
 | `server.py` | 28K / 559 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 155 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 85K / 1124 行 | 历史教训 **64 条**（编号 #1–#69；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 62,601 字节（约 61K，`stat -c %s` 现算） / 1106 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
-| `run_all_result.json` | 77,085 字节（约 75K，`stat -c %s` 现算） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
+| `memory/lessons.md` | 85K / 1348 行 | 历史教训 **68 条**（编号 #1–#73；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1188 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
+| `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 29 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
 | `.github/workflows/tests.yml` | 735B | push/PR 依次跑 `tools/check_doc_numbers.py` 文档数字闸门、实跑 `tools/review_stats.py`（文本 + `--markdown`）、`pytest -q`（Python 3.11，`BANBAN_SKIP_FRESHNESS=1`） | 改测试先看这里 |
@@ -100,7 +100,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | ② | `s2_intraday_predict` | 盘中0~5%预判 | 弱转强信号≥4、主板；**首板子集（接力板数=1）再过「20 个交易日涨幅 ≤15%」，连板接力放行**；输出 score+reasons（现有字段聚合，仅展示） | 快照（每日） | 冰点暂停 | **未回测**（盘中策略不进历史 replay） |
 | ③ | `s3_eod_buy` | **尾盘选票·次日开盘买** | **D0 收盘出名单，D+1 开盘买入**（T+1：14:45 出的是候选与参考挂单价，不能当场成交）；封板<14:00、非一字、市值≤100亿、score≥50；换手 6~20% 仅加分（无换手硬门槛）；**14:45 出预判版（实时价+挂单区间 `price±0.2%`，**上沿按涨停价封顶**，仅参考不作成交指令），15:05 确认版归档，页面并排标差异**；**不加首板追高门槛**（只带 60 日涨幅风险标记） | 快照 | **分歧期仍可**（唯一） | **观察**（合法 T+1 胜率 42.2% / 均值 -0.62% / 盈亏比 0.79，n=2926；旧 56.5% 已作废） |
 | ④ | `s4_eod_predict_next` | 尾盘0~5%预判 | 弱转强≥5、未封板过；输出 score+reasons（现有字段聚合，仅展示） | 快照 | 冰点暂停 | **未回测**（盘中/尾盘预判不进 replay） |
-| ⑤ | `s5_two_board_relay` | 2板接力 | 连板=2、炸≥1、封板≤10:30、换手≥8%；**不加首板追高门槛**，只受 60 日涨幅 >80% 风险标记 | 快照 | 冰点暂停 | **观察**（胜率 48.3% / 均值 +0.08% / 中位 -0.55%，n=460；左尾重，不构成可用 edge） |
+| ⑤ | `s5_two_board_relay` | 2板接力 | 连板=2、炸 1~2（**炸≥3 不做**，2026-12-18 补上限）、封板≤10:30、换手≥8%；**不加首板追高门槛**，只受 60 日涨幅 >80% 风险标记 | 快照 | 冰点暂停 | **观察**（胜率 48.3% / 均值 +0.08% / 中位 -0.55%，n=460；左尾重，不构成可用 edge） |
 | ⑥ | `s6_dragon_pullback` | 龙回头绿盘 | D-1 涨停池、今日 pct≤0（绿盘/平盘）、振幅≤12%；无 score 门槛，score+reasons 仅展示 | 快照 | 冰点暂停 | **观察**（胜率 39.0% / 均值 -0.78% / 盈亏比 0.64，n=3651；D 收盘买 → D+1 收盘卖） |
 | ⑦ | `s7_charge_alert` | **冲板预警⚡** | 7~9.5%未封板、换手≥4%、成交≥1亿、打分≥55；**再过「20 个交易日涨幅 ≤15%」（只作用于后端快照，前端 JSONP 实时名单无日K）** | **前端 JSONP 60s 实时** | 冰点只观察 | **停推·观察**（盘中实时无收盘快照/入场价，归档不存预警价→不可回测） |
 | ⑧ | `s8_prev_day_setup` | **T-1埋伏💡** | 4形态：A龙回头深跌/B堆量2连阳/C炸板回封/D温和回调缩量 | 收盘跑一次 | 冰点暂停 | **观察**（胜率 42.6% / 均值 -0.35% / 盈亏比 0.89，n=1710） |
@@ -149,6 +149,12 @@ MA 状态与 `zt5`/`zt10` 用新浪日 K 60 根不复权（盘中不含今日 K 
 **评分口径**: 除 ⑤ s5 外，①~⑪ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；s5 只有硬门槛、不输出 score。`score` 的角色按策略区分：**s1/s3/s7/s8 参与硬门槛**（分别为 `score≥50/≥50/≥55/≥45`）并参与排序；**s9/s10/s11 不设 score 门槛**，但参与排序与 top N 截断；**s2/s4/s6 仅展示/解释**，不参与硬门槛与排序。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量，s11 见 `SCORE_W_S11`。
 
 **输出条数上限**: `run_all.py` 的 `cap_strategy_output()` 统一把每个策略（含影子 s11）截到 `MAX_PER_STRATEGY=5` 只——按各策略既有排序只删尾部，不改任何筛选门槛；与冰点清空/权重截断取更严者。被截断的策略写进 JSON `strategy_truncation`（`limit/before/after`），前端卡片标注「（已截取前 5）」；JSON `counts` 与各策略列表长度同源。
+
+**🧾 候选字段契约（盘口原始值，2026-12-19 补；只补字段，不改判定/门槛/排序/仓位）**: 目的是让「炸板≤2」「封板<14:40」这类铁律能逐只复核。名字义与源头必须一一对应，源头没有的一律不补（禁止估、禁止近似值顶替）：
+- **D0 口径**（`zb`/`seal_min` 来自东财 ZTPool 的 `zbc`/`fbt`；`amp`/`gap_up`/`sealed`/`touched_high` 来自腾讯 `fetch_realtime`）：`zb`=当日炸板次数(int)、`seal_min`=首次封板时间(当日分钟数, 9999=未知)、`amp`=振幅%(float)、`gap_up`=开盘涨幅%(float)、`sealed`=现价≥涨停价×0.995(bool)、`touched_high`=当日最高≥涨停价×0.995(bool)。
+- **D-1 口径**（`d1_zb`/`d1_seal_min`，来自 **D-1 ZTPool** 的 `zbc`/`fbt`，不是今日）：`d1_zb`=D-1 炸板次数(int|None)、`d1_seal_min`=D-1 封板分钟数(int|None)。候选不在 D-1 涨停池（QSPool 来源）→ `None`。
+- **谁有哪个字段**：s1/s3/s5 有 `zb`/`seal_min` + 腾讯四项（run() 复用全池 `rt`，不新增请求）；s2/s4/s6/s8/s9 有腾讯四项 + `d1_zb`/`d1_seal_min`；s7/s10/s11 只有腾讯四项（QSPool/龙虎榜**没有** `zbc`/`fbt`，见 lessons #62 → 不可补）；s11 池跨日/盘前时腾讯是 D+1 口径 → 四项一律 `None`（与 `vol.ratio` 同样处理）。
+- **缺值语义**：`None` = 源头取不到（前端不渲染，不按 0 显示）；`seal_min=9999` = 池里有行但 `fbt` 缺失/无法解析（既有哨兵）。归档 `backtest.py` 仍只落 `code/name/score/lb/zb/seal_min`，本轮不扩归档字段。
 
 ---
 
@@ -208,7 +214,7 @@ Step 3. 🚧 页面双自检          # ① 无 '"cd">6位代码<' 硬编码；�
 Step 4. 🚧 JSON 结构闸门       # tools/validate_result.py: 顶层字段 + manifest 派生策略键 + 候选 code/reasons/score/plan 类型
 Step 5. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37q43okmd7zywz20dm3, 可用 BANBAN_SITE_ID 覆盖)
                                # 部署 CLI 解析: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ /trae/shared/.../deploy-plugin 副本
-                               # 默认模式: 都找不到只打印「部署跳过」；--intraday: 找不到或 ok!=true → exit 1
+                               # 默认模式: 都找不到打印「❌ 部署失败：原因」；--intraday: 找不到或 ok!=true → exit 1
 ```
 
 **盘中发布用法**（交易日每小时一次，cron 示例）：
@@ -222,13 +228,27 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 - **不碰回测闭环**：`--archive/--backfill/--stats/--weight` 整段在 `if [ "$MODE" = "full" ]` 分支里，盘中分支根本不会执行，所以 `history/` 当日主档不会被覆盖，也不会产生 `_re` 备份（不是靠备份兜底）。
 - **退出码严格**：引擎失败（`set -e`）、闸门不过（`exit 1`）、部署失败（`exit 1`）都是非 0；未知参数 `exit 2`。
 - **默认模式不变**：`bash start.sh` 无参数 = 收盘后完整链路，部署失败仍按旧语义只告警。
+- **`--no-deploy`**：完整链路 + 四道闸门照跑，只跳过部署 CLI 调用（`start.sh:179`），退出码仍是真实结果；CI runner 没有 `trae-deploy` 时用它，避免「部署假成功」。
+
+### ☁️ 关机兜底：GitHub Actions 定时跑（`.github/workflows/daily-run.yml`）
+
+用户电脑关机时由 GitHub 托管 runner 跑收盘链路（免费额度，不买云）：
+
+| 项 | 值 |
+|---|---|
+| 触发 | `cron: 20 7 * * 1-5`（UTC 07:20 = 北京 15:20，周一~周五）+ 手动 `workflow_dispatch` |
+| 节假日 | 「交易日判定」用 push2ex `qdate` 比对今天，非交易日直接跳过（不拿旧池冒充今天）；请求本身失败则 `exit 1` |
+| 执行 | `bash start.sh --no-deploy`（归档/回填/统计/权重 + 四道闸门全跑），退出码原样透传，无 `|| true` |
+| 归档 | `history/` + `strategy_weights.json` 提交回仓库（`[skip ci]`）；单日归档约 8K，一年约 2M |
+| 不入库 | `run_all_result.json`（每日 80K，页面副本本身 gitignore）→ 站点产物走 Actions Artifacts |
+| 能力边界 | **不能更新线上 traesite 站点**：runner 上没有 `trae-deploy` CLI（非公开分发、需 Trae 账号凭证），本仓库也没有把 CLI 放进仓库；线上要更新仍需在装有 CLI 的机器执行 `bash start.sh` |
 
 ---
 
 ## 🌐 部署 & 线上页面
 
 - **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
-- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:163` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式三者都没有时打印「部署跳过」但不 exit 1，`--intraday` 则 exit 1
+- **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:182` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式部署失败时同样打印 `❌ 部署失败：<原因>` 但不 exit 1，`--intraday` 则 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: `bash start.sh` 收盘后刷新一次；盘中需要更新走 `bash start.sh --intraday`（每小时一次）
   - **⑦ 冲板预警**: 前端 JSONP 直连东财 `push2ex.getTopicQSPool`，盘中 9:25–11:35 / 12:55–15:05 **每 60s 自动**刷新
@@ -239,7 +259,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **64 条**（编号 #1–#69；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **68 条**（编号 #1–#73；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
@@ -357,7 +377,7 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 | **GitHub** | `https://github.com/zhanluohu/banban-system.git` |
 | **Site ID** | `37q43okmd7zywz20dm3`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
 | **推送** | `BANBAN_WEBHOOK` 环境变量（未设则静默跳过） |
-| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:163` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
+| **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:182` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
 | **后端端口** | `BANBAN_PORT`（默认 5055） |
 | **execution-config** | 必须先 `echo '{}' > /tmp/exec_cfg.json`（不能用进程替换） |
 

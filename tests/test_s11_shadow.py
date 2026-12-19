@@ -302,7 +302,13 @@ class ShadowSemanticsTest(unittest.TestCase):
         html = (ROOT / 'pages' / 'index.html').read_text(encoding='utf-8')
         block = html.split('const STRATS = [', 1)[1].split('];', 1)[0]
         self.assertIn("key:'s11_pre_ambush'", block)
-        self.assertIn('影子·观察期', block)
+        # 卡片文案不再手写: 影子标记由 manifest 派生 (meta.shadow → 「影子·不占仓位」标签)
+        self.assertIn('meta.shadow', html)
+        with (ROOT / 'strategy_manifest.json').open(encoding='utf-8') as f:
+            mf = json.load(f)
+        s11 = next(s for s in mf['strategies'] if s['short'] == 's11')
+        self.assertTrue(s11.get('shadow'), "manifest 必须标 s11 为影子")
+        self.assertIn('影子·观察期', s11['front']['name'])
 
     def test_registry_check_passes(self):
         """12 环接线自检: manifest / RULES / backtest / start.sh / 前端 一致."""

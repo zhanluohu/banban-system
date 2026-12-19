@@ -20,3 +20,7 @@ history/*_re*.json
 history/_kline_*.json
 # 历史回测产物 (backtest_out/*.md 进版本库, JSON 不入库)
 backtest_out/*.json
+# 会话附件目录 (用户上传的凭证截图) 与凭证文件, 严禁入库
+.attachments/
+creds.env
+*.env

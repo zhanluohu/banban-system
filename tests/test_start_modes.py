@@ -130,17 +130,54 @@ class StartModeTest(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
         self.assertIn("部署失败", proc.stdout)
 
-    def test_full_mode_deploy_failure_keeps_legacy_skip(self):
-        """默认模式保持旧语义: 部署失败只告警, 不影响 exit 0."""
+    def test_full_mode_deploy_failure_keeps_exit_zero_but_reports_failure(self):
+        """默认模式保持 exit 0 旧语义, 但必须打 ❌ 部署失败 + 原因, 不得留成功字样."""
         proc = self._run([], self.fail_cli)
         self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
-        self.assertIn("部署跳过", proc.stdout)
+        self.assertIn("❌ 部署失败：", proc.stdout)
+        self.assertIn("TEST", proc.stdout, "失败原因(error.code)未打印")
+        self.assertNotIn("部署成功", proc.stdout, "失败分支不得出现「部署成功」字样")
+
+    def test_default_site_id_is_active(self):
+        """默认站点必须是 37q43okmd7zywz20dm3, 废弃的 37nnich32djjngil31j 不得残留."""
+        text = START_SH.read_text(encoding="utf-8")
+        self.assertIn('SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"', text)
+        self.assertNotIn("37nnich32djjngil31j", text)
+
+    def test_failure_branch_never_prints_deploy_success(self):
+        """源码断言: 「✅ 部署成功」只允许出现在 DEPLOY_OK 分支里."""
+        text = START_SH.read_text(encoding="utf-8")
+        head, sep, tail = text.partition('if [ "$DEPLOY_OK" = "1" ]; then')
+        self.assertTrue(sep, "start.sh 未找到 DEPLOY_OK 分支")
+        success_branch, sep2, fail_branch = tail.partition("else")
+        self.assertTrue(sep2, "start.sh 未找到部署 else 分支")
+        self.assertIn("部署成功", success_branch)
+        self.assertNotIn("部署成功", fail_branch)
+        self.assertIn("❌ 部署失败：", fail_branch)
 
     def test_unknown_argument_is_rejected(self):
         """未知参数不能悄悄落回完整链路(那会顺手归档)."""
         proc = self._run(["--intradayy"], self.ok_cli)
         self.assertEqual(proc.returncode, 2)
         self.assertEqual(self._backtest_calls(), [])
+
+    def test_no_deploy_runs_full_chain_without_calling_cli(self):
+        """--no-deploy: 完整链路与四道闸门照跑, 但一次部署 CLI 都不调 (CI runner 无 CLI).
+
+        用 fail_cli 当探测器: 若误调 CLI 必然出现「❌ 部署失败」.
+        """
+        proc = self._run(["--no-deploy"], self.fail_cli)
+        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertEqual(
+            self._backtest_calls(),
+            ["--archive", "--backfill", "--stats", "--weight"],
+            "--no-deploy 不得跳过回测闭环",
+        )
+        self.assertIn("跳过线上部署", proc.stdout)
+        self.assertNotIn("部署成功", proc.stdout)
+        self.assertNotIn("❌ 部署失败", proc.stdout)
+        self.assertIn("本次未发布", proc.stdout)
+        self.assertTrue((self.root / "pages" / "run_all_result.json").is_file())
 
 
 if __name__ == "__main__":

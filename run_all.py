@@ -468,7 +468,8 @@ def scan_charge_watch():
         rt.update(fetch_realtime(codes[i:i + HOT_QUOTE_BATCH]))
     for it in pre:
         gap = it['gap']
-        lb = (rt.get(it['code']) or {}).get('vol_ratio')     # 缺量比 → 不加分, 也不按 0 猜
+        q = rt.get(it['code']) or {}
+        lb = q.get('vol_ratio')     # 缺量比 → 不加分, 也不按 0 猜
         if lb is None:
             log.warning(f'  ⚠️ s7: {it["code"]} 腾讯量比缺失, 量能项不加分')
         score, reasons = 10, []
@@ -486,6 +487,9 @@ def scan_charge_watch():
             'gap': round(gap, 2),
             'lb': round(lb, 1) if lb is not None else None,   # 量比 (腾讯 f[49]), 不是连板数
             'mv': round(it['mv'] / 1e8), 'amt': round(it['amt'] / 1e8, 2),
+            # 盘口原始值 (只补字段, 不改判定): 本策略门槛要求池内价<涨停价 (未封板)
+            'amp': q.get('amp'), 'gap_up': q.get('gap_up'),
+            'sealed': q.get('sealed'), 'touched_high': q.get('touched_high'),
             'score': min(score, 100), 'reasons': reasons[:2],
         })
     out.sort(key=lambda x: (-x['score'], x['gap']))
@@ -547,7 +551,9 @@ def scan_prev_day_setup(d0=None):
         hsl = p.get('hs',0) or 0
         zbc = p.get('zbc',0) or 0
         cand_map.setdefault(code, {'name':name, 'tags':set(), 'd1_pct': p.get('zdp',0),
-                                   'd1_ltsz':ltsz, 'd1_amount':amount, 'd1_hsl':hsl, 'd1_zbc':zbc})
+                                   'd1_ltsz':ltsz, 'd1_amount':amount, 'd1_hsl':hsl, 'd1_zbc':zbc,
+                                   # 原始值 (只补字段): D-1 炸板次数 / 首次封板, 供逐只复核
+                                   'd1_zb': zbc, 'd1_seal_min': seal_to_min(p.get('fbt'))})
         cand_map[code]['tags'].add('A')
         cand_map[code]['tags'].add('C')
     
@@ -626,7 +632,12 @@ def scan_prev_day_setup(d0=None):
         if not flag or score < 45: continue
         out.append({'code':code, 'name':name, 'pct':round(pct_d0,2), 'mv':round(mv,1),
                     'flag':flag, 'score':min(score,100), 'reasons':reasons[:3],
-                    'vol_ratio':vol_ratio})
+                    'vol_ratio':vol_ratio,
+                    # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
+                    'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
+                    'sealed':q.get('sealed'), 'touched_high':q.get('touched_high'),
+                    # D-1 炸板/封板只来自 D-1 ZTPool; 只有 QSPool 的 B 形态行 → None (源头无)
+                    'd1_zb':info.get('d1_zb'), 'd1_seal_min':info.get('d1_seal_min')})
     out.sort(key=lambda x: (-x['score'], x['pct']))
     return out[:8]
 
@@ -708,6 +719,29 @@ def fetch_realtime(codes):
         except Exception:
             continue
     return res
+
+
+# ============================================================
+# 🧾 盘口原始值补字段 (2026-12-19): 只补字段, 不改判定/门槛/排序/仓位
+#   目的: 让「炸板≤2」「封板<14:40」这类铁律能逐只复核 → 候选里必须带原始值.
+#   口径 (全部来自 fetch_realtime 腾讯, D0 当日):
+#     amp           日内振幅% = (最高-最低)/昨收*100
+#     gap_up        开盘涨幅% = (开盘/昨收-1)*100
+#     sealed        收盘/当前价 ≥ 涨停价*0.995 → 是否封住
+#     touched_high  当日最高 ≥ 涨停价*0.995 → 是否触板
+#   取不到 (行情源缺该票或字段缺失) → 写 None, 不按 0 猜、不用近似值顶替.
+#   注意: 短线池 (ZTPool/QSPool) 没有 amp/gap_up; 只有腾讯行情有 (lessons #47/#62).
+# ============================================================
+RT_BOARD_FIELDS = ('amp', 'gap_up', 'sealed', 'touched_high')
+
+
+def attach_rt_fields(rows, rt_map):
+    """给候选行就地补 D0 盘口原始值; rt_map 里没有该票 → 四个字段全 None."""
+    for r in rows or []:
+        q = (rt_map or {}).get(r.get('code')) or {}
+        for k in RT_BOARD_FIELDS:
+            r[k] = q.get(k)
+    return rows
 
 
 # ============================================================
@@ -832,6 +866,9 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
             'lhb_date': query_date,
             'lhb_explain': lhb_explain.get(code, ''),
             'lhb_net_buy': round(nb/1e8, 2),
+            # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
+            'amp': rt.get('amp'), 'gap_up': rt.get('gap_up'),
+            'sealed': rt.get('sealed'), 'touched_high': rt.get('touched_high'),
         })
 
     # 确定性排序: score → 龙虎榜净买额降序 → 代码升序.
@@ -1051,6 +1088,9 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
             'pct': round(pct_rt, 2), 'hs': round(hs, 1),
             'amt': round(amount / 1e8, 2), 'mv': round(mv, 1),
             'lb': round(lb, 1) if lb is not None else None,   # 量比 (腾讯 f[49]), 不是连板数
+            # 盘口原始值 (只补字段, 不改判定): 跨日/盘前池的腾讯行情是 D+1 口径,
+            # 与 D 信号不同源 → 一律 None, 不拿次日盘中值冒充 D0 (同 lb 的处理)
+            **{k: (q.get(k) if pool_is_current else None) for k in RT_BOARD_FIELDS},
             'score': max(score, 1), 'reasons': reasons[:3],   # reasons 一律 list (lessons #56)
             # D+1 五档挂单计划: 基准 = D 收盘 P0, 涨跌停由 P0 推 (不能用腾讯 f47/prev 的 D 日口径)
             'plan': s11_build_plan(p0, limit_up=s11_price(p0 * 1.10),
@@ -2467,6 +2507,7 @@ def strategy5_2板接力(zt_list):
         if not is_mainboard(z['代码']): continue
         if z['连板数'] != 2: continue
         if z['炸板次数'] < 1: continue  # 炸过才有人换手
+        if z['炸板次数'] > 2: continue  # 铁律#8「炸≥3 不做」的 s5 上限 (docs/裁决-s5炸板次数门槛-v1.md §0.1)
         if z['换手率'] < 8: continue
         sm = seal_to_min(z['首次封板时间'])
         if sm >= 630: continue  # 10:30前封
@@ -2513,6 +2554,9 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
     # 接力板数 (给首板追高门槛与展示用): D-1 已涨停 → 今日封板就是 lbc+1 板 = 连板接力;
     # 不在 D-1 池的活跃票 → 1 = 首板候选. s2 候选池就是 D-1 涨停池, 多数是连板。
     d1_lb = {z['代码']: int(z.get('连板数') or 1) for z in d1_zt}
+    # D-1 池原始值 (源头 D-1 ZTPool 的 zbc/fbt): 只给池内票, 其余 None (不按 0/9999 猜)
+    d1_zb = {z['代码']: z.get('炸板次数') for z in d1_zt}
+    d1_seal = {z['代码']: seal_to_min(z.get('首次封板时间')) for z in d1_zt}
     pool_codes = list(d1_codes)
     if rt_today:
         pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
@@ -2563,6 +2607,11 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
             'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
             'hit6':hit6,'weak':w,'ever_sealed':code in d1_codes,
             'lb': (d1_lb.get(code, 1) + 1) if code in d1_codes else 1,
+            # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
+            'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
+            'sealed':q.get('sealed'), 'touched_high':q.get('touched_high'),
+            # D-1 炸板次数/首次封板 (不是 D0): 不在 D-1 涨停池的活跃票为 None
+            'd1_zb':d1_zb.get(code), 'd1_seal_min':d1_seal.get(code),
             'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:-x['hit6'])
@@ -2575,6 +2624,9 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
 def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
     """D-1 涨停池 + 活跃主板中小盘 → 今日 0~5% 未封过 + 弱8信号≥5 → 尾盘转强次日涨停"""
     d1_codes = {z['代码'] for z in d1_zt}
+    # D-1 池原始值 (源头 D-1 ZTPool 的 zbc/fbt): 只给池内票, 其余 None
+    d1_zb = {z['代码']: z.get('炸板次数') for z in d1_zt}
+    d1_seal = {z['代码']: seal_to_min(z.get('首次封板时间')) for z in d1_zt}
     pool_codes = list(d1_codes)
     if rt_today:
         pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
@@ -2618,6 +2670,10 @@ def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
             'rank':0,'code':code,'name':q['name'],'pct':q['pct'],
             'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
             'hit':hit,'weak':w,
+            # 盘口原始值 (只补字段, 不改判定): 本策略硬门槛已排除封过板的票 → sealed/touched_high 恒 False
+            'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
+            'sealed':q.get('sealed'), 'touched_high':q.get('touched_high'),
+            'd1_zb':d1_zb.get(code), 'd1_seal_min':d1_seal.get(code),
             'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:-x['hit'])
@@ -2656,6 +2712,11 @@ def strategy6_龙回头(rt_d1, d1_zt):
         results.append({
             'rank':0,'code':code,'name':z['名称'],'pct':q['pct'],
             'vol_yi':q['vol_yi'],'lb':z['连板数'],'mv':round(mv_yi,0),
+            # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
+            'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
+            'sealed':q.get('sealed'), 'touched_high':q.get('touched_high'),
+            # D-1 (候选池当天) 炸板次数/首次封板: 来源 D-1 ZTPool, 语义不是 D0
+            'd1_zb':z.get('炸板次数'), 'd1_seal_min':seal_to_min(z.get('首次封板时间')),
             'score':min(score,100),'reasons':reasons[:4],
         })
     results.sort(key=lambda x:x['pct'])
@@ -2824,8 +2885,10 @@ def load_zt_count_history(history_dir=None):
             continue
         sent = d.get('sentiment') or {}
         n = sent.get('limit_up_count')
-        date = str(d.get('date') or base[:8])
-        if isinstance(n, int) and n >= 0 and len(date) == 8:
+        # 归档的 date 有两种写法: backtest.archive_daily 写 'YYYY-MM-DD', 引擎/旧档写 'YYYYMMDD';
+        # 只在读取侧归一成 8 位 (不改归档字段格式), 否则带连字符的档一律被当成非法日期跳过
+        date = str(d.get('date') or base[:8]).replace('-', '')
+        if isinstance(n, int) and n >= 0 and len(date) == 8 and date.isdigit():
             out[date] = n
     return out
 
@@ -2855,6 +2918,22 @@ def build_zt_heat(history_dir=None, today_count=None, date_str=None):
     block.update({'available': True, 'median': median, 'ratio': ratio, 'level': level,
                   'note': f'今日 {today_count} / 中位 {median:g} = {ratio:g} 倍'})
     return block
+
+
+def build_env_zb(sent):
+    """今日环境 env 的炸板分量 (与 sentiment 同名同义; 缺字段一律 None, 不猜):
+      zb_count       = 池内炸板 A   (sentiment.blow_up_count)
+      zb_pool_count  = 炸板池只数   (sentiment.zb_pool_count, 与涨停池去重前)
+      zb_new_count   = 池外新增 B   (sentiment.zb_new_count, 与涨停池去重后)
+      zb_total_count = 炸板合计 A+B (缺失任一分子项即 None, 页面退回旧显示)
+    真实炸板率同源可反算: zb_total_count / (zt_count + zb_new_count)。
+    """
+    in_pool, new_rows = sent.get('blow_up_count'), sent.get('zb_new_count')
+    total = None
+    if isinstance(in_pool, int) and isinstance(new_rows, int):
+        total = in_pool + new_rows
+    return {'zb_count': in_pool, 'zb_pool_count': sent.get('zb_pool_count'),
+            'zb_new_count': new_rows, 'zb_total_count': total}
 
 # ============================================================
 # 🚀 main
@@ -3366,6 +3445,8 @@ def _s3_preview_rows(zt_list, rt_map, now):
                      'order_low': low, 'order_high': high,
                      'limit_up': round(cap, 2) if cap else None,
                      'realtime_at': now})
+    # 预判版与确认版字段对齐: 同样补 D0 盘口原始值 (此处 sealed 必然 True, 门槛要求)
+    attach_rt_fields(rows, rt_map)
     return rows, dropped
 
 
@@ -3519,6 +3600,11 @@ def run():
     rt = fetch_realtime(zt_codes)
     d1_codes = [z['代码'] for z in d1_zt]
     rt_d1 = fetch_realtime(d1_codes) if d1_codes else {}
+
+    # 4.0 ①③⑤ 的候选池就是 ZTPool, 池里没有 amp/gap_up/sealed/touched_high;
+    #     上面 rt 已按全池 zt_codes 拉过腾讯 → 直接补字段 (不新增请求, 不改判定)
+    for _lst in (s1, s3, s5):
+        attach_rt_fields(_lst, rt)
     
     # 4.1 盘中炸板跳水统计 (教训 #50)
     # 扩展: 拉全量主板≤100亿候选 (D-1 涨停 ∪ D-1 QSPool ∪ 今日 QSPool 活跃票) 的实时状态
@@ -3713,7 +3799,9 @@ def run():
                'blow_up_true_rate': sent.get('blow_up_true_rate'),
                'max_board': sent.get('max_board'),
                'zt_count': sent.get('limit_up_count'),
-               'zb_count': sent.get('blow_up_count'),
+               # 炸板三个数必须能互相验算: 合计 = 池内 A + 池外新增 B,
+               # 真实炸板率 = 合计 / (涨停 + 池外新增) → 页面显示「炸板 47（池内 30 + 池外 17）」
+               **build_env_zb(sent),
                'dt_count': sent.get('dt_count'),          # 跌停家数: 当前数据源不采集 → None
                'zt_heat': build_zt_heat(today_count=sent.get('limit_up_count'),
                                         date_str=date_str),
@@ -3820,7 +3908,7 @@ def push_notify(out, sent, sb):
                 lines.append("**🔥 关注板块**: " + ' / '.join(
                     f"{h['name']}({h['zt_count']}只)" for h in watch_hybk[:4]))
         lines.append("")
-        lines.append(f"[查看线上完整结果](https://37q43okmd7zywz20dm3.traesite.cn/)")
+        lines.append(f"[查看线上完整结果](https://zhanluohu.github.io/banban-system/)")
         markdown = '\n'.join(lines)
         # 企业微信格式
         payload = {'msgtype': 'markdown', 'markdown': {'content': markdown}}
@@ -3919,9 +4007,11 @@ def _scan_index_html(path):
     with open(path, encoding='utf-8') as f:
         src = f.read()
     block = src.split('const STRATS = [', 1)[1].split('];', 1)[0]
-    pat = re.compile(r"\{key:'([^']+)',\s*name:'([^']+)',\s*tip:'([^']*)'(?:,\s*live:(true|false))?\}")
-    return [{'key': m.group(1), 'name': m.group(2), 'tip': m.group(3),
-             'live': m.group(4) == 'true'} for m in pat.finditer(block)]
+    # 前端 STRATS 只留 key/live, 名称/说明/定位由 manifest 派生; 早期带 name/tip 的写法仍兼容读取
+    pat = re.compile(r"\{key:'([^']+)'(?:,\s*name:'([^']+)',\s*tip:'[^']*')?"
+                     r"(?:,\s*live:(true|false))?\}")
+    return [{'key': m.group(1), 'name': m.group(2), 'live': m.group(3) == 'true'}
+            for m in pat.finditer(block)]
 
 def check_registry():
     """逐项比对 strategy_manifest.json 与各处注册点, 打印差异表"""
@@ -4065,7 +4155,7 @@ def check_registry():
             sdiff.append(f"{s['key']} label 期望 {s['summary_label']} / 实际 {sh_map.get(s['key'])}")
     add('start.sh keys/labels', not sdiff, '; '.join(sdiff))
 
-    # 13. index.html STRATS (顺序 + name/tip/live)
+    # 13. index.html STRATS (顺序 + live; 名称/说明/定位由 manifest 派生, 页面不再手写)
     front = _scan_index_html(os.path.join(root, 'pages', 'index.html'))
     fdiff = []
     f_keys = [x['key'] for x in front]
@@ -4076,10 +4166,9 @@ def check_registry():
         x = fmap.get(s['key'])
         if not x:
             fdiff.append(f"{s['key']} 不在 STRATS"); continue
-        if x['name'] != s['front']['name']:
+        # 只有页面还留着 name 副本时才比对 (历史写法), 否则以 manifest 为唯一来源
+        if x['name'] is not None and x['name'] != s['front']['name']:
             fdiff.append(f"{s['key']} name 不一致")
-        if x['tip'] != s['front']['tip']:
-            fdiff.append(f"{s['key']} tip 不一致")
         if x['live'] != s['live']:
             fdiff.append(f"{s['key']} live 期望 {s['live']} / 实际 {x['live']}")
     add('index.html STRATS', not fdiff, '; '.join(fdiff))

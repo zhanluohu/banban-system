@@ -1,0 +1,53 @@
+name: pages-seed
+
+# 一次性播种: 仓库 Pages (build_type=workflow) 从未发布过, https://zhanluohu.github.io/banban-system/ 仍是 404。
+# workflow_dispatch 需要 actions:write, 当前 token 没有 (403), 因此只能用 push 触发。
+# paths 只匹配本文件自身 → 只在「加入/改动本文件」的那次 push 跑一次, 平时改业务代码不会触发。
+# 提交内容 = pages/index.html + pages/*.json (JSON 被 gitignore, 用 git add -f 强加), artifact 目录 = pages/。
+on:
+  push:
+    paths:
+      - .github/workflows/pages-seed.yml
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 与 daily-run 的发布串行, 避免两个 workflow 同时往 github-pages 环境写
+concurrency:
+  group: pages-seed
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # 防误触发: 播种数据后续会从仓库删掉, 若再有人改本文件导致重跑, 这里直接失败而不是发布空站
+      - name: 校验站点产物齐全
+        run: |
+          for f in pages/index.html pages/run_all_result.json pages/strategy_manifest.json; do
+            test -s "$f" || { echo "::error::缺少 $f, 拒绝发布 (播种数据已从仓库删除?)"; exit 1; }
+          done
+          python3 - <<'PY'
+          import json
+          d = json.load(open('pages/run_all_result.json', encoding='utf-8'))
+          print('date=', d['date'], 'counts_sum=', sum(d['counts'].values()))
+          PY
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 打包站点
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: 发布到 Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

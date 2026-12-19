@@ -39,14 +39,16 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
   border:1px solid #4a3f1c;border-radius:4px;padding:1px 7px;white-space:nowrap}
 #observe_banner .ob-txt b{color:#dbe6f0;font-weight:600}
 /* 🌡️ 今日环境: 一行式, 与 #banner 同色系但更轻 */
-#env_bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #1c2531;border-radius:10px;
+#env_bar,#cc_bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #1c2531;border-radius:10px;
   padding:9px 14px;margin-bottom:12px;background:#0e131a;font-size:11px;color:#8b9aab}
-#env_bar .env-t{font-weight:600;color:#c9d6e2;font-size:12px}
-#env_bar .env-i b{color:#dbe6f0;font-size:13px;font-weight:600;margin-left:3px}
-#env_bar .env-i b.env-hot{color:#ff8a5c}
-#env_bar .env-i b.env-cold{color:#5fa8d3}
-#env_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
-#env_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
+#env_bar .env-t,#cc_bar .env-t{font-weight:600;color:#c9d6e2;font-size:12px}
+#env_bar .env-i b,#cc_bar .env-i b{color:#dbe6f0;font-size:13px;font-weight:600;margin-left:3px}
+#env_bar .env-i b.env-hot,#cc_bar .env-i b.env-hot{color:#ff8a5c}
+#env_bar .env-i b.env-cold,#cc_bar .env-i b.env-cold{color:#5fa8d3}
+#env_bar .env-i i,#cc_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
+/* 炸板合计的分项 (池内 + 池外): 要与数字一起读清, 比普通脚注亮一档 */
+#env_bar .env-i i.zb-split{color:#a7b5c4;font-size:10px}
+#env_bar .env-note,#cc_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
 /* 📉 历史结论（250 日）: 底部可折叠, 默认展开 */
 #hist_conclusion{margin:14px 0 6px;border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
 #hist_conclusion summary{cursor:pointer;padding:10px 14px;background:#121922;border-bottom:1px solid #1c2531;
@@ -181,6 +183,9 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <!-- 🌡️ 今日环境: 只读展示, 数据全取 JSON 的 env 字段 (页面不硬编码任何数字) -->
 <div id="env_bar" style="display:none"></div>
 
+<!-- 🔎 旁路自检 (tools/cross_check.py audit --write): 只报不拦, 旧快照无该字段则整行不显示 -->
+<div id="cc_bar" style="display:none"></div>
+
 <div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
 
 <div id="sector" style="display:none"></div>
@@ -211,18 +216,20 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 </div>
 
 <script>
+// 只留 key / live: 名称、说明 (tip)、定位一律由 strategy_manifest.json 派生 (renderCardHead/metaOf),
+// 这里不再手写文案, 避免 manifest 改了页面还是旧话术
 const STRATS = [
-  {key:'s8_prev_day_setup',     name:'💡 T-1埋伏',      tip:'前一日形态好（龙回头/堆量/炸板回封）→ 次日竞价关注'},
-  {key:'s_weak_turn',           name:'💪 弱转强精选',   tip:'今日-5~+5% 且 D-1强（涨停/涨≥3%）→ 次日涨停候选, 振幅小+绿盘+板块共振优先'},
-  {key:'s7_charge_alert',     name:'⚡ 冲板预警',     tip:'7~9.5% 未封板 + 放量 → 盯 5 分钟内是否冲板', live:true},
-  {key:'s1_chase_next_day',   name:'① 次日竞价追板', tip:'尾盘封板 → 次日9:25竞价+2~5%挂涨停排队'},
-  {key:'s3_eod_buy',          name:'③ 尾盘选票·次日开盘买', tip:'D0 收盘出名单 → D+1 开盘买；14:45 挂单价仅参考, 不构成可成交指令'},
-  {key:'s5_two_board_relay',  name:'⑤ 2板接力',      tip:'连板=2 + 炸≥1 + 10:30前封 + 换手≥8%'},
-  {key:'s2_intraday_predict', name:'② 盘中预判',     tip:'0~5% 弱转强信号命中≥4 → 当日可能涨停'},
-  {key:'s4_eod_predict_next', name:'④ 尾盘预判',     tip:'0~5% 弱转强命中≥5 + 未封过 → 次日涨停'},
-  {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'},
-  {key:'s10_dragon_tiger',    name:'🐉 龙虎榜异动',   tip:'东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)'},
-  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重; D+1 五档 L1/L2/L3+M1/M2 各1.2%(满配6%), 正档限价不追市价'}
+  {key:'s8_prev_day_setup'},
+  {key:'s_weak_turn'},
+  {key:'s7_charge_alert',     live:true},
+  {key:'s1_chase_next_day'},
+  {key:'s3_eod_buy'},
+  {key:'s5_two_board_relay'},
+  {key:'s2_intraday_predict'},
+  {key:'s4_eod_predict_next'},
+  {key:'s6_dragon_pullback'},
+  {key:'s10_dragon_tiger'},
+  {key:'s11_pre_ambush'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 
@@ -371,6 +378,16 @@ function renderRow(it, i, key){
   if(it.pct!==undefined) meta.push(`涨${it.pct}%`);
   if(it.gap!==undefined) meta.push(`距板${it.gap}%`);
   if(it.seal_min!==undefined) meta.push(fmtSeal(it.seal_min));
+  // 盘口原始值 (后端只补字段): 缺失/非数字 (null/undefined/缺失 key) 一律不渲染, 不按 0 显示
+  const amp = asNum(it.amp);
+  if(amp!==null) meta.push(`振幅${amp}%`);
+  const gapUp = asNum(it.gap_up);
+  if(gapUp!==null) meta.push(`开盘${gapUp>0?'+':''}${gapUp}%`);
+  // D-1 口径 (来源 D-1 涨停池, 不是今日): 有值才显示, 缺失说明源头没有该字段
+  const d1zb = asNum(it.d1_zb);
+  if(d1zb!==null && d1zb>0) meta.push(`D-1炸${d1zb}`);
+  const d1sm = asNum(it.d1_seal_min);
+  if(d1sm!==null && d1sm<1440) meta.push(`D-1 ${Math.floor(d1sm/60)}:${String(d1sm%60).padStart(2,'0')}封`);
   // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #59)
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
@@ -425,6 +442,7 @@ function renderRow(it, i, key){
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
         <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}
+        ${it.sealed===true?'<span class="tag tl">封住</span>':''}${it.touched_high===true&&it.sealed!==true?'<span class="tag tz">触板未封</span>':''}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
@@ -459,6 +477,29 @@ function dangerStatsText(ds){
   return `（60 日回放 ${range}，${nTxt}，${basis}）D+5 中位 ${med}%、D+1 跌停率 ${ld}%`;
 }
 
+// 横幅炸板口径 (与「今日环境」/ run_all.py build_env_zb 同源):
+//   合计   = 池内炸板 A (blow_up_count) + 池外新增 B (zb_new_count, 与涨停池去重后)
+//   炸板率 = 合计 / (涨停 C + B)  → 小字把两个分项摆出来, 三个数可自行验算
+// zb_pool_count 是去重前的炸板池只数, 只在老快照缺 B 时兜底, 不参与新口径合计.
+function bannerZb(s){
+  s = (s && typeof s==='object') ? s : {};
+  const zbc = asNum(s.blow_up_count);        // 池内炸板 A
+  const zbNew = asNum(s.zb_new_count);       // 池外新增 B
+  const zbPool = asNum(s.zb_pool_count);     // 老快照兜底: 去重前只数
+  const out = zbNew!==null ? zbNew : zbPool;
+  const lim = asNum(s.limit_up_count ?? s.limit_up);
+  let total = null;
+  if(zbc!==null && out!==null) total = zbc + out;
+  else if(zbc!==null) total = zbc;
+  else if(out!==null) total = out;
+  let expr = '', formula = '';
+  if(zbc!==null && out!==null){
+    expr = `池内${zbc} + ${zbNew!==null?'池外新增':'炸板池'}${out}`;
+    if(lim!==null) formula = `(${zbc}+${out})/(${lim}+${out})`;
+  }
+  return {total, expr, formula};
+}
+
 function renderAll(){
   const d = STATE.last;
   if(!d) return;
@@ -471,12 +512,12 @@ function renderAll(){
     `${s.phase||'—'} <span class="${on?'on':'off'}" style="font-size:12px;font-weight:400">${on?'· 追板开启':'· 追板暂停'}</span>`;
   document.getElementById('bAdvice').textContent = s.advice || '';
 
-  // 炸板拆两个口径: blow_up_count(涨停池内炸板) + zb_pool_count(炸板池新增).
-  // 横幅显示合计 39 = 池内18 + 炸板池21, 炸板率小字标注真实公式 (18+21)/(32+21), 避免按 18/32 误算.
+  // 炸板拆两个口径: blow_up_count(涨停池内炸板 A) + zb_new_count(池外新增 B, 已与涨停池去重).
+  // 横幅合计/炸板率与「今日环境」区块、run_all.py build_env_zb 同源: 合计 = A+B, 炸板率 = (A+B)/(C+B).
+  // zb_pool_count 是去重前的炸板池只数, 只在老快照缺 B 时兜底; 拿它当 B 会在两池重叠时重复计数.
   const lim = asNum(s.limit_up_count ?? s.limit_up);
-  const zbc = asNum(s.blow_up_count);
-  const zbp = asNum(s.zb_pool_count);
   const rate = asNum(s.blow_up_true_rate);
+  const zb = bannerZb(s);
   const stats = [];
   if(lim!==null){
     // 涨停是全市场口径, 主板子集与策略池必须另注, 不能裸写一个数字
@@ -486,18 +527,13 @@ function renderAll(){
     if(pool!==null) caliber.push(`策略池${pool}`);
     stats.push(`<div>涨停 <b>${lim}</b><span class="fx">${caliber.join(' · ')}</span></div>`);
   }
-  let zbTotal = null, zbExpr = '';
-  if(zbc!==null && zbp!==null){ zbTotal = zbc + zbp; zbExpr = `池内${zbc} + 炸板池${zbp}`; }
-  else if(zbc!==null){ zbTotal = zbc; }
-  else if(zbp!==null){ zbTotal = zbp; }
-  if(zbTotal!==null){
-    stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">${zbExpr}</span>`:''}</div>`);
+  if(zb.total!==null){
+    stats.push(`<div>炸板 <b>${zb.total}</b>${zb.expr?`<span class="fx">${zb.expr}</span>`:''}</div>`);
   }
   // 炸板率只读真实口径 blow_up_true_rate = (A+B)/(C+B) 全市场; 旧 blow_up_rate(池内 zbc/总数)
   // 仍在 API 里保留备查, 页面不再引用 (2026-12-17: 66.67 <-> 47.92 两个口径不可混看)
   if(rate!==null){
-    const formula = (zbc!==null && zbp!==null && lim!==null)
-      ? `<span class="fx">(${zbc}+${zbp})/(${lim}+${zbp})</span>` : '';
+    const formula = zb.formula ? `<span class="fx">${zb.formula}</span>` : '';
     stats.push(`<div title="真实炸板率 blow_up_true_rate, 全市场 (A+B)/(C+B)">真实炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
   }
   if(asNum(s.max_lianban)!==null) stats.push(`<div>最高板 <b>${s.max_lianban}</b></div>`);
@@ -506,6 +542,9 @@ function renderAll(){
 
   // ===== 🌡️ 今日环境 (一行式; 全部读 d.env, 缺字段显示 —, 不猜) =====
   renderEnv(d.env || {}, s);
+
+  // ===== 🔎 旁路自检 (d.cross_check, tools/cross_check.py 写入; 只报不拦) =====
+  renderCrossCheck(d.cross_check);
 
   // ===== 板块热榜 =====
   renderSector(d.sector || {});
@@ -835,15 +874,58 @@ function renderEnv(env, sent){
       {cls, note:`${asNum(heat.ratio)!==null?heat.ratio+'× 中位':'—'}`});
   }
   const dt = asNum(e.dt_count);
+  // 炸板家数: 合计 = 池内炸板(env.zb_count) + 池外新增(env.zb_new_count), 与真实炸板率同源
+  // 例: 涨停 50 / 炸板 47（池内 30 + 池外 17）→ 70.15% = 47 ÷ (50 + 17), 两个分项摆出来即可验算
+  const zbTotal = asNum(e.zb_total_count);
+  const zbIn = pick('zb_count','blow_up_count');
+  const zbNew = pick('zb_new_count');
+  let zbCell;
+  if(zbTotal!==null){
+    // 分项齐全才摆括号; 只有合计 (理论上不该发生) 时只显示合计, 不拼半截表达式
+    const zbParts = (zbIn!==null && zbNew!==null)
+      ? `<i class="zb-split">（池内 ${zbIn} + 池外 ${zbNew}）</i>` : '';
+    zbCell = `<span class="env-i">炸板家数 <b>${zbTotal}</b>${zbParts}</span>`;
+  } else {
+    // 老快照无合计字段: 退回原显示 (只给池内炸板数), 不拼 undefined 也不报错
+    zbCell = cell('炸板家数', pick('zb_count','blow_up_count'));
+  }
   box.innerHTML = `<span class="env-t">🌡️ 今日环境</span>`
     + cell('情绪档位', e.phase || s.phase || null)
     + cell('真实炸板率', pick('blow_up_true_rate'), {note:'%'})
     + cell('最高板', pick('max_board','max_lianban'))
     + cell('涨停家数', pick('zt_count','limit_up_count'))
-    + cell('炸板家数', pick('zb_count','blow_up_count'))
+    + zbCell
     + cell('跌停家数', dt, {note: dt===null?'未采集':''})
     + heatCell
     + `<span class="env-note">只读展示 · 不构成买卖建议</span>`;
+  box.style.display = 'block';
+}
+
+// ===== 🔎 旁路自检 (d.cross_check): 只报不拦, 一行极简提示 =====
+// 字段契约见 tools/cross_check.py: {ok, checked, issues, items[{strategy,code,name,kind,actual}]}
+// 旧快照没有 cross_check 时整行不显示; 有异常只列前 3 条, 不做折叠面板
+function renderCrossCheck(cc){
+  const box = document.getElementById('cc_bar');
+  if(!box) return;
+  if(!cc || typeof cc!=='object'){ box.style.display = 'none'; return; }
+  const checked = asNum(cc.checked);
+  const issues = asNum(cc.issues);
+  const items = Array.isArray(cc.items) ? cc.items : [];
+  const issueCount = issues===null ? items.length : issues;
+  let html = `<span class="env-t">🔎 旁路自检</span>`;
+  if(issueCount===0){
+    html += `<span class="env-i">结果 <b class="on">自检通过（${checked===null?'—':checked} 项）</b></span>`;
+  } else {
+    html += `<span class="env-i">结果 <b class="off">自检 ${issueCount} 项异常</b></span>`;
+    items.slice(0,3).forEach(it=>{
+      const row = (it && typeof it==='object') ? it : {};
+      const who = [row.name||'', row.code||''].filter(Boolean).join(' ');
+      html += `<span class="env-i">${esc(row.strategy||'—')} ${esc(who||'—')}`
+        + ` <i>${esc(row.kind||'—')} ${esc(row.actual||'')}</i></span>`;
+    });
+  }
+  html += `<span class="env-note">旁路自检 · 只报不拦</span>`;
+  box.innerHTML = html;
   box.style.display = 'block';
 }
 

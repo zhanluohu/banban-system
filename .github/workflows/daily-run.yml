@@ -1,0 +1,150 @@
+name: daily-run
+
+# 用户电脑关机时的兜底: GitHub 托管 runner 上跑收盘链路 (用户不买云, 只用免费额度)
+# 触发: 北京时间 15:20 = UTC 07:20, 周一到周五; 节假日由「交易日判定」步骤跳过
+# 手动补跑: Actions 页面 Run workflow (workflow_dispatch)
+# 产出: 归档回仓库 + 发布 GitHub Pages (线上主站); traesite 仍由本机 start.sh 部署, 保留作回退
+on:
+  schedule:
+    - cron: "20 7 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 归档 commit 回仓库
+  pages: write      # 发布 Pages
+  id-token: write   # deploy-pages 走 OIDC
+
+# 定时 + 手动补跑不并发, 避免同一天两次 archive 抢 history/ 主档
+concurrency:
+  group: daily-run
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Pages 部署记录挂在这个 environment 上, Actions 页面能直接点到站点 URL
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖 (只 Flask + pytest, 与线上一致)
+        run: pip install -r requirements-dev.txt
+
+      # 周末 cron 已排除; 法定节假日 push2ex 会返回上一交易日池, 这里用 qdate 判定,
+      # 非交易日直接跳过 (不归档旧池冒充今天). 请求失败则 exit 1, 与「休市」区分开.
+      - name: 交易日判定 (push2ex qdate)
+        id: trading_day
+        run: |
+          python3 - <<'PY'
+          import datetime, os, sys
+          import run_all  # 复用唯一数据源实现, 不另写一份请求逻辑
+          # 用私有函数: 需要区分「请求失败」(退出 1) 与「qdate != 今天」(休市, 跳过)
+
+          today = datetime.datetime.now().strftime('%Y%m%d')
+          meta = run_all._fetch_push2ex_pool('ZT', today)
+          if meta is None:
+              print(f'::error::东财涨停池请求失败 (date={today}), 无法判定交易日')
+              sys.exit(1)
+          print(f"push2ex qdate={meta['date']} requested={today} 主板涨停数={meta['count']}")
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as fh:
+              fh.write(f"fresh={'1' if meta['fresh'] else '0'}\n")
+              fh.write(f"qdate={meta['date']}\n")
+          if not meta['fresh']:
+              print(f"::notice::非交易日或当日池未更新 (qdate={meta['date']}), 本次跳过")
+          PY
+
+      # 不带 --no-deploy 的话 runner 上没有 trae-deploy, 只能打出「部署失败」还 exit 0,
+      # 等于假成功; 这里显式不部署, 退出码保持真实 (引擎/闸门失败 → 本 step 非 0 → job 红)
+      - name: 跑收盘链路 (start.sh --no-deploy)
+        if: steps.trading_day.outputs.fresh == '1'
+        run: bash start.sh --no-deploy
+
+      # 归档只提交 history/ 与权重; run_all_result.json 每日 80KB 且页面副本本身不入库,
+      # 提交它只会喂胖仓库, 站点用 artifact 取 (见下一步)
+      - name: 归档提交回仓库
+        if: steps.trading_day.outputs.fresh == '1'
+        run: |
+          git config user.name "banban-bot"
+          git config user.email "banban-bot@users.noreply.github.com"
+          git add history/ strategy_weights.json
+          if git diff --cached --quiet; then
+            echo "无归档变更, 不提交"
+          else
+            git commit -m "chore(archive): $(date +%F) 收盘归档 [skip ci]"
+            git push
+          fi
+
+      - name: 上传站点产物 (index.html + JSON)
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: banban-site-${{ github.run_number }}
+          path: |
+            pages/index.html
+            pages/run_all_result.json
+            pages/strategy_manifest.json
+            run_all_result.json
+          retention-days: 30
+
+      # ---- GitHub Pages 发布 (线上主站) ----
+      # 前提: 仓库 owner 已在 Settings → Pages → Source 选 "GitHub Actions".
+      # enablement: true 只在「站点已开通但 workflow 拿不到状态」时兜底;
+      # 实测未开通时它会 403 (GITHUB_TOKEN 无 administration 权限), 不能代替手动开通.
+      - name: 配置 Pages
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      # 发布目录 = pages/ (index.html + run_all_result.json + strategy_manifest.json,
+      # 页面只 fetch 这两个 JSON, 见 index.html 的 './xxx.json' 相对路径 → 子路径也能跑)
+      - name: 打包站点
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: 发布到 Pages
+        id: deployment
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/deploy-pages@v4
+
+      - name: 结果摘要
+        if: always()
+        env:
+          FRESH: ${{ steps.trading_day.outputs.fresh }}
+          QDATE: ${{ steps.trading_day.outputs.qdate }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          lines = ['### banban 收盘运行', '',
+                   f"- 交易日判定: fresh={os.environ.get('FRESH')} (qdate={os.environ.get('QDATE')})"]
+          src = pathlib.Path('run_all_result.json')
+          if src.is_file():
+              d = json.loads(src.read_text(encoding='utf-8'))
+              s = d['sentiment']
+              lines.append(f"- 数据日期 {d['date']} | 情绪 {s['phase']} | 真实炸板率 "
+                           f"{s['blow_up_true_rate']}% | 最高板 {s['max_lianban']}")
+              m = json.loads(pathlib.Path('strategy_manifest.json').read_text(encoding='utf-8'))
+              parts = [f"{st['short']}={len(d.get(st['key']) or [])}"
+                       for st in sorted(m['strategies'], key=lambda x: x['order'])]
+              lines.append('- 各策略出票: ' + ' '.join(parts))
+          lines += ['',
+                    f"- 线上发布: {os.environ.get('PAGE_URL') or '本次未发布 (非交易日或前置步骤失败)'}"]
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
+              fh.write('\n'.join(lines) + '\n')
+          PY

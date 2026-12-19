@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -196,6 +197,24 @@ class ArchiveCaliberTest(unittest.TestCase):
         self.assertEqual(a["zb_qdate_source"], "zb_pool_stale:20261216")
         self.assertEqual(backtest._archive_missing_fields({"sentiment": a}), [],
                          "None + 来源标注的归档必须能进统计")
+
+    def test_archive_limit_up_count_readable_by_heat(self):
+        """归档必须落 limit_up_count, 且热度读取器能按归档日期读到 (否则 n 永远 1/60)."""
+        sent = {"phase": "回暖", "blow_up_rate": 52.0, "blow_up_true_rate": 60.0,
+                "zbd_count": 3, "zb_pool_count": 5, "zb_new_count": 8,
+                "zb_qdate": "20261218", "caliber": "zb_pool_abcd_v1", "degraded": False,
+                "blow_up_basis": "zb_pool", "strategies_on": True, "max_lianban": 4,
+                "limit_up_count": 32}
+        today = time.strftime("%Y%m%d")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / f"{today}.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                backtest.archive_daily(sent=sent, strategies={}, output_path=str(out))
+            archived = json.loads(out.read_text(encoding="utf-8"))["sentiment"]
+            self.assertEqual(archived["limit_up_count"], 32, "归档白名单必须保留涨停家数")
+            self.assertIsInstance(archived["limit_up_count"], int, "类型与 sentiment 一致 (int)")
+            # 归档日期写 YYYY-MM-DD, 热度读取侧要能归一后读到主档
+            self.assertEqual(run_all.load_zt_count_history(tmp).get(today), 32)
 
     def test_old_sentiment_no_zbd_fallback(self):
         """旧 JSON 重归档: 不写 zb_*/caliber, 原样保留 zbd_count/basis."""

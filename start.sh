@@ -3,6 +3,7 @@
 # 用法:
 #   bash start.sh              # 收盘后完整链路: 引擎 + 归档/回填/统计/权重 + 闸门 + 部署
 #   bash start.sh --intraday   # 盘中发布: 引擎 + 闸门 + 部署 (跳过 archive/backfill/stats/weight, 不写 history/)
+#   bash start.sh --no-deploy  # 同默认链路, 但跳过部署 CLI (CI/离线校验: 无 trae-deploy 的环境)
 # 等价: run_all.py + 部署 + 打印核心结论
 
 set -e
@@ -10,16 +11,20 @@ set -e
 cd "$(dirname "$0")"
 
 # 模式: 默认 full (收盘后完整链路, 行为与旧版一致); --intraday = 盘中发布
+# --no-deploy 可与两者组合: 保留全部闸门, 只跳过部署 CLI 调用 (CI runner 无 trae-deploy)
 MODE="full"
-case "${1:-}" in
-    --intraday) MODE="intraday" ;;
-    "") ;;
-    *)
-        echo "❌ 未知参数: $1"
-        echo "   用法: bash start.sh [--intraday]"
-        exit 2
-        ;;
-esac
+NO_DEPLOY=0
+for arg in "$@"; do
+    case "$arg" in
+        --intraday) MODE="intraday" ;;
+        --no-deploy) NO_DEPLOY=1 ;;
+        *)
+            echo "❌ 未知参数: $arg"
+            echo "   用法: bash start.sh [--intraday] [--no-deploy]"
+            exit 2
+            ;;
+    esac
+done
 
 echo ""
 echo "════════════════════════════════════════════════════════════"
@@ -38,6 +43,12 @@ START=$(date +%s)
 python3 run_all.py
 DONE=$(date +%s)
 echo "✅ 策略引擎跑完 ($((DONE-START))秒)"
+
+# 1.0 旁路自检 (tools/cross_check.py): 规则核对结果写回 JSON 顶层 cross_check
+#     只报不拦 — `|| true` 是硬要求: 自检自身失败绝不允许阻断部署
+#     (历史上部署假成功与闸门误拦两头都出过, 这里只做展示不做闸门)
+python3 tools/cross_check.py audit --write || true
+echo ""
 
 # 1.1~1.4 回测闭环 — 仅收盘后完整链路执行
 # 盘中发布模式整段跳过: 归档会覆盖 history/ 当日主档 (旧版转 _re 备份), 盘中不能改主档
@@ -162,6 +173,12 @@ if ! python3 tools/validate_result.py; then
     exit 1
 fi
 # 部署 CLI 解析顺序: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ 共享目录副本
+# 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh (放在部署分支外: 完成横幅也要用)
+SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
+# --no-deploy: 上面四道闸门照跑, 只跳过部署调用 (CI runner 没有 trae-deploy, 不能假装部署过)
+if [ "$NO_DEPLOY" = "1" ]; then
+    echo "⏭️  --no-deploy: 跳过线上部署 (未上线; 页面副本已生成在 pages/)"
+else
 CLI_BUILTIN="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
 CLI_SHARED="/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy"
 if [ -n "${BANBAN_DEPLOY_CLI:-}" ]; then
@@ -174,8 +191,6 @@ elif [ -f "$CLI_SHARED" ]; then
 else
     CLI=""; CLI_SRC="none"
 fi
-# 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh
-SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"
 echo "🔗 站点: $SITE_ID"
 echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
 echo '{}' > /tmp/exec_cfg.json
@@ -184,28 +199,50 @@ DEPLOY_LOG=/tmp/banban_deploy.log
 if [ -n "$CLI" ] && bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" > "$DEPLOY_LOG" 2>&1 && grep -q '"ok":true' "$DEPLOY_LOG"; then
     DEPLOY_OK=1
 fi
+# 部署失败原因: CLI 缺失直接说明; 否则从 CLI 日志取 error.message / error.code
+deploy_fail_reason() {
+    if [ -z "$CLI" ]; then
+        echo "未找到部署 CLI (来源: $CLI_SRC)"
+        return
+    fi
+    local msg
+    msg=$(grep -o '"message":"[^"]*"' "$DEPLOY_LOG" 2>/dev/null | head -1 | sed 's/^"message":"//; s/"$//')
+    if [ -z "$msg" ]; then
+        msg=$(grep -o '"code":"[^"]*"' "$DEPLOY_LOG" 2>/dev/null | head -1 | sed 's/^"code":"//; s/"$//')
+    fi
+    echo "${msg:-见 $DEPLOY_LOG}"
+}
 if [ "$DEPLOY_OK" = "1" ]; then
     echo "✅ 部署成功"
-elif [ "$MODE" = "intraday" ]; then
-    # 盘中模式: 部署是唯一产物, 失败必须非 0, 不允许静默跳过
-    echo "❌ 部署失败 (CLI 来源: $CLI_SRC, CLI: ${CLI:-<未找到>}) — 盘中模式不允许跳过部署"
-    tail -5 "$DEPLOY_LOG" 2>/dev/null || true
-    exit 1
 else
-    echo "⚠️ 部署跳过 (CLI 不可用, 来源: $CLI_SRC)"
+    # 失败必须一眼可见: 打 ❌ 行 + 原因; 该分支不出现任何成功字样
+    echo "❌ 部署失败：$(deploy_fail_reason)"
+    echo "   CLI 来源: $CLI_SRC | 站点: $SITE_ID"
+    tail -5 "$DEPLOY_LOG" 2>/dev/null || true
+    if [ "$MODE" = "intraday" ]; then
+        echo "   盘中模式: 部署是唯一产物, 失败即 exit 1"
+        exit 1
+    fi
+    echo "   完整链路: 按既有语义保留 exit 0, 但本次未上线"
     echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
     echo "   指定方式: BANBAN_DEPLOY_CLI=/path/to/trae-deploy bash start.sh"
     echo "   站点覆盖: BANBAN_SITE_ID=<site-id> bash start.sh (当前 $SITE_ID)"
 fi
+fi  # NO_DEPLOY=0 的部署分支结束
 
 # 4. 完成
 echo ""
 echo "════════════════════════════════════════════════════════════"
 echo " 🎉 完成!"
-echo " 🧭 模式: $MODE (intraday=盘中只发布, full=收盘完整链路)"
-echo " 📱 线上: https://$SITE_ID.traesite.cn/"
-echo " 📁 结果: /workspace/banban-system/run_all_result.json"
-echo " 📖 手册: /workspace/banban-system/agents/PROMPT.md"
-echo " 🧠 教训: /workspace/banban-system/memory/lessons.md"
+if [ "$NO_DEPLOY" = "1" ]; then
+    echo " 🧭 模式: $MODE + no-deploy (只产出结果, 不发布)"
+    echo " 📱 线上: 本次未发布; 页面副本: $(pwd)/pages/"
+else
+    echo " 🧭 模式: $MODE (intraday=盘中只发布, full=收盘完整链路)"
+    echo " 📱 线上: https://$SITE_ID.traesite.cn/"
+fi
+echo " 📁 结果: $(pwd)/run_all_result.json"
+echo " 📖 手册: $(pwd)/agents/PROMPT.md"
+echo " 🧠 教训: $(pwd)/memory/lessons.md"
 echo "════════════════════════════════════════════════════════════"
 echo ""
