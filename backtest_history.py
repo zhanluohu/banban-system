@@ -12,6 +12,8 @@
   旧口径 "D+1 开盘买、D+1 收盘卖" (当日回转) 不可执行, 仅 --legacy-d1-exit 内部调试,
   报告会标「不可执行」, 禁止作为对外数字。
   s1 竞价纪律 2~7% 作用在 D+1 入场日 (gap = D+1 开盘 / D 收盘 - 1)
+  可成交性: 入场价封在涨停价 → 记 no_fill, 不产生成交/不进分母 (台账 #30);
+            --allow-limit-entry 仅供复现 12-19 前旧报告, 不可对外
 
 用法:
   python3 backtest_history.py --probe-range
@@ -90,6 +92,41 @@ ONLINE_KEYS = {
 ENTRY_KIND = {'s1': 'open', 's3': 'open', 's5': 'open', 's6': 'close',
               's8': 'open', 's9': 'open', 's10': 'open'}
 ENTRY_DESC = {'close': 'D 日收盘', 'open': 'D+1 开盘'}
+# 可成交性闸门 (台账 #30): 入场价已封在涨停价 → 排队买不进, 记 no_fill 不进胜率分母。
+# 涨停价按前一交易日收盘 ×1.1 取两位小数 (主板 ±10%), 容差 0.005 元覆盖四舍五入。
+# --allow-limit-entry 仅用于复现 2026-12-19 之前的旧报告, 不得作为对外数字。
+LIMIT_UP_RATIO = 1.1
+LIMIT_UP_TOL = 0.005
+NO_FILL = 'no_fill'
+
+
+def limit_up_price(prev_close):
+    """主板涨停价: 昨收 ×1.1 四舍五入到分."""
+    try:
+        return round(float(prev_close) * LIMIT_UP_RATIO + 1e-9, 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def entry_blocked_by_limit(klines, j, px):
+    """入场价是否已触涨停价 (一字板 / 开盘即封 / 收盘封板).
+
+    j = 入场 bar 下标; px = 该 bar 的入场价 (open 或 close)。
+    前一交易日收盘取 klines[j-1]; 没有前一日 → 无法判定, 按可成交处理 (不因缺数据丢样本)。
+    """
+    if j <= 0 or j >= len(klines):
+        return False
+    try:
+        prev_close = float(klines[j - 1]['close'])
+    except (KeyError, TypeError, ValueError):
+        return False
+    lu = limit_up_price(prev_close)
+    if lu is None or lu <= 0:
+        return False
+    try:
+        return float(px) >= lu - LIMIT_UP_TOL
+    except (TypeError, ValueError):
+        return False
 
 
 # ============================================================
@@ -1089,13 +1126,15 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
 # ============================================================
 # 6. replay / 统计
 # ============================================================
-def replay_one(strategy, sig, day, klines, legacy_same_day=False):
+def replay_one(strategy, sig, day, klines, legacy_same_day=False, allow_limit_entry=False):
     """入场: s6 = D 收盘, 其余 (含 s3) = D+1 开盘.
 
     默认出场 = 合法 T+1: 入场后第一个交易日收盘.
       open 入场 (D+1 开盘买)  -> D+2 收盘 (A 股 T+1 最早可卖点)
       close 入场 (s6, D 收盘买) -> D+1 收盘
     另给诊断出场 d3/d5 (D 相对收盘, 仅参考).
+    可成交性 (台账 #30): allow_limit_entry=False 时, 入场价已封涨停价 → status='no_fill',
+    不产生成交与收益, 不进胜率分母; 单独计数并在报告/ selfcheck 里露出.
     legacy_same_day=True 只用于内部调试: open 入场按 D+1 收盘卖 (当日回转, 不可执行),
     报告必须标「不可执行」, 不得作为对外数字.
     """
@@ -1121,6 +1160,13 @@ def replay_one(strategy, sig, day, klines, legacy_same_day=False):
         t['status'] = 'bad_entry'
         return t
     t['entry_date'] = klines[j]['day']
+    # 可成交性闸门 (台账 #30): 入场价已封涨停价 → 实盘买不进
+    if not allow_limit_entry and entry_blocked_by_limit(klines, j, t['entry_price']):
+        t['status'] = NO_FILL
+        t['no_fill_reason'] = f'limit_up_{kind}'
+        t['entry_price'] = None
+        t['entry_date'] = None
+        return t
 
     def _record(key, k):
         if k >= len(klines):
@@ -1200,6 +1246,15 @@ def stats_for(trades, hold, cost=0.0):
         out['avg_loss'] = round(sum(losses) / len(losses), 2) if losses else None
         gross_loss = abs(sum(losses))
         out['pf'] = round(sum(wins) / gross_loss, 2) if gross_loss > 0 else None
+    return out
+
+
+def fill_stats(trades):
+    """成交可行性计数: 信号 → 可成交 / 涨停买不进 / 无K线 / 待定."""
+    out = {'signals': len(trades)}
+    for tr in trades:
+        out[tr['status']] = out.get(tr['status'], 0) + 1
+    out['filled'] = out.get('ok', 0)
     return out
 
 
@@ -1391,17 +1446,22 @@ def run(args):
         for sig in signals[s]:
             trades[s].append(replay_one(s, sig, _norm_date(sig['date']),
                                         klines.get(sig['code']) or [],
-                                        legacy_same_day=args.legacy_d1_exit))
+                                        legacy_same_day=args.legacy_d1_exit,
+                                        allow_limit_entry=args.allow_limit_entry))
     stat_keys = (LEGAL_EXIT_KEY,) + DIAG_EXIT_KEYS + (('legacy',) if args.legacy_d1_exit else ())
     stats = {s: {k: stats_for(trades[s], k, cost=COST_PCT) for k in stat_keys}
              for s in strategies}
+    fill = {s: fill_stats(trades[s]) for s in strategies}
 
     for s in strategies:
         st = stats[s][LEGAL_EXIT_KEY]
+        f = fill[s]
         print(f'  🎯 {STRATEGY_NAMES[s]}: {len(signals[s])} 信号, '
               f'合法T+1 n={st["n"]} ' +
               (f'胜率={st.get("win_rate", "-")}% 均值={st.get("mean", "-")}%'
-               if st.get('n') else ''))
+               if st.get('n') else '') +
+              (f'  [涨停买不进 {f.get(NO_FILL)} / 待定 {f.get("pending_entry", 0)}]'
+               if f.get(NO_FILL) else ''))
 
     # --- 线上一致性 ---
     online = _read_json(os.path.join(_HERE, 'run_all_result.json')) or {}
@@ -1430,6 +1490,9 @@ def run(args):
             'exit_rule': 'legal_t1',
             'exit_rule_desc': '合法 T+1: open 入场 D+2 收盘 / s6 close 入场 D+1 收盘',
             'cost_pct': COST_PCT,
+            'allow_limit_entry': bool(args.allow_limit_entry),
+            'fill_check': 'off (--allow-limit-entry)' if args.allow_limit_entry
+                          else 'on: 入场价封涨停价 → no_fill 不进分母',
             'legacy_d1_exit': bool(args.legacy_d1_exit),
             'qdate_policy': 'strict' if args.strict_qdate else 'content',
             'data_source': source,
@@ -1447,6 +1510,7 @@ def run(args):
         'signals': signals,
         'trades': trades,
         'stats': stats,
+        'fill': fill,
         'online_check': online_check,
         'no_kline_codes': no_kline,
     }
@@ -1555,6 +1619,25 @@ def write_markdown(path, p):
         for key, label in exit_rows:
             lines.append(f'| {s} | {label} | {_stats_line(p["stats"][s][key])} |')
 
+    fill = p.get('fill') or {}
+    if fill:
+        lines += ['', '### 3.1 成交可行性 (可成交性闸门)', '',
+                  (f"入场价封在涨停价（昨收×1.1）→ 记 `no_fill`，不产生成交、不进胜率分母。"
+                   f"本报告：`{m.get('fill_check', 'on')}`。"
+                   + ('⚠️ **本次用 --allow-limit-entry 关闭了闸门，仅可用于复现旧报告**'
+                      if m.get('allow_limit_entry') else '')),
+                  '',
+                  '| 策略 | 信号 | 可成交 | 涨停买不进 | 无K线 | D+1未到期 | 买不进占比 |',
+                  '|---|---|---|---|---|---|---|']
+        for s in m['strategies']:
+            f = fill.get(s) or {}
+            nf = f.get(NO_FILL, 0)
+            base = f.get('signals') or 0
+            lines.append(
+                f'| {s} | {base} | {f.get("filled", 0)} | {nf} | '
+                f'{f.get("no_kline", 0) + f.get("no_bar_D", 0)} | {f.get("pending_entry", 0)} | '
+                f'{(round(nf / base * 100, 1) if base else 0)}% |')
+
     oc = p.get('online_check') or {}
     lines += ['', '## 4. 线上一致性 (run_all_result.json)', '']
     if oc.get('items'):
@@ -1638,13 +1721,21 @@ def write_selfcheck(path, p):
                    f'{len(no_k)} 只无 K 线, 已用池/龙虎榜字段派生行情 (amp/gap 记 0): '
                    f'{no_k[:8]}' if no_k else '全部有 K 线'))
     bad_entry = [t for s in m['strategies'] for t in p['trades'][s]
-                 if t['status'] not in ('ok', 'pending_entry')]
+                 if t['status'] not in ('ok', 'pending_entry', NO_FILL)]
     pending_entry = sum(1 for s in m['strategies'] for t in p['trades'][s]
                         if t['status'] == 'pending_entry')
     checks.append(('replay 入场可算', 'FAIL' if bad_entry else 'PASS',
                    f'{len(bad_entry)} 笔无法入场: '
                    + ', '.join(f"{t['date']}/{t['code']}={t['status']}" for t in bad_entry[:8])
                    if bad_entry else f'全部可入场 (另有 {pending_entry} 笔 D+1 未到期)'))
+    fill = p.get('fill') or {}
+    no_fill = {s: (v or {}).get(NO_FILL, 0) for s, v in fill.items()}
+    total_nf = sum(no_fill.values())
+    checks.append(('成交可行性闸门', 'WARN' if m.get('allow_limit_entry') else 'PASS',
+                   ('⚠️ 已用 --allow-limit-entry 关闭: 涨停买不进的样本被当成成交, 报告不可对外'
+                    if m.get('allow_limit_entry') else
+                    f'涨停买不进剔除 {total_nf} 笔 (不进分母): '
+                    + ', '.join(f'{s}={n}' for s, n in no_fill.items() if n))))
     pending = {s: sum(1 for t in p['trades'][s]
                       for key in (LEGAL_EXIT_KEY, 'd3', 'd5', 'legacy')
                       if t['exits'].get(key, {}).get('status') == 'pending')
@@ -1704,6 +1795,8 @@ def main(argv=None):
     ap.add_argument('--probe-range', action='store_true', help='探测最远可回溯日期')
     ap.add_argument('--legacy-d1-exit', action='store_true',
                     help='内部调试: 复现旧口径 D+1 收盘卖 (open 入场=当日回转, 不可执行); 默认关闭')
+    ap.add_argument('--allow-limit-entry', action='store_true',
+                    help='内部调试: 关闭可成交性闸门 (涨停价也当成交), 只用于复现 12-19 前旧报告')
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
     ap.add_argument('--strict-qdate', action='store_true',
                     help='严格复核: qdate 必须等于请求日, 否则该日失败')
