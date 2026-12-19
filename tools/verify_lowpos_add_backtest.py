@@ -987,15 +987,156 @@ def cmd_scan(args):
                  c * 1.05, c * 1.07 * 1.05, c * 0.90, c * 1.07 * 0.90))
 
 
+# ============================================================
+# 9. 与 20261218《低位首板放量验证》对账
+# ============================================================
+def fixed_net(cal, bars, i_sig, h):
+    """D+1 开盘买，D+h 收盘卖（h=2 为最早可卖的合法 T+1）。"""
+    bidx = {b['day']: b for b in bars}
+    ib, ie = i_sig + 1, i_sig + h
+    if ie >= len(cal):
+        return None
+    b0, b1 = bidx.get(cal[ib]), bidx.get(cal[ie])
+    if not b0 or not b1 or b0['o'] <= 0:
+        return None
+    return (1 - BUY_FEE) / b0['o'] * b1['c'] * (1 - SELL_FEE) - 1
+
+
+def cmd_bridge(args):
+    cal = fetch_calendar()
+    end = args.end or '2026-12-17'
+    start = args.start or '2025-12-03'
+    days = [d for d in cal if start <= d <= end]
+    pools = {}
+    for d in days:
+        p = _read_json(os.path.join(POOL_DIR, d.replace('-', '') + '.json'))
+        if p:
+            pools[d] = p
+    print('对账窗口 %s ~ %s，有效涨停池 %d 日' % (start, end, len(pools)))
+    zt = {}
+    for d, p in pools.items():
+        for r in p['info']:
+            if is_mainboard(str(r['code'])):
+                zt.setdefault(str(r['code']), set()).add(d)
+    klines = {}
+    for c in zt:
+        k = _read_json(os.path.join(KLINE_DIR, c + '.json'))
+        if k and k.get('data'):
+            klines[c] = k['data']
+
+    def events(gap_max, excl_yizi_d):
+        out = []
+        for d, p in pools.items():
+            di = cal.index(d)
+            for row in p['info']:
+                code, name = str(row.get('code')), str(row.get('name') or '')
+                if not is_mainboard(code) or 'ST' in name.upper() or '退' in name:
+                    continue
+                bars = klines.get(code) or []
+                bidx = {b['day']: i for i, b in enumerate(bars)}
+                if d not in bidx:
+                    continue
+                i = bidx[d]
+                if i + 1 < 60 or i + 1 >= len(bars):
+                    continue
+                if bars[i + 1]['day'] != cal[di + 1]:
+                    continue
+                b0, b1 = bars[i], bars[i + 1]
+                if excl_yizi_d and not (b0['o'] < b0['c']):
+                    continue
+                gap = b1['o'] / b0['c'] - 1
+                if gap > gap_max:
+                    continue
+                f = adj_factor(bars)
+                lo = max(0, i - 249)
+                hi_adj = max(bars[j]['h'] * f[j] for j in range(lo, i + 1))
+                lo_adj = min(bars[j]['l'] * f[j] for j in range(lo, i + 1))
+                close_adj = b0['c'] * f[i]
+                drop = close_adj / hi_adj - 1
+                pos = ((close_adj - lo_adj) / (hi_adj - lo_adj)) if hi_adj > lo_adj else 0.5
+                amt = [bars[j]['v'] * (bars[j]['o'] + bars[j]['h'] + bars[j]['l'] + bars[j]['c']) / 4
+                       for j in range(len(bars))]
+                vol = 0.0
+                if i >= 20:
+                    base = sum(amt[i - 20:i]) / 20
+                    vol = amt[i] / base if base else 0.0
+                ztd = zt.get(code, set())
+                cnt3 = sum(1 for k in range(3) if cal[di - k] in ztd)
+                consec = 0
+                while di - consec >= 0 and cal[di - consec] in ztd:
+                    consec += 1
+                out.append({'code': code, 'D': d, 'i': di, 'drop': drop, 'pos': pos,
+                            'vol': vol, 'first': row.get('high_days') == '首板',
+                            'cnt3': cnt3, 'consec': consec})
+        return out
+
+    ev_97 = events(0.097, True)   # 20261218 口径
+    ev_70 = events(0.07, False)   # 本次口径
+
+    def run(label, evs, cond):
+        sub = [e for e in evs if cond(e)]
+        if not sub:
+            return None
+        row = {'label': label, 'n': len(sub)}
+        for h in (2, 5, 10):
+            xs = [fixed_net(cal, klines[e['code']], e['i'], h) for e in sub]
+            xs = [x for x in xs if x is not None]
+            row['d%d' % h] = sum(xs) / len(xs) if xs else None
+            row['n%d' % h] = len(xs)
+        trs = []
+        for e in sub:
+            r = simulate(cal, klines[e['code']], e['i'], 0.05, 'close', False)
+            if r:
+                trs.append(r['net'])
+        row['tp5'] = sum(trs) / len(trs) if trs else None
+        row['ntp'] = len(trs)
+        return row
+
+    rows = [
+        ('① 全首板（1218 对照）', ev_97, lambda e: e['first']),
+        ('② 全首板+放量2.0', ev_97, lambda e: e['first'] and e['vol'] >= 2.0),
+        ('③ 首板+pos≤0.2', ev_97, lambda e: e['first'] and e['pos'] <= 0.2),
+        ('④ 首板+pos≤0.2+放量2.0', ev_97, lambda e: e['first'] and e['pos'] <= 0.2 and e['vol'] >= 2.0),
+        ('⑤ 首板+pos≤0.4', ev_97, lambda e: e['first'] and e['pos'] <= 0.4),
+        ('⑥ 首板（本次口径 gap≤7）', ev_70, lambda e: e['first']),
+        ('⑦ 首板+跌幅≥50%', ev_70, lambda e: e['first'] and e['drop'] <= -0.5),
+        ('⑧ 首板+跌幅≥50%+放量2.0', ev_70,
+         lambda e: e['first'] and e['drop'] <= -0.5 and e['vol'] >= 2.0),
+        ('⑨ 首板+pos≤0.2（本次口径）', ev_70, lambda e: e['first'] and e['pos'] <= 0.2),
+        ('⑩ 首板+pos≤0.4（本次口径）', ev_70, lambda e: e['first'] and e['pos'] <= 0.4),
+        ('⑪ 1-2板（本次形态）', ev_70, lambda e: e['cnt3'] in (1, 2) and e['consec'] < 3),
+        ('⑫ 1-2板+跌幅≥50%', ev_70,
+         lambda e: e['cnt3'] in (1, 2) and e['consec'] < 3 and e['drop'] <= -0.5),
+        ('⑬ 1-2板+跌幅≥50%+放量2.0', ev_70,
+         lambda e: e['cnt3'] in (1, 2) and e['consec'] < 3 and e['drop'] <= -0.5 and e['vol'] >= 2.0),
+        ('⑭ 1-2板+pos≤0.2', ev_70,
+         lambda e: e['cnt3'] in (1, 2) and e['consec'] < 3 and e['pos'] <= 0.2),
+    ]
+    out = [run(a, b, c) for a, b, c in rows]
+    print('| 组 | n | D+2收盘 | D+5收盘 | D+10收盘 | 止盈5%/10日 |')
+    print('|---|---:|---:|---:|---:|---:|')
+    for r in out:
+        if not r:
+            continue
+        fmt = lambda x: ('%+.2f%%' % (x * 100)) if x is not None else '—'
+        print('| %s | %d | %s | %s | %s | %s (n=%d) |'
+              % (r['label'], r['n'], fmt(r.get('d2')), fmt(r.get('d5')),
+                 fmt(r.get('d10')), fmt(r.get('tp5')), r['ntp']))
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['fetch', 'run', 'scan'])
+    ap.add_argument('cmd', choices=['fetch', 'run', 'scan', 'bridge'])
     ap.add_argument('--date', default=None)
+    ap.add_argument('--start', default=None)
+    ap.add_argument('--end', default=None)
     ap.add_argument('--drop', type=float, default=0.50)
     a = ap.parse_args()
     if a.cmd == 'fetch':
         cmd_fetch(a)
     elif a.cmd == 'run':
         cmd_run(a)
-    else:
+    elif a.cmd == 'scan':
         cmd_scan(a)
+    else:
+        cmd_bridge(a)
