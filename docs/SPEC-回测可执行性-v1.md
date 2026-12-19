@@ -247,7 +247,7 @@ def stats_for(trades, hold, cost=0.0, exec_filter='off'):
 2. `python3 backtest_history.py --start 20251205 --end 20261217 --source ths --exec-filter off` → 各策略 n 与本 SPEC §3「剔除前」逐项一致；
 3. 同上 `--exec-filter sealed` → 合计剔除 **191**、占比 **1.9%**，s5 剔除 **22**、s10 **104**、s3 **63**、s8 **2**、s1/s6/s9 **0**；
 4. 报告 §3.1 的合成均值应为 **-0.75%**（同日同票去重口径）；若不等，先查 K 线缓存与 qdate_stale，**不许改文档数字迁就代码**；
-5. 文档同步 5 处（缺一不可）：`docs/口径-gap与胜率归因.md` §2.2（改为「上限」并加可成交口径列）、`INDEX.md` §历史回测、`HANDOFF.md` 回测闭环、`agents/PROMPT.md` 策略速查、`pages/index.html` 历史结论横幅；
+5. 文档同步 5 处（缺一不可）：`docs/口径-gap与胜率归因.md` §2.2（改为「上限」并加可成交口径列）、`INDEX.md` §历史回测、`INDEX.md` 回测闭环、`agents/PROMPT.md` 策略速查、`pages/index.html` 历史结论横幅；
 6. `docs/文档漂移台账.md` 追加：`ENTRY_KIND` 引用行号 `:80` → 实际 `:90`（2026-12-18 复核）。
 7. **不跑 `start.sh`、不部署**（本次是离线回测层规格；`start.sh` 的闸门不涉及回测口径）。
 

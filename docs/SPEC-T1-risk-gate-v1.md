@@ -317,7 +317,7 @@ bash start.sh && python3 tools/validate_result.py
 
 ## 6. 对 12 环 checklist 的影响
 
-### 6.1 现有 12 环（`HANDOFF.md` §11.3，实为 13 个落点）之外，新增 5 环
+### 6.1 现有 12 环（`INDEX.md` §12 环 checklist，实为 13 个落点）之外，新增 5 环
 
 | 环 | 位置 | 新策略上线必须做什么 |
 |---|---|---|
@@ -357,7 +357,7 @@ bash start.sh && python3 tools/validate_result.py
 | `INDEX.md` | 260-263（回测闭环） | `--all` 四连 → 五连（含 `--risk`）；补 `strategy_t1_risk.json` 一行 |
 | `INDEX.md` | 65 起（文件清单） | 新增 `strategy_t1_risk.json` 行（大小以 `stat` 现算） |
 | `agents/PROMPT.md` | 策略速查 + 启动流程 | 推送前硬拦语义；`unknown` 不等于安全 |
-| `HANDOFF.md` | §4.5 JSON 契约、§6 策略表、§10.2 闸门、§11.3 12 环 | 新字段、新 CLI、17 环 |
+| `INDEX.md` | §JSON 契约、§策略表、§闸门、§12 环 checklist | 新字段、新 CLI、17 环 |
 | `docs/文档漂移台账.md` | 表格 | 新增「风险字段缺失」条目，修掉后追加已修标记 |
 | `memory/lessons.md` | 末尾 | 新增一条：统计口径两套不可混桶（`d0_close` vs `d1_open`） |
 | `strategy_manifest.json` | 各策略 `front.tip` | 可选：卡片提示补一句「按历史 D+1 大跌频率标注」 |

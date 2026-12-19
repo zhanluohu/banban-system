@@ -279,7 +279,7 @@ function renderLegend(){
   const rows = src.map(m=>{
     const meta = metaOf(m.key);
     const shadow = meta.shadow ? ' <span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
-    const observe = meta.observe && !meta.shadow ? ' <span class="tag pos-tag pos-off">非候选源</span>' : '';
+    const observe = meta.observe ? ' <span class="tag pos-tag pos-off">非候选源</span>' : '';
     return `<tr>
       <td class="lg-code">${esc(meta.short)}</td>
       <td class="lg-name">${esc(meta.label)}${shadow}${observe}</td>
@@ -301,7 +301,7 @@ function renderCardHead(st, n, liveTag, trunc){
   const meta = metaOf(st.key);
   const shadow = meta.shadow ? '<span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
   // 观察(非候选源): 只展示, 不占仓位/不推送/不进候选池输入 (manifest observe_keys 派生)
-  const observe = (meta.observe && !meta.shadow)
+  const observe = meta.observe
     ? '<span class="tag pos-tag pos-off" title="只计算/只展示: 不占仓位、不推送、不进候选池输入">非候选源</span>' : '';
   const desc = meta.desc ? `<div class="st-desc">${esc(meta.desc)}</div>` : '';
   const lim = (trunc && typeof trunc==='object') ? asNum(trunc.limit) : null;
