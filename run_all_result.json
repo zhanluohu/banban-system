@@ -1,6 +1,6 @@
 {
   "date": "20261219",
-  "time": "2026-12-19 13:10:40",
+  "time": "2026-12-19 14:15:52",
   "sentiment": {
     "phase": "冰点/退潮",
     "advice": "真实炸板72.0% ≥72%(涨停39炸23+旧归档炸板17) → 追板全面暂停!",
@@ -627,7 +627,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261219 13:10:56",
+    "generated_at": "20261219 14:16:08",
     "is_weekend": true,
     "trading_day": "周末",
     "market_phase": "冰点/退潮",
@@ -686,7 +686,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-19 13:10:56",
+    "asof": "2026-12-19 14:16:07",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -861,7 +861,7 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-19",
-      "elapsed_ms": 7893
+      "elapsed_ms": 6878
     }
   },
   "t1_risk": {
@@ -1114,8 +1114,8 @@
       }
     },
     "stocks": {
-      "total": 5,
-      "checked": 5,
+      "total": 1,
+      "checked": 1,
       "unknown": 0,
       "danger": 0,
       "danger_codes": []
@@ -1171,7 +1171,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-19 13:10:56",
+    "generated_at": "2026-12-19 14:16:08",
     "status": "blocked",
     "rows": [],
     "confirmed_count": 0,
@@ -1191,72 +1191,6 @@
   "s11_pre_ambush": [],
   "s12_low_start": [
     {
-      "code": "002969",
-      "name": "嘉美包装",
-      "pct": null,
-      "price": 8.57,
-      "close": 8.57,
-      "high250": 33.54,
-      "dd250": -74.45,
-      "zt3": 1,
-      "to": null,
-      "amt": null,
-      "mv": null,
-      "seal_min": null,
-      "zb": null,
-      "lb": null,
-      "d0": "20261218",
-      "asof": "20261218",
-      "score": null,
-      "reasons": [
-        "距250日高点 -74.45%",
-        "近3日涨停 1 次",
-        "250日高点 33.54",
-        "D0 未涨停: 换手/成交/封板字段池内没有 → None"
-      ],
-      "plan": {
-        "basis": "D0收盘",
-        "p": 8.57,
-        "buy_low": 8.57,
-        "buy_high": 9.17,
-        "add_at": 7.97,
-        "take_profit_pct": 5.0,
-        "stop_loss_pct": -10.0,
-        "max_hold_days": 10,
-        "gap_abandon_pct": 7.0,
-        "d1_gap_pct": null,
-        "entry_note": null,
-        "note": "买入 8.57~9.17; D+1 开盘涨幅 >7% 不追; 跌破 7.97 只提示可加仓; 止盈 +5% / 止损 -10% / 最长 10 个交易日 (仅提示)"
-      },
-      "r20": 3.75,
-      "r60": -25.22,
-      "risk_flags": [],
-      "ma20": 8.22,
-      "ma20_dev": 4.2,
-      "turnover": 9.8,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261219",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
       "code": "603668",
       "name": "天马科技",
       "pct": 9.94,
@@ -1265,6 +1199,8 @@
       "high250": 19.64,
       "dd250": -74.08,
       "zt3": 1,
+      "ma60": 7.06,
+      "dev60": -27.88,
       "to": 2.85,
       "amt": 0.72,
       "mv": 25.75,
@@ -1275,9 +1211,9 @@
       "asof": "20261218",
       "score": null,
       "reasons": [
-        "距250日高点 -74.08%",
+        "close/MA60−1 = -27.88%",
         "近3日涨停 1 次",
-        "250日高点 19.64",
+        "距250日高点 -74.08% (展示)",
         "炸板 0 次",
         "9:38 首封"
       ],
@@ -1322,217 +1258,17 @@
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       }
-    },
-    {
-      "code": "002163",
-      "name": "海南发展",
-      "pct": 9.93,
-      "price": 6.75,
-      "close": 6.75,
-      "high250": 25.03,
-      "dd250": -73.03,
-      "zt3": 1,
-      "to": 4.39,
-      "amt": 2.33,
-      "mv": 54.24,
-      "seal_min": 572,
-      "zb": 0,
-      "lb": 1,
-      "d0": "20261218",
-      "asof": "20261218",
-      "score": null,
-      "reasons": [
-        "距250日高点 -73.03%",
-        "近3日涨停 1 次",
-        "250日高点 25.03",
-        "炸板 0 次",
-        "9:32 首封"
-      ],
-      "plan": {
-        "basis": "D0收盘",
-        "p": 6.75,
-        "buy_low": 6.75,
-        "buy_high": 7.22,
-        "add_at": 6.28,
-        "take_profit_pct": 5.0,
-        "stop_loss_pct": -10.0,
-        "max_hold_days": 10,
-        "gap_abandon_pct": 7.0,
-        "d1_gap_pct": null,
-        "entry_note": null,
-        "note": "买入 6.75~7.22; D+1 开盘涨幅 >7% 不追; 跌破 6.28 只提示可加仓; 止盈 +5% / 止损 -10% / 最长 10 个交易日 (仅提示)"
-      },
-      "r20": 14.99,
-      "r60": -12.68,
-      "risk_flags": [],
-      "ma20": 6.15,
-      "ma20_dev": 9.7,
-      "turnover": 4.4,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261219",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "603360",
-      "name": "百傲化学",
-      "pct": 10.05,
-      "price": 11.94,
-      "close": 11.94,
-      "high250": 38.98,
-      "dd250": -69.37,
-      "zt3": 1,
-      "to": 3.89,
-      "amt": 3.19,
-      "mv": 84.32,
-      "seal_min": 593,
-      "zb": 0,
-      "lb": 1,
-      "d0": "20261218",
-      "asof": "20261218",
-      "score": null,
-      "reasons": [
-        "距250日高点 -69.37%",
-        "近3日涨停 1 次",
-        "250日高点 38.98",
-        "炸板 0 次",
-        "9:53 首封"
-      ],
-      "plan": {
-        "basis": "D0收盘",
-        "p": 11.94,
-        "buy_low": 11.94,
-        "buy_high": 12.78,
-        "add_at": 11.1,
-        "take_profit_pct": 5.0,
-        "stop_loss_pct": -10.0,
-        "max_hold_days": 10,
-        "gap_abandon_pct": 7.0,
-        "d1_gap_pct": null,
-        "entry_note": null,
-        "note": "买入 11.94~12.78; D+1 开盘涨幅 >7% 不追; 跌破 11.1 只提示可加仓; 止盈 +5% / 止损 -10% / 最长 10 个交易日 (仅提示)"
-      },
-      "r20": 36.77,
-      "r60": -7.51,
-      "risk_flags": [],
-      "ma20": 11.28,
-      "ma20_dev": 5.9,
-      "turnover": 3.9,
-      "lhb_net": 0.18,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261219",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
-    },
-    {
-      "code": "000572",
-      "name": "海马汽车",
-      "pct": 10.06,
-      "price": 3.5,
-      "close": 3.5,
-      "high250": 10.71,
-      "dd250": -67.32,
-      "zt3": 1,
-      "to": 10.77,
-      "amt": 6.05,
-      "mv": 57.48,
-      "seal_min": 595,
-      "zb": 0,
-      "lb": 1,
-      "d0": "20261218",
-      "asof": "20261218",
-      "score": null,
-      "reasons": [
-        "距250日高点 -67.32%",
-        "近3日涨停 1 次",
-        "250日高点 10.71",
-        "炸板 0 次",
-        "9:55 首封"
-      ],
-      "plan": {
-        "basis": "D0收盘",
-        "p": 3.5,
-        "buy_low": 3.5,
-        "buy_high": 3.75,
-        "add_at": 3.26,
-        "take_profit_pct": 5.0,
-        "stop_loss_pct": -10.0,
-        "max_hold_days": 10,
-        "gap_abandon_pct": 7.0,
-        "d1_gap_pct": null,
-        "entry_note": null,
-        "note": "买入 3.5~3.75; D+1 开盘涨幅 >7% 不追; 跌破 3.26 只提示可加仓; 止盈 +5% / 止损 -10% / 最长 10 个交易日 (仅提示)"
-      },
-      "r20": 25.0,
-      "r60": -18.79,
-      "risk_flags": [],
-      "ma20": 2.96,
-      "ma20_dev": 18.3,
-      "turnover": 10.8,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +18.3%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": null,
-        "d1_down7_prob": null,
-        "d1_limitdown_prob": null,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": null,
-        "risk_grade": "unknown",
-        "sample_n": 0,
-        "sample_range": null,
-        "risk_basis": "none",
-        "risk_src": "none",
-        "risk_asof": "20261219",
-        "entry_basis": "d1_open",
-        "circuit_status": "disabled",
-        "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
-      }
     }
   ],
-  "strategy_truncation": {
-    "s12_low_start": {
-      "limit": 5,
-      "before": 30,
-      "after": 5
-    }
+  "strategy_truncation": {},
+  "s12_batch": {
+    "batch_day": false,
+    "hits": 1,
+    "threshold": 100,
+    "expectation_pct": -0.4,
+    "label": "常态日",
+    "available": true,
+    "basis": "复盘员 A/B: 47 个单日超 100 只的暴跌日均 +0.54%, 其余 179 天均 -0.4%"
   },
   "counts": {
     "s1_chase_next_day": 0,
@@ -1546,7 +1282,7 @@
     "s_weak_turn": 0,
     "s10_dragon_tiger": 0,
     "s11_pre_ambush": 0,
-    "s12_low_start": 5
+    "s12_low_start": 1
   },
   "strategy_weights_used": {
     "s2": {
@@ -1619,11 +1355,5 @@
         }
       }
     }
-  },
-  "cross_check": {
-    "ok": true,
-    "checked": 5,
-    "issues": 0,
-    "items": []
   }
 }

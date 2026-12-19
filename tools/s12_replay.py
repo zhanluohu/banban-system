@@ -204,7 +204,11 @@ def replay(date_str):
         if volume <= 0:
             skips['zero_volume'] = skips.get('zero_volume', 0) + 1
             continue
-        if close > high250 * CFG['高点比例']:
+        # 低位门槛 (2026-12-19 A/B): close / MA60 − 1 ≤ −20%; dd250 只展示
+        ma_bars = window[-CFG['均线窗口']:]
+        ma60 = sum(float(b['close']) for b in ma_bars) / CFG['均线窗口']
+        dev60 = close / ma60 - 1
+        if dev60 > CFG['MA60偏离上限'] + 1e-9:
             skips['not_low'] = skips.get('not_low', 0) + 1
             continue
         pr = d0_map.get(code) or {}
@@ -215,6 +219,7 @@ def replay(date_str):
         rows.append({
             'code': code, 'name': name, 'zt3': counts.get(code, 0),
             'dd250': round((close / high250 - 1) * 100, 2),
+            'dev60': round(dev60 * 100, 2), 'ma60': round(ma60, 2),
             'close': round(close, 2), 'high250': round(high250, 2),
             'to': pr.get('hs'), 'amt_yi': round(float(amt) / 1e8, 2) if amt is not None else None,
             'mv_yi': round(float(pr.get('ltsz')) / 1e8, 2) if pr.get('ltsz') is not None else None,
@@ -222,7 +227,9 @@ def replay(date_str):
         })
     rows.sort(key=lambda x: (x['dd250'], x['code']))
     meta = {'date': date_str, 'd0': d0, 'candidates': len(cand),
-            'three_plus': three_plus, 'matched': len(rows), 'skips': skips}
+            'three_plus': three_plus, 'matched': len(rows), 'skips': skips,
+            'batch_day': len(rows) >= CFG['批量信号日阈值'],
+            'batch_threshold': CFG['批量信号日阈值']}
     return rows, meta
 
 
@@ -255,10 +262,12 @@ def main(argv=None):
         print(f'❌ --date 必须是 YYYYMMDD: {args.date}')
         return 2
     rows, meta = replay(args.date)
-    print(f"\n{'代码':<8}{'名称':<10}{'近3日涨停':<8}{'距250日高点':<12}{'收盘':<8}{'换手':<8}{'成交亿':<8}{'流通亿':<8}")
+    print(f"\n{'代码':<8}{'名称':<10}{'近3日涨停':<8}{'MA60偏离':<10}{'距250日高点':<12}{'收盘':<8}{'换手':<8}{'成交亿':<8}{'流通亿':<8}")
     for r in rows:
-        print(f"{r['code']:<8}{r['name']:<10}{r['zt3']:<11}{r['dd250']:<13}"
+        print(f"{r['code']:<8}{r['name']:<10}{r['zt3']:<11}{r['dev60']:<11}{r['dd250']:<13}"
               f"{r['close']:<9}{str(r['to']):<9}{str(r['amt_yi']):<9}{str(r['mv_yi']):<9}")
+    print(f"批量信号日: {'是' if meta.get('batch_day') else '否'} "
+          f"(命中 {meta.get('matched')} / 阈值 {meta.get('batch_threshold')})")
     if not rows:
         print('  （今日无符合条件）')
     if meta.get('skips'):

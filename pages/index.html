@@ -129,6 +129,9 @@ table.lg td.lg-desc{color:#8b9aab}
 .pos-na{background:#1b222b;color:#8b9aab;border:1px solid #2a3644}
 .pos-shadow{background:#241b33;color:#b79fe0;border:1px solid #3a2a4d}
 .st-desc{font-size:11px;color:#7f8d9c;line-height:1.55;padding:0 14px 8px;background:#121922;border-bottom:1px solid #1c2531}
+/* ⑫ 批量信号日: 常态日灰 / 暴跌反弹日高亮 (只展示, 不参与选股/仓位/权重) */
+.batch-note{font-size:11px;line-height:1.5;padding:6px 14px;margin:0 0 6px;border-left:3px solid #3b4756;background:#101720;color:#9fb0c3}
+.batch-note.hot{border-left-color:#ff5c33;background:#1a0f0b;color:#ffb08a}
 /* 🛡️ T+1 风险闸门: 个股高危标红 + 策略熔断横幅 + 样本不足 chip */
 .tag.td{background:#3b0d0d;color:#ff6b6b;border:1px solid #ff6b6b;font-weight:600}
 .row.danger{border-left:3px solid #ff6b6b;background:#160f12}
@@ -393,7 +396,9 @@ function renderRow(it, i, key){
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
-  // ⑫ 低位启动: 距 250 日高点跌幅 + 近 3 日涨停数 (后端按 250 日窗口计算)
+  // ⑫ 低位启动: 距 250 日高点跌幅 + MA60 偏离 (门槛) + 近 3 日涨停数
+  const d60 = asNum(it.dev60);
+  if(d60!==null) meta.push(`MA60偏离${d60}%`);
   const dd250 = asNum(it.dd250);
   if(dd250!==null) meta.push(`距250日高点${dd250}%`);
   if(asNum(it.zt3)!==null) meta.push(`近3日涨停${it.zt3}次`);
@@ -509,6 +514,14 @@ function bannerZb(s){
   return {total, expr, formula};
 }
 
+// ⑫ 批量信号日提示: 命中数 ≥ 阈值 → 暴跌反弹日 (+0.54%), 否则常态日 (−0.40%)
+// 纯展示, 不参与选股/仓位/权重; 后端 s12_batch.hits 是「每策略 5 只上限截断前」的命中数
+function renderS12Batch(b){
+  if(!b || b.available===false) return '';
+  const pct = (b.expectation_pct>0?'+':'') + Number(b.expectation_pct).toFixed(2) + '%';
+  return `<div class="batch-note${b.batch_day?' hot':''}">${b.batch_day?'🚀 ':'🌤 '}${esc(b.label)} · 历史期望 ${pct} · 当日命中 ${b.hits} 只（批量日阈值 ${b.threshold} 只）</div>`;
+}
+
 function renderAll(){
   const d = STATE.last;
   if(!d) return;
@@ -584,6 +597,7 @@ function renderAll(){
           ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
           : '今日无符合条件的票';
     const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
+    const s12Note = st.key==='s12_low_start' ? renderS12Batch(d.s12_batch) : '';
     // ⑦ 实时名单来自浏览器 JSONP 直连东财 (无日K), 拿不到 r20 → 本实时名单不经过首板追高门槛,
     //    门槛只作用于后端快照与归档 (推送/回测口径)
     const liveNote = (st.live && STATE.live7 && list.length)
@@ -594,6 +608,7 @@ function renderAll(){
       ? truncMap[st.key] : null;
     return `<section>
       ${renderCardHead(st, list.length, liveTag, trunc)}
+      ${s12Note}
       ${liveNote}
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
       ${s3pv}

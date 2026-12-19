@@ -3,7 +3,9 @@
 覆盖（对应用户验收清单）:
   - 一字板: 开=高=低=收 的涨停票照常入名单, 不给它开小灶也不静默丢掉
   - 3 板排除: 近 3 日涨停 3 次 / D0 连板 >2 → 剔除
-  - 距离恰好 50% 的边界: 现价 == 250 日最高价×50% 必须通过 (规则是 ≤)
+  - 距离恰好 MA60 边界: close/MA60−1 == −20% 必须通过 (规则是 ≤)
+  - 旧字段 dd250 仍在, 且不再作门槛
+  - 批量信号日阈值: 99 否 / 100 是 / 101 是
   - K 线不足: <250 日跳过; <60 日按「上市不足」跳过
   - ST: 名称含 ST/退 的票不进候选
   - 无票日: 池里没有符合条件 → 返回 [], 页面显示「今日无符合条件」
@@ -27,14 +29,20 @@ CFG = run_all.RULES['低位启动']
 D0 = '20261218'
 
 
-def _bars(n=260, close=10.0, high=20.0, last=D0, one_word=False, volume='1000'):
-    """构造新浪日K (升序). 只有最后一根与 D0 对齐, 历史根只用于 250 日高点."""
+def _bars(n=260, close=10.0, high=20.0, last=D0, one_word=False, volume='1000',
+          ma60_dev=-0.25):
+    """构造新浪日K (升序).
+
+    ma60_dev: 让最后 60 根收盘均值满足目标偏离 (默认 -25%, 过新门槛);
+    最后一根收盘 = close; 前 59 根统一调到 target_ma 所需值.
+    """
     d = datetime.datetime.strptime(last, '%Y%m%d')
+    prev = (close / (1 + ma60_dev) * 60 - close) / 59
     out = []
     for i in range(n):
         day = (d - datetime.timedelta(days=(n - 1 - i))).strftime('%Y-%m-%d')
         is_last = (i == n - 1)
-        c = close if is_last else close
+        c = close if is_last else prev
         h = high if not is_last else (close if one_word else high)
         out.append({'day': day, 'open': str(c), 'high': str(h), 'low': str(c),
                     'close': str(c), 'volume': volume})
@@ -48,21 +56,32 @@ def _pool_row(code, name='测试股份', lb=1, zdp=10.0, hs=6.0, amount=2e8, lts
 
 
 class LowStartRowTest(unittest.TestCase):
-    def test_exact_50pct_boundary_passes(self):
-        """现价 == 250 日最高价×50% 属于「≤」, 必须通过."""
+    def test_ma60_exact_minus20_boundary_passes(self):
+        """close/MA60−1 == −20% 属于「≤」, 必须通过 (A/B 新门槛)."""
         row, reason = run_all._low_start_row('600001', '边界股', D0, 1,
-                                             _bars(close=10.0, high=20.0),
+                                             _bars(close=10.0, high=20.0, ma60_dev=-0.20),
                                              pool_row=_pool_row('600001'))
         self.assertIsNone(reason)
-        self.assertEqual(row['dd250'], -50.0)
-        self.assertEqual(row['high250'], 20.0)
+        self.assertEqual(row['dev60'], -20.0)
+        self.assertEqual(row['ma60'], 12.5)
 
-    def test_above_50pct_is_rejected(self):
+    def test_ma60_above_minus20_is_rejected(self):
+        """偏离 −19% (不够低) → 剔除."""
         row, reason = run_all._low_start_row('600002', '不够低', D0, 1,
-                                             _bars(close=11.0, high=20.0),
+                                             _bars(close=10.0, high=20.0, ma60_dev=-0.19),
                                              pool_row=_pool_row('600002'))
         self.assertIsNone(row)
         self.assertEqual(reason, 'not_low')
+
+    def test_dd250_is_display_only_not_gate(self):
+        """dd250 仅展示: 距 250 日高点只跌 5%, 但 MA60 偏离 −25% → 仍通过."""
+        row, reason = run_all._low_start_row('600009', 'dd不作为门槛', D0, 1,
+                                             _bars(close=10.0, high=10.5, ma60_dev=-0.25),
+                                             pool_row=_pool_row('600009'))
+        self.assertIsNone(reason)
+        self.assertGreater(row['dd250'], -10.0)
+        self.assertEqual(row['dev60'], -25.0)
+        self.assertIn('dd250', row, '旧字段必须保留')
 
     def test_one_word_board_is_kept(self):
         """一字板没有额外过滤: 它是 1 次涨停, 低位达标就进名单."""
@@ -114,10 +133,13 @@ class LowStartRowTest(unittest.TestCase):
         self.assertIsNone(row)
         self.assertEqual(reason, 'zero_volume')
 
-    def test_non_limit_up_today_has_none_pool_fields(self):
+    def test_non_limit_up_today_is_still_judged(self):
+        """D0 不在涨停池也能用日K判 MA60; 池内没有的字段写 None (不估)."""
         row, reason = run_all._low_start_row('600008', '昨涨停', D0, 1,
                                              _bars(close=10.0, high=20.0), pool_row=None)
         self.assertIsNone(reason)
+        self.assertEqual(row['dev60'], -25.0)
+        self.assertEqual(row['ma60'], round(10.0 / 0.75, 2))
         self.assertIsNone(row['to'])
         self.assertIsNone(row['amt'])
         self.assertIsNone(row['mv'])
@@ -197,9 +219,30 @@ class LowStartPolicyTest(unittest.TestCase):
 
     def test_config_is_single_source(self):
         self.assertEqual(CFG['低位窗口'], 250)
-        self.assertEqual(CFG['高点比例'], 0.50)
+        self.assertEqual((CFG['均线窗口'], CFG['MA60偏离上限']), (60, -0.20))
+        self.assertEqual(CFG['批量信号日阈值'], 100)
         self.assertEqual((CFG['涨停数下限'], CFG['涨停数上限'], CFG['连板上限']), (1, 2, 2))
         self.assertEqual(CFG['代码前缀'], ['600', '601', '603', '605', '000', '001', '002'])
+        self.assertNotIn('高点比例', CFG, '旧 50% 门槛必须从配置移除')
+
+    def test_batch_threshold_boundary(self):
+        """命中数 99/100/101 → batch_day false/true/true; 期望值随标记切换."""
+        self.assertFalse(run_all.low_start_batch_info(99)['batch_day'])
+        self.assertEqual(run_all.low_start_batch_info(99)['label'], '常态日')
+        self.assertEqual(run_all.low_start_batch_info(99)['expectation_pct'], CFG['常态日期望%'])
+        for hits in (100, 101):
+            info = run_all.low_start_batch_info(hits)
+            self.assertTrue(info['batch_day'])
+            self.assertEqual(info['label'], '暴跌反弹日')
+            self.assertEqual(info['expectation_pct'], CFG['批量日期望%'])
+        self.assertEqual(run_all.low_start_batch_info(100)['threshold'], 100)
+
+    def test_frontend_renders_batch_label(self):
+        html = (ROOT / 'pages' / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('renderS12Batch', html)
+        self.assertIn('暴跌反弹日', html)
+        self.assertIn('常态日', html)
+        self.assertIn('d.s12_batch', html)
 
 
 if __name__ == '__main__':

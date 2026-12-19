@@ -135,16 +135,21 @@ RULES = {
     '仓位折半': 2,
   },
   # ⑫ 低位启动 (2026-12-19 新增, 用户给定规则; 与现有 11 策略判定完全隔离)
-  #    用户口径: 250 日回测「净期望 +1.38%/笔、胜率 62.9%」——该回测的样本/代码不在本仓库,
-  #    且 docs/低位首板放量验证-20261218.md 对相近形态的独立验证为负期望 → 只做「观察·不占仓位」,
-  #    不推送、不进权重; 阈值一律读本配置, 业务逻辑里不写数字 (回测结论待用户补样本后复核).
+  #    A/B 复盘 (2026-12-19): 低位判据由「距 250 日高点 ≥50%」改为「close/MA60−1 ≤ −20%」,
+  #    dd250 只保留展示不再作门槛; 其余条件不动. 历史期望: 批量日 +0.54% / 常态日 −0.40%.
+  #    用户口径 +1.38%/笔、胜率 62.9% 的样本/代码不在仓库 → 只做「观察·不占仓位」,
+  #    不推送、不进权重; 阈值一律读本配置, 业务逻辑里不写数字.
   '低位启动': {
     '代码前缀': ['600', '601', '603', '605', '000', '001', '002'],
     '剔除ST': True,
     '最少上市交易日': 60,     # K 线不足 60 根 = 上市不足 60 个交易日 → 跳过
     'K线根数': 320,           # 新浪日K请求根数 (需 ≥ 250 + 缓冲)
-    '低位窗口': 250,          # 过去 250 个交易日 (含 D0)
-    '高点比例': 0.50,         # 现价 ≤ 250 日最高价 × 50% (等于边界算通过)
+    '低位窗口': 250,          # dd250 展示窗口 (过去 250 个交易日, 含 D0)
+    '均线窗口': 60,           # 低位门槛: close / MA60 − 1 ≤ −20%
+    'MA60偏离上限': -0.20,
+    '批量信号日阈值': 100,    # 当日 s12 命中数 ≥100 → batch_day=true
+    '批量日期望%': 0.54,      # 复盘员 A/B: 47 个批量日 均 +0.54%
+    '常态日期望%': -0.40,     # 其余 179 天 均 −0.40%
     '启动窗口': 3,            # 近 3 个交易日
     '涨停数下限': 1,          # 窗口内涨停 1~2 个
     '涨停数上限': 2,
@@ -257,10 +262,11 @@ def print_rules_banner():
     print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (只对首板子集: s1 lb==1 / s2 接力板数==1 / s7; '
           's3、s5 不适用); 60 日涨幅 >%d%% 或 20 日涨幅 ≥%d%% → 风险标记 + 建议仓位折半(只折一次)'
           % (RET20_LIMIT, RET60_RISK, RET20_RISK))
-    print('  ⑫ 低位启动 (观察): 现价 ≤ 过去 %d 日最高价×%.0f%% + 近 %d 日 %d~%d 个涨停 (3 板不做); '
-          '只出名单/买入区间/加仓位/止盈止损提示, 不推送 · 不占仓位 · 不进权重'
-          % (LOW_START['低位窗口'], LOW_START['高点比例'] * 100, LOW_START['启动窗口'],
-             LOW_START['涨停数下限'], LOW_START['涨停数上限']))
+    print('  ⑫ 低位启动 (观察): close/MA%d−1 ≤ %.0f%% + 近 %d 日 %d~%d 个涨停 (3 板不做); '
+          'dd250 只展示; 批量日阈值 %d 只; 只出名单/买入区间/加仓位/止盈止损提示, '
+          '不推送 · 不占仓位 · 不进权重'
+          % (LOW_START['均线窗口'], LOW_START['MA60偏离上限'] * 100, LOW_START['启动窗口'],
+             LOW_START['涨停数下限'], LOW_START['涨停数上限'], LOW_START['批量信号日阈值']))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
     print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
@@ -298,8 +304,10 @@ def assert_rules_ready():
     assert RET60_RISK == 80, '60 日涨幅风险线必须是 80%'
     assert RET60_POS_DIVISOR == 2, '60 日涨幅 >80% 的建议仓位必须折半 (÷2)'
     # ⑫ 低位启动: 用户给定口径, 不许在实现里漂移
-    assert LOW_START['低位窗口'] == 250 and LOW_START['高点比例'] == 0.5, \
-        '⑫ 低位口径必须是 250 日最高价的 50%'
+    assert LOW_START['低位窗口'] == 250 and LOW_START['均线窗口'] == 60 \
+        and LOW_START['MA60偏离上限'] == -0.20, \
+        '⑫ 低位门槛必须是 close/MA60−1 ≤ −20%, dd250 只展示'
+    assert LOW_START['批量信号日阈值'] == 100, '⑫ 批量信号日阈值必须是 100 只'
     assert (LOW_START['涨停数下限'], LOW_START['涨停数上限'], LOW_START['连板上限']) == (1, 2, 2), \
         '⑫ 启动只收近 3 日 1~2 个涨停, 3 板及以上不做'
     assert (LOW_START['止盈%'], LOW_START['止损%'], LOW_START['最长持有交易日']) == (5.0, -10.0, 10), \
@@ -1159,9 +1167,9 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
 # ============================================================
 # ⑫ 低位启动 (2026-12-19 新增, 用户给定规则; 与现有 11 策略隔离)
 #   ① 范围: 主板 600/601/603/605/000/001/002 (按 RULES['低位启动']['代码前缀']), 剔除 ST
-#   ② 低位: 现价 ≤ 过去 250 日最高价 × 50% (含 D0; 等于 50% 边界算通过)
+#   ② 低位: close / MA60 − 1 ≤ −20% (2026-12-19 A/B 改; dd250 只展示不再作门槛)
 #   ③ 启动: 近 3 个交易日 1~2 个涨停, 3 板及以上不做 (zt3>2 或 D0 连板>2 剔除)
-#   ④ 输出: 距 250 日高点跌幅 / 近 3 日涨停数 / 换手 / 成交额 / 流通市值 / 首次封板 / 炸板
+#   ④ 输出: 距 250 日高点跌幅(展示) / MA60 偏离 / 近 3 日涨停数 / 换手 / 成交额 / 流通市值 / 首封 / 炸板
 #   ⑤ 买入: 区间 D0 收盘 ~ ×1.07; D+1 开盘涨幅 >7% → 「不追，放弃」
 #   ⑥ 加仓: 成本×0.93 只给提示; ⑦ 卖出: +5% / -10% / 最长 10 个交易日 (只提示)
 #   ⑧ 仓位: 观察模式, 不推送/不占仓位/不进权重, 但每天照常出名单
@@ -1176,7 +1184,7 @@ LOW_START_SKIP_LABELS = {
     'bad_price': '价格/高点非法',
     'zero_volume': 'D0成交量为0',
     'zero_amount': 'D0成交额为0',
-    'not_low': '不在250日高位50%以下',
+    'not_low': 'close/MA60−1 不达标 (>-20%)',
 }
 
 
@@ -1304,7 +1312,18 @@ def _low_start_row(code, name, d0, zt3, bars, pool_row=None, rt=None, cfg=None):
         return None, 'bad_price'
     if volume <= 0:
         return None, 'zero_volume'
-    if close > high250 * cfg['高点比例']:
+    # 低位门槛 (2026-12-19 A/B): close / MA60 − 1 ≤ −20%; dd250 只展示
+    ma_bars = window[-cfg['均线窗口']:]
+    if len(ma_bars) < cfg['均线窗口']:
+        return None, 'kline_lt_window'
+    try:
+        ma60 = sum(float(b.get('close')) for b in ma_bars) / cfg['均线窗口']
+    except (TypeError, ValueError):
+        return None, 'bad_bar'
+    if ma60 <= 0:
+        return None, 'bad_price'
+    dev60 = close / ma60 - 1
+    if dev60 > cfg['MA60偏离上限'] + 1e-9:
         return None, 'not_low'
 
     pr = pool_row or {}
@@ -1330,9 +1349,10 @@ def _low_start_row(code, name, d0, zt3, bars, pool_row=None, rt=None, cfg=None):
     except (TypeError, ValueError):
         lb = None
     dd250 = round((close / high250 - 1) * 100, 2)
+    dev60 = round(dev60 * 100, 2)
     plan = _low_start_plan(close, cfg=cfg)
-    reasons = [f'距250日高点 {dd250:.2f}%', f'近3日涨停 {zt3} 次',
-               f'250日高点 {high250:.2f}']
+    reasons = [f'close/MA{cfg["均线窗口"]}−1 = {dev60:.2f}%', f'近3日涨停 {zt3} 次',
+               f'距250日高点 {dd250:.2f}% (展示)']
     if not pr:
         reasons.append('D0 未涨停: 换手/成交/封板字段池内没有 → None')
     else:
@@ -1346,6 +1366,7 @@ def _low_start_row(code, name, d0, zt3, bars, pool_row=None, rt=None, cfg=None):
         'pct': round(pct, 2) if pct is not None else None,
         'price': round(close, 2), 'close': round(close, 2),
         'high250': round(high250, 2), 'dd250': dd250, 'zt3': zt3,
+        'ma60': round(ma60, 2), 'dev60': dev60,
         # 口径: D0 在涨停池里才有换手/成交额/流通市值/首次封板/炸板; 否则 None (不估)
         'to': round(to, 2) if to is not None else None,
         'amt': round(amt_raw / 1e8, 2) if amt_raw is not None else None,
@@ -1453,6 +1474,27 @@ def scan_low_start(date_str=None, kline_fetch=None, rt_map=None, cfg=None):
     print(f'  ⑫ 低位启动: 候选 {len(cand)} 只 (3板及以上剔除 {three_plus}) → 出 {len(out)} 只'
           f' | 跳过: {detail} | 观察: 不推送/不占仓位/不进权重')
     return out
+
+
+def low_start_batch_info(hits, cfg=None):
+    """批量信号日标记: 当日 s12 命中数 (每策略 5 只上限截断前) ≥ 阈值 → batch_day=true.
+
+    依据复盘员 A/B: 74% 的有效样本集中在 47 个单日超 100 只的暴跌日 (均 +0.54%),
+    其余 179 天均 −0.40%. 该标记只用于页面提示, 不参与选股/仓位/权重.
+    """
+    cfg = cfg or LOW_START
+    hits = int(hits or 0)
+    on = hits >= cfg['批量信号日阈值']
+    return {
+        'batch_day': on,
+        'hits': hits,
+        'threshold': cfg['批量信号日阈值'],
+        'expectation_pct': cfg['批量日期望%'] if on else cfg['常态日期望%'],
+        'label': '暴跌反弹日' if on else '常态日',
+        'available': True,
+        'basis': (f"复盘员 A/B: 47 个单日超 {cfg['批量信号日阈值']} 只的暴跌日均 "
+                  f"+{cfg['批量日期望%']}%, 其余 179 天均 {cfg['常态日期望%']}%"),
+    }
 
 
 # ============================================================
@@ -4008,11 +4050,21 @@ def run():
     s11 = scan_pre_ambush(date_str, dedupe_codes=s11_give_way, zt_list=zt)
 
     # --- ⑫ 低位启动 (观察; 与现有 11 策略判定完全隔离, 只新增名单不参与仓位/推送/权重) ---
+    s12_ok = True
     try:
         s12 = scan_low_start(date_str)
     except Exception as e:
         s12 = []
+        s12_ok = False
         log.warning(f'  ⚠️ s12 低位启动失败 (不影响其余策略): {type(e).__name__}: {e}')
+    # 批量信号日: 命中数取截断前 (scan 返回全量), ≥阈值 → 暴跌反弹日
+    s12_batch = low_start_batch_info(len(s12))
+    s12_batch['available'] = s12_ok
+    if not s12_ok:
+        s12_batch.update({'label': '数据不可用', 'expectation_pct': None})
+    print(f'  ⑫ 批量信号日: {"是" if s12_batch["batch_day"] else "否"} '
+          f'(命中 {s12_batch["hits"]} / 阈值 {s12_batch["threshold"]}) → '
+          f'{s12_batch["label"]} · 历史期望 {s12_batch["expectation_pct"]}%')
 
     # --- 🔥 妖股榜: 全市场主板 · 多头刚启动 (纯展示, spec docs/SPEC-全市场主板-多头刚启动榜.md) ---
     # 不进 counts/仓位/推送/权重/回测归档; 失败只 warning, 不阻塞主流程
@@ -4202,6 +4254,8 @@ def run():
         out[key] = strategy_vars[short]
     # 前端标注: 被每策略上限截断过的策略 (before/after/limit); counts 与列表长度同源
     out['strategy_truncation'] = truncated
+    # ⑫ 批量信号日标记 (按截断前命中数; 只展示, 不参与选股/仓位/权重)
+    out['s12_batch'] = s12_batch
     out['counts'] = {key: len(strategy_vars[short])
                      for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS)}
     out['strategy_weights_used'] = weights if weights else None
