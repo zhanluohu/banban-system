@@ -3,14 +3,16 @@ name: daily-run
 # 用户电脑关机时的兜底: GitHub 托管 runner 上跑收盘链路 (用户不买云, 只用免费额度)
 # 触发: 北京时间 15:20 = UTC 07:20, 周一到周五; 节假日由「交易日判定」步骤跳过
 # 手动补跑: Actions 页面 Run workflow (workflow_dispatch)
+# 产出: 归档回仓库 + 发布 GitHub Pages (线上主站); traesite 仍由本机 start.sh 部署, 保留作回退
 on:
   schedule:
     - cron: "20 7 * * 1-5"
   workflow_dispatch:
 
-# 归档要 commit 回仓库; 除此之外不需要其他权限
 permissions:
-  contents: write
+  contents: write   # 归档 commit 回仓库
+  pages: write      # 发布 Pages
+  id-token: write   # deploy-pages 走 OIDC
 
 # 定时 + 手动补跑不并发, 避免同一天两次 archive 抢 history/ 主档
 concurrency:
@@ -24,6 +26,10 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Pages 部署记录挂在这个 environment 上, Actions 页面能直接点到站点 URL
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,11 +98,34 @@ jobs:
             run_all_result.json
           retention-days: 30
 
+      # ---- GitHub Pages 发布 (线上主站) ----
+      # enablement: true → 仓库还没开 Pages 时由本 workflow 自己开通 (Source=GitHub Actions),
+      # 免去手动点 Settings; 已开通则无副作用
+      - name: 配置 Pages
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      # 发布目录 = pages/ (index.html + run_all_result.json + strategy_manifest.json,
+      # 页面只 fetch 这两个 JSON, 见 index.html 的 './xxx.json' 相对路径 → 子路径也能跑)
+      - name: 打包站点
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: 发布到 Pages
+        id: deployment
+        if: steps.trading_day.outputs.fresh == '1'
+        uses: actions/deploy-pages@v4
+
       - name: 结果摘要
         if: always()
         env:
           FRESH: ${{ steps.trading_day.outputs.fresh }}
           QDATE: ${{ steps.trading_day.outputs.qdate }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           python3 - <<'PY'
           import json, os, pathlib
@@ -113,8 +142,8 @@ jobs:
               parts = [f"{st['short']}={len(d.get(st['key']) or [])}"
                        for st in sorted(m['strategies'], key=lambda x: x['order'])]
               lines.append('- 各策略出票: ' + ' '.join(parts))
-          lines += ['', '**线上发布: 本次未执行** — GitHub runner 没有 trae-deploy CLI, 站点不会更新;'
-                        ' 站点产物见本次 run 的 Artifacts (banban-site-*)。']
+          lines += ['',
+                    f"- 线上发布: {os.environ.get('PAGE_URL') or '本次未发布 (非交易日或前置步骤失败)'}"]
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
               fh.write('\n'.join(lines) + '\n')
           PY

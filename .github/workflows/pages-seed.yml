@@ -1,0 +1,53 @@
+name: pages-seed
+
+# 一次性: 首次开通 GitHub Pages (Source=GitHub Actions) 并发布仓库当前快照.
+# 用途仅限「Pages 还没开过」时把站点种上来; 开通后本文件即删除,
+# 日常发布交给 daily-run.yml (交易日 15:20 跑完引擎后自动发 Pages).
+# 发布内容与 start.sh 的 pages/ 同构: index.html + run_all_result.json + strategy_manifest.json
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages-seed.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 组装站点目录
+        run: |
+          mkdir -p _site
+          cp pages/index.html _site/
+          cp run_all_result.json _site/
+          cp strategy_manifest.json _site/
+          python3 -c "import json;d=json.load(open('_site/run_all_result.json'));print('快照 date =',d['date'],'| phase =',d['sentiment']['phase'])"
+          ls -l _site
+
+      # enablement: true → 仓库还没开 Pages 时由 workflow 自己开通 (Source=GitHub Actions)
+      - name: 配置 Pages (必要时开通)
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 打包站点
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: 发布到 Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: 回显 URL
+        if: always()
+        run: echo "### 首次发布: ${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
