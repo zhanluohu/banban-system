@@ -186,7 +186,7 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <!-- 🔎 旁路自检 (tools/cross_check.py audit --write): 只报不拦, 旧快照无该字段则整行不显示 -->
 <div id="cc_bar" style="display:none"></div>
 
-<div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
+<div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的观察名单（铁律 0 仓，不买入任何候选）</div>
 
 <div id="sector" style="display:none"></div>
 
@@ -201,7 +201,6 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
   <summary><span>📉 历史结论（250 日 · 固定文字，非今日信号）</span><span class="hc-tip">点此收起/展开</span></summary>
   <ul class="hc-list">
     <li><b>合成组合仍为负</b> — 250 日合法 T+1（D+1 开盘买、D+2 收盘卖、扣 0.3%）：n=10,204、胜率 41.8%、均值 −0.60%；7 策略中 6 个净均值为负，s5 仅 +0.08%（中位 −0.55%），不构成 edge</li>
-    <li><b>基准对照待按新口径重算</b> — 旧基准对照是 D+1 当日回转（不可执行）口径，已作废；重算完成前不展示收益率数字</li>
     <li><b>出场越久越差</b> — 合法 T+1（D+2 收盘卖）优于持有到 D+3 / D+5，持有期越长回撤越大</li>
     <li><b>成本可致命</b> — 每次换仓 0.3% 双边成本，可把「打平」做成「腰斩」</li>
     <li><b>本系统不提供买入建议</b> — 只做观察与研究，任何名单都不构成买入建议</li>
@@ -248,12 +247,15 @@ function metaOf(key){
   const m = list.find(x=>x && x.key===key) || null;
   const short = (m && m.short) || shortOf(key);
   const front = (m && m.front && typeof m.front==='object') ? m.front : {};
+  const observeList = (STATE.manifest && Array.isArray(STATE.manifest.observe_keys)) ? STATE.manifest.observe_keys : [];
   return {
     short,
     label: (m && m.label) || short,
     desc: front.tip || (m && m.desc) || '',
     positioning: (m && m.positioning) || '',
-    shadow: !!(m && m.shadow) || key==='s11_pre_ambush'
+    shadow: !!(m && m.shadow) || key==='s11_pre_ambush',
+    // 观察(非候选源)开关由 manifest 顶层 observe_keys 派生, 页面不写死名单
+    observe: observeList.indexOf(short) >= 0
   };
 }
 function posCls(p){
@@ -277,9 +279,10 @@ function renderLegend(){
   const rows = src.map(m=>{
     const meta = metaOf(m.key);
     const shadow = meta.shadow ? ' <span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
+    const observe = meta.observe && !meta.shadow ? ' <span class="tag pos-tag pos-off">非候选源</span>' : '';
     return `<tr>
       <td class="lg-code">${esc(meta.short)}</td>
-      <td class="lg-name">${esc(meta.label)}${shadow}</td>
+      <td class="lg-name">${esc(meta.label)}${shadow}${observe}</td>
       <td class="lg-desc">${esc(meta.desc)||'—'}</td>
       <td>${posTagHtml(meta.positioning)||'—'}</td>
     </tr>`;
@@ -297,10 +300,13 @@ function renderLegend(){
 function renderCardHead(st, n, liveTag, trunc){
   const meta = metaOf(st.key);
   const shadow = meta.shadow ? '<span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
+  // 观察(非候选源): 只展示, 不占仓位/不推送/不进候选池输入 (manifest observe_keys 派生)
+  const observe = (meta.observe && !meta.shadow)
+    ? '<span class="tag pos-tag pos-off" title="只计算/只展示: 不占仓位、不推送、不进候选池输入">非候选源</span>' : '';
   const desc = meta.desc ? `<div class="st-desc">${esc(meta.desc)}</div>` : '';
   const lim = (trunc && typeof trunc==='object') ? asNum(trunc.limit) : null;
   const cut = lim ? ` <span class="tag tl">（已截取前 ${lim}）</span>` : '';
-  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}${liveTag}</span><span class="cnt">${n} 只${cut}</span></h2>${desc}`;
+  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}${observe}${liveTag}</span><span class="cnt">${n} 只${cut}</span></h2>${desc}`;
 }
 async function loadManifest(){
   try{
@@ -759,7 +765,8 @@ function renderBoards(hb){
   const emptyHint = '今日无符合条件的标的（阈值未放宽，不足 5 只如实少于 5 只）';
   el.style.display = 'block';
   el.innerHTML = `<section>
-    <h2>🔥 妖股榜 · 全市场主板多头刚启动 <span class="cnt">${badges.join('')}</span></h2>
+    <h2>🔥 妖股榜 · 全市场主板多头刚启动 <span class="hb-badge warn">非候选源 · 仅展示</span> <span class="cnt">${badges.join('')}</span></h2>
+    <div class="st-desc">非候选源：不进候选池、不占仓位、不推送、不进权重/回测归档，只做盘面观察；榜单不足 5 只不放宽门槛。</div>
     ${notes.length?`<div class="hb-notes">${notes.map(n=>
       `<div>⚠️ ${n.reason} · <span class="fields">影响字段：${n.fields}</span></div>`).join('')}</div>`:''}
     <div class="hb-scroll">
@@ -932,7 +939,7 @@ function renderCrossCheck(cc){
 function renderSector(sb){
   const el = document.getElementById('sector');
   const cold = sb.observation_only;
-  const tag = cold ? '❄️ 观察' : '🔥 推荐';
+  const tag = cold ? '❄️ 观察' : '🔥 关注';
   let html = `<section style="border-color:${cold?'#3a2820':'#1e3a2d'}">
     <h2>📊 板块热榜 <span class="cnt">${tag}${sb.note?' · '+sb.note:''}</span></h2>`;
   const concept = sb.concept_top || [];

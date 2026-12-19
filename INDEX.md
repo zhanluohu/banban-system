@@ -68,9 +68,9 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 205K / 4194 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `run_all.py` | 205K / 4226 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **观察(非候选源)开关 `OBSERVE_SHORTS`** + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 182 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
-| `backtest.py` | 30K / 714 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
+| `backtest.py` | 30K / 717 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；`WEIGHT_EXCLUDED` = 影子 s11 + 观察 s2/s4/s7/s11；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 73K / 1736 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
 | `start.sh` | 10K / 248 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布）；`--no-deploy` 可叠加，保留全部闸门只跳过部署 CLI（CI runner 用） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
@@ -78,7 +78,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 155 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 85K / 1348 行 | 历史教训 **68 条**（编号 #1–#73；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1188 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
+| `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1195 行 | 唯一前端产物（JSON 驱动 + ⑦ JSONP 实时 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`，**观察(非候选源)卡片带「非候选源」标签**）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5，**明标「非候选源 · 仅展示」**）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 29 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
@@ -121,6 +121,12 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 **停推清单（2026-12-17 业务批准，全部 11 策略 `push:false` + `observe`）**: 代码/筛选门槛/归档全保留，看板照常出票并标「观察 · 不占仓位」，`PUSH_KEYS` 为空。**理由逐策略（合法 T+1，扣 0.3%）**：①`s1` 37.2%/-1.01%（n=156）、⑩`s10` 46.3%/-0.51%（n=1239）、⑤`s5` 48.3%/+0.08%（中位 -0.55%，左尾重）、⑨`s9` 33.9%/-1.84%（仅 15 日，持有期错配）、③`s3` 42.2%/-0.62%（n=2926）、⑧`s8` 42.6%/-0.35%（n=1710）、⑥`s6` 39.0%/-0.78%（n=3651）、⑦`s7` 盘中实时无收盘快照/归档不存预警价 → 无法回测。合成组合 -0.60%/笔、胜率 41.8%。口径见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md) §2.2/§6。
 
+**🧪 观察（非候选源）开关 — s2 / s4 / s7 / s11（2026-12-19 用户拍板）**:
+- **语义**：上述四只（s2/s4/s7/s11）**只计算、只展示**；**不占仓位、不推送、不进候选池输入**（不进权重截断、不进 `PUSH_KEYS`、不进 `_calc_position`）。策略函数与全部筛选门槛保留，不删代码、不改判定逻辑。
+- **开关唯一落点**：`strategy_manifest.json` 顶层 `observe_keys`（当前 `["s2","s4","s7","s11"]`），由 `run_all.py` 派生 `OBSERVE_SHORTS` / `OBSERVE_KEYS`，`backtest.py` 派生 `WEIGHT_EXCLUDED`（影子 + 观察都不进权重导出），页面由 `manifest.observe_keys` 派生「非候选源」标签。JSON 顶层 `strategy_scope` 回显 `observe` / `position` / `push` 三项。
+- **一键恢复**：把要恢复的短码从 `observe_keys` 移除（全部恢复则清空为 `[]`）→ 重跑 `python3 run_all.py` 或 `bash start.sh` 即生效，**无需改代码**。若还要恢复推送，需同时把该策略 `push` 改回 `true`（当前 11 策略 `push:false` 是 2026-12-17 的业务决定，不随本开关恢复）。
+- **自检**：`python3 run_all.py --check-registry` 校验 observe 短码存在、不推送、不占仓位；恢复后仍应全绿（不校验固定名单）。
+
 **s11 影子语义（lessons #59）**: `strategy_manifest.json` 里 `shadow:true` + `push:false`；`backtest.py --weight` 跳过 `SHADOW_KEYS`；`_calc_position` 只吃 s1/s3/s5，影子不占仓位也不占单日新开预算；**冰点期与其余策略一致清空（不保留观察名单，`run_all.py:3503-3508`）**。
 
 **🛡️ T+1 风险闸门 v2（2026-12-17，`RULES['T1风险']` + `apply_t1_risk()`，见 [docs/SPEC-T1-risk-gate-v1.md](docs/SPEC-T1-risk-gate-v1.md) §10）**:
@@ -144,7 +150,7 @@ MA 状态与 `zt5`/`zt10` 用新浪日 K 60 根不复权（盘中不含今日 K 
 **降级不静默**：全市场列表失败=空榜 `universe_unavailable`；ZTPool 失败=`partial`；日 K 失败/不足 26 根、总市值/量比缺失（无法判断门槛 → 不上榜）、资金流缺失都会在表上方列出「原因 + 影响字段」，逐行名称下也有「资金流缺失/日K不足」标签；`null` 显示 `—` 但不会被当成 0。
 **日频字段盘中不可得**：`session=preview`（当日 15:05 前）时整块截至上一交易日，当日未定格值只进 `flow.today_partial`，不参与排序与连续天数。
 **性能**：实测单次 ≈8~11s（列表 3.7~7.6s + 腾讯 39 批 1.4s + 候选日 K/资金流 ~2s）；5000 只全量日 K 最坏 ≈47s（<60s），因此不新增缓存层，日 K 复用 `.cache/kline`（1h TTL）。
-定位：不进 `counts`/仓位/推送/权重/回测归档；表头顺序与前端渲染见 `pages/index.html` 的 `renderBoards()`。
+定位：**非候选源**（页面标题明标「非候选源 · 仅展示」）——不进 `counts`/仓位/推送/权重/回测归档；表头顺序与前端渲染见 `pages/index.html` 的 `renderBoards()`。
 
 **评分口径**: 除 ⑤ s5 外，①~⑪ 统一输出 `score`(int) + `reasons`(list, 永不为 null)；s5 只有硬门槛、不输出 score。`score` 的角色按策略区分：**s1/s3/s7/s8 参与硬门槛**（分别为 `score≥50/≥50/≥55/≥45`）并参与排序；**s9/s10/s11 不设 score 门槛**，但参与排序与 top N 截断；**s2/s4/s6 仅展示/解释**，不参与硬门槛与排序。s2/s4/s6 的分值权重见 `run_all.py` 的 `SCORE_W_S2/S4/S6` 常量，s11 见 `SCORE_W_S11`。
 

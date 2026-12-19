@@ -161,6 +161,15 @@ class ReasonsTypeLesson56Test(unittest.TestCase):
                 )
                 for item in row["reasons"]:
                     self.assertIsInstance(item, str, f"{key}[{idx}] reasons 元素必须是字符串: {item!r}")
+        if checked == 0:
+            # 非交易日 / 冰点 0 仓日: 允许没有任何候选, 但必须是显式空态 (策略列表为空 + 情绪关闸),
+            # 不能是字段丢失或脏数据; 有候选时仍逐条校验 reasons 必须是 list[str]。
+            self.assertFalse((data.get("sentiment") or {}).get("strategies_on", True),
+                             "无候选只允许出现在冰点/0 仓日, 不可静默丢失候选")
+            for key, rows in data.items():
+                if isinstance(rows, list):
+                    self.assertEqual(rows, [], f"{key} 在 0 仓日必须是空列表")
+            return
         self.assertGreater(checked, 0, "产物里没有任何 reasons 字段，无法验证类型契约")
 
     def test_s10_reasons_present_and_list(self):

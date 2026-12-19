@@ -35,7 +35,14 @@ STRATEGY_HOLD = {s['short']: s['hold'] for s in STRATS}
 SUMMARY_LABELS = [s['summary_label'] for s in STRATS]
 CONSOLE_ORDER = MANIFEST.get('console_order') or CANON_SHORTS
 STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
-PUSH_KEYS = [s['key'] for s in STRATS if s.get('push')]
+
+# 🧪 观察(非候选源)开关 (2026-12-19 用户拍板): s2/s4/s7/s11 只计算/只展示,
+#    不占仓位、不推送、不进候选池输入(不进权重截断); 策略函数与门槛全部保留.
+#    开关唯一落点 = strategy_manifest.json 顶层 observe_keys; 一键恢复 = 从数组移除短码(或清空)后重跑.
+OBSERVE_SHORTS = tuple(MANIFEST.get('observe_keys') or [])
+OBSERVE_KEYS = [s['key'] for s in STRATS if s['short'] in OBSERVE_SHORTS]
+POSITION_SHORTS = ('s1', 's3', 's5')   # 仓位模块只吃这三只 (run() 里 _calc_position 的入参)
+PUSH_KEYS = [s['key'] for s in STRATS if s.get('push') and s['short'] not in OBSERVE_SHORTS]
 
 # 🧪 观察模式 (2026-12-17 产品定位调整): manifest 11 策略 push 全 false → PUSH_KEYS 为空,
 #    仓位一律 0. 依据 = 250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%):
@@ -1598,6 +1605,7 @@ def _hot_empty_board(session='final', reason='universe_unavailable', t0=None):
                         'kline': 'sina_daily_unadjusted'},
             'bull_start_top5': [],
             'meta': {'universe': 0, 'pool_zt': 0,
+                     'candidate_source': False,
                      'funnel': {k: 0 for k in HOT_FUNNEL_KEYS},
                      'shortfall': HOT_TOP_N,
                      'flow_failed_codes': [], 'kline_failed_codes': [],
@@ -1799,6 +1807,8 @@ def _scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
 
     meta = {
         'universe': len(market), 'pool_zt': len(zt_pool or []),
+        # 妖股榜只是展示榜: 不是候选源 (不进 counts/仓位/推送/权重/归档)
+        'candidate_source': False,
         'funnel': funnel,
         'shortfall': HOT_TOP_N - len(top),
         'zt_excluded_codes': zt_excluded, 'zt_excluded_detail': zt_detail,
@@ -3689,7 +3699,8 @@ def run():
     if weights:
         phase = sent.get('phase', '')
         for short, lst in mapping:
-            if BY_SHORT[short].get('shadow'): continue   # 影子策略不进权重截断 (lessons #59)
+            # 影子 s11 与观察(非候选源) s2/s4/s7/s11 都不进权重截断
+            if BY_SHORT[short].get('shadow') or short in OBSERVE_SHORTS: continue
             hold = STRATEGY_HOLD.get(short, 1)
             phase_data = weights.get(short, {}).get(phase, {})
             hold_data = phase_data.get(hold, phase_data.get(1, {}))  # 没有推荐持有期则读 D+1
@@ -3823,6 +3834,14 @@ def run():
                'max_board': sent.get('max_board'),
                'max_board_ok': sent.get('max_board_ok'),
            },
+           # 🧪 观察(非候选源)范围: 只展示, 不占仓位/不推送/不进候选池输入 (开关见 manifest observe_keys)
+           'strategy_scope': {
+               'observe': list(OBSERVE_KEYS),
+               'position': list(POSITION_SHORTS),
+               'push': list(PUSH_KEYS),
+               'note': ('observe = 只计算/只展示, 不占仓位、不推送、不进候选池输入(权重截断); '
+                        '开关 = strategy_manifest.json 顶层 observe_keys, 移除短码即恢复'),
+           },
            'sector': sb, 'data_freshness': freshness,
            # 今日妖股榜: 纯展示榜单, 不是策略 → 不进 counts/权重/归档
            'hot_boards': hot_boards,
@@ -3858,6 +3877,10 @@ def run():
     if _paused:
         print("  ⏸ 停推观察 (原因见 manifest push_note, 代码保留): "
               + ' / '.join(f"{s['tag']}{s['name']}" for s in _paused))
+    if OBSERVE_KEYS:
+        print("  🧪 非候选源 (只展示, 不占仓位/不推送/不进候选池输入): "
+              + ' / '.join(OBSERVE_SHORTS)
+              + f"  [开关: manifest observe_keys, 清空即恢复]")
     push_notify(out, sent, sb)
 
 def push_notify(out, sent, sb):
@@ -4056,6 +4079,15 @@ def check_registry():
     shadow_bad = [s['short'] for s in ms if s.get('shadow') and s.get('push')]
     add('影子策略约束', shadow_shorts == ['s11'] and not shadow_bad,
         f'期望 shadow=[s11] 且不推送 / 实际 shadow={shadow_shorts} 推送={shadow_bad}')
+
+    # 0.2 观察(非候选源)开关: observe_keys 必须存在、不推送、不占仓位;
+    #     不作为硬编码白名单校验 → 恢复时从数组移除短码即可, 自检仍应通过
+    observe = manifest.get('observe_keys') or []
+    obs_unknown = [x for x in observe if x not in by_short]
+    obs_push = [x for x in observe if by_short.get(x, {}).get('push')]
+    obs_pos = [x for x in observe if x in POSITION_SHORTS]
+    add('观察(非候选源)开关', not obs_unknown and not obs_push and not obs_pos,
+        f'observe={observe} 未知短码={obs_unknown} 仍推送={obs_push} 仍占仓位={obs_pos}')
 
     # 1. RULES['策略'] (顺序 + tag/name/desc)
     rules = [(t, k, n, d) for t, k, n, d in RULES['策略']]
