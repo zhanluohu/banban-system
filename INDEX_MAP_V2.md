@@ -28,10 +28,10 @@
 
 | 文件 | 作用 | 权威性 | 备注 |
 |------|------|--------|------|
-| [INDEX.md](INDEX.md) | 事实上的 README：四步闸门、11 策略速查、情绪闸门、数据源坑位、回测、部署、教训检索 | **文档第一权威** | 数字/路径过期时以代码为准回改它 |
-| [agents/PROMPT.md](agents/PROMPT.md) | Agent 行为准则：铁律 10 条、情绪表、11 策略速查、禁止事项 | **第二权威**（行为层） | 事实引用 `run_all.py → RULES`，不复制参数 |
+| [INDEX.md](INDEX.md) | 事实上的 README：四步闸门、12 策略速查、情绪闸门、数据源坑位、回测、部署、教训检索 | **文档第一权威** | 数字/路径过期时以代码为准回改它 |
+| [agents/PROMPT.md](agents/PROMPT.md) | Agent 行为准则：铁律 10 条、情绪表、12 策略速查、禁止事项 | **第二权威**（行为层） | 事实引用 `run_all.py → RULES`，不复制参数 |
 | [SKILL.md](SKILL.md) | 10 行跳转页，明确“不再维护内容，避免两处漂移” | **仅入口，无独立事实** | 指向 [INDEX.md](INDEX.md)，该文件存在 |
-| [strategy_manifest.json](strategy_manifest.json) | 11 策略单一来源：key/tag/持有期/前端顺序/控制台列 | **机器可读事实源** | 改策略先改它，再跑 12 环 checklist（#55） |
+| [strategy_manifest.json](strategy_manifest.json) | 12 策略单一来源：key/tag/持有期/前端顺序/控制台列 | **机器可读事实源** | 改策略先改它，再跑 12 环 checklist（#55） |
 | `run_all.py → RULES` | 铁律、阈值、仓位、情绪闸门的最终真值 | **代码最高** | 文档只允许引用，不允许另写一套 |
 
 **权威顺序**：代码（RULES / manifest）→ INDEX.md → agents/PROMPT.md → SKILL.md → lessons 旧条目。
@@ -49,7 +49,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 > **结论**：三份 md 的相互链接都指向存在的文件；根 `SKILL.md` 已从“指向不存在的 `/workspace/SKILL.md`”改为指向 `INDEX.md`。目前没有活跃的坏指针，只剩 lessons #56 的历史叙述提到旧路径，不作为入口。
 
 > 仍存在的**代码/数据漂移**（本次只改 md，未动代码）：
-> - [run_all.py](run_all.py#L1-L8) 顶部 docstring 已改为“11 策略”，与 manifest 一致。
+> - [run_all.py](run_all.py#L1-L8) 顶部 docstring 已改为“12 策略”，与 manifest 一致。
 > - [strategy_manifest.json](strategy_manifest.json) 的 s8 `desc` 仍写“3 形态”，代码已有 A/B/C/D 四形态；s9 `desc` 仍写“振幅<8%”，代码已改用真实量比（#49）。
 > 这两项列入 §7 的过期文档同步清单，交开发同事修。
 
@@ -59,7 +59,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 
 | 文件 | 职责边界 | 关键入口 / 耦合 |
 |------|----------|----------------|
-| [run_all.py](run_all.py) | 主引擎与编排：读 manifest → 抓东财/腾讯 → 情绪闸门 → 11 策略 → 仓位 → 写 JSON → data_freshness → 可选推送；含妖股榜 `scan_hot_boards()`（全市场主板 · 多头刚启动）、T+1 闸门 `apply_t1_risk()`、s3 时间窗 `build_s3_preview()` | `run()`、`RULES`、`scan_*` 系列、`apply_t1_risk()` / `build_s3_preview()`、`scan_hot_boards()` / `fetch_sina_market_list()`；导入 `weak_turn.scan_weak_turn` |
+| [run_all.py](run_all.py) | 主引擎与编排：读 manifest → 抓东财/腾讯 → 情绪闸门 → 12 策略 → 仓位 → 写 JSON → data_freshness → 可选推送；含妖股榜 `scan_hot_boards()`（全市场主板 · 多头刚启动）、T+1 闸门 `apply_t1_risk()`、s3 时间窗 `build_s3_preview()` | `run()`、`RULES`、`scan_*` 系列、`apply_t1_risk()` / `build_s3_preview()`、`scan_hot_boards()` / `fetch_sina_market_list()`；导入 `weak_turn.scan_weak_turn` |
 | [weak_turn.py](weak_turn.py) | s9 弱转强独立模块：D-1 强 ∩ 今日 -5~+5%，真实量比 + 绿盘 + 板块共振打分，top5 | `scan_weak_turn()`（L15）；从 `run_all` 复用 `http_get`/`fetch_realtime`/`fetch_push2ex_pool` |
 | [backtest.py](backtest.py) | 每日回测闭环：归档快照、回填 D+1/D+3/D+5 新浪收盘、信号健康度、rule-diff、三层记忆权重导出 | CLI `--archive/--backfill/--stats/--rule-diff/--weight/--all`；读 `history/`，写 `strategy_weights.json` |
 | [backtest_history.py](backtest_history.py) | 独立历史回测：ZT/ZB/QS/龙虎榜按 `tc` 翻页缓存，replay 7 策略，D+1/D+3/D+5 收盘出场，自检报告 | CLI `--days/--start/--end/--source/--report-only/--strict-qdate`；不参与每日流程 |
@@ -69,7 +69,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 
 ```text
 start.sh
-  → run_all.py  ── push2ex ZT/ZB/QS + 腾讯实时 ──→ 情绪闸门 → 11 策略 → run_all_result.json
+  → run_all.py  ── push2ex ZT/ZB/QS + 腾讯实时 ──→ 情绪闸门 → 12 策略 → run_all_result.json
        ↳ weak_turn.py（s9）
        ↳ strategy_manifest.json（策略 key/顺序）
        ↳ strategy_weights.json（三层记忆权重）
@@ -120,7 +120,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ---
 
-## 4. 策略地图（11 个 + s8/s9/s11 关系）
+## 4. 策略地图（12 个 + s8/s9/s11 关系）
 
 | key | 一句话逻辑 | 数据依赖 | 250 日定位（合法 T+1，扣 0.3%） |
 |-----|-----------|----------|-----------|
@@ -264,7 +264,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | 文件 | 过期点 | 建议 |
 |------|--------|------|
 | [tests/README.md](tests/README.md) | 已于 2026-12-17 同步：基线改为 `pytest -q` 实跑数字、补全 21 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
-| [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
+| [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 12 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
 | [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 68 条，已与 INDEX/PROMPT 对齐） |
 | [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 68 条 | 本轮已完成 |

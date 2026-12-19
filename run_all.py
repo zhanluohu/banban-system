@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 🔴 极简打板决策系统 v3.3
-11 策略(6静态+1实时+3收盘形态+1龙虎榜+1影子埋伏) + 实时涨停池 + 情绪闸门 + 硬门槛优先
+12 策略(6静态+1实时+3收盘形态+1龙虎榜+1影子埋伏+1低位启动观察) + 实时涨停池 + 情绪闸门 + 硬门槛优先
 数据源: 东方财富 push2ex (ZT/QSPool + JSONP前端) + 腾讯 gtimg (实时批量, GBK)
 依赖: 仅 urllib, 无 pandas/akshare (s9 弱转强在独立文件 weak_turn.py)
 
@@ -134,6 +134,28 @@ RULES = {
     '20日涨幅%': 80,
     '仓位折半': 2,
   },
+  # ⑫ 低位启动 (2026-12-19 新增, 用户给定规则; 与现有 11 策略判定完全隔离)
+  #    用户口径: 250 日回测「净期望 +1.38%/笔、胜率 62.9%」——该回测的样本/代码不在本仓库,
+  #    且 docs/低位首板放量验证-20261218.md 对相近形态的独立验证为负期望 → 只做「观察·不占仓位」,
+  #    不推送、不进权重; 阈值一律读本配置, 业务逻辑里不写数字 (回测结论待用户补样本后复核).
+  '低位启动': {
+    '代码前缀': ['600', '601', '603', '605', '000', '001', '002'],
+    '剔除ST': True,
+    '最少上市交易日': 60,     # K 线不足 60 根 = 上市不足 60 个交易日 → 跳过
+    'K线根数': 320,           # 新浪日K请求根数 (需 ≥ 250 + 缓冲)
+    '低位窗口': 250,          # 过去 250 个交易日 (含 D0)
+    '高点比例': 0.50,         # 现价 ≤ 250 日最高价 × 50% (等于边界算通过)
+    '启动窗口': 3,            # 近 3 个交易日
+    '涨停数下限': 1,          # 窗口内涨停 1~2 个
+    '涨停数上限': 2,
+    '连板上限': 2,            # 3 板及以上不要 (D0 连板数 > 2 剔除)
+    '买入上限系数': 1.07,     # 买入区间 = D0 收盘 ~ D0 收盘×1.07
+    '高开放弃%': 7.0,         # D+1 开盘涨幅 >7% → 不追，放弃
+    '加仓系数': 0.93,         # 加仓参考 = 买入成本×0.93 (只提示)
+    '止盈%': 5.0,
+    '止损%': -10.0,
+    '最长持有交易日': 10,
+  },
   # 🌡️ 涨停家数热度 (纯展示, 不进任何筛选/仓位): 今日涨停家数 ÷ 近 60 个交易日涨停家数中位数
   #    ≥1.2 倍 = 偏热, ≤0.8 倍 = 偏冷, 其余 = 中性; 历史不足 60 日 → 显示「历史不足」不猜
   '涨停家数热度': {
@@ -177,6 +199,7 @@ T1_ENTRY_BASIS = {
     's1': 'd1_open', 's2': 'none', 's3': 'd1_open', 's4': 'none',
     's5': 'd1_open', 's6': 'd0_close', 's7': 'none', 's8': 'd1_open',
     's9': 'd1_open', 's10': 'd1_open', 's11': 'none',
+    's12': 'd1_open',     # ⑫ 买入区间以 D0 收盘为基准, 实际入场 D+1 开盘
 }
 # 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
 RATE_FLOOR_DEGRADED = 72.0
@@ -188,6 +211,10 @@ RET20_RISK = RULES['高涨幅风险']['20日涨幅%']
 RET60_POS_DIVISOR = RULES['高涨幅风险']['仓位折半']
 RET_KLINE_BARS = 70            # 日K 根数: 需 ≥61 根收盘 (60 个交易日前基准 + 今日一根)
 RET_KLINE_MIN_BARS = 61        # 低于此值视为缓存过短 → 不走缓存重取一次
+# ⑫ 低位启动 (阈值单一来源 = RULES['低位启动']; 业务逻辑只引用这些常量)
+LOW_START = RULES['低位启动']
+LOW_START_PREFIXES = tuple(LOW_START['代码前缀'])
+# 不进三层记忆权重: 归档 D+1 回填口径 ≠ 该策略 D+1 开盘买 / +5% 止盈 / -10% 止损 / 最长 10 日
 # 口径版本: v2-fullmarket = 全市场口径 + 72/67/61 阈值; 旧归档 v1 不参与分桶比较
 PHASE_VERSION = 'v2-fullmarket'
 RATE_CALIBER = 'full_market'
@@ -230,6 +257,10 @@ def print_rules_banner():
     print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (只对首板子集: s1 lb==1 / s2 接力板数==1 / s7; '
           's3、s5 不适用); 60 日涨幅 >%d%% 或 20 日涨幅 ≥%d%% → 风险标记 + 建议仓位折半(只折一次)'
           % (RET20_LIMIT, RET60_RISK, RET20_RISK))
+    print('  ⑫ 低位启动 (观察): 现价 ≤ 过去 %d 日最高价×%.0f%% + 近 %d 日 %d~%d 个涨停 (3 板不做); '
+          '只出名单/买入区间/加仓位/止盈止损提示, 不推送 · 不占仓位 · 不进权重'
+          % (LOW_START['低位窗口'], LOW_START['高点比例'] * 100, LOW_START['启动窗口'],
+             LOW_START['涨停数下限'], LOW_START['涨停数上限']))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
     print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
@@ -238,7 +269,7 @@ def print_rules_banner():
 def assert_rules_ready():
     """规则源文件必须在, 否则禁止启动."""
     assert len(RULES['铁律']) >= 10, '铁律 <10 条, 规则不完整'
-    assert len(RULES['策略']) >= 11, '策略 <11 条, 功能不全 (s11 提前埋伏影子版必须存在)'
+    assert len(RULES['策略']) >= 12, '策略 <12 条, 功能不全 (s11 提前埋伏影子版 + s12 低位启动必须存在)'
     assert RULES['参数']['MAX_MV'] >= 50, 'MAX_MV 太小'
     assert RULES['参数']['BLOW_UP_PAUSE'] == 72, '冰点线必须是 72 (全市场口径, 量化复核)'
     assert RULES['参数']['BLOW_UP_REDUCE'] == 67, '分歧线必须是 67'
@@ -266,6 +297,15 @@ def assert_rules_ready():
         '首板追高只对首板子集生效 (s1 lb==1 / s2 接力板数==1 / s7); s3、s5 不加该门槛'
     assert RET60_RISK == 80, '60 日涨幅风险线必须是 80%'
     assert RET60_POS_DIVISOR == 2, '60 日涨幅 >80% 的建议仓位必须折半 (÷2)'
+    # ⑫ 低位启动: 用户给定口径, 不许在实现里漂移
+    assert LOW_START['低位窗口'] == 250 and LOW_START['高点比例'] == 0.5, \
+        '⑫ 低位口径必须是 250 日最高价的 50%'
+    assert (LOW_START['涨停数下限'], LOW_START['涨停数上限'], LOW_START['连板上限']) == (1, 2, 2), \
+        '⑫ 启动只收近 3 日 1~2 个涨停, 3 板及以上不做'
+    assert (LOW_START['止盈%'], LOW_START['止损%'], LOW_START['最长持有交易日']) == (5.0, -10.0, 10), \
+        '⑫ 卖出提示必须是 止盈 +5% / 止损 -10% / 最长 10 个交易日'
+    assert LOW_START['买入上限系数'] == 1.07 and LOW_START['高开放弃%'] == 7.0 \
+        and LOW_START['加仓系数'] == 0.93, '⑫ 买入区间/高开放弃/加仓系数必须按用户给定值'
 
 # ============================================================
 # 🛠️ 工具
@@ -1113,6 +1153,305 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
               f'正档止损 max(成本×{S11_STOP_POS_COST}, {S11_STOP_POS_FLOOR}P)'
               f' | 正档限价不追市价, 跌破 P 撤未成交正档')
         print('     ℹ️ 资金流软加分未启用: 现有池/腾讯字段无 D-1 多日净流入 (不造数据, 见 lessons #58)')
+    return out
+
+
+# ============================================================
+# ⑫ 低位启动 (2026-12-19 新增, 用户给定规则; 与现有 11 策略隔离)
+#   ① 范围: 主板 600/601/603/605/000/001/002 (按 RULES['低位启动']['代码前缀']), 剔除 ST
+#   ② 低位: 现价 ≤ 过去 250 日最高价 × 50% (含 D0; 等于 50% 边界算通过)
+#   ③ 启动: 近 3 个交易日 1~2 个涨停, 3 板及以上不做 (zt3>2 或 D0 连板>2 剔除)
+#   ④ 输出: 距 250 日高点跌幅 / 近 3 日涨停数 / 换手 / 成交额 / 流通市值 / 首次封板 / 炸板
+#   ⑤ 买入: 区间 D0 收盘 ~ ×1.07; D+1 开盘涨幅 >7% → 「不追，放弃」
+#   ⑥ 加仓: 成本×0.93 只给提示; ⑦ 卖出: +5% / -10% / 最长 10 个交易日 (只提示)
+#   ⑧ 仓位: 观察模式, 不推送/不占仓位/不进权重, 但每天照常出名单
+#   数据口径: 涨停池 = 东财 ZTPool (按池内容签名识别真实交易日, 周末/节假日不重复计数);
+#             250 日窗口 = 新浪日K (唯一可用历史源); 池里没有的字段写 None, 不估不补 0.
+# ============================================================
+LOW_START_SKIP_LABELS = {
+    'listed_lt_min': '上市不足最少交易日',
+    'kline_lt_window': '日K不足250日',
+    'no_d0_bar': 'D0无K线(停牌/取数失败)',
+    'bad_bar': 'K线字段异常',
+    'bad_price': '价格/高点非法',
+    'zero_volume': 'D0成交量为0',
+    'zero_amount': 'D0成交额为0',
+    'not_low': '不在250日高位50%以下',
+}
+
+
+def _low_start_day(d):
+    """YYYYMMDD → YYYY-MM-DD (新浪日K 的 day 口径)."""
+    s = str(d or '')
+    return f'{s[:4]}-{s[4:6]}-{s[6:8]}' if len(s) == 8 else s
+
+
+def _low_start_trading_days(date_str, need=None, max_back=18):
+    """取请求日往前 need 个真实交易日 (新→旧).
+
+    东财池的 qdate 对历史请求不可靠 (实测请求 20261216/17 都写 qdate=20261218,
+    但池内容确实是各自交易日的), 所以不能用 qdate 去重, 否则 3 天会被压成 1 天。
+    这里用「池内容签名」识别同一批数据: 周末/节假日请求会拿到上一交易日同一份池,
+    签名相同 → 只保留最早的日期 (即真实交易日); 再取最近 need 天。
+    返回 [(date, pool_rows), ...]; 池不可用/为空的日子跳过并记日志.
+    """
+    need = need or LOW_START['启动窗口']
+    try:
+        t = time.mktime(time.strptime(str(date_str), '%Y%m%d'))
+    except (TypeError, ValueError):
+        log.warning(f'  ⚠️ s12 日期非法: {date_str!r} → 今日不出票')
+        return []
+    first_seen, days_asc = {}, []
+    for i in range(max_back, -1, -1):
+        d = time.strftime('%Y%m%d', time.localtime(t - i * 86400))
+        if time.strptime(d, '%Y%m%d').tm_wday >= 5:
+            continue                       # 周末不是交易日, 不请求 (省 2 次)
+        pool, _qdate = fetch_push2ex_pool('ZT', d)
+        if not pool:
+            continue
+        sig = tuple(sorted((str(p.get('c') or ''), p.get('lbc'), p.get('fbt')) for p in pool))
+        if sig in first_seen:
+            continue                       # 与更早交易日同一份池 = 节假日/非交易日
+        first_seen[sig] = d
+        days_asc.append((d, pool))
+    return list(reversed(days_asc))[:need]
+
+
+def _low_start_candidates(days):
+    """按 3 日涨停池建候选: {code: 涨停天数}, 以及每日 {code: 池行} (新→旧)."""
+    counts, day_maps = {}, []
+    for _qd, pool in days:
+        day_map = {}
+        for p in pool:
+            code = str(p.get('c') or '')
+            name = str(p.get('n') or '')
+            if not code or not code.startswith(LOW_START_PREFIXES):
+                continue
+            if LOW_START['剔除ST'] and is_st_or_delist(name):
+                continue
+            day_map[code] = p
+            counts[code] = counts.get(code, 0) + 1
+        day_maps.append(day_map)
+    return counts, day_maps
+
+
+def _low_start_plan(close, gap_pct=None, cfg=None):
+    """买入/加仓/卖出提示 (只提示, 不参与排序/不自动执行). 全部系数来自配置."""
+    cfg = cfg or LOW_START
+    p = round(float(close), 2)
+    buy_high = round(p * cfg['买入上限系数'], 2)
+    add_at = round(p * cfg['加仓系数'], 2)
+    entry_note = None
+    if gap_pct is not None:
+        entry_note = '不追，放弃' if gap_pct > cfg['高开放弃%'] else '可参考买入区间'
+    return {
+        'basis': 'D0收盘',
+        'p': p,
+        'buy_low': p,
+        'buy_high': buy_high,
+        'add_at': add_at,
+        'take_profit_pct': cfg['止盈%'],
+        'stop_loss_pct': cfg['止损%'],
+        'max_hold_days': cfg['最长持有交易日'],
+        'gap_abandon_pct': cfg['高开放弃%'],
+        'd1_gap_pct': gap_pct,
+        'entry_note': entry_note,
+        'note': (f'买入 {p}~{buy_high}; D+1 开盘涨幅 >{cfg["高开放弃%"]:.0f}% 不追; '
+                 f'跌破 {add_at} 只提示可加仓; 止盈 +{cfg["止盈%"]:.0f}% / '
+                 f'止损 {cfg["止损%"]:.0f}% / 最长 {cfg["最长持有交易日"]} 个交易日 (仅提示)'),
+    }
+
+
+def _low_start_row(code, name, d0, zt3, bars, pool_row=None, rt=None, cfg=None):
+    """纯计算一条候选 → (row, None) 或 (None, 跳过原因). 不联网, 便于单测/复算."""
+    cfg = cfg or LOW_START
+    bars = [b for b in (bars or []) if isinstance(b, dict)]
+    if len(bars) < cfg['最少上市交易日']:
+        return None, 'listed_lt_min'
+    if len(bars) < cfg['低位窗口']:
+        return None, 'kline_lt_window'
+    d0_day = _low_start_day(d0)
+    idx = None
+    for i in range(len(bars) - 1, -1, -1):
+        if str(bars[i].get('day')) == d0_day:
+            idx = i
+            break
+    if idx is None:
+        # 盘中 D0 日K未生成: 用腾讯实时价/最高价补一根 (只补当日, 不改历史)
+        q = rt or {}
+        price, high = q.get('price'), q.get('high')
+        try:
+            price, high = float(price), float(high)
+        except (TypeError, ValueError):
+            return None, 'no_d0_bar'
+        if price <= 0 or high <= 0:
+            return None, 'no_d0_bar'
+        today_bar = {'day': d0_day, 'open': q.get('open') or price,
+                     'high': high, 'low': q.get('low') or price,
+                     'close': price, 'volume': q.get('vol_yi') or 1}
+        window = bars[-(cfg['低位窗口'] - 1):] + [today_bar]
+        bar = today_bar
+    else:
+        window = bars[max(0, idx - cfg['低位窗口'] + 1): idx + 1]
+        bar = bars[idx]
+    try:
+        close = float(bar.get('close'))
+        high250 = max(float(b.get('high')) for b in window)
+        volume = float(bar.get('volume') or 0)
+    except (TypeError, ValueError):
+        return None, 'bad_bar'
+    if close <= 0 or high250 <= 0:
+        return None, 'bad_price'
+    if volume <= 0:
+        return None, 'zero_volume'
+    if close > high250 * cfg['高点比例']:
+        return None, 'not_low'
+
+    pr = pool_row or {}
+
+    def _num(key):
+        v = pr.get(key)
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    amt_raw, to, mv_raw = _num('amount'), _num('hs'), _num('ltsz')
+    if pr and amt_raw is not None and amt_raw <= 0:
+        return None, 'zero_amount'
+    pct = _num('zdp')
+    zbc, lbc = pr.get('zbc'), pr.get('lbc')
+    try:
+        zb = int(zbc) if zbc is not None else None
+    except (TypeError, ValueError):
+        zb = None
+    try:
+        lb = int(lbc) if lbc is not None else None
+    except (TypeError, ValueError):
+        lb = None
+    dd250 = round((close / high250 - 1) * 100, 2)
+    plan = _low_start_plan(close, cfg=cfg)
+    reasons = [f'距250日高点 {dd250:.2f}%', f'近3日涨停 {zt3} 次',
+               f'250日高点 {high250:.2f}']
+    if not pr:
+        reasons.append('D0 未涨停: 换手/成交/封板字段池内没有 → None')
+    else:
+        if zb is not None:
+            reasons.append(f'炸板 {zb} 次')
+        sm = seal_to_min(pr.get('fbt'))
+        if sm < 1440:
+            reasons.append(f'{sm // 60}:{sm % 60:02d} 首封')
+    return {
+        'code': code, 'name': name,
+        'pct': round(pct, 2) if pct is not None else None,
+        'price': round(close, 2), 'close': round(close, 2),
+        'high250': round(high250, 2), 'dd250': dd250, 'zt3': zt3,
+        # 口径: D0 在涨停池里才有换手/成交额/流通市值/首次封板/炸板; 否则 None (不估)
+        'to': round(to, 2) if to is not None else None,
+        'amt': round(amt_raw / 1e8, 2) if amt_raw is not None else None,
+        'mv': round(mv_raw / 1e8, 2) if mv_raw is not None else None,
+        'seal_min': seal_to_min(pr.get('fbt')) if pr else None,
+        'zb': zb, 'lb': lb,
+        'd0': d0, 'asof': d0,
+        'score': None,                 # 不造评分: 本策略只按 dd250 展示排序
+        'reasons': reasons,
+        'plan': plan,
+    }, None
+
+
+def scan_low_start(date_str=None, kline_fetch=None, rt_map=None, cfg=None):
+    """⑫ 低位启动: 每日出名单 (观察模式不推送/不占仓位). 失败只 warning, 不阻塞主流程."""
+    cfg = cfg or LOW_START
+    date_str = str(date_str or time.strftime('%Y%m%d'))
+    days = _low_start_trading_days(date_str, need=cfg['启动窗口'])
+    if not days:
+        log.warning('  ⚠️ s12 低位启动: 近 3 个交易日涨停池不可用 → 今日不出票')
+        return []
+    if len(days) < cfg['启动窗口']:
+        log.warning(f'  ⚠️ s12 只取到 {len(days)} 个交易日 (需要 {cfg["启动窗口"]}), '
+                    f'近3日涨停数按可用天数计 (长假/接口异常)')
+    counts, day_maps = _low_start_candidates(days)
+    d0 = days[0][0]
+    d0_map = day_maps[0] if day_maps else {}
+
+    cand, three_plus = [], 0
+    for code, n in counts.items():
+        if n > cfg['涨停数上限']:
+            three_plus += 1
+            continue
+        if n < cfg['涨停数下限']:
+            continue
+        row = d0_map.get(code)
+        if row is not None:
+            try:
+                lb0 = int(row.get('lbc'))
+            except (TypeError, ValueError):
+                lb0 = None
+            if lb0 is not None and lb0 > cfg['连板上限']:
+                three_plus += 1
+                continue
+        cand.append(code)
+
+    if not cand:
+        print(f'  ⑫ 低位启动: 近3日涨停池候选 0 只 (3板及以上剔除 {three_plus} 只) → 今日无符合条件')
+        return []
+
+    use_default_fetch = kline_fetch is None
+    kline_fetch = kline_fetch or (lambda c: fetch_sina_kline(c, cfg['K线根数']))
+
+    def _fetch(c):
+        bars = kline_fetch(c) or []
+        # lessons #68: .cache/kline 可能存着 60 根的旧档 (妖股榜/回填拉的), 不足 250 根
+        # 不能直接判「K线不足」→ 绕过缓存重取一次; 仍不足才跳过
+        if use_default_fetch and len(bars) < cfg['低位窗口']:
+            bars = fetch_sina_kline(c, cfg['K线根数'], use_cache=False) or []
+        return bars
+
+    bars_map = {}
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futs = {pool.submit(_fetch, c): c for c in cand}
+        for fut in as_completed(futs):
+            c = futs[fut]
+            try:
+                bars_map[c] = fut.result() or []
+            except Exception as e:
+                bars_map[c] = []
+                log.warning(f'  ⚠️ s12 日K失败 {c}: {type(e).__name__}: {e}')
+
+    # 盘中 D0 日K未生成 → 只用腾讯实时补当日 (历史日不需要实时)
+    d0_day = _low_start_day(d0)
+    missing = [c for c in cand
+               if not any(str(b.get('day')) == d0_day for b in (bars_map.get(c) or []))]
+    if missing and rt_map is None:
+        try:
+            rt_map = fetch_realtime(missing)
+        except Exception as e:
+            rt_map = {}
+            log.warning(f'  ⚠️ s12 实时行情失败 (盘中补 D0 根跳过): {type(e).__name__}: {e}')
+    rt_map = rt_map or {}
+
+    out, skips = [], {}
+    for code in cand:
+        name = ''
+        for dm in day_maps:
+            if code in dm:
+                name = str(dm[code].get('n') or '')
+                break
+        row, reason = _low_start_row(code, name, d0, counts.get(code, 0),
+                                     bars_map.get(code), pool_row=d0_map.get(code),
+                                     rt=rt_map.get(code), cfg=cfg)
+        if row:
+            out.append(row)
+        else:
+            skips[reason] = skips.get(reason, 0) + 1
+            log.warning(f'  ⏭️ s12 {code} {name}: {LOW_START_SKIP_LABELS.get(reason, reason)}')
+
+    # 展示排序: 距 250 日高点跌幅由深到浅 (最深=更低位), 同跌幅按代码升序
+    out.sort(key=lambda x: (x['dd250'], x['code']))
+    detail = ', '.join(f'{LOW_START_SKIP_LABELS.get(k, k)} {v}'
+                       for k, v in sorted(skips.items())) or '无'
+    print(f'  ⑫ 低位启动: 候选 {len(cand)} 只 (3板及以上剔除 {three_plus}) → 出 {len(out)} 只'
+          f' | 跳过: {detail} | 观察: 不推送/不占仓位/不进权重')
     return out
 
 
@@ -2751,6 +3090,7 @@ def print_strategy(n, icon, title, items, cols):
         line = "  "
         for key, label, width in cols:
             val = r.get(key,'?')
+            if val is None: val = '-'      # 池内没有的字段写 None (不补 0), 控制台显示 -
             if isinstance(val, list): val = "、".join(str(x) for x in val)
             if isinstance(val, float): val = f"{val:.1f}"
             line += f"{label}{val:<{width}}"
@@ -3667,6 +4007,13 @@ def run():
     s11_give_way = {r.get('code') for r in (s8 or [])} | {r.get('code') for r in (s_weak or [])}
     s11 = scan_pre_ambush(date_str, dedupe_codes=s11_give_way, zt_list=zt)
 
+    # --- ⑫ 低位启动 (观察; 与现有 11 策略判定完全隔离, 只新增名单不参与仓位/推送/权重) ---
+    try:
+        s12 = scan_low_start(date_str)
+    except Exception as e:
+        s12 = []
+        log.warning(f'  ⚠️ s12 低位启动失败 (不影响其余策略): {type(e).__name__}: {e}')
+
     # --- 🔥 妖股榜: 全市场主板 · 多头刚启动 (纯展示, spec docs/SPEC-全市场主板-多头刚启动榜.md) ---
     # 不进 counts/仓位/推送/权重/回测归档; 失败只 warning, 不阻塞主流程
     hot_boards = scan_hot_boards(date_str)
@@ -3677,6 +4024,7 @@ def run():
     strategy_vars = {
         's1': s1, 's2': s2, 's3': s3, 's4': s4, 's5': s5,
         's6': s6, 's7': s7, 's8': s8, 's9': s_weak, 's10': s10, 's11': s11,
+        's12': s12,
     }
     assert set(strategy_vars) == set(CANON_SHORTS), '策略变量与 manifest short 集合不一致'
     mapping = [(short, strategy_vars[short]) for short in CANON_SHORTS]
@@ -3690,6 +4038,7 @@ def run():
         phase = sent.get('phase', '')
         for short, lst in mapping:
             if BY_SHORT[short].get('shadow'): continue   # 影子策略不进权重截断 (lessons #59)
+            if short == 's12': continue                  # ⑫ 观察策略: 不因权重截断少出票
             hold = STRATEGY_HOLD.get(short, 1)
             phase_data = weights.get(short, {}).get(phase, {})
             hold_data = phase_data.get(hold, phase_data.get(1, {}))  # 没有推荐持有期则读 D+1
@@ -3708,12 +4057,18 @@ def run():
                 del lst[2:]
                 print(f'  🧠 三层记忆: {short} D+{hold} [{phase}] w={w} → 截断 top2')
 
-    # Part B-1: 冰点期强制清空所有策略候选 — 铁律要求冰点 0 仓, 任何策略都不输出 (lessons #63/#64)
-    # 清空范围 = mapping 全部 11 个短码, 含影子 s11; 不区分 shadow (影子跳过只在权重截断段, lessons #64)
+    # Part B-1: 冰点期强制清空策略候选 — 铁律要求冰点 0 仓, 不输出可买名单 (lessons #63/#64)
+    # 清空范围 = mapping 除 s12 外的 11 个短码, 含影子 s11; ⑫ s12 是观察策略 (不推送/不占仓位),
+    # 用户要求「必须每天出票」→ 冰点期保留观察名单, 只展示不构成买入建议.
     if sent.get('strategies_on') is False:
+        cleared = 0
         for short, lst in mapping:
+            if short == 's12':
+                continue
             lst.clear()
-        print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → 11 策略全部清空, 严格 0 仓')
+            cleared += 1
+        print(f'  ❄️ 冰点期 ({sent["blow_up_rate"]}% 炸板) → {cleared} 策略清空, 严格 0 仓; '
+              f'⑫ 低位启动仅保留观察名单 (不推送/不占仓位)')
 
     # Part B-1.5: 每策略输出上限 5 只 (用户要求: 卡片太多看不过来; 不改任何筛选门槛)
     # 必须在冰点清空/权重截断之后: 只删尾部 → 与已有分档截断取更严者 (lessons #63/#64)
@@ -3735,6 +4090,8 @@ def run():
             print("  ⚠️ 冰点期 → ⑩龙虎榜只做观察, 等情绪回暖后跟进!")
         if short == 's11' and s11:
             print("  🕳️ 影子·观察期 → 只出名单/分数, 不占仓位 · 不推送 · 不进权重")
+        if short == 's12' and s12:
+            print("  ⑫ 低位启动 → 只出名单与买入/加仓/止盈止损提示, 不推送 · 不占仓位 · 不进权重")
     
     # 6. 仓位分配 (铁律3: 单票≤6%, 总仓随情绪闸门)
     pos_info = _calc_position(sent, s1, s3, s5)
@@ -4040,7 +4397,7 @@ def check_registry():
 
     # 0. manifest 自身完整性
     problems = []
-    if len(ms) != 11: problems.append(f'策略数 {len(ms)} != 11')
+    if len(ms) != 12: problems.append(f'策略数 {len(ms)} != 12')
     for name, vals in (('short', [s['short'] for s in ms]), ('key', [s['key'] for s in ms]),
                        ('order', [s['order'] for s in ms]), ('front.order', [s['front']['order'] for s in ms]),
                        ('console_order', canon_console)):

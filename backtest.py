@@ -29,15 +29,16 @@ if _HERE not in sys.path:
 from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
                      CALIBER_V1, sentiment_caliber, RULES)
 
-# 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..11
+# 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..12
 def _load_strategy_registry():
     with open(os.path.join(_HERE, 'strategy_manifest.json'), encoding='utf-8') as f:
         m = json.load(f)
     strats = sorted(m['strategies'], key=lambda s: s['order'])
     return ([s['short'] for s in strats], {s['short']: s['key'] for s in strats},
-            [s['short'] for s in strats if s.get('shadow')])
+            [s['short'] for s in strats if s.get('shadow')],
+            [s['short'] for s in strats if s.get('weight') is False])
 
-STRATEGY_KEYS, STRATEGY_FULL, SHADOW_KEYS = _load_strategy_registry()
+STRATEGY_KEYS, STRATEGY_FULL, SHADOW_KEYS, NO_WEIGHT_KEYS = _load_strategy_registry()
 
 # ============================================================
 # 0. 新浪日 K 线 (东财 push2his/push2 沙箱 RemoteDisconnected, 腾讯 ifzq 501)
@@ -637,6 +638,8 @@ def export_weights(history_path=None, out_path=None):
             phase = 'v1-未分桶'
         for short in STRATEGY_KEYS:
             if short in SHADOW_KEYS: continue   # 影子策略不进权重导出 (lessons #59)
+            # ⑫ 低位启动: 归档 D+1 回填口径 ≠ 该策略 D+1 开盘买/+5%止盈/-10%止损的规则 → 不进权重
+            if short in NO_WEIGHT_KEYS: continue
             full_key = STRATEGY_FULL.get(short, short)
             rows = d.get(full_key, d.get(short, []))
             for row in rows:

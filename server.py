@@ -25,7 +25,7 @@ app = Flask(__name__, static_folder=os.path.join(ROOT, 'pages'), static_url_path
 # 统一 HTTP 工具 — 重试/日志复用 run_all.http_get_bytes, server 只保留
 # 自己的默认值 (返回原始 bytes 供腾讯/新浪 GBK 解码, 默认超时 8s)
 # ───────────────────────────────────────────────
-from run_all import http_get_bytes, fetch_zb_pool
+from run_all import http_get_bytes, fetch_zb_pool, fetch_sina_kline
 
 def http_get(url, headers=None, max_retries=2, timeout=8):
     return http_get_bytes(url, headers=headers, max_retries=max_retries, timeout=timeout)
@@ -201,6 +201,11 @@ def check_data_sources(sina_ok=None):
             'status': 'ok' if fetch_tencent_realtime(['600519']) else 'down',
             'note': '个股实时行情（GBK 编码，无换手/量比）',
             'lessons': '#40 GBK, #49 无换手, #51 retry 3次',
+        },
+        'sina_kline': {
+            'status': 'ok' if fetch_sina_kline('600519', 30) else 'down',
+            'note': '新浪日K（s12 低位启动 250 日窗口 / 妖股榜 MA / 回填；唯一可用历史K线源）',
+            'lessons': '#40 ifzq 已 WAF 501, 新浪是唯一可用历史源',
         },
         'sina_hq': {
             'status': 'ok' if sina_ok else 'down',

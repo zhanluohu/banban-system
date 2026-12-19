@@ -123,7 +123,7 @@ for k, l in rows:
     lst = d.get(k, [])
     if lst:
         top = lst[0]
-        extra = top.get('name','') + (f' 分{top.get(\"score\",\"\")}' if 'score' in top else '')
+        extra = top.get('name','') + (f' 分{top.get(\"score\")}' if top.get('score') is not None else '')
         print(f'  {l:8s} → {len(lst)}只 🏆 {extra}')
     else:
         print(f'  {l:8s} → 空')

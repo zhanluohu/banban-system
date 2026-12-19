@@ -171,7 +171,7 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <!-- 🧪 观察模式: 常驻提示 (不可折叠), 不随数据/折叠状态消失, 不做成可关的提示条 -->
 <div id="observe_banner">
   <span class="ob-tag">🧪 观察期</span>
-  <span class="ob-txt">策略处于观察期 · <b>不构成买入建议</b> · 250 日合法 T+1 重算：合成组合 −0.60%/笔、胜率 41.8%（6/7 策略净负）· 详见 docs/口径-gap与胜率归因.md</span>
+  <span class="ob-txt">策略处于观察期 · <b>不构成买入建议</b> · 250 日合法 T+1 重算：合成组合 −0.60%/笔、胜率 41.8%（6/7 策略净负）· ⑫ 低位启动回测结论仓库内未复现 · 详见 docs/口径-gap与胜率归因.md</span>
 </div>
 
 <div id="banner" style="display:none">
@@ -229,7 +229,8 @@ const STRATS = [
   {key:'s4_eod_predict_next'},
   {key:'s6_dragon_pullback'},
   {key:'s10_dragon_tiger'},
-  {key:'s11_pre_ambush'}
+  {key:'s11_pre_ambush'},
+  {key:'s12_low_start'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 
@@ -260,7 +261,7 @@ function posCls(p){
   if(p==='可做') return 'pos-ok';
   if(p==='少做') return 'pos-mid';
   if(p==='停推·观察') return 'pos-off';
-  if(String(p||'').indexOf('观察')===0) return 'pos-off';   // 观察模式: 11 策略统一「观察 · 不占仓位」
+  if(String(p||'').indexOf('观察')===0) return 'pos-off';   // 观察模式: 12 策略统一「观察 · 不占仓位」
   return 'pos-na';
 }
 function posTagHtml(p){
@@ -285,7 +286,7 @@ function renderLegend(){
     </tr>`;
   }).join('');
   box.innerHTML = `<details>
-    <summary><span>📖 策略速查 s1~s11 <span class="lg-tip">名称 · 一句话说明 · 定位（默认收起）</span></span></summary>
+    <summary><span>📖 策略速查 s1~s12 <span class="lg-tip">名称 · 一句话说明 · 定位（默认收起）</span></span></summary>
     <div class="lg-scroll"><table class="lg">
       <thead><tr><th>代号</th><th>名称</th><th>说明</th><th>定位</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -392,6 +393,10 @@ function renderRow(it, i, key){
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
+  // ⑫ 低位启动: 距 250 日高点跌幅 + 近 3 日涨停数 (后端按 250 日窗口计算)
+  const dd250 = asNum(it.dd250);
+  if(dd250!==null) meta.push(`距250日高点${dd250}%`);
+  if(asNum(it.zt3)!==null) meta.push(`近3日涨停${it.zt3}次`);
   // 20 个交易日涨幅 (r20): 后端 RULES['首板追高'] 同口径; 缺失显示 — 不按 0 猜
   const r20 = asNum(it.r20);
   meta.push(`20日涨幅${r20===null?' —':(r20>0?'+':'')+r20+'%'}`);
@@ -401,7 +406,11 @@ function renderRow(it, i, key){
   // s11 的 D+1 五档挂单计划 (p/levels/stops), 只展示不执行; 旧 JSON(l1/l2/l3) 也兼容
   const pl = it.plan;
   let plan = '';
-  if(pl && pl.p!==undefined){
+  if(pl && pl.buy_low!==undefined){
+    // ⑫ 低位启动: 买入区间 / 加仓位 / 止盈止损全是文字提示, 不自动执行、不参与排序
+    const ent = pl.entry_note ? ` · D+1 开盘 ${pl.entry_note}` : ` · D+1 开盘涨幅 >${pl.gap_abandon_pct}% 不追`;
+    plan = `<div class="meta">买入 ${pl.buy_low}~${pl.buy_high}（基准 D0 收盘 ${pl.p}）· 加仓 ${pl.add_at} · 止盈 +${pl.take_profit_pct}% / 止损 ${pl.stop_loss_pct}% / 最长 ${pl.max_hold_days} 个交易日${ent}（仅提示，不自动执行）</div>`;
+  } else if(pl && pl.p!==undefined){
     plan = (pl.levels && typeof pl.levels==='object')
       ? renderLadder(pl)
       : `<div class="meta">D+1 挂单: 基准${pl.p} · L1 ${pl.l1} · L2 ${pl.l2} · L3 ${pl.l3} · 止损${pl.stop}</div>`;
@@ -452,7 +461,7 @@ function renderRow(it, i, key){
       ${t1Note}
       ${plan}
     </div>
-    ${it.score!==undefined?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}
+    ${it.score!==undefined && it.score!==null?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}
   </div>`;
 }
 
@@ -562,15 +571,18 @@ function renderAll(){
   const truncMap = (d.strategy_truncation && typeof d.strategy_truncation==='object') ? d.strategy_truncation : {};
   const rows = STRATS.map(st=>{
     // 冰点期强制 0 只 (双保险: 后端 run_all.py 也 lst.clear(), lessons #63)
+    // 例外 ⑫ s12: 观察策略 (不推送/不占仓位), 用户要求每天出名单 → 冰点也保留, 只展示
     const raw = listOf(st);
-    const list = s.strategies_on ? raw : [];
+    const list = (s.strategies_on || st.key==='s12_low_start') ? raw : [];
     const liveTag = (st.live && STATE.live7_at)
       ? ` <span class="tag tl">${cstIsTrading()?'实时':'盘中快照'} ${STATE.live7_at}</span>` : '';
-    const emptyHint = !s.strategies_on
-      ? '❄️ 冰点期空仓 · 铁律 0 仓, 不买入任何候选'
-      : st.live
-        ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
-        : '今日无符合条件的票';
+    const emptyHint = st.key==='s12_low_start'
+      ? '今日无符合条件'
+      : !s.strategies_on
+        ? '❄️ 冰点期空仓 · 铁律 0 仓, 不买入任何候选'
+        : st.live
+          ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
+          : '今日无符合条件的票';
     const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
     // ⑦ 实时名单来自浏览器 JSONP 直连东财 (无日K), 拿不到 r20 → 本实时名单不经过首板追高门槛,
     //    门槛只作用于后端快照与归档 (推送/回测口径)
