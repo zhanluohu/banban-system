@@ -204,5 +204,71 @@ class StatsDistributionTest(unittest.TestCase):
         self.assertLess(st['p10'], st['median'])
 
 
+class ReportCaliberMetaTest(unittest.TestCase):
+    """P0-1: 报告必须写 exit_rule/fill_check/allow_limit_entry/cost_pct + no_fill 计数."""
+
+    def _payload(self, allow_limit_entry=False, no_fill=1):
+        trades = {'s1': [
+            {'date': '2026-12-16', 'code': '600000', 'name': '甲股', 'status': 'ok',
+             'entry_kind': 'open', 'entry_date': '2026-12-17', 'entry_price': 10.0,
+             'exits': {'legal': {'status': 'ok', 'date': '2026-12-18', 'price': 10.2,
+                                 'ret': 2.0, 'ld': False}}},
+        ] + [{'date': '2026-12-16', 'code': f'60000{i}', 'name': '乙股',
+              'status': H.NO_FILL, 'entry_kind': 'open', 'entry_date': None,
+              'entry_price': None, 'exits': {}} for i in range(1, no_fill + 1)]}
+        fill = {'s1': H.fill_stats(trades['s1'])}
+        meta = {'generated_at': '2026-12-20 10:00:00', 'start': '20261216', 'end': '20261218',
+                'trading_days': 1, 'strategies': ['s1'], 'holds': [1, 3, 5],
+                'entry': {'s1': 'open'},
+                'exit_rule': 'legal_t1', 'cost_pct': H.COST_PCT,
+                'allow_limit_entry': allow_limit_entry,
+                **H.fill_gate_meta(allow_limit_entry, fill, ['s1']),
+                'legacy_d1_exit': False, 'qdate_policy': 'content',
+                'data_source': 'ths', 'elapsed_sec': 1.0}
+        return {'meta': meta,
+                'days': [{'date': '20261216', 'zt': 1, 'zb': 0, 'qs': 0, 'lhb': 0,
+                          'zt_stale': False, 'zb_stale': False, 'lhb_ok': True,
+                          'lhb_reason': '', 'zt_dup_rows': 0, 'zt_qdate': '20261216',
+                          'zb_qdate': '', 'quote_derived': 0}],
+                'missing_days': [], 'signals': {'s1': []},
+                'trades': trades,
+                'stats': {'s1': {'legal': H.stats_for(trades['s1'], 'legal'),
+                                 'd3': {}, 'd5': {}}},
+                'fill': fill, 'online_check': {}, 'no_kline_codes': []}
+
+    def _write(self, payload):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        md = Path(tmp.name) / 'hb.md'
+        sc = Path(tmp.name) / 'selfcheck.md'
+        H.write_markdown(str(md), payload)
+        H.write_selfcheck(str(sc), payload)
+        return md.read_text(encoding='utf-8'), sc.read_text(encoding='utf-8')
+
+    def test_meta_carries_four_caliber_fields(self):
+        m = self._payload()['meta']
+        self.assertEqual(m['exit_rule'], 'legal_t1')
+        self.assertEqual(m['fill_check'], 'PASS')
+        self.assertIs(m['allow_limit_entry'], False)
+        self.assertEqual(m['cost_pct'], H.COST_PCT)
+        self.assertEqual(m['no_fill'], {'s1': 1})
+        self.assertEqual(m['no_fill_total'], 1)
+
+    def test_markdown_states_fill_check_and_no_fill(self):
+        md, sc = self._write(self._payload(no_fill=3))
+        self.assertIn('exit_rule=`legal_t1`', md)
+        self.assertIn('fill_check=`PASS`', md)
+        self.assertIn('allow_limit_entry=`False`', md)
+        self.assertIn(f'cost_pct=`{H.COST_PCT}`', md)
+        self.assertIn('`no_fill` 合计 3 笔', md)
+        self.assertIn('fill_check=PASS', sc)
+
+    def test_allow_limit_entry_marks_fill_check_off(self):
+        md, sc = self._write(self._payload(allow_limit_entry=True))
+        self.assertEqual(self._payload(True)['meta']['fill_check'], 'OFF')
+        self.assertIn('fill_check=`OFF`', md)
+        self.assertIn('⚠️ 已用 --allow-limit-entry 关闭', sc)
+
+
 if __name__ == '__main__':
     unittest.main()
