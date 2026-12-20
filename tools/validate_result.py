@@ -20,6 +20,12 @@ DEFAULT_FILE = ROOT / "run_all_result.json"
 DEFAULT_MANIFEST = ROOT / "strategy_manifest.json"
 CODE_RE = re.compile(r"^\d{6}$")
 DATE_RE = re.compile(r"^\d{8}$")
+# 持有与预期收益 v1 (docs/输出契约-持有与预期收益-v1.md §11.3)
+ENTRY_TYPES = {"first_board", "second_board_shrink", "second_board_unverified",
+               "second_board_expand", "dip_buy", "high_board", "out_of_scope"}
+SAMPLE_STATUS = {"ok", "insufficient", "no_sample", "no_backtest", "out_of_scope",
+                 "no_calibration"}
+POSITIONS = {"core", "leader", "follower", "isolated", "unknown"}
 
 
 class SchemaError(Exception):
@@ -85,6 +91,124 @@ def _check_plan(base, plan):
             _check_positive(f"{base}.plan.{group}.{tier}", price)
 
 
+def _check_entry_plan(base, plan):
+    """持有与预期收益 v1 契约 (§11.3). 旧快照没有 entry_plan → 不校验."""
+    if not isinstance(plan, dict):
+        raise SchemaError(f"{base}.entry_plan", "dict", _describe(plan))
+    required = ("entry_type", "entry_type_label", "entry_action", "entry_price_ref",
+                "entry_price_basis", "entry_price_source", "hold_days", "take_profit",
+                "stop_loss", "risk_reward", "expected_return", "confidence",
+                "buy_reasons", "support_count", "buy_reasons_status", "industry",
+                "warnings")
+    for key in required:
+        if key not in plan:
+            raise SchemaError(f"{base}.entry_plan.{key}", "必需字段 (null 也要保留 key)", "缺失")
+    if plan["entry_type"] not in ENTRY_TYPES:
+        raise SchemaError(f"{base}.entry_plan.entry_type", f"枚举 {sorted(ENTRY_TYPES)}",
+                          _describe(plan["entry_type"]))
+
+    hold = plan["hold_days"]
+    if not isinstance(hold, dict):
+        raise SchemaError(f"{base}.entry_plan.hold_days", "dict", _describe(hold))
+    for key in ("min", "max", "best"):
+        if key not in hold:
+            raise SchemaError(f"{base}.entry_plan.hold_days.{key}", "int|null", "缺失")
+        v = hold[key]
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
+            raise SchemaError(f"{base}.entry_plan.hold_days.{key}", "int|null", _describe(v))
+    if None not in (hold["min"], hold["best"], hold["max"]):
+        if not (1 <= hold["min"] <= hold["best"] <= hold["max"] <= 5):
+            raise SchemaError(
+                f"{base}.entry_plan.hold_days",
+                "1 <= min <= best <= max <= 5",
+                f"min={hold['min']} best={hold['best']} max={hold['max']}")
+
+    ref = plan["entry_price_ref"]
+    if ref is not None:
+        _check_positive(f"{base}.entry_plan.entry_price_ref", ref)
+    tp = plan["take_profit"]
+    sl = plan["stop_loss"]
+    if not isinstance(tp, dict) or not isinstance(sl, dict):
+        raise SchemaError(f"{base}.entry_plan.take_profit/stop_loss", "dict", "非 dict")
+    for key in ("tp1", "tp2"):
+        if key not in tp:
+            raise SchemaError(f"{base}.entry_plan.take_profit.{key}", "number|null", "缺失")
+        if tp[key] is not None:
+            _check_positive(f"{base}.entry_plan.take_profit.{key}", tp[key])
+    if "price" not in sl:
+        raise SchemaError(f"{base}.entry_plan.stop_loss.price", "number|null", "缺失")
+    if sl["price"] is not None:
+        _check_positive(f"{base}.entry_plan.stop_loss.price", sl["price"])
+    if None not in (ref, tp["tp1"], tp["tp2"], sl["price"]):
+        if not (sl["price"] < ref < tp["tp1"] < tp["tp2"]):
+            raise SchemaError(
+                f"{base}.entry_plan",
+                "stop_loss.price < entry_price_ref < tp1 < tp2",
+                f"{sl['price']} < {ref} < {tp['tp1']} < {tp['tp2']} 不成立")
+
+    reasons = plan["buy_reasons"]
+    if not isinstance(reasons, list):
+        raise SchemaError(f"{base}.entry_plan.buy_reasons", "list", _describe(reasons))
+    if len(reasons) < 6:
+        raise SchemaError(f"{base}.entry_plan.buy_reasons", "长度 >= 6",
+                          f"长度 {len(reasons)}")
+    for index, item in enumerate(reasons):
+        if not isinstance(item, dict):
+            raise SchemaError(f"{base}.entry_plan.buy_reasons[{index}]", "dict",
+                              _describe(item))
+        for key in ("id", "text", "strength", "source"):
+            if key not in item:
+                raise SchemaError(f"{base}.entry_plan.buy_reasons[{index}].{key}",
+                                  "必需字段", "缺失")
+        if item["strength"] not in ("support", "neutral", "risk"):
+            raise SchemaError(f"{base}.entry_plan.buy_reasons[{index}].strength",
+                              "support|neutral|risk", _describe(item["strength"]))
+    if not isinstance(plan["support_count"], int) or isinstance(plan["support_count"], bool):
+        raise SchemaError(f"{base}.entry_plan.support_count", "int",
+                          _describe(plan["support_count"]))
+
+    exp = plan["expected_return"]
+    if exp is not None:
+        if not isinstance(exp, dict):
+            raise SchemaError(f"{base}.entry_plan.expected_return", "dict|null",
+                              _describe(exp))
+        status = exp.get("sample_status")
+        if status not in SAMPLE_STATUS:
+            raise SchemaError(f"{base}.entry_plan.expected_return.sample_status",
+                              f"枚举 {sorted(SAMPLE_STATUS)}", _describe(status))
+        n = exp.get("n")
+        if isinstance(n, bool) or not isinstance(n, int):
+            raise SchemaError(f"{base}.entry_plan.expected_return.n", "int", _describe(n))
+        label = exp.get("label")
+        if not isinstance(label, str) or not label:
+            raise SchemaError(f"{base}.entry_plan.expected_return.label", "非空 str",
+                              _describe(label))
+        if 0 < n < 30 and "样本不足" not in label:
+            raise SchemaError(f"{base}.entry_plan.expected_return.label",
+                              "n<30 时须含「样本不足」", _describe(label))
+
+    conf = plan["confidence"]
+    if not isinstance(conf, dict):
+        raise SchemaError(f"{base}.entry_plan.confidence", "dict", _describe(conf))
+    score = conf.get("score")
+    if isinstance(score, bool) or not isinstance(score, (int, float)) \
+            or not 0 <= score <= 1:
+        raise SchemaError(f"{base}.entry_plan.confidence.score", "0~1 数值", _describe(score))
+
+    ind = plan["industry"]
+    if not isinstance(ind, dict):
+        raise SchemaError(f"{base}.entry_plan.industry", "dict", _describe(ind))
+    if not isinstance(ind.get("is_core"), bool):
+        raise SchemaError(f"{base}.entry_plan.industry.is_core", "bool",
+                          _describe(ind.get("is_core")))
+    if ind.get("position") not in POSITIONS:
+        raise SchemaError(f"{base}.entry_plan.industry.position",
+                          f"枚举 {sorted(POSITIONS)}", _describe(ind.get("position")))
+    if not isinstance(plan["warnings"], list):
+        raise SchemaError(f"{base}.entry_plan.warnings", "list",
+                          _describe(plan["warnings"]))
+
+
 def _check_item(strategy_key, index, item):
     base = f"{strategy_key}[{index}]"
     if not isinstance(item, dict):
@@ -110,6 +234,10 @@ def _check_item(strategy_key, index, item):
     plan = item.get("plan")
     if plan is not None:
         _check_plan(base, plan)
+
+    entry_plan = item.get("entry_plan")
+    if entry_plan is not None:
+        _check_entry_plan(base, entry_plan)
 
     # T+1 风险闸门字段 (SPEC-T1-risk-gate-v1.md): 类型必须稳定, 缺失允许 (旧快照)
     if "t1_danger" in item and not isinstance(item["t1_danger"], bool):
@@ -168,6 +296,11 @@ def validate(doc, strategy_keys):
             raise SchemaError("s3_preview_1445.rows", "list", _describe(pv.get("rows")))
         if "status" in pv and not isinstance(pv["status"], str):
             raise SchemaError("s3_preview_1445.status", "str", _describe(pv["status"]))
+
+    # 🧾 持有与预期收益 v1: 顶层 plan_meta 单份 (版本/覆盖率/校准口径)
+    if "plan_meta" in doc:
+        pm = _require_dict(doc, "plan_meta", "dict")
+        _require_str(pm, "version", expected="str")
 
     if "strategies" in doc:
         container = _require_dict(doc, "strategies", "dict")

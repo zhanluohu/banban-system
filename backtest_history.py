@@ -1141,6 +1141,9 @@ def replay_one(strategy, sig, day, klines, legacy_same_day=False, allow_limit_en
     kind = ENTRY_KIND[strategy]
     t = {'date': _iso(day), 'code': sig.get('code'), 'name': sig.get('name', ''),
          'score': sig.get('score'), 'entry_kind': kind,
+         # 入场分类层字段 (只透传, 不影响 entry/exit/no_fill/成本逻辑)
+         'lb': sig.get('lb'), 'vol_ratio': sig.get('vol_ratio'),
+         'industry': sig.get('industry'),
          'entry_date': None, 'entry_price': None, 'exits': {}, 'status': 'ok'}
     if not klines:
         t['status'] = 'no_kline'
@@ -1451,11 +1454,27 @@ def run(args):
         got = run_day_strategies(d, store, quotes, cached_http, prev_day, strategies,
                                  make_entry_gap(d, klines, kidx))
         day_records[idx]['quote_derived'] = quotes.derived
+        # 入场分类层字段 (docs/输出契约-持有与预期收益-v1.md §7.1): 只加字段, 不改 replay 结果.
+        #   lb = 候选自身连板数 (s8/s9/s10 无此字段 → None, 不猜);
+        #   vol_ratio = D0 成交额 / D-1 成交额 (同花顺日线成交额, 两边都取不到 → None);
+        #   industry = 候选 hybk 优先, 缺失回退 D0 / D-1 涨停池行业 (THS 口径 = 涨停原因)
+        pool_d0 = pool_info_map(day_pools[ymd]['pools']['ZT'].get('pool'))
+        pool_d1 = pool_info_map(day_pools[_ymd(prev_day)]['pools']['ZT'].get('pool')) \
+            if _ymd(prev_day) in day_pools else {}
         for s in strategies:
             for r in got[s]:
-                signals[s].append({'date': _iso(d), 'code': r.get('code'),
+                code = r.get('code')
+                vr = r.get('vol_ratio')
+                if vr is None and code:
+                    a0 = store.amount(d, code)
+                    a1 = store.amount(prev_day, code) if prev_day else None
+                    vr = round(a0 / a1, 2) if (a0 and a1 and a1 > 0) else None
+                ind = (r.get('hybk') or (pool_d0.get(code) or {}).get('hybk')
+                       or (pool_d1.get(code) or {}).get('hybk') or None)
+                signals[s].append({'date': _iso(d), 'code': code,
                                    'name': r.get('name', ''), 'score': r.get('score'),
-                                   'flag': r.get('flag'), 'reasons': r.get('reasons') or []})
+                                   'flag': r.get('flag'), 'reasons': r.get('reasons') or [],
+                                   'lb': r.get('lb'), 'vol_ratio': vr, 'industry': ind})
 
     # --- replay 成交 ---
     trades = {s: [] for s in strategies}

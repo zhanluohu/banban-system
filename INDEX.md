@@ -157,6 +157,17 @@ MA 状态与 `zt5`/`zt10` 用新浪日 K 60 根不复权（盘中不含今日 K 
 - **谁有哪个字段**：s1/s3/s5 有 `zb`/`seal_min` + 腾讯四项（run() 复用全池 `rt`，不新增请求）；s2/s4/s6/s8/s9 有腾讯四项 + `d1_zb`/`d1_seal_min`；s7/s10/s11 只有腾讯四项（QSPool/龙虎榜**没有** `zbc`/`fbt`，见 lessons #62 → 不可补）；s11 池跨日/盘前时腾讯是 D+1 口径 → 四项一律 `None`（与 `vol.ratio` 同样处理）。
 - **缺值语义**：`None` = 源头取不到（前端不渲染，不按 0 显示）；`seal_min=9999` = 池里有行但 `fbt` 缺失/无法解析（既有哨兵）。归档 `backtest.py` 仍只落 `code/name/score/lb/zb/seal_min`，本轮不扩归档字段。
 
+**🧾 持有与预期收益 v1（`price` + `entry_plan`，2026-12-20 补；纯展示层，不进 `RULES`/门槛/仓位/推送/权重/归档）**: 契约见 [docs/输出契约-持有与预期收益-v1.md](docs/输出契约-持有与预期收益-v1.md)，实现唯一入口 `run_all.py` 的 `attach_entry_plan()`。
+- **`price`（每条候选）**：涨停池 `最新价` 优先，其次腾讯实时价；`price_source`（`zt_pool.最新价` / `realtime.price` / `row.price`）与 `price_at`（池快照交易日 / 腾讯行情时间戳）标来源与时点；取不到一律 `null`，不猜。
+- **`entry_plan.entry_type`**：按 `lb/vol_ratio` 判 `first_board` / `second_board_shrink|unverified|expand` / `dip_buy`；`lb>=3` → `high_board`；s7（`lb` 是量比）、s10（无板数）→ `out_of_scope`。只做展示分层，不改选股。
+- **`hold_days`**：cohort `n>=30` 时 `best=argmax(legal/d3/d5 中位)`、窗口 `best±1`；`n<30` 或未回测用三类默认窗口（一板 1~3 / 二板 2~4 / 低吸 3~5），并标 `calibrated=false`。
+- **`take_profit` / `stop_loss`**：+3%/+5%（用户纪律，未入 `RULES`）与 -7%（铁律 #2）按参考价估算，页面标「估算价，不是成交价/挂单价」；无价 → 三个价格全 `null`。
+- **`expected_return`**：只读 `strategy_calibration.json`（`tools/build_entry_plan_calibration.py` 从 `backtest_out/hb_*.json` 聚合，合法 T+1、逐笔扣 0.3%、`no_fill` 不进分母），给 `p10/median/p90/n/win_rate/dd7/limit_down`；`n<30` 标「样本不足」，无样本/未回测给 `null` + 原因。
+- **`confidence` / `buy_reasons`**：置信度是「数据可信度」不是上涨概率（`n<30` 封顶 0.40、无样本 0.20、`t1_danger` 0.30）；9 条证据槽位分 `support/neutral/risk`，`support_count<6` 标 `insufficient`，缺数据写「数据缺失（字段名）」。
+- **`industry` / `position` / `valuation`**：行业名+板块内排名+`is_leader`/`is_core`+`position`（core/leader/follower/isolated/unknown），缺数据 `unknown`；250 日价格分位/距前高/未来空间来自新浪日K（不足 250 根标注）；PE/PB 取腾讯 `f[39]`/`f[46]`，缺 → `null`。
+- **顶层 `plan_meta`**：版本 `entry-plan-v1` + 校准产物来源/区间/成本/`fill_check` + 覆盖率（`with_price` / `with_distribution` / `entry_type_counts`）。
+- **生成顺序**：`python3 backtest_history.py --days 250 --limit 400 --source ths` → `python3 tools/build_entry_plan_calibration.py` → `bash start.sh`（`start.sh` 无需改动，`server.py` 全量透传）。
+
 ---
 
 ## 📡 数据源清单（每个接口已知坑位 + retry 机制）

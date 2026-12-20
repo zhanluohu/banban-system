@@ -733,6 +733,17 @@ def fetch_realtime(codes):
             except (TypeError, ValueError):
                 vol_ratio = None
             pct = (price/prev - 1)*100 if prev>0 else 0
+            # 估值与行情时点 (持有与预期收益 v1 只展示): f[39]=市盈率TTM, f[46]=市净率,
+            # f[30]=行情时间戳 YYYYMMDDHHMMSS (实测 20261218161449); 取不到 → None
+            try:
+                pe = round(float(f[39]), 2) if len(f) > 39 and f[39] else None
+            except (TypeError, ValueError):
+                pe = None
+            try:
+                pb = round(float(f[46]), 2) if len(f) > 46 and f[46] else None
+            except (TypeError, ValueError):
+                pb = None
+            quote_at = str(f[30]) if len(f) > 30 and f[30] else None
             # 真实涨停价: 优先腾讯 f47 (盘口自带, 与交易所口径一致), 拿不到才按规则算
             limit_up = limit_up_price(code, f[1], prev,
                                       f[47] if len(f) > 47 else None)
@@ -746,6 +757,7 @@ def fetch_realtime(codes):
                 'turnover': turnover,
                 'total_mv': round(total_mv,2),
                 'vol_ratio': vol_ratio,
+                'pe': pe, 'pb': pb, 'quote_at': quote_at,
                 'limit_up': limit_up,
                 'sealed': price >= limit_up*0.995,
                 'touched_high': high >= limit_up*0.995,
@@ -3449,6 +3461,679 @@ def attach_suggest_pos(strategy_vars, pos_info):
 
 
 # ============================================================
+# 🧾 持有与预期收益输出契约 v1 (docs/输出契约-持有与预期收益-v1.md)
+#    给每条候选补: price (来源+时点) / entry_plan (入场类型 · 预计持有区间 ·
+#    止盈止损 · 预期收益分布 P10/中位/P90 · 置信度 · 9 条证据 · 行业位置 ·
+#    250 日位置 · 估值)。
+#
+#    ⚠️ 纯展示层, 不进 RULES、不改选股门槛、不改仓位、不进推送/权重/归档:
+#      - 止损 -7% = 铁律#2; 距 MA20 ≤15% = RULES['T1风险']; 市值 ≤100 亿 = RULES 参数
+#      - 止盈 3% / 5% = 用户纪律 (未入 RULES, 只展示, 不作为成交指令)
+#      - 预期收益分布只读 strategy_calibration.json (合法 T+1、逐笔扣 0.3%、
+#        no_fill 不进分母); 校准文件缺失 → 分布全 null + 原因, 不阻塞选股
+#      - n<30 一律「样本不足」: 数字可展示为样本值, 置信度封顶 0.4, 不作概率结论
+# ============================================================
+ENTRY_PLAN_VERSION = 'entry-plan-v1'
+ENTRY_MIN_SAMPLE = 30            # 与 T1 闸门同口径: n<30 只作样本值
+ENTRY_KLINE_BARS = 250           # 250 日位置 / 前高 (新浪日K, 唯一可用历史源)
+ENTRY_MIN_BARS = 20              # 少于 20 根不计算分位, 写 null + 原因
+COST_PCT_REF = 0.3               # 与 backtest_history.COST_PCT / 250 日报告同口径 (展示用)
+ENTRY_TP_PCTS = (3.0, 5.0)       # 用户纪律 3%~5% 止盈 (展示用, 不进 RULES)
+ENTRY_STOP_PCT = T1_DROP7_LINE   # -7% = 铁律#2 (与 T1 闸门同一条线)
+ENTRY_CAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              'strategy_calibration.json')
+ENTRY_COHORT_COEF = {'exact': 1.0, 'partial': 0.6, 'entry_pooled': 0.8,
+                     'strategy_mixed': 0.5, 'insufficient': 0.3, 'none': 0.0}
+ENTRY_TYPE_LABELS = {
+    'first_board': '一板',
+    'second_board_shrink': '二板缩量',
+    'second_board_unverified': '二板(量能未验证)',
+    'second_board_expand': '二板(放量)',
+    'dip_buy': '低吸',
+    'high_board': '高位连板(越界)',
+    'out_of_scope': '不在三类入场范围',
+}
+ENTRY_HOLD_DEFAULT = {'first_board': (1, 3), 'second_board': (2, 4), 'dip_buy': (3, 5)}
+ENTRY_DIP_STRATEGIES = ('s6', 's8', 's9', 's11')     # 低吸/回调/弱转强/埋伏
+ENTRY_NO_BACKTEST = ('s2', 's4', 's7', 's11')        # 未纳入合法 T+1 回测
+ENTRY_SECOND_BOARD = ('second_board_shrink', 'second_board_unverified',
+                      'second_board_expand')
+ENTRY_HORIZON_DAYS = {'legal': 1, 'd3': 3, 'd5': 5}
+ENTRY_HORIZON_RULE = {'legal': 'legal_t1', 'd3': 'hold_d3', 'd5': 'hold_d5'}
+ENTRY_SAMPLE_LABEL = {
+    'ok': '样本充足', 'insufficient': '样本不足', 'no_sample': '无样本',
+    'no_backtest': '未纳入合法 T+1 回测', 'out_of_scope': '不在三类入场范围',
+    'no_calibration': '无校准产物',
+}
+
+
+def _entry_pctl(sorted_vals, q):
+    """线性插值分位数 (与 backtest_history._pctl 同算法, 本文件不依赖回测模块)."""
+    n = len(sorted_vals)
+    if not n:
+        return None
+    if n == 1:
+        return sorted_vals[0]
+    pos = (n - 1) * q
+    lo = int(pos)
+    hi = min(lo + 1, n - 1)
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
+
+
+def load_entry_calibration(path=None):
+    """读离线校准产物 (tools/build_entry_plan_calibration.py 生成).
+
+    缺失/损坏 → (None, 原因); 不抛异常, 不阻塞选股 (契约 §7.4 失败策略).
+    """
+    p = path or ENTRY_CAL_FILE
+    if not os.path.exists(p):
+        return None, f'校准文件不存在: {os.path.basename(p)}'
+    try:
+        with open(p, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        return None, f'校准文件读取失败: {type(e).__name__}: {e}'
+    if not isinstance(doc, dict) or not isinstance(doc.get('cohorts'), dict):
+        return None, '校准文件结构缺 cohorts'
+    return doc, ''
+
+
+def classify_entry_type(short, lb, vol_ratio):
+    """入场分类 (契约 §2.1 判定顺序, 命中即停). 只用于展示 cohort, 不进选股.
+
+    s7 的 lb 是量比不是连板数 (lessons #62), 一律 out_of_scope, 不套板数。
+    """
+    if short == 's7':
+        return 'out_of_scope', ENTRY_TYPE_LABELS['out_of_scope']
+    try:
+        board = int(lb)
+    except (TypeError, ValueError):
+        board = None
+    if board is not None and board >= 3:
+        return 'high_board', ENTRY_TYPE_LABELS['high_board']
+    if short in ENTRY_DIP_STRATEGIES:
+        return 'dip_buy', ENTRY_TYPE_LABELS['dip_buy']
+    if board == 1:
+        return 'first_board', ENTRY_TYPE_LABELS['first_board']
+    if board == 2:
+        try:
+            vr = float(vol_ratio)
+        except (TypeError, ValueError):
+            vr = None
+        if vr is None:
+            return ('second_board_unverified',
+                    ENTRY_TYPE_LABELS['second_board_unverified'])
+        if vr <= 1.0:
+            return 'second_board_shrink', ENTRY_TYPE_LABELS['second_board_shrink']
+        return 'second_board_expand', ENTRY_TYPE_LABELS['second_board_expand']
+    return 'out_of_scope', ENTRY_TYPE_LABELS['out_of_scope']
+
+
+def _entry_vol_ratio(code, zt_map, d1_map):
+    """量能比 = D0 成交额 / D-1 成交额 (两边同为东财 amount, 元); 缺一边 → None."""
+    try:
+        a0 = float((zt_map.get(code) or {}).get('成交额'))
+        a1 = float((d1_map.get(code) or {}).get('成交额'))
+    except (TypeError, ValueError):
+        return None
+    return round(a0 / a1, 2) if a0 > 0 and a1 > 0 else None
+
+
+def _entry_pick_cohort(cohorts, entry_type, short):
+    """cohort 阶梯 (契约 §3.4): exact → entry_pooled → 二板族 partial → strategy_mixed.
+
+    返回 (cohort_dict|None, level); 全部 n<30 时取 n 最大者并标 insufficient.
+    """
+    if entry_type in ('second_board_unverified', 'second_board_expand'):
+        # 降级子类不得标 exact: 直接走二板族全样本, 再退策略混合
+        order = [('second_board:*', 'partial'), (f'*:{short}', 'strategy_mixed')]
+    else:
+        order = [(f'{entry_type}:{short}', 'exact'),
+                 (f'{entry_type}:*', 'entry_pooled')]
+        if entry_type == 'second_board_shrink':
+            order.append(('second_board:*', 'partial'))
+        order.append((f'*:{short}', 'strategy_mixed'))
+    for key, level in order:
+        c = cohorts.get(key)
+        if isinstance(c, dict) and int(c.get('n') or 0) >= ENTRY_MIN_SAMPLE:
+            return c, level
+    best = None
+    for key, level in order:
+        c = cohorts.get(key)
+        if not isinstance(c, dict):
+            continue
+        if best is None or int(c.get('n') or 0) > int(best[0].get('n') or 0):
+            best = (c, level)
+    if best and int(best[0].get('n') or 0) > 0:
+        return best[0], 'insufficient'
+    return None, 'none'
+
+
+def _entry_hold_days(entry_type, cohort):
+    """预计持有天数区间: 有样本 → argmax(中位) 决定 best; 无样本 → 三类默认窗口."""
+    family = ('dip_buy' if entry_type == 'dip_buy' else
+              ('second_board' if entry_type in ENTRY_SECOND_BOARD else 'first_board'))
+    out = {'min': None, 'max': None, 'best': None, 'calibrated': False,
+           'basis': 'out_of_scope', 'early_exit': '', 'note': ''}
+    if entry_type in ('high_board', 'out_of_scope'):
+        return out
+    dmin, dmax = ENTRY_HOLD_DEFAULT[family]
+    out.update({'min': dmin, 'max': dmax, 'basis': 'entry_type_default',
+                'early_exit': '触TP/SL或炸板第二次即离场'})
+    if not isinstance(cohort, dict):
+        out['note'] = '无校准样本, 用三类入场默认窗口'
+        return out
+    n = int(cohort.get('n') or 0)
+    meds = {}
+    for h in ('legal', 'd3', 'd5'):
+        m = (cohort.get(h) or {}).get('median')
+        if isinstance(m, (int, float)) and not isinstance(m, bool):
+            meds[h] = float(m)
+    if n < ENTRY_MIN_SAMPLE:
+        # n<30 只作样本值: 不声称「最优持有期」, 窗口用三类默认 (契约 §3.2)
+        out['note'] = f'样本不足 n={n}<{ENTRY_MIN_SAMPLE}, 不计算最优持有期'
+        return out
+    if meds:
+        # 并列取更短持有期 (legal < d3 < d5 的键序即优先级)
+        best_h = max(meds, key=lambda h: (meds[h], -ENTRY_HORIZON_DAYS[h]))
+        best = ENTRY_HORIZON_DAYS[best_h]
+        out.update({'best': best, 'calibrated': True,
+                    'min': max(1, best - 1), 'max': min(5, best + 1),
+                    'basis': f'calibrated:argmax(median at legal/d3/d5)={best_h}'})
+        if all(v < 0 for v in meds.values()):
+            out['note'] = '历史各持有期中位均为负; 区间仅观察窗口, 不构成持有建议'
+        else:
+            out['note'] = (f"合法T+1 中位 {meds.get('legal')}% / D+3 {meds.get('d3')}% / "
+                           f"D+5 {meds.get('d5')}% → best={best} 日")
+    else:
+        out['best'] = dmin
+        out['note'] = '样本无中位数, best 取默认窗口下沿'
+    return out
+
+
+def _entry_expected_return(cohort, level, entry_type, hold, short):
+    """预期收益分布块; 无样本 → 全 null + 原因 (契约 §3.4 / §4)."""
+    base = {'horizon_days': None, 'exit_rule': None, 'p10': None, 'median': None,
+            'p90': None, 'mean': None, 'win_rate': None, 'dd7': None,
+            'limit_down': None, 'n': 0, 'sample_range': None,
+            'sample_status': 'no_calibration', 'label': ENTRY_SAMPLE_LABEL['no_calibration'],
+            'cohort': {'key': None, 'level': level or 'none', 'entry_type': entry_type,
+                       'strategy': short, 'n': 0, 'match': level or 'none'},
+            'legal_t1': {'p10': None, 'median': None, 'p90': None, 'n': 0, 'win_rate': None},
+            'caliber': {'entry': 'executable', 'cost_pct': COST_PCT_REF,
+                        'no_fill_excluded': True,
+                        'exclusion_rule': 'entry_price >= limit_up(prev_close) - 0.005',
+                        'exit': 'close', 'source': 'strategy_calibration.json'}}
+    if entry_type in ('high_board', 'out_of_scope'):
+        base.update({'sample_status': 'out_of_scope',
+                     'label': ENTRY_SAMPLE_LABEL['out_of_scope']})
+        return base
+    if not isinstance(cohort, dict):
+        status = 'no_backtest' if short in ENTRY_NO_BACKTEST else 'no_sample'
+        base.update({'sample_status': status, 'label': ENTRY_SAMPLE_LABEL[status]})
+        return base
+    n = int(cohort.get('n') or 0)
+    legal = cohort.get('legal') or {}
+    horizon = {1: 'legal', 3: 'd3', 5: 'd5'}.get(int(hold.get('best') or 1), 'legal')
+    stats = cohort.get(horizon) or legal
+    base.update({
+        'horizon_days': ENTRY_HORIZON_DAYS[horizon],
+        'exit_rule': ENTRY_HORIZON_RULE[horizon],
+        'p10': stats.get('p10'), 'median': stats.get('median'), 'p90': stats.get('p90'),
+        'mean': stats.get('mean'), 'win_rate': stats.get('win_rate'),
+        'dd7': stats.get('dd7'), 'limit_down': stats.get('limit_down'),
+        'n': int(stats.get('n') or n), 'sample_range': cohort.get('sample_range'),
+        'sample_status': 'ok' if n >= ENTRY_MIN_SAMPLE else 'insufficient',
+        'label': (f'样本充足 n={n}' if n >= ENTRY_MIN_SAMPLE
+                  else f'样本不足 (n={n})，仅样本值'),
+        'cohort': {'key': cohort.get('key'), 'level': level,
+                   'entry_type': entry_type, 'strategy': short, 'n': n,
+                   'match': level},
+        'legal_t1': {'p10': legal.get('p10'), 'median': legal.get('median'),
+                     'p90': legal.get('p90'), 'n': int(legal.get('n') or 0),
+                     'win_rate': legal.get('win_rate')},
+    })
+    return base
+
+
+def _entry_confidence(exp, price, industry_name, ma20_dev, vol_ratio, t1_danger,
+                      risk_flags, basis):
+    """置信度 = 数据可信程度, 不是上涨概率 (契约 §3.5 固定公式 + 封顶)."""
+    n = int(exp.get('n') or 0)
+    sample = 1.0 if n >= 100 else 0.8 if n >= 30 else 0.4 if n >= 10 else 0.2 if n >= 1 else 0.0
+    level_key = (exp.get('cohort') or {}).get('level') or 'none'
+    cohort = ENTRY_COHORT_COEF.get(level_key, 0.0)
+    have = [price, industry_name, ma20_dev, vol_ratio]
+    data = round(sum(1 for v in have if v is not None) / 4, 2)
+    risk = 0.2 if t1_danger else (0.5 if risk_flags else 1.0)
+    score = round(0.5 * sample + 0.2 * cohort + 0.2 * data + 0.1 * risk, 2)
+    status = exp.get('sample_status')
+    cap = 1.0
+    if status == 'insufficient':
+        cap = min(cap, 0.40)
+    elif status in ('no_sample', 'no_backtest', 'out_of_scope', 'no_calibration'):
+        cap = min(cap, 0.20)
+    if basis == '盘中实时(非收盘)':
+        cap = min(cap, 0.50)
+    if t1_danger:
+        cap = min(cap, 0.30)
+    score = round(min(score, cap), 2)
+    level = '高' if score >= 0.75 else '中' if score >= 0.55 else '低' if score >= 0.35 else '很低'
+    return {'score': score, 'level': level,
+            'components': {'sample': sample, 'cohort': cohort, 'data': data, 'risk': risk},
+            'note': '展示用可信度, 不是上涨概率; 不参与选股/仓位/推送'}
+
+
+def _entry_buy_reasons(short, row, ctx):
+    """9 个固定证据槽位 (契约 §3.6): support / neutral / risk, 缺数据如实写缺失."""
+    lb = ctx.get('lb')
+    zb = row.get('zb')
+    seal_min = row.get('seal_min')
+    d1_zb, d1_seal_min = row.get('d1_zb'), row.get('d1_seal_min')
+    to = row.get('to', row.get('hs'))
+    amt = row.get('amt', row.get('vol_yi'))
+    vr = ctx.get('vol_ratio')
+    ma20_dev, r20, r60 = row.get('ma20_dev'), row.get('r20'), row.get('r60')
+    ind = ctx.get('industry') or {}
+    mv = row.get('mv')
+    lhb_net = row.get('lhb_net')
+    exp = ctx.get('expected_return') or {}
+    t1_danger = bool(row.get('t1_danger'))
+    risk_flags = [f for f in (row.get('risk_flags') or []) if isinstance(f, str)]
+    items = []
+
+    def add(key, label, text, strength, source):
+        items.append({'id': key, 'label': label, 'text': text,
+                      'strength': strength, 'source': source})
+
+    name = BY_SHORT[short]['name']
+    rs = [r for r in (row.get('reasons') or []) if isinstance(r, str)][:2]
+    score_txt = f"{row.get('score')}分" if row.get('score') is not None else '硬门槛命中'
+    add('strategy', '策略命中', f"{name} {score_txt}：{' / '.join(rs) or '无评分理由'}",
+        'support', ['score', 'reasons'])
+
+    if lb is not None or zb is not None or seal_min is not None:
+        sm_txt = (f"{int(seal_min)//60}:{int(seal_min) % 60:02d}封板"
+                  if isinstance(seal_min, int) and 0 <= seal_min < 1440 else '封板时间未知')
+        text = f"{lb if lb is not None else '?'}板 · 炸{zb if zb is not None else '?'}次 · {sm_txt}"
+        ok = (isinstance(lb, int) and lb >= 1 and isinstance(zb, int) and zb <= 2
+              and isinstance(seal_min, int) and seal_min < 880)
+        add('board', '板数与封板', text, 'support' if ok else 'neutral',
+            ['lb', 'zb', 'seal_min'])
+    elif d1_zb is not None or d1_seal_min is not None:
+        text = f"D-1 炸{d1_zb if d1_zb is not None else '?'}次"
+        if isinstance(d1_seal_min, int) and 0 <= d1_seal_min < 1440:
+            text += f" · D-1 {int(d1_seal_min)//60}:{int(d1_seal_min) % 60:02d}封板"
+        add('board', 'D-1 板数证据', text, 'neutral', ['d1_zb', 'd1_seal_min'])
+    else:
+        add('board', '板数与封板', '数据缺失（lb/zb/seal_min）', 'neutral', ['lb', 'zb'])
+
+    vt = []
+    vt.append(f"量比{vr}" if vr is not None else '量比缺失')
+    vt.append(f"换手{to}%" if to is not None else '换手缺失')
+    vt.append(f"成交{amt}亿" if amt is not None else '成交额缺失')
+    if vr is None:
+        v_strength = 'neutral'
+    elif vr <= 1.0:
+        v_strength = 'support'
+    elif vr > 1.5:
+        v_strength = 'risk'
+    else:
+        v_strength = 'neutral'
+    add('volume', '量能', ' · '.join(vt), v_strength, ['vol_ratio', 'to', 'amt'])
+
+    if ma20_dev is not None or r20 is not None or r60 is not None:
+        text = (f"距MA20 {ma20_dev if ma20_dev is not None else '—'}% · "
+                f"20日 {r20 if r20 is not None else '—'}% · "
+                f"60日 {r60 if r60 is not None else '—'}%")
+        ok = isinstance(ma20_dev, (int, float)) and ma20_dev <= T1_RULES['个股距MA20%']
+        add('price_position', '价格位置', text, 'support' if ok else 'risk' if (
+            isinstance(ma20_dev, (int, float)) and ma20_dev > T1_RULES['个股距MA20%']
+        ) else 'neutral', ['ma20_dev', 'r20', 'r60'])
+    else:
+        add('price_position', '价格位置', '数据缺失（ma20_dev/r20/r60）', 'neutral',
+            ['ma20_dev', 'r20', 'r60'])
+
+    if ind.get('name'):
+        text = (f"{ind['name']} 第{ind.get('rank') or '—'}/{ind.get('total') or '—'} · "
+                f"涨停{ind.get('zt_count')}只 · 最高{ind.get('max_lb')}板 · "
+                f"{ind.get('mood') or '—'} · {ind.get('position')}")
+        strength = 'support' if (ind.get('is_leader') or ind.get('is_core')) else (
+            'risk' if ind.get('position') == 'isolated' or ind.get('declining') else 'neutral')
+        add('industry', '行业位置', text, strength, ['industry'])
+    else:
+        add('industry', '行业位置', '数据缺失（行业）', 'neutral', ['industry'])
+
+    if mv is not None or amt is not None:
+        text = (f"市值{mv if mv is not None else '—'}亿 · "
+                f"成交{amt if amt is not None else '—'}亿 · 换手{to if to is not None else '—'}%")
+        ok = (isinstance(mv, (int, float)) and mv <= MAX_MV
+              and isinstance(amt, (int, float)) and amt >= 1)
+        add('liquidity', '流动性', text, 'support' if ok else 'neutral', ['mv', 'amt', 'to'])
+    else:
+        add('liquidity', '流动性', '数据缺失（mv/amt）', 'neutral', ['mv', 'amt'])
+
+    if lhb_net is not None:
+        add('capital', '资金', f"龙虎榜净买{lhb_net}亿", 'support' if lhb_net > 0 else 'risk',
+            ['lhb_net'])
+    else:
+        add('capital', '资金', '无龙虎榜数据', 'neutral', ['lhb_net'])
+
+    mainboard = is_mainboard(row.get('code'))
+    st = is_st_or_delist(row.get('name'))
+    text = (f"主板{row.get('code')} · {'ST/退' if st else '非ST'} · "
+            f"市值{mv if mv is not None else '—'}亿≤{MAX_MV}")
+    add('compliance', '合规边界', text,
+        'support' if (mainboard and not st and isinstance(mv, (int, float)) and mv <= MAX_MV)
+        else 'neutral', ['code', 'name', 'mv'])
+
+    n = int(exp.get('n') or 0)
+    status = exp.get('sample_status')
+    text = (f"T+1 {row.get('t1_status')}({ '高危' if t1_danger else '正常'}) · "
+            f"样本{n}({status})"
+            + (f" · {', '.join(risk_flags)}" if risk_flags else ''))
+    ok = (not t1_danger) and n >= ENTRY_MIN_SAMPLE and not risk_flags
+    add('risk_gate', '风险闸门', text,
+        'support' if ok else 'risk' if (t1_danger or risk_flags) else 'neutral',
+        ['t1_status', 'risk_flags', 'expected_return.n'])
+
+    support = sum(1 for x in items if x['strength'] == 'support')
+    return items, support, ('complete' if support >= 6 else 'insufficient')
+
+
+def _entry_industry(short, row, zt_map, d1_map, hybk_stats):
+    """行业位置 (契约 §3.7): 所属行业 / 板块内排名 / 是否龙头 / 是否核心."""
+    out = {'name': None, 'source': None, 'rank': None, 'total': None, 'zt_count': None,
+           'max_lb': None, 'zb_rate': None, 'mood': None, 'watch': None,
+           'declining': None, 'stock_lb': None, 'is_leader': False, 'is_core': False,
+           'position': 'unknown', 'core_basis': '行业数据缺失', 'caveat': ''}
+    code = str(row.get('code') or '')
+    name, src = None, None
+    if row.get('hybk'):
+        name, src = row['hybk'], 'row.hybk'
+    elif (zt_map.get(code) or {}).get('行业'):
+        name, src = zt_map[code]['行业'], 'zt_pool.行业'
+    elif (d1_map.get(code) or {}).get('行业'):
+        name, src = d1_map[code]['行业'], 'd1_zt.行业'
+    if not name:
+        return out
+    out['name'], out['source'] = name, src
+    stats = {h.get('name'): h for h in (hybk_stats or [])}
+    out['total'] = len(hybk_stats or [])
+    st = stats.get(name)
+    lb = row.get('lb')
+    if lb is None:
+        z = zt_map.get(code) or {}
+        lb = z.get('连板数')
+    if lb is None:
+        z1 = d1_map.get(code) or {}
+        lb = z1.get('连板数')
+    out['stock_lb'] = lb if isinstance(lb, int) else None
+    if not st:
+        out['caveat'] = f'行业不在 Top{len(hybk_stats or [])} 统计内'
+        out['position'] = 'unknown'
+        out['core_basis'] = '行业未进 Top 统计'
+        return out
+    out.update({'rank': list(stats).index(name) + 1, 'zt_count': st.get('zt_count'),
+                'max_lb': st.get('max_lb'), 'zb_rate': st.get('zb_rate'),
+                'mood': st.get('board_mood'), 'watch': bool(st.get('watch')),
+                'declining': st.get('declining')})
+    max_lb = st.get('max_lb')
+    top = [(s.get('code'), s.get('lb')) for s in (st.get('stocks') or [])]
+    leader_code = next((c for c, l in top if l == max_lb), None)
+    out['is_leader'] = bool(leader_code and leader_code == code)
+    out['is_core'] = bool(out['is_leader'] and out['watch']
+                          and int(st.get('zt_count') or 0) >= 2)
+    zt_count = int(st.get('zt_count') or 0)
+    if zt_count <= 1:
+        out['position'] = 'isolated'
+        out['core_basis'] = '孤立行业（仅1只涨停）'
+    elif out['is_core']:
+        out['position'] = 'core'
+        out['core_basis'] = (f"行业最高{max_lb}板 + watch + 涨停{zt_count}只")
+    elif out['is_leader']:
+        out['position'] = 'leader'
+        out['core_basis'] = f"行业最高{max_lb}板（板块未达核心条件）"
+    else:
+        out['position'] = 'follower'
+        out['core_basis'] = f"非行业最高板（最高{max_lb}板）"
+    return out
+
+
+def _entry_position_block(price, bars, d0_iso):
+    """250 日价格分位 + 距前高 + 未来空间 (纯描述, 不产生买卖建议)."""
+    closes = _hot_closes(bars, price, d0_iso)
+    out = {'basis': f'{ENTRY_KLINE_BARS} 个交易日 (新浪日K)', 'bars': len(bars or []),
+           'pct250': None, 'high250': None, 'dist_high_pct': None,
+           'space_pct': None, 'note': ''}
+    if not price or price <= 0:
+        out['note'] = '缺参考价, 位置不可算'
+        return out
+    if len(closes) < ENTRY_MIN_BARS:
+        out['note'] = f'日K不足 {ENTRY_MIN_BARS} 根, 位置不可算'
+        return out
+    pct = sum(1 for c in closes if c <= price) / len(closes) * 100
+    out['pct250'] = round(pct, 1)
+    highs = []
+    for b in bars or []:
+        try:
+            if d0_iso and str(b.get('day') or '') >= d0_iso:
+                continue
+            highs.append(float(b['high']))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if highs:
+        high250 = max(highs)
+        out['high250'] = round(high250, 2)
+        out['dist_high_pct'] = round((price / high250 - 1) * 100, 2) if high250 > 0 else None
+        out['space_pct'] = round(max(high250 / price - 1, 0) * 100, 2)
+    if len(closes) < ENTRY_KLINE_BARS:
+        out['note'] = f'仅 {len(closes)} 根日K (不足 {ENTRY_KLINE_BARS}), 分位为可用区间'
+    return out
+
+
+def _entry_valuation(quote):
+    """估值列: 腾讯 qt f[39]=市盈率(TTM) / f[46]=市净率; 取不到 → null (不猜)."""
+    pe = (quote or {}).get('pe')
+    pb = (quote or {}).get('pb')
+    if pe is None and pb is None:
+        return None
+    return {'pe': pe, 'pb': pb, 'source': 'realtime.pe_pb',
+            'note': '腾讯 qt f[39]=市盈率TTM / f[46]=市净率, 非策略门槛'}
+
+
+def _entry_reference_price(row, code, zt_map, rt_map):
+    """参考入场价 (契约 §3.1): 候选自身 price → 涨停池最新价 → 腾讯实时; 缺 → null."""
+    price = row.get('price')
+    if isinstance(price, (int, float)) and not isinstance(price, bool) and price > 0:
+        return round(float(price), 2), 'row.price', None
+    z = zt_map.get(code) or {}
+    zp = z.get('最新价')
+    if isinstance(zp, (int, float)) and not isinstance(zp, bool) and zp > 0:
+        return round(float(zp), 2), 'zt_pool.最新价', 'D0收盘'
+    q = rt_map.get(code) or {}
+    rp = q.get('price')
+    if isinstance(rp, (int, float)) and not isinstance(rp, bool) and rp > 0:
+        at = q.get('quote_at')
+        hhmm = str(at or '')[8:12] if at else ''
+        basis = '盘中实时(非收盘)' if (not hhmm or hhmm < '1500') else 'D0收盘'
+        return round(float(rp), 2), 'realtime.price', basis
+    return None, None, None
+
+
+def _entry_price_at(source, code, zt_map, rt_map, date_str):
+    """价格时点: 池快照用交易日, 实时用腾讯行情自带时间戳 (不编造)."""
+    at = str((rt_map.get(code) or {}).get('quote_at') or '')
+    stamp = (f'{at[0:4]}-{at[4:6]}-{at[6:8]} {at[8:10]}:{at[10:12]}:{at[12:14]}'
+             if len(at) >= 14 else '')
+    if source == 'zt_pool.最新价':
+        return f'{date_str} 涨停池快照'
+    if source == 'realtime.price':
+        return stamp or '腾讯行情时间戳缺失'
+    if source == 'row.price':
+        return stamp or '候选自带价(来源未标)'
+    return None
+
+
+COST_PCT_REF = 0.3     # 与 backtest_history.COST_PCT / 250 日报告同口径 (展示用)
+
+
+def _entry_kline(code, kline_fetch):
+    """250 根日K: 缓存可能是别处写入的 60 根 (同文件名), 不够就绕过缓存重取一次."""
+    bars = kline_fetch(code, ENTRY_KLINE_BARS)
+    if len(bars) < ENTRY_KLINE_BARS:
+        more = kline_fetch(code, ENTRY_KLINE_BARS, use_cache=False)
+        if len(more) > len(bars):
+            bars = more
+    return bars
+
+
+def attach_entry_plan(strategy_vars, sector, zt_list, d1_zt, rt_map, date_str,
+                      calibration=None, now=None, kline_fetch=None):
+    """给每条候选补 price 与 entry_plan; 返回顶层 plan_meta.
+
+    纯展示层: 只读现有字段/日K/校准产物, 不改任何门槛、仓位、推送与归档。
+    """
+    now = now or time.strftime('%Y-%m-%d %H:%M:%S')
+    kline_fetch = kline_fetch or fetch_sina_kline
+    d0_iso = (f'{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]}'
+              if len(str(date_str)) == 8 else time.strftime('%Y-%m-%d'))
+    zt_map = {str(z.get('代码')): z for z in (zt_list or []) if z.get('代码')}
+    d1_map = {str(z.get('代码')): z for z in (d1_zt or []) if z.get('代码')}
+    hybk_stats = (sector or {}).get('hybk_stats') or []
+    cohorts = (calibration or {}).get('cohorts') or {}
+    rows = [(short, row) for short in CANON_SHORTS
+            for row in (strategy_vars.get(short) or []) if isinstance(row, dict)]
+    bars_cache, pos_cache, ind_cache, val_cache = {}, {}, {}, {}
+
+    for short, row in rows:
+        code = str(row.get('code') or '')
+        q = rt_map.get(code) or {}
+        if code and code not in bars_cache:
+            try:
+                bars_cache[code] = _entry_kline(code, kline_fetch) if code else []
+            except Exception as e:      # 展示层失败不阻塞选股, 但必须留日志
+                log.warning(f'  ⚠️ entry_plan 日K失败 {code}: {type(e).__name__}: {e}')
+                bars_cache[code] = []
+        bars = bars_cache.get(code) or []
+
+        # 1) price + 来源 + 时点
+        price, source, basis = _entry_reference_price(row, code, zt_map, rt_map)
+        row['price'] = price
+        row['price_source'] = source
+        row['price_at'] = _entry_price_at(source, code, zt_map, rt_map, date_str)
+        if price is None:
+            basis = '缺失'
+
+        # 2) 入场分类 + cohort
+        vol_ratio = _entry_vol_ratio(code, zt_map, d1_map)
+        entry_type, type_label = classify_entry_type(short, row.get('lb'), vol_ratio)
+        warnings = []
+        if price is None:
+            warnings.append('missing_price')
+        if calibration is None:
+            warnings.append('calibration_unavailable')
+        cohort, level = _entry_pick_cohort(cohorts, entry_type, short)
+        hold = _entry_hold_days(entry_type, cohort)
+        exp = _entry_expected_return(cohort, level, entry_type, hold, short)
+
+        # 3) 止盈 / 止损 / 盈亏比 (计划价, 非成交价)
+        tp1 = tp2 = sl = None
+        rr1 = rr2 = None
+        if price:
+            tp1 = round(price * (1 + ENTRY_TP_PCTS[0] / 100) + 1e-9, 2)
+            tp2 = round(price * (1 + ENTRY_TP_PCTS[1] / 100) + 1e-9, 2)
+            sl = round(price * (1 + ENTRY_STOP_PCT / 100) + 1e-9, 2)
+            if tp1 <= price or sl >= price:
+                tp1 = tp2 = sl = None
+                warnings.append('price_formula_invalid')
+            elif price - sl > 0:
+                rr1 = round((tp1 - price) / (price - sl), 2)
+                rr2 = round((tp2 - price) / (price - sl), 2)
+
+        # 4) 行业 / 250 日位置 / 估值
+        if code not in ind_cache:
+            ind_cache[code] = _entry_industry(short, row, zt_map, d1_map, hybk_stats)
+        industry = dict(ind_cache[code])
+        if code not in pos_cache:
+            pos_cache[code] = _entry_position_block(price, bars, d0_iso)
+        position = dict(pos_cache[code])
+        if code not in val_cache:
+            val_cache[code] = _entry_valuation(q)
+        valuation = val_cache[code]
+
+        # 5) 证据 (≥6 条支持才算 complete) + 置信度
+        ctx = {'lb': row.get('lb'), 'vol_ratio': vol_ratio, 'industry': industry,
+               'expected_return': exp}
+        reasons, support_count, reasons_status = _entry_buy_reasons(short, row, ctx)
+        confidence = _entry_confidence(exp, price, industry.get('name'),
+                                       row.get('ma20_dev'), vol_ratio,
+                                       bool(row.get('t1_danger')),
+                                       [f for f in (row.get('risk_flags') or [])
+                                        if isinstance(f, str)], basis)
+        action = ('D0收盘买入' if short == 's6' else
+                  'D+1五档限价(影子)' if short == 's11' else 'D+1开盘买入')
+        row['entry_plan'] = {
+            'version': ENTRY_PLAN_VERSION,
+            'entry_type': entry_type,
+            'entry_type_label': type_label,
+            'entry_action': action,
+            'entry_action_source': T1_ENTRY_BASIS.get(short, 'none'),
+            'entry_price_ref': price,
+            'entry_price_basis': basis,
+            'entry_price_source': source,
+            'price_at': row.get('price_at'),
+            'vol_ratio': vol_ratio,
+            'hold_days': hold,
+            'take_profit': {'tp1': tp1, 'tp2': tp2,
+                            'pct1': ENTRY_TP_PCTS[0], 'pct2': ENTRY_TP_PCTS[1],
+                            'basis': '用户纪律 3%~5%（未入RULES, 仅展示）'},
+            'stop_loss': {'price': sl, 'pct': ENTRY_STOP_PCT,
+                          'basis': '铁律#2 -7% 无条件止损'},
+            'risk_reward': {'rr_tp1': rr1, 'rr_tp2': rr2},
+            'expected_return': exp,
+            'confidence': confidence,
+            'buy_reasons': reasons,
+            'support_count': support_count,
+            'buy_reasons_status': reasons_status,
+            'industry': industry,
+            'position': position,
+            'valuation': valuation,
+            'warnings': warnings,
+        }
+
+    types = {}
+    priced = distributed = 0
+    for short, row in rows:
+        plan = row.get('entry_plan') or {}
+        if row.get('price') is not None:
+            priced += 1
+        exp = plan.get('expected_return') or {}
+        if exp.get('p10') is not None:
+            distributed += 1
+        et = plan.get('entry_type') or 'unknown'
+        types[et] = types.get(et, 0) + 1
+    cal_meta = None
+    if isinstance(calibration, dict):
+        c = calibration.get('caliber') or {}
+        cal_meta = {
+            'version': calibration.get('version'), 'built_at': calibration.get('built_at'),
+            'source_file': calibration.get('source_file'),
+            'source_report': calibration.get('source_report'),
+            'range': calibration.get('range'), 'entry': c.get('entry'),
+            'cost_pct': c.get('cost_pct'), 'fill_check': c.get('fill_check'),
+            'no_fill_excluded': c.get('no_fill_excluded'),
+            'exclusion_rule': c.get('exclusion_rule'),
+            'exit_rules': c.get('horizons'), 'min_sample': c.get('min_sample'),
+            'cohorts': len((calibration.get('cohorts') or {})),
+        }
+    return {'version': ENTRY_PLAN_VERSION, 'generated_at': now,
+            'candidates': len(rows), 'with_price': priced,
+            'with_distribution': distributed, 'entry_type_counts': types,
+            'calibration': cal_meta}
+
+
+# ============================================================
 # 🕒 ③ 尾盘选票时间窗: 14:45 预判版 + 15:05 确认版 (买入点 = D+1 开盘)
 #    预判版只进 JSON 字段 s3_preview_1445: 不写归档、不进回测
 #    (backtest.archive_daily 只读 manifest 的 11 个策略键, 不会碰到该字段)
@@ -3824,6 +4509,15 @@ def run():
     sent['position_phase_target'] = pos_info.get('pos_phase_target', 0)
     # 💹 60 日涨幅 >80% 的票: 建议仓位在单票基准上折半 (只改展示字段, 不改总仓计算)
     attach_suggest_pos(strategy_vars, pos_info)
+    # 🧾 持有与预期收益 v1: price + entry_plan (纯展示层, 不改门槛/仓位/推送/归档)
+    entry_cal, entry_cal_reason = load_entry_calibration()
+    if entry_cal is None:
+        log.warning(f'  ⚠️ entry_plan 无校准产物: {entry_cal_reason} → 分布一律 null')
+    plan_meta = attach_entry_plan(strategy_vars, sb, zt, d1_zt, ret_ctx['rt'],
+                                  date_str, calibration=entry_cal, now=now)
+    print(f"  🧾 持有与预期收益: {plan_meta['candidates']} 条候选 · 有价 "
+          f"{plan_meta['with_price']} · 有分布 {plan_meta['with_distribution']} "
+          f"(校准 {'已加载' if entry_cal else '缺失'})")
     counts = [len(strategy_vars[short]) for short in CANON_SHORTS]
     print_summary(sent, counts, pos_info)
     
@@ -3906,6 +4600,8 @@ def run():
            'hot_boards': hot_boards,
            # 🛡️ T+1 风险闸门: 个股危险标记 + 策略级熔断 (不改选股, 只拦推送)
            't1_risk': t1_block,
+           # 🧾 持有与预期收益 v1: 校准口径与覆盖率 (单份, 避免每条候选重复写)
+           'plan_meta': plan_meta,
            # 🎯 首板追高 / 💹 高涨幅风险: 门槛计数 + 口径 (审计用, 页面按条渲染 r20/r60)
            'return_gates': {
                'r20': {'limit_pct': RET20_LIMIT, 'strategies': list(RET20_STRATEGIES),

@@ -136,6 +136,25 @@ table.lg td.lg-desc{color:#8b9aab}
 .rs.rt{background:#2a1315;color:#ff9a9a}
 .rs.ru{background:#1b2330;color:#8b9aab}
 .t1body{padding:10px 14px;font-size:12px;line-height:1.9}
+/* 🧾 持有与预期收益 v1 (entry_plan): 计划价=参考价, 非成交价; 分布口径随行标注 */
+.ep{margin-top:6px;padding:6px 8px;border-left:2px solid #2a3644;background:#0b1017;border-radius:0 4px 4px 0}
+.ep-line{font-size:10px;color:#8b9aab;line-height:1.75;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.ep-line b{color:#a7b5c4;font-weight:600;flex:0 0 auto}
+.ep-k{color:#5d6d7e}
+.ep-v{color:#c7d3df}
+.ep-warn{color:#ffb84d}
+.ep-chip{font-size:10px;padding:0 5px;border-radius:3px;background:#161e28;color:#8b9aab}
+.ep-chip.ok{background:#0d3b26;color:#3ddc84}
+.ep-chip.bad{background:#2a1315;color:#ff9a9a}
+.ep-det{margin-top:4px}
+.ep-det summary{cursor:pointer;font-size:10px;color:#6fb3ff;list-style:none}
+.ep-det summary::-webkit-details-marker{display:none}
+.ep-det summary::after{content:' ▾';color:#5d6d7e}
+.ep-det[open] summary::after{content:' ▴'}
+.ep-r{font-size:10px;line-height:1.7;color:#8b9aab;display:flex;gap:5px;align-items:flex-start}
+.ep-r .s0{color:#3ddc84;flex:0 0 auto}
+.ep-r .s1{color:#8b9aab;flex:0 0 auto}
+.ep-r .s2{color:#ff9a9a;flex:0 0 auto}
 /* 🕒 s3 尾盘两段结果: 14:45 预判 + 15:05 确认差异 */
 .s3pv{border-top:1px dashed #2a3644;padding:8px 14px 12px;background:#0d1219}
 .s3pv-h{font-size:12px;color:#dbe6f0;padding:2px 0 6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -368,6 +387,77 @@ function renderLadder(pl){
   return `<div class="meta">D+1 五档: 基准${pl.p}${pl.p0_date?`(${pl.p0_date}收盘)`:''} · 负档 ${neg} · 正档 ${pos}${size?` · ${size}`:''}${skipped}</div>`;
 }
 
+// 🧾 持有与预期收益 v1 (entry_plan): 计划价 = 参考价估算, 不是成交价/挂单价;
+// 分布只来自合法 T+1 校准产物 (n<30 标样本不足); 缺字段一律 —, 不猜 0.
+// 旧快照无 entry_plan → 整段不渲染 (契约 §6.3 兼容).
+function epNum(v, suffix){
+  const n = asNum(v);
+  return n===null ? '—' : `${n}${suffix||''}`;
+}
+function renderEntryPlan(it){
+  const ep = it.entry_plan;
+  if(!ep || typeof ep !== 'object') return '';
+  const hr = (ep.hold_days && typeof ep.hold_days==='object') ? ep.hold_days : {};
+  const tp = (ep.take_profit && typeof ep.take_profit==='object') ? ep.take_profit : {};
+  const sl = (ep.stop_loss && typeof ep.stop_loss==='object') ? ep.stop_loss : {};
+  const rr = (ep.risk_reward && typeof ep.risk_reward==='object') ? ep.risk_reward : {};
+  const er = (ep.expected_return && typeof ep.expected_return==='object') ? ep.expected_return : {};
+  const cf = (ep.confidence && typeof ep.confidence==='object') ? ep.confidence : {};
+  const ind = (ep.industry && typeof ep.industry==='object') ? ep.industry : {};
+  const pos = (ep.position && typeof ep.position==='object') ? ep.position : {};
+  const val = (ep.valuation && typeof ep.valuation==='object') ? ep.valuation : null;
+  const brs = Array.isArray(ep.buy_reasons) ? ep.buy_reasons : [];
+  const warn = Array.isArray(ep.warnings) ? ep.warnings : [];
+  const holdTxt = (asNum(hr.min)!==null && asNum(hr.max)!==null)
+    ? `${hr.min}~${hr.max}天${asNum(hr.best)!==null?`(best ${hr.best}天)`:''}` : '—';
+  const price = asNum(ep.entry_price_ref);
+  const priceTxt = price===null ? '—（缺参考价）'
+    : `${price}${ep.entry_price_basis?`·${ep.entry_price_basis}`:''}`;
+  const tpTxt = asNum(tp.tp1)===null ? '—（缺参考价）'
+    : `${tp.tp1}/${tp.tp2} (+${tp.pct1}%/+${tp.pct2}%)`;
+  const slTxt = asNum(sl.price)===null ? '—（缺参考价）' : `${sl.price} (${sl.pct}%)`;
+  const status = String(er.sample_status||'');
+  const statusCls = status==='ok' ? 'ep-chip ok' : 'ep-chip';
+  const statusTxt = er.label ? `${er.label}` : '无分布';
+  const nTxt = asNum(er.n)===null ? '—' : er.n;
+  const distTxt = asNum(er.p10)===null
+    ? `无分布${er.label?`（${esc(er.label)}）`:''}`
+    : `P10 ${er.p10}% / 中位 ${er.median}% / P90 ${er.p90}% · n=${nTxt}`;
+  const indTxt = ind.name
+    ? `${esc(ind.name)} 第${epNum(ind.rank)}/${epNum(ind.total)} · 涨停${epNum(ind.zt_count)}只 · 最高${epNum(ind.max_lb)}板 · ${esc(ind.mood||'—')} · ${esc(ind.position||'unknown')}${ind.is_core?'（核心）':''}${ind.declining?' 🍂退潮':''}`
+    : `缺${ind.caveat?`（${esc(ind.caveat)}）`:''}`;
+  const posTxt = asNum(pos.pct250)===null
+    ? `—${pos.note?`（${esc(pos.note)}）`:''}`
+    : `250日分位 ${pos.pct250}% · 距前高 ${epNum(pos.dist_high_pct,'%')} · 空间 ${epNum(pos.space_pct,'%')} · 前高 ${epNum(pos.high250)}${pos.bars?` · ${pos.bars}根`:''}`;
+  const valTxt = val
+    ? `PE ${epNum(val.pe)} · PB ${epNum(val.pb)}`
+    : '估值 —（行情源无该字段）';
+  const confTxt = asNum(cf.score)===null ? '—'
+    : `${cf.level||'—'} ${cf.score}`;
+  const strengthMark = {support:['s0','支持'], neutral:['s1','中性'], risk:['s2','风险']};
+  const brHtml = brs.map(r=>{
+    const [cls, label] = strengthMark[r && r.strength] || ['s1','中性'];
+    return `<div class="ep-r"><span class="${cls}">[${label}]</span><span>${esc((r&&r.label)||'')}: ${esc((r&&r.text)||'')}</span></div>`;
+  }).join('');
+  const sup = asNum(ep.support_count);
+  const brTitle = `买入依据 ${brs.length} 条（支持 ${sup===null?'—':sup}）${ep.buy_reasons_status==='insufficient'?' · 支持不足6条':''}`;
+  return `<div class="ep">
+    <div class="ep-line"><b>计划</b><span class="ep-v">${esc(ep.entry_type_label||ep.entry_type||'—')} · ${esc(ep.entry_action||'—')} · 参考价 ${priceTxt}</span>
+      ${it.price_at?`<span class="ep-k">（${esc(it.price_at)}${it.price_source?` · ${esc(it.price_source)}`:''}）</span>`:''}</div>
+    <div class="ep-line"><b>持有</b><span class="ep-v">${holdTxt}</span>
+      <span class="ep-k">止盈 ${tpTxt} · 止损 ${slTxt} · 盈亏比 ${epNum(rr.rr_tp1)}/${epNum(rr.rr_tp2)}</span></div>
+    <div class="ep-line"><b>分布</b><span class="${statusCls}" title="${esc(er.exit_rule||'')}">${esc(distTxt)}</span>
+      <span class="ep-k">${esc(statusTxt)}${er.exit_rule?` · ${esc(er.exit_rule)}`:''}</span></div>
+    <div class="ep-line"><b>位置</b><span class="ep-v">${posTxt}</span><span class="ep-k">${valTxt}</span></div>
+    <div class="ep-line"><b>行业</b><span class="ep-v">${indTxt}</span></div>
+    <div class="ep-line"><b>置信度</b><span class="ep-v">${confTxt}</span>
+      <span class="ep-k">（展示用可信度，不是上涨概率）</span>
+      ${warn.length?`<span class="ep-warn">⚠️ ${warn.map(esc).join(' / ')}</span>`:''}</div>
+    ${brs.length?`<details class="ep-det"><summary>${esc(brTitle)}</summary>${brHtml}</details>`:''}
+    <div class="ep-k" style="font-size:9px">计划价按参考价估算，D+1 实际开盘后重算；不是成交价、不是下单指令</div>
+  </div>`;
+}
+
 function renderRow(it, i, key){
   const code = it.code || '';
   const [cls, label] = boardTag(code);
@@ -447,6 +537,7 @@ function renderRow(it, i, key){
       ${hotHtml}
       ${riskHtml}
       ${t1Note}
+      ${renderEntryPlan(it)}
       ${plan}
     </div>
     ${it.score!==undefined?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}
