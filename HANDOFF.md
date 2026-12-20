@@ -135,14 +135,14 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 4272 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、候选盘口原始值补字段（`attach_rt_fields`）、JSON 输出、注册表自检 | 见 §4.2 函数锚点（2026-12-19 补字段后整体后移，以 `grep -n "def "` 现查为准） |
+| `run_all.py` | 4900 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、候选盘口原始值补字段（`attach_rt_fields`）、持有与预期收益 `entry_plan`（`build_entry_plans`，展示层不改选股）、JSON 输出、注册表自检 | 见 §4.2 函数锚点（2026-12-19 补字段后整体后移，以 `grep -n "def "` 现查为准） |
 | `weak_turn.py` | 182 行 | s9 弱转强（独立模块，import `run_all` 工具函数；2026-12-19 补 D0 盘口 + D-1 炸板/封板字段） | `scan_weak_turn()` `weak_turn.py:16` |
 | `backtest.py` | 755 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1852 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场） | `main()` `backtest_history.py:1807`；`run()` `:1309` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
 | `start.sh` | 248 行 | 一键运行（full/intraday 两模式，`--no-deploy` 可叠加跳过部署）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 1129 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1039`；`renderAll()` `:500`；`renderBoards()` `:731`；`renderT1Risk()` `:771`；`renderS3Preview()` `:795`；`renderEnv()` `:845`；`renderSector()` `:927`；`renderRow()` `:371` |
+| `pages/index.html` | 1185 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1039`；`renderAll()` `:500`；`renderBoards()` `:731`；`renderT1Risk()` `:771`；`renderS3Preview()` `:795`；`renderEnv()` `:845`；`renderSector()` `:927`；`renderEntryPlan()` `:373`；`renderRow()` `:424` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1394 行 | 70 条有效教训（编号 #1–#75；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
 | `INDEX.md` | 409 行 | 事实上的 README（含过期数字，见 §12） | — |

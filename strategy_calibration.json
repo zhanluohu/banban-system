@@ -1,0 +1,275 @@
+{
+  "version": "entry-plan-cal-v1",
+  "built_at": "2026-12-20",
+  "source_file": null,
+  "source_report": "backtest_out/hb_20251208_20261218.md",
+  "range": "20251208-20261218",
+  "caliber": {
+    "entry": "legal_t1",
+    "cost_pct": 0.3,
+    "fill_check": "PASS",
+    "no_fill_excluded": true,
+    "exclusion_rule": "entry_price >= limit_up(prev_close) - 0.005",
+    "horizons": [
+      "legal",
+      "d3",
+      "d5"
+    ],
+    "source": "报告 §3 结果统计表 (策略级 legal/d3/d5)",
+    "p90_note": "源报告未输出 P90; 用 hb_*.json 重建可补 (本工具 --input)"
+  },
+  "cohorts": {
+    "*:s1": {
+      "entry_type": null,
+      "strategy": "s1",
+      "n": 156,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 156,
+        "win_rate": 37.8,
+        "mean": -0.98,
+        "median": -2.06,
+        "p10": -8.71,
+        "dd7": 17.3,
+        "limit_down": 4.5,
+        "p90": null
+      },
+      "d3": {
+        "n": 153,
+        "win_rate": 35.9,
+        "mean": -1.46,
+        "median": -2.96,
+        "p10": -10.56,
+        "dd7": 24.8,
+        "limit_down": 3.3,
+        "p90": null
+      },
+      "d5": {
+        "n": 151,
+        "win_rate": 37.7,
+        "mean": -2.81,
+        "median": -3.51,
+        "p10": -16.17,
+        "dd7": 37.7,
+        "limit_down": 4.6,
+        "p90": null
+      }
+    },
+    "*:s3": {
+      "entry_type": null,
+      "strategy": "s3",
+      "n": 2813,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 2813,
+        "win_rate": 41.5,
+        "mean": -0.71,
+        "median": -1.36,
+        "p10": -8.16,
+        "dd7": 14.3,
+        "limit_down": 2.8,
+        "p90": null
+      },
+      "d3": {
+        "n": 2807,
+        "win_rate": 40.6,
+        "mean": -0.87,
+        "median": -1.56,
+        "p10": -9.85,
+        "dd7": 20.6,
+        "limit_down": 2.9,
+        "p90": null
+      },
+      "d5": {
+        "n": 2795,
+        "win_rate": 38.7,
+        "mean": -1.6,
+        "median": -2.46,
+        "p10": -13.36,
+        "dd7": 28.4,
+        "limit_down": 3.0,
+        "p90": null
+      }
+    },
+    "*:s5": {
+      "entry_type": null,
+      "strategy": "s5",
+      "n": 200,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 200,
+        "win_rate": 41.5,
+        "mean": -0.78,
+        "median": -2.21,
+        "p10": -10.46,
+        "dd7": 22.5,
+        "limit_down": 10.0,
+        "p90": null
+      },
+      "d3": {
+        "n": 200,
+        "win_rate": 38.5,
+        "mean": -1.4,
+        "median": -2.36,
+        "p10": -13.12,
+        "dd7": 28.5,
+        "limit_down": 6.0,
+        "p90": null
+      },
+      "d5": {
+        "n": 198,
+        "win_rate": 36.9,
+        "mean": -2.59,
+        "median": -4.04,
+        "p10": -15.13,
+        "dd7": 37.9,
+        "limit_down": 6.1,
+        "p90": null
+      }
+    },
+    "*:s6": {
+      "entry_type": null,
+      "strategy": "s6",
+      "n": 3646,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 3646,
+        "win_rate": 39.0,
+        "mean": -0.78,
+        "median": -1.03,
+        "p10": -6.09,
+        "dd7": 7.7,
+        "limit_down": 3.2,
+        "p90": null
+      },
+      "d3": {
+        "n": 3627,
+        "win_rate": 38.4,
+        "mean": -1.48,
+        "median": -1.9,
+        "p10": -10.45,
+        "dd7": 21.6,
+        "limit_down": 2.0,
+        "p90": null
+      },
+      "d5": {
+        "n": 3603,
+        "win_rate": 39.3,
+        "mean": -2.01,
+        "median": -2.36,
+        "p10": -13.77,
+        "dd7": 28.6,
+        "limit_down": 2.2,
+        "p90": null
+      }
+    },
+    "*:s8": {
+      "entry_type": null,
+      "strategy": "s8",
+      "n": 1711,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 1711,
+        "win_rate": 42.7,
+        "mean": -0.36,
+        "median": -1.18,
+        "p10": -9.27,
+        "dd7": 16.6,
+        "limit_down": 5.2,
+        "p90": null
+      },
+      "d3": {
+        "n": 1703,
+        "win_rate": 42.8,
+        "mean": -0.81,
+        "median": -1.6,
+        "p10": -11.46,
+        "dd7": 24.1,
+        "limit_down": 3.7,
+        "p90": null
+      },
+      "d5": {
+        "n": 1687,
+        "win_rate": 40.3,
+        "mean": -1.55,
+        "median": -2.49,
+        "p10": -14.48,
+        "dd7": 30.6,
+        "limit_down": 3.3,
+        "p90": null
+      }
+    },
+    "*:s9": {
+      "entry_type": null,
+      "strategy": "s9",
+      "n": 60,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 60,
+        "win_rate": 40.0,
+        "mean": -1.21,
+        "median": -1.85,
+        "p10": -10.86,
+        "dd7": 18.3,
+        "limit_down": 8.3,
+        "p90": null
+      },
+      "d3": {
+        "n": 56,
+        "win_rate": 33.9,
+        "mean": -2.57,
+        "median": -2.85,
+        "p10": -12.41,
+        "dd7": 23.2,
+        "limit_down": 5.4,
+        "p90": null
+      },
+      "d5": {
+        "n": 46,
+        "win_rate": 32.6,
+        "mean": -3.5,
+        "median": -3.53,
+        "p10": -13.23,
+        "dd7": 39.1,
+        "limit_down": 4.3,
+        "p90": null
+      }
+    },
+    "*:s10": {
+      "entry_type": null,
+      "strategy": "s10",
+      "n": 1043,
+      "sample_range": "20251208-20261218",
+      "legal": {
+        "n": 1043,
+        "win_rate": 43.9,
+        "mean": -0.78,
+        "median": -1.38,
+        "p10": -10.56,
+        "dd7": 21.6,
+        "limit_down": 8.1,
+        "p90": null
+      },
+      "d3": {
+        "n": 1037,
+        "win_rate": 41.6,
+        "mean": -1.01,
+        "median": -2.0,
+        "p10": -13.77,
+        "dd7": 28.8,
+        "limit_down": 7.0,
+        "p90": null
+      },
+      "d5": {
+        "n": 1028,
+        "win_rate": 38.7,
+        "mean": -2.18,
+        "median": -3.44,
+        "p10": -18.47,
+        "dd7": 37.5,
+        "limit_down": 6.5,
+        "p90": null
+      }
+    }
+  }
+}

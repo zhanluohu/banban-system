@@ -368,6 +368,59 @@ function renderLadder(pl){
   return `<div class="meta">D+1 五档: 基准${pl.p}${pl.p0_date?`(${pl.p0_date}收盘)`:''} · 负档 ${neg} · 正档 ${pos}${size?` · ${size}`:''}${skipped}</div>`;
 }
 
+// 🧭 持有与预期收益 (docs/输出契约-持有与预期收益-v1.md): 计划价=参考价, 不是成交价/挂单价
+// entry_plan 缺失 → 不渲染 (旧快照兼容); 字段缺失 → 显示 — ; buy_reasons 用 Array.isArray 防御
+function renderEntryPlan(ep){
+  if(!ep || typeof ep!=='object') return '';
+  const nz = (v)=>{ const n=asNum(v); return n===null ? '—' : n; };
+  const hold = (ep.hold_days && typeof ep.hold_days==='object') ? ep.hold_days : {};
+  const hmin = asNum(hold.min), hmax = asNum(hold.max), hbest = asNum(hold.best);
+  const holdTxt = (hmin!==null && hmax!==null)
+    ? `持有${hmin}~${hmax}天${hbest!==null?`(历史最优${hbest}天)`:''}${hold.calibrated===true?'':'·未校准'}`
+    : '持有 —';
+  const tp = (ep.take_profit && typeof ep.take_profit==='object') ? ep.take_profit : {};
+  const sl = (ep.stop_loss && typeof ep.stop_loss==='object') ? ep.stop_loss : {};
+  const tp1 = asNum(tp.tp1), tp2 = asNum(tp.tp2), slp = asNum(sl.price);
+  const priceTxt = (tp1!==null && tp2!==null && slp!==null)
+    ? `止盈${tp1}/${tp2}(+${nz(tp.pct1)}%/+${nz(tp.pct2)}%) · 止损${slp}(${nz(sl.pct)}%)`
+    : '止盈/止损 —（缺参考价）';
+  const conf = (ep.confidence && typeof ep.confidence==='object') ? ep.confidence : {};
+  const confScore = asNum(conf.score);
+  const confCls = conf.level==='高' ? '' : (conf.level==='中' ? '' : 'ru');
+  const confTxt = confScore!==null ? `置信度 ${esc(conf.level||'—')} ${confScore}` : '置信度 —';
+  const ref = asNum(ep.entry_price_ref);
+  const refTxt = ref!==null
+    ? `参考价${ref}（${esc(ep.entry_price_basis||'—')}·${esc(ep.entry_price_source||'—')}）`
+    : '参考价 —';
+  // 预期收益: 只用合法 T+1 cohort; n<30 只给样本值, 不写概率结论
+  const er = (ep.expected_return && typeof ep.expected_return==='object') ? ep.expected_return : null;
+  let expTxt, expCls='';
+  const ep10 = er ? asNum(er.p10) : null;
+  if(er && ep10!==null){
+    const med = asNum(er.median), p90 = asNum(er.p90);
+    expTxt = `合法T+1 P10 ${ep10}% / 中位 ${nz(med)}% / P90 ${p90===null?'—':p90+'%'} · n=${nz(er.n)}`;
+    if(er.sample_status==='insufficient'){ expTxt += ` · 样本不足 (n=${nz(er.n)})，仅样本值`; expCls='ru'; }
+    else if(er.label){ expTxt += ` · ${esc(er.label)}`; }
+  } else {
+    expTxt = `预期收益 —（${esc((er&&er.label)||'无样本')}）`;
+    expCls = 'ru';
+  }
+  // 9 个证据槽位: 默认折叠; support_count 与条数一起露出, 不假装 6 条看多
+  const br = Array.isArray(ep.buy_reasons) ? ep.buy_reasons : [];
+  const sc = asNum(ep.support_count);
+  const brHtml = br.length ? `<details style="display:inline"><summary style="cursor:pointer;color:#6b7785;font-size:11px">买入依据 ${br.length} 条（支持 ${sc!==null?sc:0}）</summary>
+    ${br.map(b=>{
+      if(!b || typeof b!=='object') return '';
+      const cls = b.strength==='support' ? '' : (b.strength==='risk' ? 'rt' : 'ru');
+      return `<div><span class="rs ${cls}">[${esc(b.strength||'neutral')}] ${esc(b.label||b.id||'')}: ${esc(b.text||'')}</span></div>`;
+    }).join('')}
+  </details>` : '';
+  return `<div class="meta">🧭 计划: ${esc(ep.entry_type_label||ep.entry_type||'—')} · ${holdTxt} · ${priceTxt} · <span class="rs ${confCls}">${confTxt}</span></div>
+    <div class="meta">${refTxt} · 计划价按参考价估算，不是成交价，D+1 开盘后重算</div>
+    <div class="meta"><span class="rs ${expCls}" title="历史合法 T+1 样本，非预测">分布: ${expTxt}</span></div>
+    ${brHtml}`;
+}
+
 function renderRow(it, i, key){
   const code = it.code || '';
   const [cls, label] = boardTag(code);
@@ -434,6 +487,8 @@ function renderRow(it, i, key){
     ? `<div class="reasons">${riskFlags.map(f=>`<span class="rs rt">⚠️ ${esc(f)}</span>`).join('')}
         ${posPct!==null?`<span class="rs">建议仓位 ${posPct}%${halved?'（已折半）':''}</span>`:''}</div>`
     : '';
+  // 🧭 持有与预期收益: 计划/分布展示在 T+1 风险之后、s11 五档 plan 之前
+  const entryPlanHtml = renderEntryPlan(it.entry_plan);
   return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
     <div class="main">
@@ -447,6 +502,7 @@ function renderRow(it, i, key){
       ${hotHtml}
       ${riskHtml}
       ${t1Note}
+      ${entryPlanHtml}
       ${plan}
     </div>
     ${it.score!==undefined?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}

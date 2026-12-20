@@ -6,6 +6,10 @@
   - 策略键由 strategy_manifest.json 派生（不写死清单）
   - 每个候选条目: code=6 位数字字符串, reasons=list, score=int|null
   - plan 存在时: p / levels.* / stops.* 必须为正数
+  - entry_plan 存在时 (docs/输出契约-持有与预期收益-v1.md §11.3):
+    entry_type/sample_status 属于枚举, 持有天数 1<=min<=best<=max<=5,
+    止盈/止损为 null 或正数且 sl<参考价<tp1<tp2, buy_reasons>=6 条且字段齐全,
+    n<30 时 label 必须含「样本不足」, industry.is_core 为 bool
 
 只报第一处错误（字段路径 + 期望类型）, exit 1; 全过 exit 0.
 """
@@ -20,6 +24,13 @@ DEFAULT_FILE = ROOT / "run_all_result.json"
 DEFAULT_MANIFEST = ROOT / "strategy_manifest.json"
 CODE_RE = re.compile(r"^\d{6}$")
 DATE_RE = re.compile(r"^\d{8}$")
+ENTRY_TYPES = {"first_board", "second_board_shrink", "second_board_unverified",
+               "second_board_expand", "dip_buy", "high_board", "out_of_scope"}
+SAMPLE_STATUSES = {"ok", "insufficient", "no_sample", "no_backtest",
+                   "out_of_scope", "no_calibration"}
+STRENGTHS = {"support", "neutral", "risk"}
+POSITIONS = {"core", "leader", "follower", "isolated", "unknown"}
+CONF_LEVELS = {"高", "中", "低", "很低"}
 
 
 class SchemaError(Exception):
@@ -85,6 +96,102 @@ def _check_plan(base, plan):
             _check_positive(f"{base}.plan.{group}.{tier}", price)
 
 
+def _check_optional_number(path, value, positive=False):
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SchemaError(path, "number|null", _describe(value))
+    if positive and value <= 0:
+        raise SchemaError(path, "正数或 null", _describe(value))
+
+
+def _check_entry_plan(base, ep):
+    """entry_plan 结构校验 (契约 §11.3); 字段缺失不补, 但类型必须稳定."""
+    if not isinstance(ep, dict):
+        raise SchemaError(f"{base}.entry_plan", "dict", _describe(ep))
+    if ep.get("entry_type") not in ENTRY_TYPES:
+        raise SchemaError(f"{base}.entry_plan.entry_type",
+                          f"枚举 {sorted(ENTRY_TYPES)}", _describe(ep.get("entry_type")))
+    _check_optional_number(f"{base}.entry_plan.entry_price_ref",
+                           ep.get("entry_price_ref"), positive=True)
+
+    hold = _require_dict(ep, "hold_days", "dict")
+    days = {}
+    for key in ("min", "max", "best"):
+        if key not in hold:
+            raise SchemaError(f"{base}.entry_plan.hold_days.{key}", "int|null", "缺失")
+        value = hold[key]
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            raise SchemaError(f"{base}.entry_plan.hold_days.{key}", "int|null", _describe(value))
+        days[key] = value
+    if all(v is not None for v in days.values()):
+        if not (1 <= days["min"] <= days["best"] <= days["max"] <= 5):
+            raise SchemaError(f"{base}.entry_plan.hold_days",
+                              "1 <= min <= best <= max <= 5", _describe(days))
+
+    tp = _require_dict(ep, "take_profit", "dict")
+    sl = _require_dict(ep, "stop_loss", "dict")
+    for key in ("tp1", "tp2"):
+        _check_optional_number(f"{base}.entry_plan.take_profit.{key}", tp.get(key), positive=True)
+    _check_optional_number(f"{base}.entry_plan.stop_loss.price", sl.get("price"), positive=True)
+    ref, tp1, tp2, slp = (ep.get("entry_price_ref"), tp.get("tp1"),
+                          tp.get("tp2"), sl.get("price"))
+    if None not in (ref, tp1, tp2, slp) and not (slp < ref < tp1 < tp2):
+        raise SchemaError(f"{base}.entry_plan",
+                          "stop_loss.price < entry_price_ref < tp1 < tp2",
+                          _describe([slp, ref, tp1, tp2]))
+
+    er = ep.get("expected_return")
+    if er is not None:
+        if not isinstance(er, dict):
+            raise SchemaError(f"{base}.entry_plan.expected_return", "dict|null", _describe(er))
+        status = er.get("sample_status")
+        if status not in SAMPLE_STATUSES:
+            raise SchemaError(f"{base}.entry_plan.expected_return.sample_status",
+                              f"枚举 {sorted(SAMPLE_STATUSES)}", _describe(status))
+        label = er.get("label")
+        if not isinstance(label, str) or not label:
+            raise SchemaError(f"{base}.entry_plan.expected_return.label", "非空 str", _describe(label))
+        n = er.get("n")
+        if isinstance(n, int) and not isinstance(n, bool) and n < 30 and "样本不足" not in label:
+            raise SchemaError(f"{base}.entry_plan.expected_return.label",
+                              "n<30 时含「样本不足」", _describe(label))
+
+    conf = _require_dict(ep, "confidence", "dict")
+    score = conf.get("score")
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not (0 <= score <= 1):
+        raise SchemaError(f"{base}.entry_plan.confidence.score", "number 0~1", _describe(score))
+    if conf.get("level") not in CONF_LEVELS:
+        raise SchemaError(f"{base}.entry_plan.confidence.level",
+                          f"枚举 {sorted(CONF_LEVELS)}", _describe(conf.get("level")))
+
+    br = ep.get("buy_reasons")
+    if not isinstance(br, list) or len(br) < 6:
+        raise SchemaError(f"{base}.entry_plan.buy_reasons", "list 且长度 >= 6", _describe(br))
+    for idx, item in enumerate(br):
+        if not isinstance(item, dict):
+            raise SchemaError(f"{base}.entry_plan.buy_reasons[{idx}]", "dict", _describe(item))
+        for key in ("id", "label", "text"):
+            if not isinstance(item.get(key), str):
+                raise SchemaError(f"{base}.entry_plan.buy_reasons[{idx}].{key}",
+                                  "str", _describe(item.get(key)))
+        if item.get("strength") not in STRENGTHS:
+            raise SchemaError(f"{base}.entry_plan.buy_reasons[{idx}].strength",
+                              f"枚举 {sorted(STRENGTHS)}", _describe(item.get("strength")))
+        if not isinstance(item.get("source"), list):
+            raise SchemaError(f"{base}.entry_plan.buy_reasons[{idx}].source",
+                              "list", _describe(item.get("source")))
+
+    if not isinstance(ep.get("warnings"), list):
+        raise SchemaError(f"{base}.entry_plan.warnings", "list", _describe(ep.get("warnings")))
+    ind = _require_dict(ep, "industry", "dict")
+    if not isinstance(ind.get("is_core"), bool):
+        raise SchemaError(f"{base}.entry_plan.industry.is_core", "bool", _describe(ind.get("is_core")))
+    if ind.get("position") not in POSITIONS:
+        raise SchemaError(f"{base}.entry_plan.industry.position",
+                          f"枚举 {sorted(POSITIONS)}", _describe(ind.get("position")))
+
+
 def _check_item(strategy_key, index, item):
     base = f"{strategy_key}[{index}]"
     if not isinstance(item, dict):
@@ -110,6 +217,12 @@ def _check_item(strategy_key, index, item):
     plan = item.get("plan")
     if plan is not None:
         _check_plan(base, plan)
+
+    # 🧭 持有与预期收益: price 只允许 number|null; entry_plan 存在才校验 (旧快照没有)
+    if "price" in item:
+        _check_optional_number(f"{base}.price", item["price"], positive=True)
+    if item.get("entry_plan") is not None:
+        _check_entry_plan(base, item["entry_plan"])
 
     # T+1 风险闸门字段 (SPEC-T1-risk-gate-v1.md): 类型必须稳定, 缺失允许 (旧快照)
     if "t1_danger" in item and not isinstance(item["t1_danger"], bool):
