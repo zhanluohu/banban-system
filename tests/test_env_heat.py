@@ -132,7 +132,7 @@ class EnvBlockTest(unittest.TestCase):
         self.assertIn("重算", block)
         self.assertNotIn("−0.29%", block)
         self.assertNotIn("−66.9%", block)
-        for phrase in ("−0.60%", "41.8%", "不提供买入建议"):
+        for phrase in ("−0.72%", "40.8%", "7/7", "不提供买入建议"):
             self.assertIn(phrase, block)
 
     def test_env_bar_has_no_hardcoded_metrics(self):
