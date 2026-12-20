@@ -14,23 +14,31 @@ RESULT = os.path.join(SYSTEM_DIR, 'run_all_result.json')
 # ====== 账户信息 (lessons #73v2: 三层账户) ======
 # 用户最新: 总资产 800 万, 打板 300 万, 中长线 350 万, 现金 150 万
 # 铁律分母 = TRADE_CAPITAL (打板账户), 不是总资产!
-# STYLE: 'focus'=集中进攻龙头 | 'spread'=分散打板
+# STYLE: 'spread'=系统口径 (单票 6% / 总仓 30%) | 'focus'=用户个人纪律 (集中进攻龙头)
+#
+# 📌 仓位口径 (2026-12-20 用户裁决): 系统唯一一套 = 单票 ≤6% / 总仓 ≤30% / 单日新开 ≤18%,
+#    与 run_all.py 的 RULES 同源; 本脚本只是个人持仓处置的辅助工具, 不参与系统选股/推送/
+#    回测/仓位计算 (run_all.py 不 import 本文件). 'focus' 档 (龙头 50% / 强票 30% / 弱票 10%,
+#    总仓 120% 含 20% 杠杆) 属于【用户个人实盘纪律】, 不进系统, 也不对外发布.
 CAPITAL      = 8_000_000   # 总资产
 TRADE_CAPITAL= 3_000_000   # 打板账户 ← 铁律按这个算!
 LONG_CAPITAL = 3_500_000   # 中长线账户 (不受打板纪律约束)
 CASH         = 1_500_000   # 流动资金
-STYLE        = 'focus'     # 'focus' 集中进攻龙头 | 'spread' 分散打板
+STYLE        = 'spread'    # 'spread' 系统口径 (默认) | 'focus' 个人纪律·集中进攻龙头
+
+# 系统口径常量 (唯一一套, 与 run_all.py RULES 对齐; 本脚本只做对照展示)
+SYSTEM_CALIBER = {'单票上限': 0.06, '总仓上限': 0.30, '单日新开上限': 0.18}
 
 # 铁律自动生成 (lessons #73v2):
 # 重要: 铁律分母 = TRADE_CAPITAL, 不是 CAPITAL!
 if STYLE == 'focus':
-    # 集中进攻龙头 (lessons #73 改进)
+    # 个人纪律·集中进攻龙头 (lessons #73 改进): 仅个人实盘参考, 不进系统
     SINGLE_PCT_DRAGON = 0.50    # 龙头 (≥3连板) 单票最高 50% 打板账户
     SINGLE_PCT_STRONG = 0.30    # 强票 (2连板)    单票最高 30%
     SINGLE_PCT_WEAK   = 0.10    # 弱票 (<2连板)    单票最高 10%
-    TOTAL_MAX         = 1.20    # 打板账户总仓最高 120% (含 20% 杠杆)
+    TOTAL_MAX         = 1.20    # 个人纪律: 打板账户总仓最高 120% (含 20% 杠杆), 不进系统
 else:
-    # 分散打板 (lessons #49 旧铁律)
+    # 系统口径 (与 run_all.py RULES 铁律3 一致): 单票≤6% 总仓≤30%
     SINGLE_PCT_DRAGON = 0.06
     SINGLE_PCT_STRONG = 0.06
     SINGLE_PCT_WEAK   = 0.06
@@ -173,11 +181,13 @@ def main():
     print(f"📅 {ts}")
     print(f"   情绪: {phase}  |  炸板率: {blow_up}%  |  最高板: {max_lb}  |  追板: {'✅' if strategies_on else '❌'}")
     print(f"   账户: 总资产 ¥{CAPITAL:,}  |  打板 ¥{TRADE_CAPITAL:,}  |  中长线 ¥{LONG_CAPITAL:,}  |  现金 ¥{CASH:,}")
-    print(f"   玩法: {'🔥 集中进攻龙头' if STYLE=='focus' else '分散打板'}  |  铁律分母 = 打板账户")
+    print(f"   系统口径: 单票≤{SYSTEM_CALIBER['单票上限']:.0%}  总仓≤{SYSTEM_CALIBER['总仓上限']:.0%}  "
+          f"单日新开≤{SYSTEM_CALIBER['单日新开上限']:.0%}  (run_all.py RULES, 唯一一套)")
+    print(f"   玩法: {'个人纪律·集中进攻龙头 (不进系统)' if STYLE=='focus' else '系统口径·分散'}  |  铁律分母 = 打板账户")
     if STYLE == 'focus':
-        print(f"   打板铁律: 龙头≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  强票≤¥{TRADE_CAPITAL*SINGLE_PCT_STRONG:,.0f}  弱票≤¥{TRADE_CAPITAL*SINGLE_PCT_WEAK:,.0f}  总仓≤¥{total_limit_abs:,.0f}")
+        print(f"   打板[个人纪律]: 龙头≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  强票≤¥{TRADE_CAPITAL*SINGLE_PCT_STRONG:,.0f}  弱票≤¥{TRADE_CAPITAL*SINGLE_PCT_WEAK:,.0f}  总仓≤¥{total_limit_abs:,.0f} (不进系统)")
     else:
-        print(f"   打板铁律: 单票≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  总仓≤¥{total_limit_abs:,.0f} (lessons #49)")
+        print(f"   打板: 单票≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  总仓≤¥{total_limit_abs:,.0f}  单日新开≤¥{TRADE_CAPITAL*SYSTEM_CALIBER['单日新开上限']:,.0f}")
     print(f"{'='*70}")
 
     if not HOLDINGS:
@@ -230,10 +240,12 @@ def main():
     print(f"  ④ 强票(2连板) 主升期炸板≥3次才清, 最小 D+3")
     print(f"  ⑤ 弱票(<2连板) 炸板≥2次清, 亏≥-10%清")
     if STYLE == 'focus':
-        print(f"  ⑥ 打板单票上限: 龙头≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  强票≤¥{TRADE_CAPITAL*SINGLE_PCT_STRONG:,.0f}  弱票≤¥{TRADE_CAPITAL*SINGLE_PCT_WEAK:,.0f}")
-        print(f"  ⑦ 打板总仓上限 ¥{total_limit_abs:,.0f} ({TOTAL_MAX:.0%})  最高板≥5板可满, ≤2板去杠杆")
+        print(f"  ⑥ [个人纪律] 打板单票上限: 龙头≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  强票≤¥{TRADE_CAPITAL*SINGLE_PCT_STRONG:,.0f}  弱票≤¥{TRADE_CAPITAL*SINGLE_PCT_WEAK:,.0f}")
+        print(f"  ⑦ [个人纪律] 打板总仓上限 ¥{total_limit_abs:,.0f} ({TOTAL_MAX:.0%}, 含 20% 杠杆)  最高板≥5板可满, ≤2板去杠杆")
+        print(f"  ⚠️  'focus' 档是用户个人实盘纪律, 不进系统 (系统口径见上方 6%/30%/18%)")
     else:
-        print(f"  ⑥ 打板单票≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  总仓≤¥{total_limit_abs:,.0f} (lessons #49)")
+        print(f"  ⑥ 系统口径: 打板单票≤¥{TRADE_CAPITAL*SINGLE_PCT_DRAGON:,.0f}  总仓≤¥{total_limit_abs:,.0f}  "
+              f"单日新开≤¥{TRADE_CAPITAL*SYSTEM_CALIBER['单日新开上限']:,.0f} (run_all.py RULES)")
     print(f"  ℹ️  铁律分母=打板账户, 中长线账户({LONG_CAPITAL:,})不受此约束")
 
 if __name__ == '__main__':
