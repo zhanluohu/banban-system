@@ -151,7 +151,7 @@ class StartShFreshnessGateTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def _fixture(self, status, fresh_status, reason):
+    def _fixture(self, status, fresh_status, reason, drop_status=False, drop_fresh_status=False):
         manifest = json.loads((ROOT / "strategy_manifest.json").read_text(encoding="utf-8"))
         doc = {
             "date": datetime.now().strftime("%Y%m%d"),
@@ -164,18 +164,22 @@ class StartShFreshnessGateTest(unittest.TestCase):
                           "strategies_on": status == "ok"},
             "hot_boards": {"session": "preview", "bull_start_top5": []},
         }
+        if drop_status:
+            doc.pop("status")
+        if drop_fresh_status:
+            doc["data_freshness"].pop("status")
         for s in manifest["strategies"]:
             doc[s["key"]] = []
         (self.root / "fixture_result.json").write_text(
             json.dumps(doc, ensure_ascii=False), encoding="utf-8")
 
-    def _run(self, fake_exit):
+    def _run(self, fake_exit, mode="--intraday"):
         env = dict(os.environ)
         env["BANBAN_DEPLOY_CLI"] = str(self.cli)
         env["FAKE_EXIT"] = str(fake_exit)
+        argv = ["bash", str(self.root / "start.sh")] + ([mode] if mode else [])
         return subprocess.run(
-            ["bash", str(self.root / "start.sh"), "--intraday"],
-            cwd=str(self.root), env=env, capture_output=True, text=True, timeout=120,
+            argv, cwd=str(self.root), env=env, capture_output=True, text=True, timeout=120,
         )
 
     def _assert_blocked(self, status, fresh_status, reason):
@@ -204,6 +208,34 @@ class StartShFreshnessGateTest(unittest.TestCase):
         out = proc.stdout + proc.stderr
         self.assertNotEqual(proc.returncode, 0, out)
         self.assertIn("数据新鲜度闸门未通过", out)
+        self.assertFalse((self.root / "deployed.marker").exists())
+
+    def test_missing_top_status_field_blocked(self):
+        """顶层 status 缺失时不得因字段左移把 data_freshness.status=ok 当成 RSTATUS=ok."""
+        self._fixture("ok", "ok", "", drop_status=True)
+        proc = self._run(0)
+        out = proc.stdout + proc.stderr
+        self.assertNotEqual(proc.returncode, 0, out)
+        self.assertIn("数据新鲜度闸门未通过", out)
+        self.assertFalse((self.root / "deployed.marker").exists())
+
+    def test_missing_freshness_status_blocked(self):
+        """data_freshness.status 缺失/为空时同样按不通过处理."""
+        self._fixture("ok", "ok", "", drop_fresh_status=True)
+        proc = self._run(0)
+        out = proc.stdout + proc.stderr
+        self.assertNotEqual(proc.returncode, 0, out)
+        self.assertIn("数据新鲜度闸门未通过", out)
+        self.assertFalse((self.root / "deployed.marker").exists())
+
+    def test_full_mode_no_data_does_not_archive(self):
+        """no_data 且 run_all 退出 0 时, 归档/回测必须被闸门挡在前面, 不得写 history."""
+        self._fixture("no_data", "no_data", "empty_pool: 涨停池 0 只")
+        proc = self._run(0, mode=None)  # 默认 full 链路
+        out = proc.stdout + proc.stderr
+        self.assertNotEqual(proc.returncode, 0, out)
+        self.assertFalse((self.root / "backtest_calls.log").exists(),
+                         "闸门未过不得调用 backtest.py --archive/--backfill/--stats/--weight")
         self.assertFalse((self.root / "deployed.marker").exists())
 
     def test_fresh_ok_still_deploys(self):
