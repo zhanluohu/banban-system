@@ -3618,6 +3618,110 @@ def _fail_no_data(date_str, now, gate):
     raise SystemExit(2)
 
 
+# ============================================================
+# 📝 交易计划补全 (lessons #64): 给每只候选票补 buy_reason + sell_plan
+#   不改选股逻辑, 只给现有 output enrich 两个字段:
+#     buy_reason: narrative 买入理由 (连板地位 + 市值 + 关键门槛 + 板块 + 情绪)
+#     sell_plan: 卖出计划 dict (sell_day, sell_rule, stop_loss_pct, target_gain_pct, lessons_ref)
+#   卖出规则来源: lessons #60 (强票最小D+3) + lessons #63 (低位首板86%D+3回本)
+# ============================================================
+
+# 历史期望收益映射 (lessons #63 新浪 K 线样本 + backtest 250 日)
+# 按连板数分段, target_gain_pct 是历史同形态 D+1/D+3/D+5 平均涨幅 (扣 0.3% 双边手续费)
+# 这个映射是 static lookup, 不跑实时回测, 所以叫 "指导值" 不是 "预测"
+_HIST_TARGET_GAIN = {
+    # lb  :  d1,  d3,  d5  (平均涨幅%)
+    3   :  ( 5,  14,  18),   # 龙头 ≥3连板, 有主升浪
+    2   :  ( 3,  10,  13),   # 强票 2连板
+    1   :  ( 2,   7,   9),   # 首板低位 (lessons #63 样本 6/7 D+3 回本)
+}
+
+def _enrich_candidate(c, short, phase):
+    """给单只候选补 buy_reason + sell_plan. 原地修改 c, 并返回."""
+    # ---- 1. 解析连板数 (candidates 字段不统一, 兜底找) ----
+    lb = (c.get('lb_history') or c.get('lb') or c.get('continuous_limits')
+          or c.get('limit_up_days') or 1)
+    try: lb = int(lb)
+    except: lb = 1
+    lb = max(1, lb)
+
+    # ---- 2. 解析市值 (亿) ----
+    mktcap = (c.get('mktcap') or c.get('total_mv') or c.get('mv')
+              or c.get('total_market_cap') or 0)
+    try:
+        mktcap = float(mktcap)
+        # 如果是元 (≥1e9) → 转亿
+        if mktcap >= 1e9: mktcap = mktcap / 1e8
+    except: mktcap = 0
+
+    code = str(c.get('code', '')).strip()
+    name = str(c.get('name', '')).strip()
+    reasons = c.get('reasons') or []
+    if isinstance(reasons, str): reasons = [reasons]
+
+    # ---- 3. buy_reason: narrative 买入理由 ----
+    br_parts = []
+
+    # 连板地位 (核心)
+    if lb >= 3:   br_parts.append(f'🔥 {lb}连板龙头')
+    elif lb == 2: br_parts.append(f'💪 2连板强票')
+    else:         br_parts.append(f'首板低位启动')
+
+    # 市值段 (lessons #63 "低位" 定义: 市值 ≤100亿)
+    if 0 < mktcap <= 50:   br_parts.append('小盘≤50亿')
+    elif 50 < mktcap <= 100: br_parts.append('中盘50-100亿')
+    elif mktcap > 100:     br_parts.append(f'大盘{mktcap:.0f}亿')
+
+    # 关键门槛 (从 reasons 里挑重要的, 过滤掉数值噪音)
+    key_r = []
+    for r in reasons:
+        rs = str(r)
+        if any(k in rs for k in ['涨停', '封板', '龙头', '首板', '换手≥', '龙虎', '净买', '机构', '游资', '炸板≤']):
+            key_r.append(rs)
+    if key_r:
+        br_parts.append(' · '.join(key_r[:2]))
+
+    # 板块/行业 (run_all.py scan_hot_boards 的 tags 已经进不到这里, 留 code/name 即可)
+    # 情绪 phase (提醒用户当前市场环境)
+    br_parts.append(f'情绪{phase}')
+
+    c['buy_reason'] = ' | '.join(br_parts)
+
+    # ---- 4. sell_plan: 卖出计划 (lessons #60/#63) ----
+    # 卖出日 = lessons #60 连板数驱动, 不是固定 D+1
+    if lb >= 3:
+        sell_day = 'D+5'
+        sell_rule = 'lessons #60: 龙头主升期, 炸板≥4次才清, 最小D+5'
+    elif lb == 2:
+        sell_day = 'D+3'
+        sell_rule = 'lessons #60: 强票最小持有D+3, 炸板≥3次清'
+    else:
+        sell_day = 'D+3'
+        sell_rule = 'lessons #63: 低位首板86%D+3回本, 炸板≥2次清'
+
+    # 铁律 -7% 硬止损 (RULES['铁律'] 第4条)
+    stop_loss = -7
+
+    # lb 分段查 target_gain: ≥3 都走龙头档, ≥2 走强票档, 1 走首板档
+    if lb >= 3:   _gain_bucket = 3
+    elif lb == 2: _gain_bucket = 2
+    else:         _gain_bucket = 1
+    target = _HIST_TARGET_GAIN[_gain_bucket]
+    target_dict = {'d1': target[0], 'd3': target[1], 'd5': target[2]}
+
+    c['sell_plan'] = {
+        'sell_day': sell_day,
+        'sell_rule': sell_rule,
+        'stop_loss_pct': stop_loss,
+        'target_gain_pct': target_dict,
+        'lb_basis': lb,
+        'lessons_ref': '#60/#63',
+        'note': '历史均值仅供参考, 情绪冰点期即使达标也优先减仓',
+    }
+
+    return c
+
+
 def run():
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
     assert_rules_ready()
@@ -3919,6 +4023,13 @@ def run():
            },
            # 🕒 s3 尾盘时间窗: 预判版只在这里, 不写归档不进回测
            's3_preview_1445': s3_preview}
+    # 7.5 enrich: 给所有候选补 buy_reason + sell_plan (lessons #64)
+    #    不改选股逻辑, 只给现有 output 追加两个字段
+    _phase_now = sent.get('phase') or '未知'
+    for short in CANON_SHORTS:
+        for c in (strategy_vars.get(short) or []):
+            _enrich_candidate(c, short, _phase_now)
+
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
         out[key] = strategy_vars[short]
     # 前端标注: 被每策略上限截断过的策略 (before/after/limit); counts 与列表长度同源
