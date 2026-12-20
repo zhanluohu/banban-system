@@ -135,16 +135,16 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 4264 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、候选盘口原始值补字段（`attach_rt_fields`）、JSON 输出、注册表自检 | 见 §4.2 函数锚点（2026-12-19 补字段后整体后移，以 `grep -n "def "` 现查为准） |
+| `run_all.py` | 4272 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、s3 尾盘时间窗、每策略输出上限 5 只、候选盘口原始值补字段（`attach_rt_fields`）、JSON 输出、注册表自检 | 见 §4.2 函数锚点（2026-12-19 补字段后整体后移，以 `grep -n "def "` 现查为准） |
 | `weak_turn.py` | 182 行 | s9 弱转强（独立模块，import `run_all` 工具函数；2026-12-19 补 D0 盘口 + D-1 炸板/封板字段） | `scan_weak_turn()` `weak_turn.py:16` |
 | `backtest.py` | 755 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:678` |
 | `backtest_history.py` | 1852 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场） | `main()` `backtest_history.py:1807`；`run()` `:1309` |
 | `server.py` | 559 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
 | `start.sh` | 248 行 | 一键运行（full/intraday 两模式，`--no-deploy` 可叠加跳过部署）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 1188 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**） | `loadStatic()` `:1014`；`renderAll()` `:462`；`renderBoards()` `:697`；`renderT1Risk()` `:737`；`renderS3Preview()` `:761`；`renderEnv()` `:811`；`renderSector()` `:850`；`renderRow()` `:334` |
+| `pages/index.html` | 1129 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1039`；`renderAll()` `:500`；`renderBoards()` `:731`；`renderT1Risk()` `:771`；`renderS3Preview()` `:795`；`renderEnv()` `:845`；`renderSector()` `:927`；`renderRow()` `:371` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
-| `memory/lessons.md` | 1389 行 | 70 条有效教训（编号 #1–#75；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
+| `memory/lessons.md` | 1394 行 | 70 条有效教训（编号 #1–#75；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
 | `INDEX.md` | 409 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 285 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 155 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
@@ -187,7 +187,7 @@ python3 -m pytest -q
 - `backtest.py`：注册表 33-40；归档契约 `ARCHIVE_REQUIRED_SENTIMENT` 115-117、`_archive_missing_fields()` 124-147；`load_valid_archives()` 151；`archive_daily()` 227；`backfill_results()` 346；`print_signal_health()` 465；`rule_diff()` 549；`export_weights()` 604；CLI 667-700。
 - `backtest_history.py`：`SUPPORTED` 67（s1/s3/s5/s6/s8/s9/s10）；`EXCLUDED` 68（s2/s4/s7）；`ENTRY_KIND` 80；`DataStore` 619；`run_day_strategies()` 1026；`replay_one()` 1077；`stats_for()` 1116；`write_markdown()` 1408；`write_selfcheck()` 1501；CLI 1598-1636。
 - `server.py`：`preload_result()` 254；`light_refresh()` 305；`full_refresh()` 341；`refresh_loop()` 374；路由 406-540；`__main__` 545-559。
-- `pages/index.html`：`STRATS` 121-133；`renderLadder()` 174；`renderRow()` 190；`renderAll()` 236；`hbDegradeNotes()` 402；`renderBoards()` 439；`renderSector()` 474；`calcCharge()` 526；`fetchLive7()` 556；`renderStatusBar()` 586；`IS_LOCAL` 619；`loadStatic()` 626；`refreshSnapshot()` 697；定时器 711-713。
+- `pages/index.html`：`STRATS` 121-133；`renderLadder()` 174；`renderRow()` 190；`renderAll()` 236；`hbDegradeNotes()` 402；`renderBoards()` 439；`renderSector()` 474；`renderStatusBar()` 586；`IS_LOCAL` 619；`loadStatic()` 626；`refreshSnapshot()` 697；定时器 711-713。（P0-3 起 s7 前端自算 `calcCharge()`/`fetchLive7()` 已整段删除，s7 名单只读后端 JSON `s7_charge_alert`；行号以 `grep -n` 现查为准。）
 
 ### 4.4 调用链（脚本 → JSON → 页面 / Flask）
 
@@ -220,9 +220,9 @@ start.sh:69-75 新鲜度闸门；128-156 页面双自检；157-161 JSON 结构�
     ├─ localhost：fetch /api/dashboard（3s 超时）636
     └─ 其他/失败：fetch ./run_all_result.json 655
   renderAll() 236 → 情绪横幅 / 板块 / 妖股榜 / 11 卡 / 状态条
-  fetchLive7() 556 → 东财 QSPool JSONP（只刷 s7），60s 一次 711
-  loadStatic 每 300s 一次 712
-  renderStatusBar 每 30s 一次 713
+  （s7 名单只随快照刷新：P0-3 已删前端 JSONP 自算 fetchLive7/calcCharge）
+  loadStatic 每 300s 一次 1125
+  renderStatusBar 每 30s 一次 1126
   refreshSnapshot() 697 → 手动「刷新快照」：loadStatic(true) 重取快照（不清 live7）
 
 Flask server.py
@@ -316,6 +316,10 @@ Flask server.py
 > **口径（2026-12-17 起）**：合法 T+1（D+1 开盘买、D+2 收盘卖，双边 0.3% 已扣）；旧当日回转数字作废。
 
 来源：`docs/口径-gap与胜率归因.md` §2.2；产物 `backtest_out/hb_20251205_20261217.md`；命令 `python3 backtest_history.py --start 20251205 --end 20261217 --source ths`。
+
+> **已被 P0-1 取代（2026-12-20）**：对外数字一律以 `backtest_out/hb_20251208_20261218.md` 为准
+> （250 日 20251208~20261218、`fill_check=PASS`、合成同日同票去重 n=8099 / −0.72% / 40.8% / 7-of-7 净负）；
+> 下表是 12-17 旧报告的历史快照，只作对照，不得再引用为当前口径。
 
 | 策略 | 样本区间 | 入场 → 出场 | 信号数 | n | 胜率 | 均值 | 盈亏比 | 备注 |
 |---|---|---|---|---|---|---|---|---|
@@ -418,12 +422,11 @@ C = 涨停池只数                      （total）
 
 | 触发 | 频率 | 刷什么 | 行 |
 |---|---|---|---|
-| `fetchLive7()` | **60s**，仅 `cstIsTrading()` | **只刷 ⑦ 冲板预警**：JSONP 直连东财 QSPool（`calcCharge` 重算） | 711、556-578 |
-| `loadStatic()` | **300s** | 整个 dashboard：`/api/dashboard`（仅 localhost）或静态 `run_all_result.json`，含情绪/板块/妖股榜/11 卡 | 712、626-695 |
-| `renderStatusBar()` | 30s | 只重写状态条（数据源徽章 + 轻量/完整刷新时间） | 713、586-617 |
-| 「刷新快照」按钮 | 手动 | `refreshSnapshot()` → `loadStatic(true)`：重新 fetch dashboard/静态 JSON 并重渲染；状态条显示“已重新读取静态快照/后端取数” | 96、697-706 |
+| `loadStatic()` | **300s** | 整个 dashboard：`/api/dashboard`（仅 localhost）或静态 `run_all_result.json`，含情绪/板块/妖股榜/11 卡（**含 s7 后端名单**） | 1125、1039-1108 |
+| `renderStatusBar()` | 30s | 只重写状态条（数据源徽章 + 轻量/完整刷新时间） | 1126、999-1031 |
+| 「刷新快照」按钮 | 手动 | `refreshSnapshot()` → `loadStatic(true)`：重新 fetch dashboard/静态 JSON 并重渲染；状态条显示“已重新读取静态快照/后端取数” | 96、1110-1119 |
 
-结论：**「60 秒刷新」只覆盖 s7**；其它策略是快照，靠重跑 `run_all.py` / `start.sh` 或 Flask `full_refresh` 才变。
+结论：**页面没有 60 秒级的策略自算刷新**（P0-3 已删 s7 的 `fetchLive7`/`calcCharge` JSONP 自算）；11 个策略名单全部跟随 `loadStatic()` 快照，靠重跑 `run_all.py` / `start.sh` 或 Flask `full_refresh` 才变。
 
 ### 8.3 local 与 static 两种模式
 
@@ -448,7 +451,6 @@ C = 涨停池只数                      （total）
 - `asNum()` 只接受有限数字（234）。
 - `renderBoards` / `renderStatusBar` 先判空节点再赋值（440、588）。
 - `renderRow` 对 s7/s11 不套「N 板」标签，因为 `lb` 是量比不是连板数（213）。
-- `fetchLive7` 8s 超时清理 script + 回调（559-577）。
 - `cstNow/cstDateStr/cstIsTrading` 用 UTC+8 手工换算（136-150），不依赖本机时区。
 - 冰点期前端二次清空（288）。
 
@@ -675,7 +677,7 @@ lessons #55 原文是“12 环”，实际清单有 13 个落点（最后一项 
 | 1 | `run_all.py:2158` | `def strategy1_竞价追板(zt_list):` | ✅ 存在且是 s1 入口 |
 | 2 | `run_all.py:2684` | `    sent = resolve_sentiment(zt_sent_pool, date=date_str)` | ✅ 存在且是情绪入口 |
 | 3 | `run_all.py:1489` | `            zt_excluded.append(code)` | ✅ 存在且对应“涨停/封板剔除” |
-| 4 | `pages/index.html:711` | `setInterval(()=>{ if(cstIsTrading()) fetchLive7(); }, 60000);  // 盘中每分钟刷新 ⑦` | ✅ 存在且证明 60s 只刷 s7 |
+| 4 | `pages/index.html:1125` | `setInterval(loadStatic, 300000);  // 每 5 分钟拉一次后端 dashboard（含 s7 名单+大盘+数据源健康）` | ✅ 存在；页面已无 60s 级 s7 自算定时器（P0-3 删除 fetchLive7） |
 | 5 | `start.sh:177` | `SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"` | ✅ 存在且是站点 ID 默认/覆盖 |
 
 补充核对（非抽样，因直接影响结论）：`server.py:251` = `_FULL_TIME = (15, 5)`（15:05 完整刷新）；`run_all.py:2807` = 冰点期强制清空注释（确认 §6.2/§7.4/§12 的漂移判断）。

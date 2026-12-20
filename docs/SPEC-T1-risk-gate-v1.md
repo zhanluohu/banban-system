@@ -226,7 +226,7 @@ for short in CANON_SHORTS:
 | `pages/index.html:163-175` `STRATS` | **只加展示字段/图例，不改 key、不新增条目** | `check_registry()`（`run_all.py:3515`）与 `start.sh:141-152` 用正则解析 `STRATS`，新增非策略条目会直接失配（lessons #62） |
 | `pages/index.html:381-400` `renderAll()` | 卡片标题旁汇总「本卡 3 只中 1 只样本不足」 | 不要自动折叠/隐藏高风险票，避免用户以为没推荐 |
 | `pages/index.html:11-123` CSS | 新增 `.risk-high/.risk-mid/.risk-unknown` 三个标签样式 | 与现有 `.tag` 一致，不引框架 |
-| `pages/index.html:793-822` `fetchLive7()` | s7 实时 JSONP **没有风险字段**：显式渲染「实时数据无 T+1 样本」 | 不能默认显示「低风险」；静态快照的 s7 才带字段 |
+| `pages/index.html:558` / ：771 `renderT1Risk()` | s7 前端 JSONP 自算（原 `fetchLive7()`）已按 P0-3 删除：s7 名单只来自后端 `s7_charge_alert`，**与其它策略同源带风险字段** | 后端 s7 快照没有 T+1 样本时仍显示「样本不足」，不能默认「低风险」 |
 | `pages/index.html:146` 冰点提示 | 冰点期本来就清空，无需改；但风险图例要在空态也可见 | 避免「空表=无风险」的误读 |
 
 ### 3.5 计数与可观测

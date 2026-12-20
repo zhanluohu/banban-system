@@ -144,7 +144,7 @@
       "name": "⚡ 冲板预警 (实时)",
       "label": "冲板预警",
       "positioning": "观察 · 不占仓位",
-      "desc": "前端JSONP直连东财, 7~9.5% + 放量, 盘中60s刷新",
+      "desc": "后端 QSPool 快照单源 (前端 JSONP 自算已删): 7~9.5% 未封 + 换手≥4% + 成交≥1亿 + 打分≥55",
       "live": true,
       "summary_label": "⑦冲板预警",
       "console": {
