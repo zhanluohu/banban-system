@@ -3452,6 +3452,10 @@ def attach_suggest_pos(strategy_vars, pos_info):
 # 🧭 持有与预期收益 entry_plan (docs/输出契约-持有与预期收益-v1.md 实现 v1)
 #    纯展示层: 不改选股门槛/仓位/推送/权重/归档; 只给候选补 price 与 entry_plan.
 #    参数全部来自契约文档, 统一放 ENTRY_PLAN_RULES, 不写进 RULES (RULES 是策略阈值源).
+#    字段语义参考 (只借鉴设计, 未复制代码; 许可证见 docs 契约与交付说明):
+#      mementum/backtrader GPL-3.0: Trade.barlen / pnlcomm → hold_days + 扣费净收益口径
+#      microsoft/qlib MIT: TopkDropoutStrategy.hold_thresh → hold_days.min 最短持有语义 (本系统只展示)
+#      vnpy/vnpy MIT: OrderData/TradeData/PositionData 分离 + stop_supported → 计划价与成交/挂单分离
 # ============================================================
 ENTRY_PLAN_VERSION = 'entry-plan-v1'
 ENTRY_PLAN_CAL_VERSION = 'entry-plan-cal-v1'
@@ -4060,6 +4064,7 @@ def build_entry_plans(strategy_vars, zt_list, d1_zt, rt_map, sector, now,
             'exclusion_rule': caliber.get('exclusion_rule'),
             'exit_rules': caliber.get('horizons') or ['legal', 'd3', 'd5'],
             'p90_note': caliber.get('p90_note'),
+            'references': cal.get('references'),
             'min_sample': ENTRY_PLAN_RULES['min_sample'],
             'cohorts': len(cal.get('cohorts') or {}),
         }

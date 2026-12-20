@@ -33,6 +33,15 @@ REPORT_LABELS = {'合法T+1': 'legal', 'D+3诊断': 'd3', 'D+5诊断': 'd5'}
 REPORT_KEYS = {'n': 'n', '胜率': 'win_rate', '均值': 'mean', '中位': 'median',
                'P10': 'p10', '跌破-7%': 'dd7', '跌停': 'limit_down'}
 EXCLUSION_RULE = 'entry_price >= limit_up(prev_close) - 0.005'
+# 字段语义参考 (只借鉴设计, 未复制代码): 许可证与借鉴点写进产物, 便于审计
+REFERENCES = [
+    {'repo': 'mementum/backtrader', 'license': 'GPL-3.0',
+     'borrowed': 'Trade.barlen / pnlcomm → hold_days 与逐笔扣费净收益口径 (仅语义)'},
+    {'repo': 'microsoft/qlib', 'license': 'MIT',
+     'borrowed': 'TopkDropoutStrategy.hold_thresh → hold_days.min 最短持有语义 (本系统只展示)'},
+    {'repo': 'vnpy/vnpy', 'license': 'MIT',
+     'borrowed': 'OrderData/TradeData/PositionData 分离 + stop_supported → 计划价与成交/挂单分离'},
+]
 
 
 def _rel(path):
@@ -206,6 +215,7 @@ def build(input_path=None, report_path=None):
         'source_report': source_report,
         'range': rng,
         'caliber': caliber,
+        'references': REFERENCES,
         'cohorts': cohorts,
     }
 

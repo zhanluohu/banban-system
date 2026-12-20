@@ -18,6 +18,23 @@
     "source": "报告 §3 结果统计表 (策略级 legal/d3/d5)",
     "p90_note": "源报告未输出 P90; 用 hb_*.json 重建可补 (本工具 --input)"
   },
+  "references": [
+    {
+      "repo": "mementum/backtrader",
+      "license": "GPL-3.0",
+      "borrowed": "Trade.barlen / pnlcomm → hold_days 与逐笔扣费净收益口径 (仅语义)"
+    },
+    {
+      "repo": "microsoft/qlib",
+      "license": "MIT",
+      "borrowed": "TopkDropoutStrategy.hold_thresh → hold_days.min 最短持有语义 (本系统只展示)"
+    },
+    {
+      "repo": "vnpy/vnpy",
+      "license": "MIT",
+      "borrowed": "OrderData/TradeData/PositionData 分离 + stop_supported → 计划价与成交/挂单分离"
+    }
+  ],
   "cohorts": {
     "*:s1": {
       "entry_type": null,

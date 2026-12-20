@@ -280,6 +280,56 @@ class ValidatorTest(unittest.TestCase):
 
 
 class CalibrationBuilderTest(unittest.TestCase):
+    def test_json_per_trade_p90_and_entry_type_cohorts(self):
+        """有 hb_*.json 逐笔时必须算 P90, 并按 lb/vol_ratio 分入场 cohort.
+
+        口径参照 backtrader Trade.pnlcomm (扣费净收益) 与 qlib hold_thresh (最短持有),
+        本工具只借用字段语义, 不复制任何代码.
+        """
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import build_entry_plan_calibration as B  # noqa: E402
+
+        payload = {
+            'meta': {'start': '20260101', 'end': '20260131', 'cost_pct': 0.3,
+                     'fill_check': 'PASS', 'entry': {'s3': 'open'}},
+            'signals': {'s3': [
+                {'date': '2026-01-05', 'code': '600001', 'lb': 1, 'vol_ratio': 0.8},
+                {'date': '2026-01-06', 'code': '600002', 'lb': 1, 'vol_ratio': 0.9},
+                {'date': '2026-01-07', 'code': '600003', 'lb': 1, 'vol_ratio': 1.1},
+            ]},
+            'trades': {'s3': [
+                {'status': 'ok', 'date': '2026-01-05', 'code': '600001',
+                 'exits': {'legal': {'status': 'ok', 'ret': 10.0, 'ld': False},
+                           'd3': {'status': 'ok', 'ret': 5.0, 'ld': False},
+                           'd5': {'status': 'pending'}}},
+                {'status': 'ok', 'date': '2026-01-06', 'code': '600002',
+                 'exits': {'legal': {'status': 'ok', 'ret': -5.0, 'ld': False},
+                           'd3': {'status': 'ok', 'ret': -7.0, 'ld': False},
+                           'd5': {'status': 'ok', 'ret': -8.0, 'ld': True}}},
+                {'status': 'ok', 'date': '2026-01-07', 'code': '600003',
+                 'exits': {'legal': {'status': 'ok', 'ret': 2.0, 'ld': False},
+                           'd3': {'status': 'ok', 'ret': 1.0, 'ld': False},
+                           'd5': {'status': 'ok', 'ret': 0.0, 'ld': False}}},
+                # 买不进: 不进分母
+                {'status': 'no_fill', 'date': '2026-01-05', 'code': '600009', 'exits': {}},
+            ]},
+        }
+        tmp = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
+        with tmp as f:
+            json.dump(payload, f)
+        cohorts, caliber, rng = B.build_from_json(tmp.name)
+        self.assertEqual(rng, '20260101-20260131')
+        self.assertEqual(caliber['cost_pct'], 0.3)
+        self.assertTrue(caliber['no_fill_excluded'])
+        legal = cohorts['*:s3']['legal']
+        self.assertEqual(legal['n'], 3)                    # no_fill 已排除
+        self.assertEqual(legal['p10'], -3.9)               # 逐笔先扣 0.3%
+        self.assertEqual(legal['median'], 1.7)
+        self.assertEqual(legal['p90'], 8.1)
+        # lb=1 → first_board cohort, 同时有跨策略汇总
+        self.assertEqual(cohorts['first_board:s3']['legal']['n'], 3)
+        self.assertEqual(cohorts['first_board:*']['legal']['n'], 3)
+
     def test_report_parse_matches_source(self):
         tmp = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False)
         tmp.close()
