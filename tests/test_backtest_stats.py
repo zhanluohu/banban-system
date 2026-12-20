@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -340,3 +341,74 @@ class SignalHealthGroupingTest(unittest.TestCase):
         self.assertIn("0.0%", total_b, "d1_open 组合计必须独立计算")
         self.assertIn("d0_close", total_a)
         self.assertIn("d1_open/none", total_b)
+
+
+class BackfillMaturityTest(unittest.TestCase):
+    """P0-5: D+1 次日即可回填 d1_gain, d3/d5 各自到期才写, 未到期不写 None."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.hist = self.root / "history"
+        self.hist.mkdir()
+
+    def _archive(self, day, rows=None, extra=None):
+        doc = {
+            "date": day.strftime("%Y%m%d"),
+            "sentiment": {"phase": "震荡期", "caliber": "zb_pool_abcd_v1"},
+            "s1": rows if rows is not None else [
+                {"code": "600000", "name": "甲", "score": 80}],
+        }
+        if extra:
+            doc["s1"][0].update(extra)
+        path = self.hist / f"{day.strftime('%Y-%m-%d')}.json"
+        path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def _bars(self, start, n, step=1.0):
+        return [{"day": (start + timedelta(days=i)).strftime("%Y-%m-%d"),
+                 "open": 10.0, "close": 10.0 + step * i,
+                 "high": 10.5 + step * i, "low": 9.5} for i in range(n)]
+
+    def test_archive_three_days_old_fills_d1_only(self):
+        """验收: 3 天前的归档, d1_gain 必须已写入; d3/d5 未到期不写."""
+        day = datetime.now().date() - timedelta(days=3)
+        path = self._archive(day)
+        bars = self._bars(day, 3)          # D, D+1, D+2 → 只有 d1 到期
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=bars):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        self.assertIsInstance(row.get("d1_gain"), float, f"d1_gain 必须已回填: {row}")
+        self.assertAlmostEqual(row["d1_gain"], 10.0, places=2)   # (11/10-1)*100
+        self.assertNotIn("d3_gain", row, "未到期的 d3 不得写 None 占位")
+        self.assertNotIn("d5_gain", row)
+
+    def test_later_run_fills_d3_and_d5(self):
+        day = datetime.now().date() - timedelta(days=3)
+        path = self._archive(day)
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 3)):
+            backtest.backfill_results(history_path=str(self.hist))
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 6)):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        self.assertAlmostEqual(row["d3_gain"], 30.0, places=2)
+        self.assertAlmostEqual(row["d5_gain"], 50.0, places=2)
+
+    def test_previous_none_placeholders_are_retried(self):
+        """旧实现把未到期写成 None 后永久跳过 — 现在必须重试."""
+        day = datetime.now().date() - timedelta(days=3)
+        path = self._archive(day, extra={"d1_gain": None, "d3_gain": None, "d5_gain": None})
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 6)):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        for key in ("d1_gain", "d3_gain", "d5_gain"):
+            self.assertIsInstance(row.get(key), float, f"{key} 应被重试回填: {row}")
+
+    def test_today_archive_is_skipped(self):
+        day = datetime.now().date()
+        path = self._archive(day)
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 3)):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        self.assertNotIn("d1_gain", row, "当天归档的 D+1 还没出, 不得回填")

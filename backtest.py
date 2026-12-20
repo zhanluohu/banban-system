@@ -357,14 +357,26 @@ def archive_daily(sent=None, strategies=None, output_path=None):
 #    用新浪日 K 线 (交易日) 计算真实收盘价收益
 #    lessons #52: 回填不能只用 fetch_realtime 快照
 # ============================================================
+def _gain_filled(row, hold):
+    """该持有期是否已有数字收益 (None/缺失 = 未到期或上次没取到 K 线, 需重试)."""
+    v = row.get(f'd{hold}_gain')
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def backfill_results(history_path=None):
+    """回填 d1/d3/d5 (P0-5): 按各自到期日回填, 不再要求归档距今 ≥5 天.
+
+    - D+1 收盘出来后即可回填 d1_gain (归档日早于今天即可入队);
+    - d3/d5 各自等自己的第 3/5 个交易日 K 线出现才写, 未到期不写、不写 None,
+      下次运行继续补 (旧实现统一卡 5 天, 且把未到期写成 None 后永久跳过);
+    - 已有数字的持有期不重算, 只补缺的。
+    """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
     if not os.path.isdir(history_path):
         print(f"  ℹ️ history/ 目录不存在, 跳过回填")
         return
 
-    max_hold = max(HOLDS)  # 5
     today = datetime.now().strftime('%Y-%m-%d')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
     files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
@@ -376,20 +388,20 @@ def backfill_results(history_path=None):
     for fp in files:
         name = os.path.basename(fp).replace('.json', '')
         try:
-            d = datetime.strptime(name, '%Y-%m-%d')
+            d = datetime.strptime(name, '%Y-%m-%d').date()
         except ValueError:
             continue
-        min_age = (datetime.now() - d).days
-        if min_age < max_hold:
-            print(f"  ⏩ 跳过 {name} (距今 {min_age} 天 < {max_hold} 天)")
+        if d >= datetime.now().date():
+            print(f"  ⏩ 跳过 {name} (归档日不早于今天, D+1 收盘还没出)")
             continue
         candidates.append((fp, name))
 
     if not candidates:
-        print(f"  ℹ️ 无文件满足 ≥ {max_hold} 天持有期回填条件")
+        print(f"  ℹ️ 没有早于今天的归档可回填 (D+1 收盘出来后即可回填)")
         return
 
-    print(f"  🔍 需要回填的归档文件: {len(candidates)} 个")
+    print(f"  🔍 需要回填的归档文件: {len(candidates)} 个 (D+1 次日即可回填; d3/d5 按各自到期日)")
+
 
     all_codes = set()
     file_structure = []
@@ -424,18 +436,18 @@ def backfill_results(history_path=None):
 
     backfills = 0
     skipped = 0
+    pending = 0
     for fp, refs, data, fdate in file_structure:
         changed = False
         for short, idx, code, full_key in refs:
             rows = data[full_key] if full_key in data else data[short]
             row = rows[idx]
-            if all(f'd{h}_gain' in row for h in HOLDS):
+            # None / 缺失 = 未到期或上次没取到 K 线 → 本次重试; 只有数字才算已回填
+            if all(_gain_filled(row, h) for h in HOLDS):
                 continue
             klines = kc.get(code, [])
             if not klines:
-                skipped += 1
-                for h in HOLDS:
-                    row[f'd{h}_gain'] = None
+                skipped += 1          # 不写 None: 下次运行继续补
                 continue
             # 找买入日索引 (归档日或之后最近交易日)
             buy_idx = None
@@ -446,13 +458,17 @@ def backfill_results(history_path=None):
             if buy_idx is None:
                 skipped += 1; continue
             buy_close = float(klines[buy_idx]['close'])
-            max_gain_overall = -999
+            max_gain_overall = row.get('d_max_gain_overall', -999)
+            if not isinstance(max_gain_overall, (int, float)) or isinstance(max_gain_overall, bool):
+                max_gain_overall = -999
+            wrote = False
             for hold in HOLDS:
                 sell_idx = buy_idx + hold
                 if sell_idx >= len(klines):
-                    row[f'd{hold}_gain'] = None
-                    row[f'd{hold}_max_gain'] = None
+                    pending += 1      # 该持有期还没到期: 不写, 下次继续
                     continue
+                if _gain_filled(row, hold):
+                    continue          # 已回填过的持有期不重算
                 sc = float(klines[sell_idx]['close'])
                 gain = round((sc/buy_close - 1)*100, 2)
                 ph = max(float(klines[j]['high']) for j in range(buy_idx+1, sell_idx+1))
@@ -463,14 +479,16 @@ def backfill_results(history_path=None):
                 if mg > max_gain_overall:
                     max_gain_overall = mg
                 backfills += 1
-            if max_gain_overall > -999:
+                wrote = True
+            if wrote and max_gain_overall > -999:
                 row['d_max_gain_overall'] = round(max_gain_overall, 2)
-            changed = True
+            changed = changed or wrote
         if changed:
             with open(fp, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2, default=str)
 
-    print(f"  ✅ 回填完成: {backfills} 条回填 | {skipped} 条跳过  (回填日={today})")
+    print(f"  ✅ 回填完成: {backfills} 条回填 | {skipped} 条缺K线跳过 | "
+          f"{pending} 条持有期未到期 (下次继续)  (回填日={today})")
 
 
 # ============================================================

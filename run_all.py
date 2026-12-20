@@ -2809,6 +2809,47 @@ def print_summary(sent, counts, pos_info=None):
             print(f"  ⚠️  连亏熔断触发! 总仓强制归零")
     print(f"  🛡️ 纪律: 炸板清! -7%止损! 空仓也是操作!")
 
+# 连亏熔断 (P0-5): 取「最近已回填」的归档, 不按文件时间硬取最近 2 个
+# 旧实现读最近 2 天归档, 而这两天按回填闸门必然没有 d1_gain → fused 恒 False (结构性不可达).
+CIRCUIT_WINDOW = 2
+CIRCUIT_SHORTS = ('s1', 's3', 's5')
+
+
+def _recent_filled_gains(history_path, shorts=CIRCUIT_SHORTS, window=CIRCUIT_WINDOW):
+    """按归档日从新到旧, 取最近 window 个「有 d1_gain 样本」的归档.
+
+    返回 (gains, dates); 没有已回填样本的归档不算一天, 继续往前找.
+    口径: d1_gain = D0 收盘买 → D+1 收盘卖, 毛收益 (T1_ARCHIVE_CALIBER).
+    """
+    if not os.path.isdir(history_path):
+        return [], []
+    files = sorted(glob.glob(os.path.join(history_path, '*.json')), reverse=True)
+    gains, dates = [], []
+    for fp in files:
+        name = os.path.basename(fp)
+        if '_re' in name or '_kline' in name:
+            continue
+        try:
+            with open(fp, encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError) as e:
+            log.warning(f'  ⚠️ 连亏熔断跳过 {name}: {type(e).__name__}: {e}')
+            continue
+        day_gains = []
+        for short in shorts:
+            for r in (doc.get(short) or []):
+                g = r.get('d1_gain') if isinstance(r, dict) else None
+                if isinstance(g, (int, float)) and not isinstance(g, bool):
+                    day_gains.append(float(g))
+        if not day_gains:
+            continue              # 该日还没回填 → 不算窗口内的一天
+        gains.extend(day_gains)
+        dates.append(str(doc.get('date') or name.replace('.json', '')))
+        if len(dates) >= window:
+            break
+    return gains, dates
+
+
 def _calc_position(sent, s1, s3, s5, history_path=None):
     """
     仓位分配 —— 2026-12-17 起进入「观察模式」: 保留 phase 表仅用于展示, 输出一律 0 仓位.
@@ -2829,28 +2870,26 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
     shadow_target = float(POS_SHADOW.get(phase, 0) or 0)
 
     # === 2. 连亏熔断 (观察模式下仍计算, 只用于展示历史状态) ===
+    #     P0-5: 读「最近已回填样本」而非硬取最近 2 天文件; 阈值语义不变
+    #     (窗口 2 天 + 该窗口内全部 d1_gain < 0)
     fused = False
     if history_path is None:
         history_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
-    if os.path.isdir(history_path):
-        import glob as _glob
-        files = sorted(_glob.glob(os.path.join(history_path, '*.json')), reverse=True)
-        files = [f for f in files if '_re' not in os.path.basename(f)][:2]  # 最近 2 天
-        if len(files) == 2:
-            recent_gains = []
-            for fp in files:
-                try:
-                    with open(fp, 'r', encoding='utf-8') as f:
-                        d = json.load(f)
-                    for short in ['s1','s3','s5']:
-                        for r in d.get(short, []):
-                            g = r.get('d1_gain')
-                            if g is not None:
-                                recent_gains.append(g)
-                except Exception:
-                    pass
-            if recent_gains and all(g < 0 for g in recent_gains):
-                fused = True
+    circuit_gains, circuit_dates = _recent_filled_gains(history_path)
+    if circuit_gains:
+        fused = (len(circuit_dates) >= CIRCUIT_WINDOW
+                 and all(g < 0 for g in circuit_gains))
+    fused_basis = {
+        'window_days': CIRCUIT_WINDOW,
+        'strategy_scope': list(CIRCUIT_SHORTS),
+        'dates': circuit_dates,
+        'samples': len(circuit_gains),
+        'entry_basis': T1_ARCHIVE_CALIBER['entry_basis'],
+        'entry_basis_desc': T1_ARCHIVE_CALIBER['entry_basis_desc'],
+        'return_basis': T1_ARCHIVE_CALIBER['return_basis'],
+        'note': ('连亏熔断读最近已回填的 d1_gain (D0 收盘买 / 毛收益); 未回填的归档不算一天, '
+                 '凑不满窗口即不触发, 不当 0 猜'),
+    }
 
     # === 3. 观察模式: 仓位一律 0 (不改任何选股/回测逻辑) ===
     pos_info = {
@@ -2863,6 +2902,7 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
         'max_stocks': 0,
         'active_strategies': [],
         'fused': fused,
+        'fused_basis': fused_basis,
         'pos_phase_target': phase_target,
         'pos_shadow': bool(shadow_target),
         'pos_target_shadow': shadow_target,
