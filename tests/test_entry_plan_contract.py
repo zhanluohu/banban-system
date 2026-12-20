@@ -676,8 +676,8 @@ def check_industry(plan, where="entry_plan"):
     if name is not None and (not isinstance(name, str) or not name.strip()):
         errs.append(f"{where}.industry.name 必须是非空 str 或 null")
     total = ind.get("total")
-    if not _int(total) or not (1 <= total <= 12):
-        errs.append(f"{where}.industry.total 必须是 1~12 的 int（只统计 Top12），实际 {total!r}")
+    if not _int(total) or not (0 <= total <= 12):
+        errs.append(f"{where}.industry.total 必须是 0~12 的 int（hybk_stats 只统计 Top12），实际 {total!r}")
     rank = ind.get("rank")
     if rank is not None:
         if not _int(rank) or not (1 <= rank <= 12):
