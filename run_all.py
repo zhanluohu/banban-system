@@ -38,13 +38,17 @@ STRATEGY_JSON_KEYS = [s['key'] for s in STRATS]
 PUSH_KEYS = [s['key'] for s in STRATS if s.get('push')]
 
 # 🧪 观察模式 (2026-12-17 产品定位调整): manifest 11 策略 push 全 false → PUSH_KEYS 为空,
-#    仓位一律 0. 依据 = 250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%):
-#    合成组合 -0.60%/笔、胜率 41.8%, 6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%).
+#    仓位一律 0. 依据 = 250 日合法 T+1 回测 (20251208~20261218, D+1 开盘买、D+2 收盘卖、
+#    逐笔扣 0.3%, 可成交性闸门 fill_check=PASS): 合成组合 (同日同票去重) 去重后 n=8099、
+#    -0.72%/笔、胜率 40.8%, 7/7 策略净均值为负 (s5 也转负 -0.78%、中位 -2.21%).
+#    数字来源 backtest_out/hb_20251208_20261218.md §合成组合 (tools/backtest_synth.py 复算);
 #    数据抓取/情绪指标/归档/回测/妖股榜/可买清单计算全都不动, 只是不推送、不给仓位.
 OBSERVE_STATUS = 'observe_only'
-OBSERVE_REASON = ('250 日合法 T+1 回测 (D+1 开盘买、D+2 收盘卖、扣 0.3%): '
-                  '合成组合 -0.60%/笔、胜率 41.8%, 6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%); '
-                  '进入观察模式 → 不推送、不给仓位; 详见 docs/口径-gap与胜率归因.md §2.2')
+OBSERVE_REASON = ('250 日合法 T+1 回测 (20251208~20261218, D+1 开盘买、D+2 收盘卖、'
+                  '逐笔扣 0.3%、fill_check=PASS): 合成组合 (同日同票去重 n=8099) '
+                  '-0.72%/笔、胜率 40.8%, 7/7 策略净均值为负 (s5 -0.78%、中位 -2.21%); '
+                  '进入观察模式 → 不推送、不给仓位; '
+                  '数字来源 backtest_out/hb_20251208_20261218.md (tools/backtest_synth.py 复算)')
 
 # 每策略输出上限 (只截断输出条数, 不改任何筛选门槛); 与冰点清空/权重截断取更严者
 MAX_PER_STRATEGY = 5
@@ -177,6 +181,22 @@ T1_ENTRY_BASIS = {
     's1': 'd1_open', 's2': 'none', 's3': 'd1_open', 's4': 'none',
     's5': 'd1_open', 's6': 'd0_close', 's7': 'none', 's8': 'd1_open',
     's9': 'd1_open', 's10': 'd1_open', 's11': 'none',
+}
+T1_ENTRY_BASIS_DESC = {
+    'd0_close': 'D0 收盘买',
+    'd1_open': 'D+1 开盘买',
+    'none': '无可比基准',
+}
+# 归档 d1_gain 的评价口径 (P0-4, 单一来源): 与 backtest_history 的合法 T+1 净收益不是同一套.
+T1_ARCHIVE_CALIBER = {
+    'entry_basis': 'd0_close',
+    'entry_basis_desc': T1_ENTRY_BASIS_DESC['d0_close'],
+    'return_basis': 'gross',
+    'return_basis_desc': '毛收益 (未扣手续费/印花税)',
+    'exit_desc': 'D+1 收盘卖',
+    'src': 'history/*.json 的 d1_gain (backtest.py --backfill 写入)',
+    'note': ('归档 d1_gain = D0 收盘买 → D+1 收盘卖、毛收益; 只有 d0_close 策略与真实入场一致, '
+             '其余策略只展示不作胜率'),
 }
 # 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
 RATE_FLOOR_DEGRADED = 72.0
@@ -2775,13 +2795,55 @@ def print_summary(sent, counts, pos_info=None):
             print(f"  ⚠️  连亏熔断触发! 总仓强制归零")
     print(f"  🛡️ 纪律: 炸板清! -7%止损! 空仓也是操作!")
 
+# 连亏熔断 (P0-5): 取「最近已回填」的归档, 不按文件时间硬取最近 2 个
+# 旧实现读最近 2 天归档, 而这两天按回填闸门必然没有 d1_gain → fused 恒 False (结构性不可达).
+CIRCUIT_WINDOW = 2
+CIRCUIT_SHORTS = ('s1', 's3', 's5')
+
+
+def _recent_filled_gains(history_path, shorts=CIRCUIT_SHORTS, window=CIRCUIT_WINDOW):
+    """按归档日从新到旧, 取最近 window 个「有 d1_gain 样本」的归档.
+
+    返回 (gains, dates); 没有已回填样本的归档不算一天, 继续往前找.
+    口径: d1_gain = D0 收盘买 → D+1 收盘卖, 毛收益 (T1_ARCHIVE_CALIBER).
+    """
+    if not os.path.isdir(history_path):
+        return [], []
+    files = sorted(glob.glob(os.path.join(history_path, '*.json')), reverse=True)
+    gains, dates = [], []
+    for fp in files:
+        name = os.path.basename(fp)
+        if '_re' in name or '_kline' in name:
+            continue
+        try:
+            with open(fp, encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError) as e:
+            log.warning(f'  ⚠️ 连亏熔断跳过 {name}: {type(e).__name__}: {e}')
+            continue
+        day_gains = []
+        for short in shorts:
+            for r in (doc.get(short) or []):
+                g = r.get('d1_gain') if isinstance(r, dict) else None
+                if isinstance(g, (int, float)) and not isinstance(g, bool):
+                    day_gains.append(float(g))
+        if not day_gains:
+            continue              # 该日还没回填 → 不算窗口内的一天
+        gains.extend(day_gains)
+        dates.append(str(doc.get('date') or name.replace('.json', '')))
+        if len(dates) >= window:
+            break
+    return gains, dates
+
+
 def _calc_position(sent, s1, s3, s5, history_path=None):
     """
     仓位分配 —— 2026-12-17 起进入「观察模式」: 保留 phase 表仅用于展示, 输出一律 0 仓位.
 
     观察模式 (trading_status=observe_only) 依据: 250 日合法 T+1 回测
-    (docs/口径-gap与胜率归因.md §2.2) —— 合成组合 -0.60%/笔、胜率 41.8%,
-    6/7 策略净均值为负 (s5 仅 +0.08%、中位 -0.55%).
+    (20251208~20261218, 逐笔扣 0.3%, fill_check=PASS) —— 合成组合 (同日同票去重 n=8099)
+    -0.72%/笔、胜率 40.8%, 7/7 策略净均值为负 (s5 也转负 -0.78%、中位 -2.21%);
+    数字来源 backtest_out/hb_20251208_20261218.md §合成组合 (tools/backtest_synth.py).
     因此:
       - executable=False, total_pos_pct=0, per_stock=0, max_stocks=0 (下游不得当可下单仓位)
       - phase 查表结果只写进 pos_phase_target / pos_shadow / pos_target_shadow (纯展示)
@@ -2795,28 +2857,26 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
     shadow_target = float(POS_SHADOW.get(phase, 0) or 0)
 
     # === 2. 连亏熔断 (观察模式下仍计算, 只用于展示历史状态) ===
+    #     P0-5: 读「最近已回填样本」而非硬取最近 2 天文件; 阈值语义不变
+    #     (窗口 2 天 + 该窗口内全部 d1_gain < 0)
     fused = False
     if history_path is None:
         history_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
-    if os.path.isdir(history_path):
-        import glob as _glob
-        files = sorted(_glob.glob(os.path.join(history_path, '*.json')), reverse=True)
-        files = [f for f in files if '_re' not in os.path.basename(f)][:2]  # 最近 2 天
-        if len(files) == 2:
-            recent_gains = []
-            for fp in files:
-                try:
-                    with open(fp, 'r', encoding='utf-8') as f:
-                        d = json.load(f)
-                    for short in ['s1','s3','s5']:
-                        for r in d.get(short, []):
-                            g = r.get('d1_gain')
-                            if g is not None:
-                                recent_gains.append(g)
-                except Exception:
-                    pass
-            if recent_gains and all(g < 0 for g in recent_gains):
-                fused = True
+    circuit_gains, circuit_dates = _recent_filled_gains(history_path)
+    if circuit_gains:
+        fused = (len(circuit_dates) >= CIRCUIT_WINDOW
+                 and all(g < 0 for g in circuit_gains))
+    fused_basis = {
+        'window_days': CIRCUIT_WINDOW,
+        'strategy_scope': list(CIRCUIT_SHORTS),
+        'dates': circuit_dates,
+        'samples': len(circuit_gains),
+        'entry_basis': T1_ARCHIVE_CALIBER['entry_basis'],
+        'entry_basis_desc': T1_ARCHIVE_CALIBER['entry_basis_desc'],
+        'return_basis': T1_ARCHIVE_CALIBER['return_basis'],
+        'note': ('连亏熔断读最近已回填的 d1_gain (D0 收盘买 / 毛收益); 未回填的归档不算一天, '
+                 '凑不满窗口即不触发, 不当 0 猜'),
+    }
 
     # === 3. 观察模式: 仓位一律 0 (不改任何选股/回测逻辑) ===
     pos_info = {
@@ -2829,6 +2889,7 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
         'max_stocks': 0,
         'active_strategies': [],
         'fused': fused,
+        'fused_basis': fused_basis,
         'pos_phase_target': phase_target,
         'pos_shadow': bool(shadow_target),
         'pos_target_shadow': shadow_target,
@@ -3124,6 +3185,8 @@ def compute_strategy_t1_risk(short, phase, stats_map, asof=None):
            'sample_range': entry.get('sample_range'),
            'risk_basis': 'none', 'risk_src': 'none', 'risk_asof': asof,
            'entry_basis': T1_ENTRY_BASIS.get(short, 'none'),
+           'entry_basis_desc': T1_ENTRY_BASIS_DESC.get(T1_ENTRY_BASIS.get(short, 'none'), ''),
+           'return_basis': 'gross', 'return_basis_desc': T1_ARCHIVE_CALIBER['return_basis_desc'],
            'circuit_status': T1_STRATEGY_CIRCUIT}
     if n <= 0:
         out['risk_note'] = ('无已回填样本 (history 里没有该策略 d1_gain); '
@@ -3236,6 +3299,9 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
                                 for name, d7, ld in T1_RULES['未启用']],
         'circuit': circuit,
         'circuit_status': T1_STRATEGY_CIRCUIT,
+        # d1_gain 的评价口径标签 (P0-4): 归档基准 = D0 收盘买 + 毛收益, 不与合法 T+1 净收益混算
+        'd1_gain_caliber': dict(T1_ARCHIVE_CALIBER),
+        'entry_basis_map': {short: T1_ENTRY_BASIS.get(short, 'none') for short in CANON_SHORTS},
         # 个股级闸门的复算依据 (页面就近标注口径: 区间 / n / 买入价)
         'danger_stats': dict(T1_STOCK_STATS),
         'by_strategy': by_strategy,
@@ -3244,6 +3310,10 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
     }
     print(f"  🛡️ T+1 闸门: 个股危险 {len(danger_codes)} 只 (已判定 {checked} / "
           f"unknown {unknown}) · 策略级熔断已停用 (n=0 不可达, 由个股级替代)")
+    d0 = [s for s in CANON_SHORTS if T1_ENTRY_BASIS.get(s) == 'd0_close']
+    print(f"  🏷️ 归档 d1_gain 口径: {T1_ARCHIVE_CALIBER['entry_basis_desc']} → "
+          f"{T1_ARCHIVE_CALIBER['exit_desc']} / {T1_ARCHIVE_CALIBER['return_basis_desc']}; "
+          f"只有 {','.join(d0) or '-'} 与真实入场一致, 其余策略只展示")
     return block, danger_codes
 
 

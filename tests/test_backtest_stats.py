@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -21,7 +22,22 @@ if str(ROOT) not in sys.path:
 
 import backtest  # noqa: E402
 
-HEADER_COLUMNS = ["策略", "score", "phase", "样本", "已回填", "胜率", "均盈%", "均亏%", "盈亏比"]
+HEADER_COLUMNS = ["策略", "score", "phase", "样本", "已回填", "胜率", "均盈%", "均亏%",
+                  "盈亏比", "entry_basis"]
+GROUP_MARKS = ("A. d0_close 组", "B. d1_open / none 组")
+
+
+def split_groups(text):
+    """把 --stats 输出按 entry_basis 分组切开: [(组名, [行])]; 无分组标题时返回整段."""
+    lines = text.splitlines()
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(GROUP_MARKS)]
+    if not starts:
+        return [("全部", lines)]
+    out = []
+    for n, i in enumerate(starts):
+        end = starts[n + 1] if n + 1 < len(starts) else len(lines)
+        out.append((lines[i], lines[i:end]))
+    return out
 
 
 class BacktestStatsTest(unittest.TestCase):
@@ -57,50 +73,77 @@ class BacktestStatsTest(unittest.TestCase):
     def test_header_columns(self):
         if not self._has_table():
             self.skipTest("history/ 暂无可用归档，--stats 走了「无统计数据」分支（环境限制，非代码失败）")
-        header = next((ln for ln in self.stdout.splitlines() if "策略" in ln and "胜率" in ln), None)
-        self.assertIsNotNone(header, f"未找到统计表头:\n{self.stdout}")
-        for col in HEADER_COLUMNS:
-            self.assertIn(col, header, f"表头缺少关键列 {col!r}: {header!r}")
+        groups = [g for g in split_groups(self.stdout)
+                  if any("策略" in ln and "胜率" in ln for ln in g[1])]
+        self.assertTrue(groups, f"未找到统计表头:\n{self.stdout}")
+        for name, lines in groups:
+            header = next(ln for ln in lines if "策略" in ln and "胜率" in ln)
+            for col in HEADER_COLUMNS:
+                self.assertIn(col, header, f"{name} 表头缺少关键列 {col!r}: {header!r}")
 
     def test_data_rows_are_parseable(self):
         if not self._has_table():
             self.skipTest("history/ 暂无可用归档，--stats 走了「无统计数据」分支（环境限制，非代码失败）")
 
-        lines = self.stdout.splitlines()
-        header_idx = next(i for i, ln in enumerate(lines) if "策略" in ln and "胜率" in ln)
-        rows = []
-        for line in lines[header_idx + 2:]:
-            if not line.strip():
+        seen_rows = 0
+        for name, lines in split_groups(self.stdout):
+            header_idx = next((i for i, ln in enumerate(lines)
+                               if "策略" in ln and "胜率" in ln), None)
+            if header_idx is None:
                 continue
-            if set(line.strip()) == {"-"}:
-                # 表头下分隔线 / 合计前的分隔线
-                continue
-            if "合计" in line:
-                break
-            rows.append(line)
+            rows = []
+            for line in lines[header_idx + 2:]:
+                if not line.strip():
+                    continue
+                if set(line.strip()) == {"-"}:
+                    # 表头下分隔线 / 合计前的分隔线
+                    continue
+                if "合计" in line:
+                    break
+                rows.append(line)
 
-        self.assertTrue(rows, f"表头之后没有数据行:\n{self.stdout}")
-        for line in rows:
-            parts = line.split()
-            self.assertGreaterEqual(len(parts), 9, f"数据行列数不足: {line!r}")
-            # 策略列 s1..s10
-            self.assertTrue(parts[0].startswith("s"), f"策略列异常: {line!r}")
-            # 样本列必须是非负整数
-            try:
-                samples = int(parts[3])
-            except ValueError:
-                self.fail(f"样本列不是整数: {line!r}")
-            self.assertGreaterEqual(samples, 0, f"样本列不应为负: {line!r}")
-            # 胜率列必须是 '--' 或百分数
-            self.assertRegex(parts[5], r"^(--|\d+(\.\d+)?%)$", f"胜率列格式异常: {line!r}")
+            self.assertTrue(rows, f"{name} 表头之后没有数据行:\n{self.stdout}")
+            seen_rows += len(rows)
+            for line in rows:
+                parts = line.split()
+                self.assertGreaterEqual(len(parts), 10, f"数据行列数不足: {line!r}")
+                # 策略列 s1..s11
+                self.assertTrue(parts[0].startswith("s"), f"策略列异常: {line!r}")
+                # 样本列必须是非负整数
+                try:
+                    samples = int(parts[3])
+                except ValueError:
+                    self.fail(f"样本列不是整数: {line!r}")
+                self.assertGreaterEqual(samples, 0, f"样本列不应为负: {line!r}")
+                # 胜率列必须是 '--' 或百分数
+                self.assertRegex(parts[5], r"^(--|\d+(\.\d+)?%)$", f"胜率列格式异常: {line!r}")
+                # P0-4: 每行都要带 entry_basis, 且只能取三种值
+                self.assertIn(parts[-1], ("d0_close", "d1_open", "none"),
+                              f"entry_basis 列异常: {line!r}")
+        self.assertGreater(seen_rows, 0, f"没有任何数据行:\n{self.stdout}")
+
+    def test_d1_open_not_in_d0_close_group(self):
+        """P0-4: d1_open 策略不得与 d0_close 同表."""
+        if not self._has_table():
+            self.skipTest("history/ 暂无可用归档，--stats 走了「无统计数据」分支（环境限制，非代码失败）")
+        for name, lines in split_groups(self.stdout):
+            rows = [ln for ln in lines if ln[:1] == "s" and len(ln.split()) >= 10]
+            if name.startswith("A."):
+                for row in rows:
+                    self.assertEqual(row.split()[-1], "d0_close", f"A 组混入非 d0_close: {row!r}")
+            elif name.startswith("B."):
+                for row in rows:
+                    self.assertIn(row.split()[-1], ("d1_open", "none"),
+                                  f"B 组混入 d0_close: {row!r}")
 
     def test_summary_line_when_filled(self):
         if not self._has_table():
             self.skipTest("history/ 暂无可用归档，--stats 走了「无统计数据」分支（环境限制，非代码失败）")
-        if "合计" not in self.stdout:
+        summaries = [ln for ln in self.stdout.splitlines() if "合计" in ln]
+        if not summaries:
             self.skipTest("当前没有已回填样本，--stats 按设计不输出合计行")
-        summary = next(ln for ln in self.stdout.splitlines() if "合计" in ln)
-        self.assertRegex(summary, r"\d+(\.\d+)?%", f"合计行缺少总胜率: {summary!r}")
+        for summary in summaries:
+            self.assertRegex(summary, r"\d+(\.\d+)?%", f"合计行缺少总胜率: {summary!r}")
 
 
 class RuleDiffTest(unittest.TestCase):
@@ -241,3 +284,131 @@ class ArchiveOverwriteTest(unittest.TestCase):
         archives, _skipped = backtest.load_valid_archives()
         self.assertEqual(len(archives), 1, "_re 备份不得进入统计")
         self.assertEqual(archives[0][1]["sentiment"]["blow_up_true_rate"], 73.58)
+
+
+class SignalHealthGroupingTest(unittest.TestCase):
+    """P0-4: d1_gain 统计必须标「D0 收盘买 / 毛收益」, 且按 T1_ENTRY_BASIS 分组不混算."""
+
+    def _archive(self, hist, date, phase="震荡期"):
+        payload = {
+            "date": date.replace("-", ""),
+            "sentiment": {
+                "phase": phase, "blow_up_true_rate": 63.0, "blow_up_rate": 56.25,
+                "zbd_count": 9, "degraded": False, "blow_up_basis": "zb_pool",
+                "strategies_on": True, "max_lianban": 3, "caliber": "zb_pool_abcd_v1",
+                "rate_caliber": "full_market", "phase_version": "v2-fullmarket",
+                "zb_qdate": date.replace("-", ""), "zb_pool_count": 21, "zb_new_count": 21,
+            },
+            # d0_close 策略: 胜
+            "s6": [{"code": "600000", "name": "甲", "score": 80, "d1_gain": 2.5}],
+            # d1_open 策略: 亏 — 若与 s6 混算, 合计胜率会被摊成 50%
+            "s1": [{"code": "600001", "name": "乙", "score": 80, "d1_gain": -1.0}],
+        }
+        (hist / f"{date}.json").write_text(
+            json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    def test_caliber_label_and_grouping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp)
+            self._archive(hist, "2026-12-16")
+            self._archive(hist, "2026-12-17")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                backtest.print_signal_health(history_path=str(hist))
+        out = buf.getvalue()
+
+        self.assertIn("D0 收盘买", out)
+        self.assertIn("毛收益", out)
+        self.assertIn("d1_gain = D0 收盘买 → D+1 收盘卖, 毛收益", out)
+
+        _head, rest = out.split("A. d0_close 组", 1)
+        group_a, group_b = rest.split("B. d1_open / none 组", 1)
+        self.assertIn("s6", group_a)
+        self.assertNotIn("s1 ", group_a, "d1_open 策略不得出现在 d0_close 组")
+        self.assertIn("s1", group_b)
+        self.assertNotIn("s6", group_b)
+
+        for line in group_a.splitlines():
+            if line.startswith("s6"):
+                self.assertEqual(line.split()[-1], "d0_close", line)
+        for line in group_b.splitlines():
+            if line.startswith("s1"):
+                self.assertEqual(line.split()[-1], "d1_open", line)
+
+        total_a = next(ln for ln in group_a.splitlines() if "合计" in ln)
+        total_b = next(ln for ln in group_b.splitlines() if "合计" in ln)
+        self.assertIn("100.0%", total_a, "d0_close 组合计必须独立计算")
+        self.assertIn("0.0%", total_b, "d1_open 组合计必须独立计算")
+        self.assertIn("d0_close", total_a)
+        self.assertIn("d1_open/none", total_b)
+
+
+class BackfillMaturityTest(unittest.TestCase):
+    """P0-5: D+1 次日即可回填 d1_gain, d3/d5 各自到期才写, 未到期不写 None."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.hist = self.root / "history"
+        self.hist.mkdir()
+
+    def _archive(self, day, rows=None, extra=None):
+        doc = {
+            "date": day.strftime("%Y%m%d"),
+            "sentiment": {"phase": "震荡期", "caliber": "zb_pool_abcd_v1"},
+            "s1": rows if rows is not None else [
+                {"code": "600000", "name": "甲", "score": 80}],
+        }
+        if extra:
+            doc["s1"][0].update(extra)
+        path = self.hist / f"{day.strftime('%Y-%m-%d')}.json"
+        path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def _bars(self, start, n, step=1.0):
+        return [{"day": (start + timedelta(days=i)).strftime("%Y-%m-%d"),
+                 "open": 10.0, "close": 10.0 + step * i,
+                 "high": 10.5 + step * i, "low": 9.5} for i in range(n)]
+
+    def test_archive_three_days_old_fills_d1_only(self):
+        """验收: 3 天前的归档, d1_gain 必须已写入; d3/d5 未到期不写."""
+        day = datetime.now().date() - timedelta(days=3)
+        path = self._archive(day)
+        bars = self._bars(day, 3)          # D, D+1, D+2 → 只有 d1 到期
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=bars):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        self.assertIsInstance(row.get("d1_gain"), float, f"d1_gain 必须已回填: {row}")
+        self.assertAlmostEqual(row["d1_gain"], 10.0, places=2)   # (11/10-1)*100
+        self.assertNotIn("d3_gain", row, "未到期的 d3 不得写 None 占位")
+        self.assertNotIn("d5_gain", row)
+
+    def test_later_run_fills_d3_and_d5(self):
+        day = datetime.now().date() - timedelta(days=3)
+        path = self._archive(day)
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 3)):
+            backtest.backfill_results(history_path=str(self.hist))
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 6)):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        self.assertAlmostEqual(row["d3_gain"], 30.0, places=2)
+        self.assertAlmostEqual(row["d5_gain"], 50.0, places=2)
+
+    def test_previous_none_placeholders_are_retried(self):
+        """旧实现把未到期写成 None 后永久跳过 — 现在必须重试."""
+        day = datetime.now().date() - timedelta(days=3)
+        path = self._archive(day, extra={"d1_gain": None, "d3_gain": None, "d5_gain": None})
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 6)):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        for key in ("d1_gain", "d3_gain", "d5_gain"):
+            self.assertIsInstance(row.get(key), float, f"{key} 应被重试回填: {row}")
+
+    def test_today_archive_is_skipped(self):
+        day = datetime.now().date()
+        path = self._archive(day)
+        with mock.patch.object(backtest, "fetch_sina_kline", return_value=self._bars(day, 3)):
+            backtest.backfill_results(history_path=str(self.hist))
+        row = json.loads(path.read_text(encoding="utf-8"))["s1"][0]
+        self.assertNotIn("d1_gain", row, "当天归档的 D+1 还没出, 不得回填")

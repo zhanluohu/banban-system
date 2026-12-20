@@ -27,6 +27,7 @@ import re
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -262,3 +263,70 @@ class ArchiveSentimentTest(unittest.TestCase):
         self.assertEqual(archived.get("zbd_count"), 3, "归档应保留 zbd_count")
         self.assertIn("blow_up_basis", archived, "归档 sentiment 缺少 blow_up_basis")
         self.assertTrue(archived.get("blow_up_basis"), "归档 blow_up_basis 不能为空")
+
+
+class CircuitBreakerReachabilityTest(unittest.TestCase):
+    """P0-5: 连亏熔断改读「最近已回填样本」, 不再被未回填的最近归档挡住."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def _archive(self, offset, gains, short="s1"):
+        day = datetime.now().date() - timedelta(days=offset)
+        doc = {"date": day.strftime("%Y%m%d"), "sentiment": {"phase": "震荡期"},
+               short: [{"code": f"60000{i}", "d1_gain": g} for i, g in enumerate(gains)]}
+        (self.root / f"{day.strftime('%Y-%m-%d')}.json").write_text(
+            json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        return day.strftime("%Y%m%d")
+
+    def _pos(self):
+        return run_all._calc_position({"phase": "震荡期", "strategies_on": True},
+                                      [], [], [], history_path=str(self.root))
+
+    def test_fused_when_recent_filled_samples_all_negative(self):
+        """验收: 连亏样本下熔断能触发."""
+        d2 = self._archive(2, [-1.2, -0.5])
+        d3 = self._archive(3, [-2.0])
+        info = self._pos()
+        self.assertTrue(info["fused"], info.get("fused_basis"))
+        self.assertEqual(info["fused_basis"]["dates"], [d2, d3])
+        self.assertEqual(info["fused_basis"]["samples"], 3)
+        self.assertEqual(info["fused_basis"]["entry_basis"], "d0_close")
+        self.assertEqual(info["fused_basis"]["return_basis"], "gross")
+
+    def test_unfilled_newest_archive_does_not_block(self):
+        """最近一天还没回填时, 继续往前找已回填样本 (旧实现硬取最近 2 文件 → 恒 False)."""
+        self._archive(1, [])
+        self._archive(2, [-0.8])
+        self._archive(3, [-1.5])
+        self.assertTrue(self._pos()["fused"])
+
+    def test_single_filled_day_is_not_enough(self):
+        self._archive(1, [])
+        self._archive(2, [-0.8])
+        info = self._pos()
+        self.assertFalse(info["fused"], "窗口需 2 个已回填日, 不得用 1 天当连亏")
+        self.assertEqual(info["fused_basis"]["samples"], 1)
+
+    def test_any_positive_sample_is_not_fused(self):
+        self._archive(2, [-1.2, 0.3])
+        self._archive(3, [-2.0])
+        self.assertFalse(self._pos()["fused"])
+
+    def test_no_filled_samples_is_not_fused(self):
+        self._archive(1, [])
+        self._archive(2, [])
+        info = self._pos()
+        self.assertFalse(info["fused"])
+        self.assertEqual(info["fused_basis"]["samples"], 0)
+        self.assertIn("不当 0 猜", info["fused_basis"]["note"])
+
+    def test_observe_mode_position_stays_zero_when_fused(self):
+        self._archive(2, [-1.2])
+        self._archive(3, [-2.0])
+        info = self._pos()
+        self.assertTrue(info["fused"])
+        self.assertEqual(info["total_pos_pct"], 0.0)
+        self.assertFalse(info["executable"])

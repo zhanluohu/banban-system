@@ -1258,6 +1258,23 @@ def fill_stats(trades):
     return out
 
 
+def fill_gate_meta(allow_limit_entry, fill, strategies):
+    """报告口径字段 (P0-1): fill_check 结论 + 逐策略 no_fill 计数.
+
+    fill_check 只有两个合法值: PASS = 闸门开启正常 (默认参数), OFF = 用
+    --allow-limit-entry 关闭 (仅复现 2026-12-19 前旧报告, 不可对外).
+    """
+    no_fill = {s: (fill.get(s) or {}).get(NO_FILL, 0) for s in strategies}
+    return {
+        'fill_check': 'OFF' if allow_limit_entry else 'PASS',
+        'fill_check_desc': ('--allow-limit-entry 关闭闸门: 入场价封涨停也当成交, 不可对外'
+                            if allow_limit_entry else
+                            '入场价封在涨停价 (昨收×1.1) → 记 no_fill, 不进胜率分母'),
+        'no_fill': no_fill,
+        'no_fill_total': sum(no_fill.values()),
+    }
+
+
 # ============================================================
 # 7. probe-range
 # ============================================================
@@ -1491,8 +1508,7 @@ def run(args):
             'exit_rule_desc': '合法 T+1: open 入场 D+2 收盘 / s6 close 入场 D+1 收盘',
             'cost_pct': COST_PCT,
             'allow_limit_entry': bool(args.allow_limit_entry),
-            'fill_check': 'off (--allow-limit-entry)' if args.allow_limit_entry
-                          else 'on: 入场价封涨停价 → no_fill 不进分母',
+            **fill_gate_meta(args.allow_limit_entry, fill, strategies),
             'legacy_d1_exit': bool(args.legacy_d1_exit),
             'qdate_policy': 'strict' if args.strict_qdate else 'content',
             'data_source': source,
@@ -1564,7 +1580,12 @@ def write_markdown(path, p):
              '- 出场价（对外唯一口径）: **合法 T+1 = 入场后第一个交易日收盘**'
              '（open 入场 = D+2 收盘；s6 close 入场 = D+1 收盘）',
              '- 诊断持有期: D+3 / D+5 收盘（D 相对，仅参考，不对外）',
-             f'- 成本: 逐笔扣双边 {COST_PCT}%（对外口径）',
+             f'- 成本: 逐笔扣双边 {m.get("cost_pct", COST_PCT)}%（对外口径）',
+             f"- 口径字段: exit_rule=`{m.get('exit_rule')}` / fill_check=`{m.get('fill_check')}` / "
+             f"allow_limit_entry=`{m.get('allow_limit_entry')}` / "
+             f"cost_pct=`{m.get('cost_pct')}`",
+             f"- 可成交性闸门: {m.get('fill_check_desc', '')}；本次 `no_fill` 合计 "
+             f"{m.get('no_fill_total', 0)} 笔（不进胜率分母，逐策略见 §3.1）",
              ('- ⚠️ **旧口径 D+1 开盘买、D+1 收盘卖（当日回转）不可执行**，'
               '本报告含 legacy 行仅供调试，禁止引用' if m.get('legacy_d1_exit') else ''),
              f"- 生成: {m['generated_at']}, 耗时 {m['elapsed_sec']}s", '',
@@ -1623,7 +1644,8 @@ def write_markdown(path, p):
     if fill:
         lines += ['', '### 3.1 成交可行性 (可成交性闸门)', '',
                   (f"入场价封在涨停价（昨收×1.1）→ 记 `no_fill`，不产生成交、不进胜率分母。"
-                   f"本报告：`{m.get('fill_check', 'on')}`。"
+                   f"本报告：`fill_check={m.get('fill_check', 'PASS')}`，"
+                   f"`no_fill` 合计 {m.get('no_fill_total', 0)} 笔。"
                    + ('⚠️ **本次用 --allow-limit-entry 关闭了闸门，仅可用于复现旧报告**'
                       if m.get('allow_limit_entry') else '')),
                   '',
@@ -1731,10 +1753,11 @@ def write_selfcheck(path, p):
     fill = p.get('fill') or {}
     no_fill = {s: (v or {}).get(NO_FILL, 0) for s, v in fill.items()}
     total_nf = sum(no_fill.values())
-    checks.append(('成交可行性闸门', 'WARN' if m.get('allow_limit_entry') else 'PASS',
+    checks.append(('成交可行性闸门 fill_check',
+                   'PASS' if m.get('fill_check') == 'PASS' else 'WARN',
                    ('⚠️ 已用 --allow-limit-entry 关闭: 涨停买不进的样本被当成成交, 报告不可对外'
                     if m.get('allow_limit_entry') else
-                    f'涨停买不进剔除 {total_nf} 笔 (不进分母): '
+                    f'fill_check={m.get("fill_check")}; 涨停买不进剔除 {total_nf} 笔 (不进分母): '
                     + ', '.join(f'{s}={n}' for s, n in no_fill.items() if n))))
     pending = {s: sum(1 for t in p['trades'][s]
                       for key in (LEGAL_EXIT_KEY, 'd3', 'd5', 'legacy')
