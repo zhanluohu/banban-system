@@ -22,6 +22,7 @@
   py -3 backtest_ab_low.py --start 20251205 --end 20261218 --ma 60 --dev -20
 """
 import argparse
+import hashlib
 import json
 import os
 import struct
@@ -220,6 +221,9 @@ def rank_key(t, rank):
     amt    = 成交额最大优先 (流动性/关注度)
     """
     dev = t['dev'] if t['dev'] is not None else 0.0
+    if rank == 'random':
+        # 确定性伪随机 (code+day 哈希), 用于判断"限流变差"是排序选错还是抽样噪声
+        return int(hashlib.md5(f"{t['code']}|{t['day']}".encode()).hexdigest()[:8], 16)
     if rank == 'amt':
         return -t['amt']
     if rank == 'shallow':
@@ -435,8 +439,9 @@ def run(args):
     out['meta']['elapsed_sec'] = round(time.time() - t0, 1)
 
     os.makedirs(args.out, exist_ok=True)
-    base = f"ab_{cal[0]}_{cal[-1]}" + (f"_{args.state_filter}" if args.state_filter
-                                       and args.state_filter != 'none' else '')
+    base = (f"ab_{cal[0]}_{cal[-1]}"
+            + (f"_{args.state_filter}" if args.state_filter and args.state_filter != 'none' else '')
+            + (f"_top{args.top_n}{args.rank}" if args.top_n else ''))
     jp = os.path.join(args.out, f'{base}.json')
     mp = os.path.join(args.out, f'{base}.md')
     with open(jp, 'w', encoding='utf-8') as f:
@@ -529,8 +534,10 @@ def main(argv=None):
                     help='大盘状态过滤: idx20=上证>MA20 / idx20_60=再要求 MA20>MA60 / below20=上证<MA20')
     ap.add_argument('--top-n', type=int, default=0,
                     help='每日最多取 N 只 (0=不限; 实盘一天只能买几只)')
-    ap.add_argument('--rank', default='deep', choices=['deep', 'shallow', 'amt'],
-                    help='每日限流排序: deep=跌最深 / shallow=最接近阈值 / amt=成交额最大')
+    ap.add_argument('--rank', default='deep',
+                    choices=['deep', 'shallow', 'amt', 'random'],
+                    help='每日限流排序: deep=跌最深 / shallow=最接近阈值 / amt=成交额最大 / '
+                         'random=确定性伪随机(对照, 判断限流变差是否为抽样噪声)')
     ap.add_argument('--out', default=os.path.join(_HERE, 'backtest_out'))
     run(ap.parse_args(argv))
     return 0
