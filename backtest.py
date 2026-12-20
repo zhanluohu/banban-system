@@ -27,7 +27,8 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
-                     CALIBER_V1, sentiment_caliber, RULES)
+                     CALIBER_V1, sentiment_caliber, RULES, T1_ENTRY_BASIS,
+                     T1_ARCHIVE_CALIBER)
 
 # 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..11
 def _load_strategy_registry():
@@ -495,6 +496,10 @@ def print_signal_health(history_path=None):
     print(f"\n{'═'*70}")
     print(f"📊 信号健康度统计  (基于 {len(archives)} 天归档, 已排除旧口径/字段缺失归档)")
     print(f"{'═'*70}")
+    print(f"口径: 本表 d1_gain = {T1_ARCHIVE_CALIBER['entry_basis_desc']} → "
+          f"{T1_ARCHIVE_CALIBER['exit_desc']}, {T1_ARCHIVE_CALIBER['return_basis_desc']}; "
+          f"与 backtest_history 的合法 T+1 净收益 (扣 0.3%) 不可混算")
+    print("分组: entry_basis=d0_close 的归档基准与真实入场一致; d1_open/none 只作诊断")
 
     # key = (strategy_short, score_bucket, phase) → list of d1_gain (None 表示未回填)
     buckets = {}
@@ -516,43 +521,61 @@ def print_signal_health(history_path=None):
                 key = (short, sb, phase)
                 buckets.setdefault(key, []).append(row)
 
-    # 输出 table
+    # 输出 table (P0-4): 按 entry_basis 分组, d0_close 与 d1_open/none 不共表、不合计
     if skipped_v1:
         print(f"  ℹ️ 已排除 {skipped_v1} 个 v1 归档出五档 (主板口径/旧阈值, 单独记为 v1-未分桶)")
-    header = f"{'策略':<4} {'score':<7} {'phase':<10} {'样本':>5} {'已回填':>6} {'胜率':>7} {'均盈%':>7} {'均亏%':>7} {'盈亏比':>6}"
-    print(header)
-    print('-' * len(header))
-
-    total_rows = 0
-    win_rows = 0
-    sum_profit = 0.0
-    for key, rows in sorted(buckets.items()):
-        short, sb, phase = key
-        filled = [r for r in rows if r.get('d1_gain') is not None]
-        n_fill = len(filled)
-        if n_fill == 0:
-            win_rate = '--'
-            avg_gain = '--'
-            avg_loss = '--'
-            pf_ratio = '--'
-        else:
-            gains = [r['d1_gain'] for r in filled]
-            wins  = [g for g in gains if g > 0]
-            losses = [g for g in gains if g < 0]
-            win_rate = f"{len(wins)/n_fill*100:.1f}%"
-            avg_gain = f"{sum(wins)/len(wins):+.2f}" if wins else '0.00'
-            avg_loss = f"{sum(losses)/len(losses):+.2f}" if losses else '0.00'
-            pf_ratio = f"{(sum(wins)/len(wins))/abs(sum(losses)/len(losses)):.2f}" if wins and losses and sum(losses)!=0 else '--'
-            total_rows += n_fill
-            win_rows += len(wins)
-            sum_profit += sum(gains)
-        print(f"{short:<4} {sb:<7} {phase:<10} {len(rows):>5} {n_fill:>6} {win_rate:>7} {avg_gain:>7} {avg_loss:>7} {pf_ratio:>6}")
-
-    if total_rows > 0:
+    groups = (
+        ('d0_close',
+         'A. d0_close 组 — 归档基准与真实入场一致 (D0 收盘买), 本组数字可直接引用',
+         lambda s: T1_ENTRY_BASIS.get(s) == 'd0_close'),
+        ('d1_open/none',
+         'B. d1_open / none 组 — 真实入场不是 D0 收盘, 本组 d1_gain 只作诊断, 不得引用',
+         lambda s: T1_ENTRY_BASIS.get(s) != 'd0_close'),
+    )
+    for _gname, title, keep in groups:
+        items = [(k, v) for k, v in sorted(buckets.items()) if keep(k[0])]
+        print(f"\n{title}")
+        if not items:
+            print('  (本组无归档样本)')
+            continue
+        header = (f"{'策略':<4} {'score':<7} {'phase':<10} {'样本':>5} {'已回填':>6} "
+                  f"{'胜率':>7} {'均盈%':>7} {'均亏%':>7} {'盈亏比':>6} {'entry_basis':<11}")
+        print(header)
         print('-' * len(header))
-        overall_wr = f"{win_rows/total_rows*100:.1f}%"
-        overall_pf = f"{sum_profit/total_rows:+.2f}"
-        print(f"{'📌 合计':<34} {total_rows:>5} {total_rows:>6} {overall_wr:>7} {'':>7} {'':>7} {overall_pf:>6}")
+
+        total_rows = 0
+        win_rows = 0
+        sum_profit = 0.0
+        for key, rows in items:
+            short, sb, phase = key
+            filled = [r for r in rows if r.get('d1_gain') is not None]
+            n_fill = len(filled)
+            if n_fill == 0:
+                win_rate = '--'
+                avg_gain = '--'
+                avg_loss = '--'
+                pf_ratio = '--'
+            else:
+                gains = [r['d1_gain'] for r in filled]
+                wins  = [g for g in gains if g > 0]
+                losses = [g for g in gains if g < 0]
+                win_rate = f"{len(wins)/n_fill*100:.1f}%"
+                avg_gain = f"{sum(wins)/len(wins):+.2f}" if wins else '0.00'
+                avg_loss = f"{sum(losses)/len(losses):+.2f}" if losses else '0.00'
+                pf_ratio = f"{(sum(wins)/len(wins))/abs(sum(losses)/len(losses)):.2f}" if wins and losses and sum(losses)!=0 else '--'
+                total_rows += n_fill
+                win_rows += len(wins)
+                sum_profit += sum(gains)
+            basis = T1_ENTRY_BASIS.get(short, 'none')
+            print(f"{short:<4} {sb:<7} {phase:<10} {len(rows):>5} {n_fill:>6} {win_rate:>7} "
+                  f"{avg_gain:>7} {avg_loss:>7} {pf_ratio:>6} {basis:<11}")
+
+        if total_rows > 0:
+            print('-' * len(header))
+            overall_wr = f"{win_rows/total_rows*100:.1f}%"
+            overall_pf = f"{sum_profit/total_rows:+.2f}"
+            print(f"{'📌 合计':<34} {total_rows:>5} {total_rows:>6} {overall_wr:>7} "
+                  f"{'':>7} {'':>7} {overall_pf:>6} {_gname:<11}")
     print()
 
 

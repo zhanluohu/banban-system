@@ -178,6 +178,22 @@ T1_ENTRY_BASIS = {
     's5': 'd1_open', 's6': 'd0_close', 's7': 'none', 's8': 'd1_open',
     's9': 'd1_open', 's10': 'd1_open', 's11': 'none',
 }
+T1_ENTRY_BASIS_DESC = {
+    'd0_close': 'D0 收盘买',
+    'd1_open': 'D+1 开盘买',
+    'none': '无可比基准',
+}
+# 归档 d1_gain 的评价口径 (P0-4, 单一来源): 与 backtest_history 的合法 T+1 净收益不是同一套.
+T1_ARCHIVE_CALIBER = {
+    'entry_basis': 'd0_close',
+    'entry_basis_desc': T1_ENTRY_BASIS_DESC['d0_close'],
+    'return_basis': 'gross',
+    'return_basis_desc': '毛收益 (未扣手续费/印花税)',
+    'exit_desc': 'D+1 收盘卖',
+    'src': 'history/*.json 的 d1_gain (backtest.py --backfill 写入)',
+    'note': ('归档 d1_gain = D0 收盘买 → D+1 收盘卖、毛收益; 只有 d0_close 策略与真实入场一致, '
+             '其余策略只展示不作胜率'),
+}
 # 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
 RATE_FLOOR_DEGRADED = 72.0
 # 🎯 首板追高门槛 / 💹 高涨幅风险 (单一来源 = RULES, backtest.rule_diff 也从这里读)
@@ -3141,6 +3157,8 @@ def compute_strategy_t1_risk(short, phase, stats_map, asof=None):
            'sample_range': entry.get('sample_range'),
            'risk_basis': 'none', 'risk_src': 'none', 'risk_asof': asof,
            'entry_basis': T1_ENTRY_BASIS.get(short, 'none'),
+           'entry_basis_desc': T1_ENTRY_BASIS_DESC.get(T1_ENTRY_BASIS.get(short, 'none'), ''),
+           'return_basis': 'gross', 'return_basis_desc': T1_ARCHIVE_CALIBER['return_basis_desc'],
            'circuit_status': T1_STRATEGY_CIRCUIT}
     if n <= 0:
         out['risk_note'] = ('无已回填样本 (history 里没有该策略 d1_gain); '
@@ -3253,6 +3271,9 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
                                 for name, d7, ld in T1_RULES['未启用']],
         'circuit': circuit,
         'circuit_status': T1_STRATEGY_CIRCUIT,
+        # d1_gain 的评价口径标签 (P0-4): 归档基准 = D0 收盘买 + 毛收益, 不与合法 T+1 净收益混算
+        'd1_gain_caliber': dict(T1_ARCHIVE_CALIBER),
+        'entry_basis_map': {short: T1_ENTRY_BASIS.get(short, 'none') for short in CANON_SHORTS},
         # 个股级闸门的复算依据 (页面就近标注口径: 区间 / n / 买入价)
         'danger_stats': dict(T1_STOCK_STATS),
         'by_strategy': by_strategy,
@@ -3261,6 +3282,10 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
     }
     print(f"  🛡️ T+1 闸门: 个股危险 {len(danger_codes)} 只 (已判定 {checked} / "
           f"unknown {unknown}) · 策略级熔断已停用 (n=0 不可达, 由个股级替代)")
+    d0 = [s for s in CANON_SHORTS if T1_ENTRY_BASIS.get(s) == 'd0_close']
+    print(f"  🏷️ 归档 d1_gain 口径: {T1_ARCHIVE_CALIBER['entry_basis_desc']} → "
+          f"{T1_ARCHIVE_CALIBER['exit_desc']} / {T1_ARCHIVE_CALIBER['return_basis_desc']}; "
+          f"只有 {','.join(d0) or '-'} 与真实入场一致, 其余策略只展示")
     return block, danger_codes
 
 

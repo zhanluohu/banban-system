@@ -246,3 +246,36 @@ class ArchiveStatsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class T1CaliberLabelTest(unittest.TestCase):
+    """P0-4: d1_gain 的 T1 输出必须显式标「D0 收盘买」与「毛收益」, 且逐策略带 entry_basis."""
+
+    def _block(self):
+        rows = [{"code": "600001", "name": "甲", "score": 80, "to": 3.0, "reasons": []}]
+        block, _danger = run_all.apply_t1_risk(
+            _vars(rows, "s1"), {"phase": "震荡期"}, "20261217", stats_map={},
+            rt_map={"600001": {"price": 10.5}}, kline_fetch=lambda code: _bars(), lhb_map={})
+        return block, rows[0]
+
+    def test_block_carries_archive_caliber(self):
+        block, _row = self._block()
+        cal = block["d1_gain_caliber"]
+        self.assertEqual(cal["entry_basis"], "d0_close")
+        self.assertEqual(cal["entry_basis_desc"], "D0 收盘买")
+        self.assertEqual(cal["return_basis"], "gross")
+        self.assertIn("毛收益", cal["return_basis_desc"])
+        self.assertIn("D+1 收盘", cal["exit_desc"])
+        self.assertEqual(block["entry_basis_map"]["s6"], "d0_close")
+        self.assertEqual(block["entry_basis_map"]["s1"], "d1_open")
+
+    def test_each_strategy_risk_has_basis_and_return_label(self):
+        block, row = self._block()
+        for short, risk in block["by_strategy"].items():
+            self.assertEqual(risk["entry_basis"], run_all.T1_ENTRY_BASIS[short], short)
+            self.assertTrue(risk["entry_basis_desc"], short)
+            self.assertEqual(risk["return_basis"], "gross", short)
+            self.assertIn("毛收益", risk["return_basis_desc"], short)
+        self.assertEqual(row["risk"]["entry_basis"], "d1_open")
+        self.assertEqual(row["risk"]["entry_basis_desc"], "D+1 开盘买")
+        self.assertEqual(row["risk"]["return_basis"], "gross")
