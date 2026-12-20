@@ -27,6 +27,8 @@ with open('strategy_manifest.json', encoding='utf-8') as f:
 out = {
     'date': now.strftime('%Y%m%d'),
     'time': now.strftime('%Y-%m-%d %H:%M:%S'),
+    'status': 'ok',
+    'data_freshness': {'status': 'ok', 'reason': ''},
     'sentiment': {'phase': '震荡期', 'blow_up_true_rate': 63.0,
                   'max_lianban': 4, 'strategies_on': True},
     'hot_boards': {'session': 'preview', 'bull_start_top5': []},

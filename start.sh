@@ -76,16 +76,16 @@ if [ "$MODE" = "full" ]; then
     echo ""
 fi
 
-# 1.5 数据新鲜度闸门 — 不是今天的就直接报错, 不允许上线旧数据
+# 1.5 数据新鲜度闸门 — date 必须是今天, status 必须 ok, data_freshness 不得 no_data
 TODAY=$(date +%Y%m%d)
-JDATE=$(python3 -c "import json;print(json.load(open('run_all_result.json'))['date'])")
-if [ "$JDATE" != "$TODAY" ]; then
-    echo "❌ 数据日期是 $JDATE, 不是今天 $TODAY — 拒绝部署"
+GATE=$(python3 -c "import json;d=json.load(open('run_all_result.json'));f=d.get('data_freshness') or {};print(d.get('date',''),d.get('status') or '',f.get('status') or '',f.get('reason','') or '-')" 2>/dev/null || echo ' unreadable - -')
+read -r JDATE RSTATUS FSTATUS JREASON <<<"$GATE"
+if [ "$JDATE" != "$TODAY" ] || [ "$RSTATUS" != "ok" ] || [ "$FSTATUS" = "no_data" ]; then
+    echo "❌ 数据新鲜度闸门未通过: date=${JDATE:-空}(今天 $TODAY) status=${RSTATUS:-空} data_freshness=${FSTATUS:-空} reason=$JREASON — 拒绝部署"
     exit 1
 fi
-echo "✅ 数据新鲜度校验通过: $JDATE"
+echo "✅ 数据新鲜度校验通过: $JDATE / status=$RSTATUS / data_freshness=${FSTATUS:-ok}"
 echo ""
-
 # 2. 核心结论 (快速摘要) — keys/labels 由 strategy_manifest.json 派生 (顺序 = console_order)
 if ! MANIFEST_ROWS=$(python3 - <<'PY'
 import json, sys

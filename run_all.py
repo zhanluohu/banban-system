@@ -398,10 +398,20 @@ def fetch_push2ex_pool(kind, date=None, sort=None, pagesize=500, max_pages=6):
             break
     return pool, qdate
 
-
-def scan_today_limit_up(date=None):
-    pool, _qdate = fetch_push2ex_pool('ZT', date)
-    if not pool: return []
+def scan_today_limit_up(date=None, with_meta=False):
+    date_str = date or time.strftime('%Y%m%d')
+    pool, qdate = fetch_push2ex_pool('ZT', date_str)
+    qdate = str(qdate or '')
+    weekend = datetime.datetime.strptime(date_str, '%Y%m%d').weekday() >= 5
+    meta = {'requested': date_str, 'qdate': qdate, 'fetch_ok': pool is not None,
+            'raw_count': len(pool or [])}
+    if weekend: meta.update(status='no_data', reason='non_trading_day: 请求日不是交易日')
+    elif pool is None: meta.update(status='no_data', reason='fetch_failed: 池接口请求失败')
+    elif not qdate: meta.update(status='no_data', reason='qdate_missing: 池未返回交易日')
+    elif qdate != date_str: meta.update(status='no_data', reason=f'stale_pool: qdate={qdate} != 请求日 {date_str}')
+    elif not pool: meta.update(status='no_data', reason='empty_pool: 涨停池 0 只')
+    else: meta.update(status='ok', reason='')
+    if not pool or meta['status'] != 'ok': return (([], meta) if with_meta else [])
     result = []
     for p in pool:
         code = str(p.get('c',''))
@@ -424,7 +434,7 @@ def scan_today_limit_up(date=None):
             '今日封单': p.get('fund', 0),
             '行业': p.get('hybk', ''),
         })
-    return result
+    return (result, meta) if with_meta else result
 
 # ============================================================
 # 📡 策略⑦ 盘中冲板预警 (东财强势股池, 抓 7~9.5% 未封板)
@@ -720,7 +730,6 @@ def fetch_realtime(codes):
             continue
     return res
 
-
 # ============================================================
 # 🧾 盘口原始值补字段 (2026-12-19): 只补字段, 不改判定/门槛/排序/仓位
 #   目的: 让「炸板≤2」「封板<14:40」这类铁律能逐只复核 → 候选里必须带原始值.
@@ -734,7 +743,6 @@ def fetch_realtime(codes):
 # ============================================================
 RT_BOARD_FIELDS = ('amp', 'gap_up', 'sealed', 'touched_high')
 
-
 def attach_rt_fields(rows, rt_map):
     """给候选行就地补 D0 盘口原始值; rt_map 里没有该票 → 四个字段全 None."""
     for r in rows or []:
@@ -742,7 +750,6 @@ def attach_rt_fields(rows, rt_map):
         for k in RT_BOARD_FIELDS:
             r[k] = q.get(k)
     return rows
-
 
 # ============================================================
 # s10 龙虎榜异动 Rumor Scanner (lessons #52)
@@ -802,12 +809,10 @@ def fetch_lhb_detail(date_str=None, force_date=False):
         print(f'  ⚠️ 龙虎榜解析失败: {e}')
     return query_date, detail
 
-
 def fetch_lhb_net_map(date_str=None, force_date=False):
     """T+1 个股闸门只要净买额: 返回 (query_date, {code: 净买额(亿元)}); 接口空 → ({}, 空 dict)."""
     qdate, detail = fetch_lhb_detail(date_str, force_date=force_date)
     return qdate, {c: round(v / 1e8, 2) for c, v in detail['net'].items()}
-
 
 def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
     if date_str is None:
@@ -879,7 +884,6 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
     print(f'  🐉 s10 龙虎榜: {query_date} 上榜 {len(lhb_codes)} 只 → 主板≤100亿 {len(results)} 只')
     return results
 
-
 # ============================================================
 # 🕳️ 策略⑪ 提前埋伏 (影子版, lessons #59 / #61)
 #   D 日收盘筛池: 东财 QSPool(强势股池) → 主板 / 总市值≤100亿 / 当日未封板 /
@@ -915,11 +919,9 @@ SCORE_W_S11 = {'base': 10, 'sector_hot': 15, 'sector_mid': 10, 'sector_one': 5,
                'low_pct': 10, 'hs_mid': 10, 'amt_big': 10,
                'lb_high': 10, 'lb_mid': 5, 'touched_penalty': -10}
 
-
 def s11_price(x):
     """价格一律 ROUND_HALF_UP 到 0.01 (spec §2). Python round() 是银行家舍入, 10.165→10.16 会算错."""
     return float(Decimal(str(x)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
-
 
 def s11_buy_levels(gap_pct):
     """D+1 开盘 gap → 挂单档位 (spec §4.2, 边界左闭右开). 返回 [] = 当日不挂单."""
@@ -928,13 +930,11 @@ def s11_buy_levels(gap_pct):
     if gap_pct < S11_GAP_MAX: return ['M1', 'M2']
     return []
 
-
 def s11_stop_price(cost, p, tier='L2'):
     """止损: 正档(M*) max(成本×0.95, 0.990P) / 负档(L*) max(成本×0.93, 0.905P)."""
     if str(tier).startswith('M'):
         return s11_price(max(cost * S11_STOP_POS_COST, p * S11_STOP_POS_FLOOR))
     return s11_price(max(cost * S11_STOP_NEG_COST, p * S11_STOP_NEG_FLOOR))
-
 
 def s11_build_plan(p, limit_up=None, prev=None, limit_down=None, p0_date=None):
     """D 日收盘生成 D+1 五档挂单计划 (spec §9.1): 只出档位表, gap 由 D+1 9:25 后现算.
@@ -966,7 +966,6 @@ def s11_build_plan(p, limit_up=None, prev=None, limit_down=None, p0_date=None):
             'tp_pct': tp_pct, 'skipped': skipped}
 
 
-
 def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     """s11 入口: 异常隔离 — 池/实时接口失败或字段缺失只影响 s11, 输出 [] + 日志."""
     try:
@@ -975,7 +974,6 @@ def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         log.warning(f'  ❌ s11 提前埋伏失败, 输出空列表 (其他策略不受影响): '
                     f'{type(e).__name__}: {e}')
         return []
-
 
 def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     """提前埋伏 (影子版): D 日收盘筛池, 只出名单+分数+D+1 挂单价, 不参与仓位与推送.
@@ -1115,7 +1113,6 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         print('     ℹ️ 资金流软加分未启用: 现有池/腾讯字段无 D-1 多日净流入 (不造数据, 见 lessons #58)')
     return out
 
-
 # ============================================================
 # 🔥 妖股榜 (纯展示, spec docs/SPEC-全市场主板-多头刚启动榜.md)
 #   2026-12-17 升级: 单榜「全市场主板 · 多头刚启动」(小市值榜与强势榜合并后的唯一榜单)
@@ -1170,14 +1167,12 @@ HOT_FLOW_UT = 'b2884a393a59ad64002292a3e90d46a5'
 HOT_FLOW_FIELDS2 = 'f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63'
 HOT_IDX_DATE, HOT_IDX_MAIN, HOT_IDX_LG, HOT_IDX_XL, HOT_IDX_CLOSE = 0, 1, 4, 5, 11
 
-
 def _hot_yi(row, idx):
     """单值 元 → 亿元, 保留 2 位; 字段异常返回 None (缺失一律 null, 不写 0)."""
     try:
         return round(float(row[idx]) / 1e8, 2)
     except (TypeError, ValueError, IndexError):
         return None
-
 
 def _hot_window_sum(rows, idx, n):
     """最近 n 个交易日合计, 元 → 亿元 (spec §6.5): 行数不足返回 None, 不补 0、不缩短窗口."""
@@ -1187,7 +1182,6 @@ def _hot_window_sum(rows, idx, n):
     except (TypeError, ValueError, IndexError) as e:
         log.warning(f'  ⚠️ 妖股榜窗口求和失败 idx={idx} n={n}: {type(e).__name__}: {e}')
         return None
-
 
 def _hot_series(rows, idx):
     """原始元值序列: 连续天数必须用原始值判断正负, 不受展示舍入影响 (spec §6.5-6)."""
@@ -1199,7 +1193,6 @@ def _hot_series(rows, idx):
             return []
     return out
 
-
 def _hot_streak(values):
     """连续净流入天数 (spec §7): 从最新往前数, 严格 >0 才算, =0/负立即断; 无数据 None."""
     if not values: return None
@@ -1209,12 +1202,10 @@ def _hot_streak(values):
         else: break
     return n
 
-
 def _to_sina_symbol(code):
     """纯代码 → 新浪 symbol: 沪 6/9 开头用 sh, 其余 sz (本榜单只涉及 60x/00x)."""
     s = str(code)
     return ('sh' if s.startswith(('6', '9')) else 'sz') + s
-
 
 def fetch_sina_kline(code, days=HOT_KLINE_BARS, use_cache=True):
     """新浪日 K (唯一可用历史 K 线源; 东财 push2his / 腾讯 ifzq 在本环境不可用).
@@ -1253,7 +1244,6 @@ def fetch_sina_kline(code, days=HOT_KLINE_BARS, use_cache=True):
         log.warning(f'  ⚠️ 日K缓存写入失败 {code}: {type(e).__name__}: {e}')
     return data
 
-
 def fetch_em_flow_history(code):
     """东财 emdatah5 多日资金流 (唯一可用源, lessons #58 §2).
 
@@ -1277,10 +1267,8 @@ def fetch_em_flow_history(code):
     rows = ((data.get('data') or {}).get('klines')) or []
     return [str(r).split(',') for r in rows if r]
 
-
 _SINA_MARKET_API = ('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
                     'Market_Center.')
-
 
 def _sina_market_total(timeout=HOT_HTTP_TIMEOUT):
     """新浪 hs_a 全市场 A 股总数 (getHQNodeStockCount, 实测 "5581"); 拿不到返回 None.
@@ -1297,7 +1285,6 @@ def _sina_market_total(timeout=HOT_HTTP_TIMEOUT):
         return int(raw.decode('gbk', 'ignore').strip().strip('"'))
     except (TypeError, ValueError):
         return None
-
 
 def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
     """新浪全市场 A 股快照 —— 全市场主板池的唯一来源 (东财 ZT/QS 池只有几十只, 撑不起扫描).
@@ -1363,7 +1350,6 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
     print(f'  📡 全市场列表: {len(out)} 只 (新浪 hs_a 快照, {time.time() - t0:.1f}s)')
     return out
 
-
 def _hot_flow_block(rows, session='final', today=None):
     """资金流块 (spec §6.3/§7/§9): 只认东财 emdatah5 日序列.
 
@@ -1415,7 +1401,6 @@ def _hot_flow_block(rows, session='final', today=None):
             break
     return flow, closes
 
-
 def _hot_closes(bars, price, today):
     """日 K → 收盘序列: 丢掉 >= today 的当日/未完成根, 再用实时价补今日一根.
 
@@ -1432,7 +1417,6 @@ def _hot_closes(bars, price, today):
     if price and price > 0: closes.append(float(price))
     return closes
 
-
 def price_return(closes, n):
     """n 个交易日涨幅 (%) = 最新收盘/现价 ÷ n 个交易日前收盘 - 1.
 
@@ -1448,7 +1432,6 @@ def price_return(closes, n):
     if base <= 0:
         return None
     return round((last / base - 1) * 100, 2)
-
 
 def _hot_ma_block(closes):
     """多头刚启动判定 (M5 口径, spec 合一 v1 §3), 返回 (是否满足, 明细 dict).
@@ -1505,7 +1488,6 @@ def _hot_ma_block(closes):
           and ma20 > ma20_prev
           and prev_slope <= HOT_MA20_PREV_SLOPE_MAX)
     return ok, detail
-
 
 def _hot_zt_count(closes, n):
     """近 n 个交易日涨停次数 (单日涨幅 ≥ HOT_ZT10_RATE): K 数不足返回 None (不按 0 猜)."""
@@ -2943,7 +2925,7 @@ def build_env_zb(sent):
 # ============================================================
 def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
                           zbd_count=0, phase='未知', zb_count=0, zb_degraded=False,
-                          zt_sent_count=None):
+                          zt_sent_count=None, gate=None):
     """
     生成 data_freshness 结构体 — 统一数据源健康报告.
     每个数据源: {返回数, 主板过滤后数, 关键字段覆盖率%, 新鲜度等级}
@@ -3006,6 +2988,7 @@ def build_data_freshness(date_str, zt, qs_all=None, rt_total=0,
         'sources': sources,
         'data_health': '🟢 健康' if ztc_count >= 15 and ztc_zhs >= 99 else (
                        '🟡 有降级' if ztc_count >= 5 else '🔴 异常'),
+        **dict(gate or {'status': 'ok', 'reason': ''}),
         'notes': [
             'QSPool 已覆盖 -10%~+20% (lessons #48, 旧教训 #24 已失效)',
             '腾讯实时无换手/量比 (lessons #49), 换手取东财 hs',
@@ -3542,6 +3525,21 @@ def cap_strategy_output(mapping, limit=None):
     return truncated
 
 
+def _fail_no_data(date_str, now, gate):
+    """fail-closed: 写显式 status=no_data 并以非 0 退出, 不写「今日 0 只」冒充正常结果."""
+    fresh = dict(gate, generated_at=f'{date_str} {time.strftime("%H:%M:%S")}', strategies_on=False)
+    out = {'date': date_str, 'time': now, 'status': 'no_data', 'data_freshness': fresh,
+           'sentiment': {'phase': '未知', 'strategies_on': False, 'executable': False, 'degraded': True,
+                         'degraded_reason': gate['reason'], 'advice': f'数据不可用, 拒绝出结果: {gate["reason"]}'},
+           'hot_boards': {'session': 'no_data', 'bull_start_top5': []},
+           'counts': {key: 0 for key in STRATEGY_JSON_KEYS}, **{key: [] for key in STRATEGY_JSON_KEYS}}
+    out_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run_all_result.json')
+    with open(out_file, 'w', encoding='utf-8') as f: json.dump(out, f, ensure_ascii=False, indent=2, default=str)
+    log.error(f'⛔ 数据新鲜度闸门未通过 ({gate["reason"]}) → status=no_data, 拒绝部署: {out_file}')
+    print(f'\n  ⛔ 数据新鲜度闸门未通过: {gate["reason"]} (status=no_data, exit 2)')
+    raise SystemExit(2)
+
+
 def run():
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
     assert_rules_ready()
@@ -3551,10 +3549,12 @@ def run():
     now = time.strftime('%Y-%m-%d %H:%M:%S')
     print_header(date_str, now)
     
-    # 1. 实时涨停池
-    zt = scan_today_limit_up()
+    # 1. 实时涨停池 (硬闸门: 空池/滞后池/非交易日 → status=no_data, 不写「今日 0 只」)
+    zt, zt_meta = scan_today_limit_up(with_meta=True)
+    if zt_meta['status'] != 'ok':
+        _fail_no_data(date_str, now, zt_meta)
     zt = [z for z in zt if not is_st_or_delist(z['名称'])]
-    print(f"\n  📡 今日主板≤100亿涨停: {len(zt)} 只")
+    print(f"\n  📡 今日主板≤100亿涨停: {len(zt)} 只 (池 qdate={zt_meta['qdate']})")
     
     # 1.1 D-1 涨停池 (策略2/4/6 需要 — 这些策略筛"昨日强今日弱转强/回调低吸")
     # 往前找最近的交易日涨停池 (跳过周末)
@@ -3763,7 +3763,7 @@ def run():
         rt_total=len(rt)+len(rt_d1), zbd_count=zbd_count,
         phase=sent.get('phase','未知'),
         zb_count=sent.get('zb_pool_count', 0), zb_degraded=sent.get('degraded', False),
-        zt_sent_count=sent.get('limit_up_count'),
+        zt_sent_count=sent.get('limit_up_count'), gate=zt_meta,
     )
     print(f"\n  📊 数据健康度: {freshness['data_health']}")
     for s in freshness['sources']:
@@ -3792,7 +3792,7 @@ def run():
               f"变化 {len(_d.get('changed') or [])}")
 
     # 输出 JSON: 策略 key 由 manifest 派生, 保持 10 个 key 及顺序
-    out = {'date': date_str, 'time': now, 'sentiment': sent,
+    out = {'date': date_str, 'time': now, 'status': 'ok', 'sentiment': sent,
            # 🌡️ 今日环境 (页面「今日环境」区块的唯一数据源; 只读展示, 不产生买卖建议)
            'env': {
                'phase': sent.get('phase'),

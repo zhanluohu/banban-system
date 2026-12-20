@@ -1,7 +1,8 @@
-"""start.sh 两道硬闸门的回归基线.
+"""start.sh 硬闸门的回归基线.
 
 对应 start.sh:
-  1) 数据新鲜度闸门: run_all_result.json 的 date 必须等于系统当天 (%Y%m%d)
+  1) 数据新鲜度闸门: run_all_result.json 的 date 必须等于系统当天 (%Y%m%d),
+     且 status 必须 ok、data_freshness 不得 no_data (P0-2: 滞后/空池/非交易日 fail-closed)
   2) 页面自检闸门: pages/index.html 不得残留硬编码股票行 (`"cd">123456<`)
 
 这里不执行 start.sh 本身（它会 cd /workspace/banban-system 并触发线上部署），
