@@ -49,43 +49,43 @@ echo "✅ 策略引擎跑完 ($((DONE-START))秒)"
 #     (历史上部署假成功与闸门误拦两头都出过, 这里只做展示不做闸门)
 python3 tools/cross_check.py audit --write || true
 echo ""
-
-# 1.1~1.4 回测闭环 — 仅收盘后完整链路执行
+# 1.1 数据新鲜度闸门 — 逐字段显式取值; 缺失/为空一律拒绝; 必须先于归档/回测
+TODAY=$(date +%Y%m%d)
+JDATE=$(python3 -c "import json;print(json.load(open('run_all_result.json')).get('date',''))" 2>/dev/null || true)
+RSTATUS=$(python3 -c "import json;print(json.load(open('run_all_result.json')).get('status',''))" 2>/dev/null || true)
+FSTATUS=$(python3 -c "import json;f=json.load(open('run_all_result.json')).get('data_freshness') or {};print(f.get('status',''))" 2>/dev/null || true)
+JREASON=$(python3 -c "import json;f=json.load(open('run_all_result.json')).get('data_freshness') or {};print(f.get('reason',''))" 2>/dev/null || true)
+if [ -z "$JDATE" ] || [ -z "$RSTATUS" ] || [ "$JDATE" != "$TODAY" ] || [ "$RSTATUS" != "ok" ] || [ "$FSTATUS" != "ok" ]; then
+    echo "❌ 数据新鲜度闸门未通过: date=${JDATE:-空}(今天 $TODAY) status=${RSTATUS:-空} data_freshness=${FSTATUS:-空} reason=${JREASON:-空} — 拒绝部署"
+    exit 1
+fi
+echo "✅ 数据新鲜度校验通过: $JDATE / status=$RSTATUS / data_freshness=$FSTATUS"
+echo ""
+# 1.2~1.5 回测闭环 — 仅收盘后完整链路执行, 且必须已通过新鲜度闸门
 # 盘中发布模式整段跳过: 归档会覆盖 history/ 当日主档 (旧版转 _re 备份), 盘中不能改主档
 if [ "$MODE" = "full" ]; then
-    # 1.1 归档今日推荐到回测闭环
+    # 1.2 归档今日推荐到回测闭环
     # 顺序约束: 归档必须在最终一次 run_all.py 之后 (同日重跑覆盖主档, 旧版转 _re 备份)
-    echo "📦 Step 1.1/4: 归档今日快照..."
+    echo "📦 Step 1.2/5: 归档今日快照..."
     python3 backtest.py --archive 2>&1 | tail -3
     echo ""
 
-    # 1.2 回填昨日结果 (T+1)
+    # 1.3 回填昨日结果 (T+1)
     python3 backtest.py --backfill 2>&1 | tail -1
     echo ""
 
-    # 1.3 信号健康度统计
-    echo "📊 Step 1.3/4: 信号健康度..."
+    # 1.4 信号健康度统计
+    echo "📊 Step 1.4/5: 信号健康度..."
     python3 backtest.py --stats 2>&1 | tail -10
     echo ""
     echo ""
 
-    # 1.4 策略权重导出 (三层记忆: 策略 × phase × 持有期)
-    echo "⚖️  Step 1.4/4: 权重导出..."
+    # 1.5 策略权重导出 (三层记忆: 策略 × phase × 持有期)
+    echo "⚖️  Step 1.5/5: 权重导出..."
     python3 backtest.py --weight 2>&1 | tail -3
     echo ""
     echo ""
 fi
-
-# 1.5 数据新鲜度闸门 — 不是今天的就直接报错, 不允许上线旧数据
-TODAY=$(date +%Y%m%d)
-JDATE=$(python3 -c "import json;print(json.load(open('run_all_result.json'))['date'])")
-if [ "$JDATE" != "$TODAY" ]; then
-    echo "❌ 数据日期是 $JDATE, 不是今天 $TODAY — 拒绝部署"
-    exit 1
-fi
-echo "✅ 数据新鲜度校验通过: $JDATE"
-echo ""
-
 # 2. 核心结论 (快速摘要) — keys/labels 由 strategy_manifest.json 派生 (顺序 = console_order)
 if ! MANIFEST_ROWS=$(python3 - <<'PY'
 import json, sys
