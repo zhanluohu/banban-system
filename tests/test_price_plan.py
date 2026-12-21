@@ -80,3 +80,41 @@ def test_止损价低于参考价_目标价高于参考价():
     pp = c['price_plan']
     assert pp['stop_price'] < pp['ref_price']
     assert all(v > pp['ref_price'] for v in pp['target_price'].values())
+
+def test_不在涨停池时用实时价兜底():
+    c = _cand(code='600658', lb=2)
+    c2 = run_all._enrich_candidate(c, 's2_intraday_predict', '震荡期',
+                                   zt_meta={}, sector_counts={}, px_map={'600658': 4.42})
+    pp = c2['price_plan']
+    assert pp['ref_price'] == 4.42
+    assert pp['ref_source'] == 'realtime'
+    assert '腾讯实时' in pp['ref_basis']
+    assert pp['stop_price'] == round(4.42 * 0.93, 2)
+
+
+def test_涨停池价优先于实时价():
+    c = run_all._enrich_candidate(_cand(code='600001', lb=1), 's3_eod_buy', '震荡期',
+                                  zt_meta=_meta(code='600001', price=20.0),
+                                  sector_counts={}, px_map={'600001': 99.0})
+    assert c['price_plan']['ref_price'] == 20.0
+    assert c['price_plan']['ref_source'] == 'zt_pool'
+
+
+def test_换手率字段绝不当作价格():
+    # 回归: 旧代码 float(zt['最新价'] or c['to'] or 0) 会把换手率当股价
+    c = _cand(code='600002', lb=1)
+    c['to'] = 8.5
+    c2 = run_all._enrich_candidate(c, 's6_dragon_pullback', '震荡期',
+                                   zt_meta={}, sector_counts={}, px_map=None)
+    pp = c2['price_plan']
+    assert pp['ref_price'] is None
+    assert pp['ref_source'] == 'none'
+    assert pp['stop_price'] is None
+    assert '缺失' in pp['ref_basis']
+
+
+def test_run函数给enrich传了px_map():
+    import inspect
+    src = inspect.getsource(run_all.run)
+    assert 'px_map=_px_map' in src
+    assert 'fetch_realtime' in src

@@ -3882,7 +3882,7 @@ _S8_LIMIT_UP_PROB = {
     'D':  (58, 36),   # 温和回调: D-1跌-1~-6% + 今日缩量 → 58%, 洗盘到位 (lessons #63 86% D+3回本)
 }
 
-def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None):
+def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=None):
     """给单只候选补完整交易五件套: buy_reason + sell_plan + sector_resonance + capital_flow + trade_viability.
     
     改造 2026-12-21: 用户要求每候选必须有
@@ -3922,7 +3922,15 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None):
     zt_lb = int(zt_row.get('连板数') or lb)
     zbc = int(zt_row.get('炸板次数') or c.get('zb') or 0)
     turnover_rate = float(zt_row.get('换手率') or c.get('turnover') or 0)
-    latest_price = float(zt_row.get('最新价') or c.get('to') or 0)
+    # 最新价 (用于 entry_plan / price_plan 换算):
+    #   ① 今日涨停池有 → 用池里的「最新价」(D0 收盘)
+    #   ② 不在池里 (s2/s4/s6/s9 的 D-1 池 / 回调票) → 用调用方批量补的实时价 px_map
+    #   ③ 都没有 → 0 (下游 price_plan 一律 None, 不猜; 严禁拿换手率 c['to'] 当价格)
+    _zt_px = float(zt_row.get('最新价') or 0)
+    _fb_px = float((px_map or {}).get(code) or 0)
+    latest_price = _zt_px or _fb_px
+    px_source = 'D0 收盘价 (涨停池最新价)' if _zt_px > 0 else (
+        'D0 收盘价 (腾讯实时)' if _fb_px > 0 else '')
 
     # ---- 3. sector_resonance: 题材共振等级 ----
     zt_in_sector = int(sector_counts.get(industry, 0)) if industry else 0
@@ -4079,7 +4087,8 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None):
         _amp = None
     c['price_plan'] = {
         'ref_price': ref_price,
-        'ref_basis': 'D0 收盘价 (涨停池最新价)',
+        'ref_basis': px_source or '价格缺失 (非今日涨停池且实时行情未取到)',
+        'ref_source': ('zt_pool' if _zt_px > 0 else ('realtime' if _fb_px > 0 else 'none')),
         'stop_price': _px(c['sell_plan'].get('stop_loss_pct')),
         'target_price': {k: _px(v) for k, v in (_tg or {}).items()},
         'hold_days': _hold_days,
@@ -4414,9 +4423,31 @@ def run():
     # 7.5 enrich: 给所有候选补 buy_reason + sell_plan (lessons #64)
     #    不改选股逻辑, 只给现有 output 追加字段
     _phase_now = sent.get('phase') or '未知'
+    # 7.4 价位兜底: 不在今日涨停池的候选 (s2/s4/s6/s9 的 D-1 池票、s10 龙虎榜) 在 zt_meta 里查不到收盘价,
+    #     批量补一次腾讯实时价, 只给 price_plan 换算用; 取不到就 None (不猜、不拿换手率当价格)
+    _need_px = []
     for short in CANON_SHORTS:
         for c in (strategy_vars.get(short) or []):
-            _enrich_candidate(c, short, _phase_now, zt_meta=_ZT_META, sector_counts=_SECTOR_ZT_COUNT)
+            code = str(c.get('code', '')).strip()
+            if not code:
+                continue
+            if float((_ZT_META.get(code) or {}).get('最新价') or 0) <= 0:
+                _need_px.append(code)
+    _px_map = {}
+    if _need_px:
+        try:
+            _rt = fetch_realtime(sorted(set(_need_px))) or {}
+            for code, row in _rt.items():
+                p = row.get('price')
+                if p:
+                    _px_map[code] = float(p)
+        except Exception as _e:                        # noqa: BLE001
+            print(f'  ⚠️ 价位兜底取价失败: {type(_e).__name__}: {_e} (price_plan 记 None)')
+        print(f'  💰 价位兜底: 需补 {len(set(_need_px))} 只 → 取到 {len(_px_map)} 只 (腾讯实时)')
+    for short in CANON_SHORTS:
+        for c in (strategy_vars.get(short) or []):
+            _enrich_candidate(c, short, _phase_now, zt_meta=_ZT_META,
+                              sector_counts=_SECTOR_ZT_COUNT, px_map=_px_map)
 
     # 7.6 公告利空扫描 (默认关; BANBAN_ANN_RISK=1 触发) —— 只打标记, 不删票/不排序
     #     覆盖: 减持 / 解禁 / 业绩预警 / 监管问询 / 立案调查 (announcements.py)
