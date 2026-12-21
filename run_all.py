@@ -4445,6 +4445,427 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
     return tomorrow
 
 
+# ============================================================================
+# 每日买入清单 (1~5 只 · 六维理由 · 1~15 天目标 5%~40%) — lessons #87
+# ============================================================================
+DAILY_PICKS_TOP = 5               # 每天最多 5 只
+DAILY_PICKS_SECTOR_MAX = 2        # 同一行业最多 2 只 (避免一把梭在一个题材)
+DAILY_TARGET_MIN = 5.0            # 目标利润下限 (用户口径: 5%~40%)
+DAILY_TARGET_MAX = 40.0
+DAILY_HOLD_MAX = 15               # 最长持有 15 个交易日
+WINDOW_A = ('09:30', '10:20')     # 早盘买入窗口
+WINDOW_B = ('14:35', '14:53')     # 尾盘买入窗口
+
+
+def _fnum(v, d=0.0):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return d
+
+
+def fetch_fundamentals(codes):
+    """东财批量基本面 (一次请求最多 50 只): PE动 / PB / ROE / 上市日期 / 主力净流入 / 市值.
+
+    返回 {code: {pe, pb, roe, list_date, net_inflow_yi, net_inflow_pct, total_mv_yi, float_mv_yi}}
+    取不到的字段一律 None —— 不猜, 下游按"无数据"处理 (教训 #51)。
+    """
+    codes = [str(c) for c in (codes or []) if c]
+    out = {}
+    for i in range(0, len(codes), 50):
+        chunk = codes[i:i + 50]
+        secids = ','.join(('1.' if c.startswith(('6', '9')) else '0.') + c for c in chunk)
+        url = ('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=' + secids +
+               '&fields=f12,f14,f2,f9,f23,f26,f37,f62,f184,f20,f21,f100')
+        txt = http_get(url, timeout=15)
+        if not txt:
+            continue
+        try:
+            diff = (json.loads(txt).get('data') or {}).get('diff') or []
+        except (ValueError, AttributeError):
+            continue
+        for d in diff:
+            code = str(d.get('f12') or '')
+            if not code:
+                continue
+            out[code] = {
+                'pe': _fnum(d.get('f9'), None) if d.get('f9') not in (None, '-') else None,
+                'pb': _fnum(d.get('f23'), None) if d.get('f23') not in (None, '-') else None,
+                'roe': _fnum(d.get('f37'), None) if d.get('f37') not in (None, '-') else None,
+                'list_date': str(d.get('f26') or '') or None,
+                'net_inflow_yi': (round(_fnum(d.get('f62')) / 1e8, 3)
+                                  if d.get('f62') not in (None, '-') else None),
+                'net_inflow_pct': (_fnum(d.get('f184'), None)
+                                   if d.get('f184') not in (None, '-') else None),
+                'total_mv_yi': (round(_fnum(d.get('f20')) / 1e8, 1)
+                                if d.get('f20') not in (None, '-') else None),
+                'float_mv_yi': (round(_fnum(d.get('f21')) / 1e8, 1)
+                                if d.get('f21') not in (None, '-') else None),
+                'price': (_fnum(d.get('f2'), None) if d.get('f2') not in (None, '-') else None),
+                'industry': str(d.get('f100') or '') or None,
+            }
+    return out
+
+
+def fetch_industry_pe():
+    """东财行业板块 (m:90 t:2) 的市盈率, 用于"个股 PE vs 行业 PE"判断是否相对低估.
+
+    返回 {行业名: {'code','pe','chg','up','down'}}; 板块 PB 东财不给 → 只比 PE。
+    """
+    url = ('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=200&po=1&np=1&fltt=2&invt=2'
+           '&fid=f3&fs=m:90+t:2&fields=f12,f14,f3,f9,f104,f105')
+    txt = http_get(url, timeout=15)
+    out = {}
+    if not txt:
+        return out
+    try:
+        diff = (json.loads(txt).get('data') or {}).get('diff') or []
+    except (ValueError, AttributeError):
+        return out
+    for d in diff:
+        name = str(d.get('f14') or '')
+        if not name:
+            continue
+        out[name] = {'code': d.get('f12'), 'pe': _fnum(d.get('f9'), None),
+                     'chg': _fnum(d.get('f3'), None),
+                     'up': d.get('f104'), 'down': d.get('f105')}
+    return out
+
+
+def _match_industry_pe(industry, ind_pe):
+    """行业名对齐: 涨停池的"IT服务Ⅱ" ↔ 板块的"IT服务"; 先精确, 再剥后缀, 再包含。"""
+    if not industry:
+        return None, ''
+    if industry in ind_pe:
+        return ind_pe[industry], industry
+    base = industry.replace('Ⅱ', '').replace('Ⅲ', '').replace('Ⅱ', '').strip()
+    for k, v in ind_pe.items():
+        if k == base or k.replace('Ⅱ', '').replace('Ⅲ', '') == base:
+            return v, k
+    for k, v in ind_pe.items():
+        if base and (base in k or k in base) and abs(len(k) - len(base)) <= 2:
+            return v, k
+    return None, ''
+
+
+def _valuation(fund, ind_pe_row, peer_pe=None, peer_n=0):
+    """估值标签: 相对行业 PE 优先 → 池内同行业 PE 中位数 → 绝对值兜底。明确写 basis。"""
+    pe = (fund or {}).get('pe')
+    pb = (fund or {}).get('pb')
+    roe = (fund or {}).get('roe')
+    ind = (ind_pe_row or {}).get('pe')
+    if pe is None:
+        return {'level': '无数据', 'low': False, 'pe': None, 'pb': pb, 'roe': roe,
+                'industry_pe': ind, 'basis': 'PE 缺失 (东财未返回), 不做低估判断'}
+    if pe <= 0:
+        return {'level': '亏损', 'low': False, 'pe': pe, 'pb': pb, 'roe': roe,
+                'industry_pe': ind, 'basis': f'PE={pe} (亏损), 不能用 PE 判断便宜'}
+    if ind and ind > 0:
+        ratio = pe / ind
+        if ratio <= 0.8:
+            lvl, low = '低估 (相对行业)', True
+        elif ratio <= 1.2:
+            lvl, low = '合理 (贴行业)', False
+        else:
+            lvl, low = '偏高 (高于行业)', False
+        return {'level': lvl, 'low': low, 'pe': pe, 'pb': pb, 'roe': roe,
+                'industry_pe': round(ind, 2), 'pe_vs_industry': round(ratio, 2),
+                'basis': f'PE {pe} vs 行业 {round(ind, 2)} (倍数 {round(ratio, 2)})'}
+    if peer_pe and peer_pe > 0 and peer_n >= 2:
+        ratio = pe / peer_pe
+        if ratio <= 0.8:
+            lvl, low = '低估 (低于同业池)', True
+        elif ratio <= 1.2:
+            lvl, low = '合理 (贴同业池)', False
+        else:
+            lvl, low = '偏高 (高于同业池)', False
+        return {'level': lvl, 'low': low, 'pe': pe, 'pb': pb, 'roe': roe,
+                'industry_pe': round(peer_pe, 2), 'pe_vs_industry': round(ratio, 2),
+                'basis': (f'行业板块 PE 未取到 → 用今日候选池同行业中位数 {round(peer_pe, 2)} '
+                          f'(n={peer_n}) 对比, PE {pe} (倍数 {round(ratio, 2)})')}
+    low = pe < 20 and (pb is None or pb < 2.5) and (roe or 0) >= 8
+    lvl = '低估 (绝对值)' if low else ('偏高 (绝对值)' if pe > 60 or (pb or 0) > 8 else '合理 (绝对值)')
+    return {'level': lvl, 'low': low, 'pe': pe, 'pb': pb, 'roe': roe,
+            'industry_pe': None, 'basis': f'无行业 PE, 用绝对值: PE {pe} / PB {pb} / ROE {roe}'}
+
+
+def _safe_line(price, closes, atr_pct):
+    """安全线 = MA20. 返回 {ma20, dev_pct, above, verdict, atr_pct}."""
+    ma20 = None
+    if closes:
+        tail = closes[-20:]
+        if len(tail) >= 10:
+            ma20 = sum(tail) / len(tail)
+    dev = round((price / ma20 - 1) * 100, 2) if (ma20 and price) else None
+    above = bool(ma20 and price >= ma20)
+    if dev is None:
+        verdict = '无均线数据'
+    elif not above:
+        verdict = '已跌破 MA20 (趋势走坏)'
+    elif dev > 15:
+        verdict = '远离 MA20 >15% (追高风险)'
+    elif dev > 8:
+        verdict = '偏离 MA20 偏大 (只做回踩)'
+    else:
+        verdict = '贴近 MA20 (安全区)'
+    return {'ma20': round(ma20, 2) if ma20 else None, 'dev_pct': dev,
+            'above': above, 'verdict': verdict, 'atr_pct': atr_pct}
+
+
+def _horizon_plan(atr_pct, ref_price):
+    """按个股 ATR 推 1~15 天目标 (5%~40%) 与止损.
+
+    日可及幅度 ≈ 0.9×ATR (与 per_stock_plan 同口径); n 天累计 ≈ 0.9×ATR×√n。
+    · hold_days = 达到 5% 的最短交易日 (夹 1..15)
+    · target_pct = 15 天可及幅度, 夹 5%~40%
+    · stop_pct = clamp(1.5×ATR, 4, 10)
+    ATR 缺失 → 返回 None (上游退回连板档位, 不猜)
+    """
+    atr = _fnum(atr_pct, 0)
+    if atr <= 0:
+        return None
+    import math
+    reach = lambda n: 0.9 * atr * math.sqrt(n)
+    hold = int(math.ceil((DAILY_TARGET_MIN / (0.9 * atr)) ** 2))
+    hold = max(1, min(DAILY_HOLD_MAX, hold))
+    target_pct = max(DAILY_TARGET_MIN, min(DAILY_TARGET_MAX, reach(DAILY_HOLD_MAX)))
+    stop_pct = max(4.0, min(10.0, 1.5 * atr))
+    steps = []
+    for n in (1, 3, 5, 10, 15):
+        pct = min(DAILY_TARGET_MAX, reach(n))
+        steps.append({'days': n, 'pct': round(pct, 1),
+                      'price': round(ref_price * (1 + pct / 100), 2) if ref_price else None})
+    return {'atr_pct': round(atr, 2), 'hold_days': hold,
+            'target_pct': round(target_pct, 1),
+            'target_price': round(ref_price * (1 + target_pct / 100), 2) if ref_price else None,
+            'stop_pct': round(stop_pct, 2),
+            'stop_price': round(ref_price * (1 - stop_pct / 100), 2) if ref_price else None,
+            'steps': steps,
+            'basis': '0.9×ATR14×√n (与 per_stock_plan 同口径)'}
+
+
+def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=None,
+                      atr_map=None, fund_map=None, ind_pe=None, kline_fn=None,
+                      top_n=None, sector_max=None):
+    """每日 1~5 只买入清单: 全策略候选合并 + 六维理由 + 两档买入窗口 + 1~15 天目标.
+
+    与 build_tomorrow_plan 的区别:
+      · tomorrow_plan = 按"结构"分池 (竞价/冲二板/低波动), 给的是条件清单
+      · daily_picks   = 跨全部策略打分排前 5, 每只都要能回答"为什么买 / 什么价买 / 涨到哪 / 亏多少走 / 值不值"
+    六维 = 题材 · 交易 · 数据 · 资金 · 公司质地 · 估值与安全线
+    """
+    zt = zt or []
+    rt_map = rt_map or {}
+    sent = sent or {}
+    strategy_vars = strategy_vars or {}
+    atr_map = atr_map or {}
+    fund_map = fund_map or {}
+    ind_pe = ind_pe or {}
+    top_n = DAILY_PICKS_TOP if top_n is None else top_n
+    sector_max = DAILY_PICKS_SECTOR_MAX if sector_max is None else sector_max
+
+    zt_meta = {str(z.get('代码') or ''): z for z in zt}
+    fusion_by = {r['code']: r for r in ((fusion or {}).get('rows') or [])}
+    sector_counts = {}
+    for z in zt:
+        ind = z.get('行业') or ''
+        if ind:
+            sector_counts[ind] = sector_counts.get(ind, 0) + 1
+
+    # ① 汇总全部策略候选 (不排除任何策略: 用户要"所有策略都可以")
+    acc = {}
+    for short in CANON_SHORTS:
+        for r in (strategy_vars.get(short) or []):
+            if not isinstance(r, dict):
+                continue
+            code = str(r.get('code') or '').strip()
+            if not code:
+                continue
+            item = acc.setdefault(code, {'code': code, 'name': r.get('name') or '',
+                                         'shorts': [], 'rows': [],
+                                         'score': r.get('score') or 0})
+            item['shorts'].append(short)
+            item['rows'].append(r)
+            if (r.get('score') or 0) > item['score']:
+                item['score'] = r.get('score') or 0
+
+    # ② 打分: 融合分 + 共识 + 题材 + 封单 + 估值 + 安全线 − 风险
+    # 行业板块 PE 取不到时 (本机网络可能被 reset) → 用候选池同行业中位数兜底, 口径写进 basis
+    import statistics as _st
+    _peer = {}
+    for _code, _f in (fund_map or {}).items():
+        _pe = (_f or {}).get('pe')
+        if _pe is None or _pe <= 0 or _pe > 300:
+            continue
+        _ind = (zt_meta.get(_code) or {}).get('行业') or (_f or {}).get('industry') or ''
+        if _ind:
+            _peer.setdefault(_ind, []).append(_pe)
+    _peer_med = {k: (_st.median(v), len(v)) for k, v in _peer.items() if len(v) >= 2}
+    scored = []
+    for code, item in acc.items():
+        z = zt_meta.get(code) or {}
+        name = item['name'] or z.get('名称') or ''
+        if is_st_or_delist(name):
+            continue
+        fund = fund_map.get(code) or {}
+        ind = z.get('行业') or fund.get('industry') or ''
+        _pm = _peer_med.get(ind) or (None, 0)
+        val = _valuation(fund, _match_industry_pe(ind, ind_pe)[0],
+                         peer_pe=_pm[0], peer_n=_pm[1])
+        fus = fusion_by.get(code) or {}
+        base = float(fus.get('score') or 0)
+        hits = int(fus.get('hits') or len(set(item['shorts'])) or 1)
+        sec_n = sector_counts.get(ind, 0)
+        seal_pct = 0.0
+        to = _fnum(z.get('换手率'))
+        zbc = int(_fnum(z.get('炸板次数')))
+        lb = int(_fnum(z.get('连板数'), 1))
+        mv = _fnum(z.get('流通市值')) / 1e8
+        if mv > 0 and z.get('今日封单'):
+            seal_pct = _fnum(z.get('今日封单')) / (mv * 1e8) * 100
+        # 风险/质地扣分: 炸板多 · 亏损 (PE<=0) · 深亏 (ROE<-20) — 只在打分扣, 不删票
+        risk = 0.0
+        if zbc >= 3:
+            risk += 0.15
+        if fund.get('pe') is not None and fund['pe'] <= 0:
+            risk += 0.10
+        if fund.get('roe') is not None and fund['roe'] < -20:
+            risk += 0.10
+        s = (base + 0.10 * max(0, hits - 1)
+             + (0.08 if sec_n >= 3 else 0.03 if sec_n >= 1 else 0)
+             + (0.05 if seal_pct >= 1.5 else 0)
+             + (0.05 if val.get('low') else 0)
+             - risk)
+        scored.append({'code': code, 'name': name, 'industry': ind, 'score': round(s, 4),
+                       'hits': hits, 'shorts': sorted(set(item['shorts'])),
+                       'row': item['rows'][0], 'zt': z, 'fund': fund, 'val': val,
+                       'seal_pct': round(seal_pct, 2), 'to': to, 'zbc': zbc, 'lb': lb,
+                       'float_mv_yi': round(mv, 1) if mv else None})
+    scored.sort(key=lambda x: (-x['score'], -x['hits'], x['code']))
+
+    # ③ 取前 N, 同行业最多 sector_max 只
+    picked, per_sector = [], {}
+    for it in scored:
+        ind = it['industry'] or '(未知)'
+        if per_sector.get(ind, 0) >= sector_max:
+            continue
+        per_sector[ind] = per_sector.get(ind, 0) + 1
+        picked.append(it)
+        if len(picked) >= top_n:
+            break
+
+    # ④ 每只票补齐: 六维理由 + 两档买入窗口 + 1~15 天目标 + 安全线
+    rows = []
+    for rank, it in enumerate(picked, 1):
+        code = it['code']
+        z = it['zt'] or {}
+        fund = it['fund'] or {}
+        q = rt_map.get(code) or {}
+        ref = (_fnum(q.get('price')) or _fnum(z.get('最新价'))
+               or _fnum(fund.get('price')))   # 兜底: 东财 f2, 不再出 0 元价
+        atr = atr_map.get(code) or it['row'].get('atr_pct')
+        plan = _horizon_plan(atr, ref) if ref else None
+        closes = []
+        if kline_fn and ref:
+            try:
+                closes = _hot_closes(kline_fn(code), ref, sent.get('date') or '')
+            except Exception:
+                closes = []
+        safe = _safe_line(ref, closes, atr)
+        it['industry'] = it['industry'] or (fund.get('industry') or '')
+        ind_row, ind_name = _match_industry_pe(it['industry'], ind_pe)
+        # 缺失字段兜底: 不在今日涨停池的票 (s2/s4/s6/s9/融合票) 没有 zt_meta,
+        # 换手率取腾讯实时, 流通市值取东财 f21 —— 不写 0.0% / None (lessons #87)
+        to = round(_fnum(it['to']) or _fnum(q.get('turnover')), 2) or None
+        float_mv = it['float_mv_yi'] or fund.get('float_mv_yi') or q.get('total_mv')
+        seal_wan = round(_fnum(z.get('今日封单')) / 1e4, 0) if z else None
+        # 质地分级: 亏损或 ROE<0 → poor, ROE>=8 且 PE>0 → good
+        pe_v, roe_v = fund.get('pe'), fund.get('roe')
+        quality = ('poor' if ((pe_v is not None and pe_v <= 0) or (roe_v is not None and roe_v < 0))
+                   else 'good' if ((roe_v or 0) >= 8 and pe_v and pe_v > 0)
+                   else 'ok')
+        if not plan:
+            verdict = '缺 ATR, 不给目标'
+        elif not safe.get('above'):
+            verdict = '不买 (已跌破 MA20)'
+        elif (safe.get('dev_pct') or 0) > 8:
+            verdict = '等回踩 MA20 (乖离偏大)'
+        else:
+            verdict = '可买 (按窗口价)'
+        # 两档买入窗口: A 早盘不追高开, B 尾盘不接尖顶
+        entry = {}
+        if ref:
+            entry['a'] = {'window': '09:30-10:20', 'low': round(ref * 1.000, 2),
+                          'high': round(ref * 1.030, 2),
+                          'cond': '开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃',
+                          'bad_below': round(ref * 0.98, 2)}
+            entry['b'] = {'window': '14:35-14:53', 'low': round(ref * 0.98, 2),
+                          'high': round(ref * 1.050, 2),
+                          'cond': '当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追',
+                          'bad_below': round(ref * 0.97, 2)}
+        reasons = {
+            '题材': f"{it['industry'] or '未知行业'} · 同题材今日涨停 {sector_counts.get(it['industry'], 0)} 只"
+                    + (' · 🔥强共振' if sector_counts.get(it['industry'], 0) >= 5
+                       else ' · ✅有共振' if sector_counts.get(it['industry'], 0) >= 3 else ''),
+            '交易': (f"连板 {it['lb']} · " + (f"换手 {to}%" if to else '换手 —') + f" · 炸板 {it['zbc']} 次"
+                     + (f" · {seal_to_min(z.get('首次封板时间'))//60:02d}:{seal_to_min(z.get('首次封板时间'))%60:02d} 封板"
+                        if seal_to_min(z.get('首次封板时间')) < 9999 else '')),
+            '数据': (f"ATR14 {round(_fnum(atr), 2)}% · 距 MA20 "
+                     + (f"{safe['dev_pct']:+.2f}%" if safe.get('dev_pct') is not None else "未知")
+                     + (f" · 流通 {float_mv} 亿" if float_mv else '')),
+            '资金': ((f"封单 {seal_wan:.0f} 万 (占流通 {it['seal_pct']}%)" if seal_wan
+                      else "封单 — (不在今日涨停池)")
+                     + (f" · 主力净流入 {fund['net_inflow_yi']:+.2f} 亿 ({fund['net_inflow_pct']:+.1f}%)"
+                        if fund.get('net_inflow_yi') is not None else ' · 主力资金无数据')),
+            '公司质地': (f"ROE {fund.get('roe')}%" if fund.get('roe') is not None else 'ROE 无数据')
+                        + (' · ⚠️ 亏损 (PE<0)' if (fund.get('pe') is not None and fund['pe'] <= 0) else '')
+                        + (' · ⚠️ 质地差 (ROE<0)' if (fund.get('roe') is not None
+                                                      and fund['roe'] < 0) else '')
+                        + (f" · 总市值 {fund.get('total_mv_yi')} 亿" if fund.get('total_mv_yi') else '')
+                        + (f" · 上市 {str(fund.get('list_date'))[:4]} 年" if fund.get('list_date') else ''),
+            '估值与安全线': f"{it['val'].get('level')} ({it['val'].get('basis')}) · "
+                           f"{safe.get('verdict')}"
+                           + (f" · 安全线 MA20={safe['ma20']}" if safe.get('ma20') else ''),
+        }
+        rows.append({
+            'rank': rank, 'code': code, 'name': it['name'], 'industry': it['industry'],
+            'score': it['score'], 'hits': it['hits'], 'shorts': it['shorts'],
+            'ref_price': ref, 'atr_pct': round(_fnum(atr), 2) or None,
+            'entry': entry, 'plan': plan,
+            'stop_price': plan['stop_price'] if plan else None,
+            'stop_pct': plan['stop_pct'] if plan else None,
+            'target_price': plan['target_price'] if plan else None,
+            'target_pct': plan['target_pct'] if plan else None,
+            'hold_days': plan['hold_days'] if plan else None,
+            'steps': plan['steps'] if plan else None,
+            'risk_parity_pos_pct': (round(min(25.0, 1.0 / plan['stop_pct'] * 100), 1)
+                                    if plan else None),
+            'reasons': reasons,
+            'valuation': it['val'],
+            'safe_line': safe,
+            'fund': {'pe': fund.get('pe'), 'pb': fund.get('pb'), 'roe': fund.get('roe'),
+                     'net_inflow_yi': fund.get('net_inflow_yi'),
+                     'net_inflow_pct': fund.get('net_inflow_pct'),
+                     'total_mv_yi': fund.get('total_mv_yi'),
+                     'list_date': fund.get('list_date')},
+            'verdict': verdict,
+            'quality': quality,
+        })
+    return {
+        'date': sent.get('date') or '',
+        'top_n': top_n,
+        'picked': len(rows),
+        'scored_total': len(scored),
+        'rows': rows,
+        'windows': {'a': {'range': f'{WINDOW_A[0]}-{WINDOW_A[1]}', 'use': '早盘确认买点'},
+                    'b': {'range': f'{WINDOW_B[0]}-{WINDOW_B[1]}', 'use': '尾盘确认买点'}},
+        'basis': ('候选 = 11 个策略全部候选去重; 打分 = 融合分 + 0.10×(命中策略数-1) + 题材共振 '
+                  '+ 封单占流通 + 估值低估 − 炸板风险; 同行业最多 2 只; 目标/止损/持有期按个股 ATR14。'),
+        'note': ('清单是"条件 + 价位 + 失效价", 不是保证收益; 5%~40% 是按该股 ATR 推的可及幅度, '
+                 '不是承诺; 跌破止损价必须走。'),
+    }
+
+
 def run():
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
     assert_rules_ready()
@@ -4892,6 +5313,51 @@ def run():
         print(f"     冲二板 {len(tomorrow['second_board_pool'])} 只 / 低波动 {len(tomorrow['low_vol_pool'])} 只")
     else:
         print("\n  🎯 明日作战: 今日无符合条件标的 (空仓也是操作)")
+
+    # 📌 每日买入清单 (1~5 只 · 六维理由 · 1~15 天目标 5%~40%)
+    _pick_codes = []
+    for _short in CANON_SHORTS:
+        for _r in (strategy_vars.get(_short) or []):
+            if isinstance(_r, dict) and _r.get('code'):
+                _c = str(_r['code'])
+                if _c not in _pick_codes:
+                    _pick_codes.append(_c)
+    _fund_map, _ind_pe = {}, {}
+    # 不在涨停池的候选 (s2/s4/s6/s9/融合票) 没有实时价 → 补一批腾讯行情, 否则换手/差价全空
+    _miss = [c for c in _pick_codes if c not in rt]
+    if _miss:
+        try:
+            rt.update(fetch_realtime(_miss))
+        except Exception as _e:
+            print(f"  ⚠️ 候选补实时价失败: {type(_e).__name__}: {_e}")
+    if _pick_codes:
+        try:
+            _fund_map = fetch_fundamentals(_pick_codes)
+        except Exception as _e:
+            print(f"  ⚠️ 基本面取数失败, 估值/质地按无数据处理: {type(_e).__name__}: {_e}")
+        try:
+            _ind_pe = fetch_industry_pe()
+        except Exception as _e:
+            print(f"  ⚠️ 行业 PE 取数失败, 估值退回绝对值口径: {type(_e).__name__}: {_e}")
+    _sent_with_date = dict(sent)
+    _sent_with_date['date'] = date_str
+    daily = build_daily_picks(
+        zt, rt, _sent_with_date, strategy_vars, fusion=fusion, atr_map=_atr_map,
+        fund_map=_fund_map, ind_pe=_ind_pe,
+        kline_fn=lambda _c: fetch_sina_kline(_c, RET_KLINE_BARS))
+    out['daily_picks'] = daily
+    if daily['rows']:
+        print(f"\n  📌 每日买入清单 {daily['picked']}/{daily['scored_total']} 只 "
+              f"(早盘 {WINDOW_A[0]}-{WINDOW_A[1]} / 尾盘 {WINDOW_B[0]}-{WINDOW_B[1]})")
+        for _r in daily['rows']:
+            _pl = _r.get('plan') or {}
+            print(f"     #{_r['rank']} {_r['code']}{_r['name']} {_r['industry']} "
+                  f"现价 {_r['ref_price']} · 持有 {_pl.get('hold_days')} 日 · "
+                  f"目标 +{_pl.get('target_pct')}% ({_pl.get('target_price')}) · "
+                  f"止损 -{_pl.get('stop_pct')}% ({_pl.get('stop_price')}) · "
+                  f"仓位≤{_r.get('risk_parity_pos_pct')}%")
+    else:
+        print("\n  📌 每日买入清单: 今日无候选")
     with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)
     print(f"\n  ✅ 结果已保存: {out_file}")

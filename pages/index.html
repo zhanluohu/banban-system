@@ -112,6 +112,30 @@ table.hb td.l,table.hb th.l{text-align:left}
 #tomorrow .mut{color:#64748b;font-weight:400}
 #tomorrow table.hb td.why,#tomorrow table.hb th:nth-child(6){text-align:left;white-space:normal}
 @media(max-width:600px){#tomorrow table.hb{font-size:10px}}
+
+/* 📌 每日买入清单 (lessons #87) */
+#picks{margin:14px 0;border:1px solid #24303f;border-radius:8px;background:#0d141c;padding:10px 12px}
+#picks .pk-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:8px}
+#picks .pk-card{border:1px solid #1f2a37;border-radius:8px;padding:8px 10px;background:#0b1119}
+#picks .pk-head{font-size:13px;color:#e2e8f0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+#picks .pk-rank{color:#7dd3fc;font-weight:700}
+#picks .pk-verdict{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:10px;background:#052e16;color:#4ade80}
+#picks .pk-q{font-size:11px;padding:2px 8px;border-radius:10px;background:#1e293b;color:#94a3b8}
+#picks .pk-q-poor{background:#422006;color:#fbbf24}
+#picks .pk-q-good{background:#052e16;color:#4ade80}
+#picks .pk-line{font-size:12px;color:#cbd5e1;line-height:1.9}
+#picks .pk-k{color:#64748b;margin-left:8px;margin-right:2px;font-size:11px}
+#picks .pk-win{display:flex;gap:10px;margin:6px 0;font-size:12px;color:#cbd5e1}
+#picks .pk-win>div{flex:1;border:1px dashed #24303f;border-radius:6px;padding:5px 8px}
+#picks table.pk-tbl{width:100%;font-size:11px;margin:4px 0}
+#picks table.pk-tbl th,#picks table.pk-tbl td{border:1px solid #1f2a37;padding:3px 4px;text-align:center;color:#cbd5e1}
+#picks .pk-reasons{margin-top:6px;border-top:1px dashed #24303f;padding-top:6px}
+#picks .pk-r{display:flex;gap:8px;font-size:11px;line-height:1.7;padding:1px 0}
+#picks .pk-rk{flex:0 0 70px;color:#7dd3fc}
+#picks .pk-rv{color:#94a3b8;word-break:break-word}
+#picks .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
+#picks .mut{color:#64748b;font-weight:400}
+@media(max-width:600px){#picks .pk-win{flex-direction:column}}
 table.hb tbody tr:last-child td{border-bottom:none}
 table.hb .sub{font-size:9px;color:#5d6d7e;margin-top:2px;white-space:nowrap}
 table.hb .sub .tag{margin-right:3px}
@@ -229,6 +253,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div id="t1_banner" style="display:none"></div>
 
 <div id="fusion" style="display:none"></div>
+
+<div id="picks" style="display:none"></div>
 
 <div id="tomorrow" style="display:none"></div>
 
@@ -699,6 +725,9 @@ function renderAll(){
   // ===== 🔗 融合榜 (多策略共识 top5; 只读视图, 不进 counts/权重/回测, lessons #82) =====
   renderFusion(d.fusion || null);
 
+  // ===== 📌 每日买入清单 (全策略合并 1~5 只 · 六维理由 · 两档窗口 · 1~15 天目标, lessons #87) =====
+  renderPicks(d.daily_picks || null);
+
   // ===== 🎯 明日作战计划 (竞价池/冲二板池/低波动池/大盘情景; 条件清单, 不是荐股, lessons #85) =====
   renderTomorrow(d.tomorrow_plan || null);
 
@@ -910,6 +939,59 @@ function renderFusion(fu){
       <thead><tr><th class="l">#</th><th class="l">标的</th><th title="Σ(权重 × 策略内归一化分数) + 0.15×(命中数-1)">融合分</th><th title="有多少个策略同时选中它">命中</th><th class="l">来源(策略·贡献)</th></tr></thead>
       <tbody>${body}</tbody>
     </table></div>
+  </section>`;
+}
+
+// ===== 📌 每日买入清单: 全策略合并 1~5 只 · 六维理由 · 两档买入窗口 · 1~15 天目标 (lessons #87) =====
+// 后端 run_all.build_daily_picks 输出: {date, top_n, picked, scored_total, rows[], windows, basis, note}
+function renderPicks(dp){
+  const el = document.getElementById('picks');
+  if(!el) return;
+  const rows = (dp && Array.isArray(dp.rows)) ? dp.rows : [];
+  if(!rows.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const px = v => (asNum(v)===null ? '—' : asNum(v));
+  const DIMS = ['题材','交易','数据','资金','公司质地','估值与安全线'];
+  const card = r => {
+    const p = r.plan || {};
+    const e = r.entry || {};
+    const a = e.a || {}, b = e.b || {};
+    const steps = Array.isArray(r.steps) ? r.steps : [];
+    const reasons = r.reasons || {};
+    return `<div class="pk-card">
+      <div class="pk-head">
+        <span class="pk-rank">#${asNum(r.rank)||''}</span>
+        <b>${esc(r.name||'')}</b> <span class="sub">${esc(r.code||'')}</span>
+        <span class="tag">${esc(r.industry||'')}</span>
+        <span class="tag tl">${(r.shorts||[]).map(esc).join('+')} · ${asNum(r.hits)||1} 命中</span>
+        <span class="pk-verdict">${esc(r.verdict||'')}</span>
+        ${r.quality?`<span class="pk-q pk-q-${esc(r.quality)}">质地 ${r.quality==='good'?'好':(r.quality==='poor'?'差':'一般')}</span>`:''}
+      </div>
+      <div class="pk-line">
+        <span class="pk-k">现价(D0收盘)</span> ${px(r.ref_price)}
+        <span class="pk-k">持有</span> ${asNum(p.hold_days)||'—'} 个交易日
+        <span class="pk-k">目标</span> +${asNum(p.target_pct)||'—'}% (${px(r.target_price)})
+        <span class="pk-k">止损</span> -${asNum(p.stop_pct)||'—'}% (${px(r.stop_price)})
+        <span class="pk-k">建议仓位</span> ≤${asNum(r.risk_parity_pos_pct)||'—'}%
+      </div>
+      <div class="pk-win">
+        <div><b>窗口 A ${esc(a.window||'')}</b> 买 ${px(a.low)} ~ ${px(a.high)}<div class="mut">${esc(a.cond||'')}</div></div>
+        <div><b>窗口 B ${esc(b.window||'')}</b> 买 ${px(b.low)} ~ ${px(b.high)}<div class="mut">${esc(b.cond||'')}</div></div>
+      </div>
+      <table class="pk-tbl"><thead><tr>${steps.map(s=>`<th>D+${asNum(s.days)}</th>`).join('')}</tr></thead>
+      <tbody><tr>${steps.map(s=>`<td>+${asNum(s.pct)}%<br><span class="mut">${px(s.price)}</span></td>`).join('')}</tr></tbody></table>
+      <div class="pk-reasons">${DIMS.map(k=>`<div class="pk-r"><div class="pk-rk">${k}</div><div class="pk-rv">${esc(reasons[k]||'—')}</div></div>`).join('')}</div>
+    </div>`;
+  };
+  el.style.display='block';
+  el.innerHTML = `<section>
+    <h2>📌 每日买入清单 · ${asNum(dp.picked)||rows.length} 只
+      <span class="cnt"><span class="hb-badge">早盘 ${esc((dp.windows&&dp.windows.a&&dp.windows.a.range)||'09:30-10:20')}</span>
+      <span class="hb-badge">尾盘 ${esc((dp.windows&&dp.windows.b&&dp.windows.b.range)||'14:35-14:53')}</span>
+      <span class="hb-badge">全策略合并 ${asNum(dp.scored_total)||0} 只候选</span></span>
+    </h2>
+    <div class="st-desc">${esc(dp.basis||'')}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走。</div>
+    <div class="pk-wrap">${rows.map(card).join('')}</div>
+    <div class="td-note">⚠️ ${esc(dp.note||'')}</div>
   </section>`;
 }
 
