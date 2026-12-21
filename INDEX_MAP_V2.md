@@ -1,8 +1,8 @@
 # 🗺️ 仓库索引地图 v2（INDEX_MAP_V2）
 
-> **版本**: v3.3 / 地图 v2 | **日期**: 2026-12-16 | **范围**: 只读速查，不改代码
+> **版本**: v3.3 / 地图 v2 | **日期**: 2026-12-21 | **范围**: 只读速查，不改代码
 > **口径（2026-12-17 起）**：合法 T+1（D+1 开盘买、D+2 收盘卖，双边 0.3% 已扣）；旧当日回转数字作废。
-> **事实优先级**: 代码（`run_all.py` / `strategy_manifest.json`）> [INDEX.md](INDEX.md) > [agents/PROMPT.md](agents/PROMPT.md) > [SKILL.md](SKILL.md) > lessons 旧条目
+> **事实优先级**: 代码（`run_all.py` / `strategy_manifest.json`）> 现行回测报告（`backtest_out/hb_20251208_20261218.md`）> [INDEX.md](INDEX.md) > [agents/PROMPT.md](agents/PROMPT.md) > [SKILL.md](SKILL.md) > lessons 旧条目
 > **配套**: [INDEX.md](INDEX.md) 是运维手册；本文件是“找东西”的入口地图；两者冲突时以代码为准，并回改 INDEX。
 
 ---
@@ -16,11 +16,11 @@
 | 妖股榜在哪？ | [run_all.py](run_all.py) 的 `scan_hot_boards()` → JSON 顶层 `hot_boards`；前端 `renderBoards()` 一张表 `bull_start_top5`（全市场主板 · 多头刚启动 Top5），纯展示不进 counts/仓位/权重/归档。旧 `small_cap_yaogu_top5` / `strong_yaogu_top6` 已下线 |
 | T+1 风险闸门在哪？ | [run_all.py](run_all.py) 的 `apply_t1_risk()` → JSON 顶层 `t1_risk`（个股 `t1_danger` + 策略 `circuit`）与每条候选 `risk`；前端 `renderT1Risk()` 横幅 + `renderRow()` 标红；口径 [docs/SPEC-T1-risk-gate-v1.md](docs/SPEC-T1-risk-gate-v1.md)，坑位 lessons #66 |
 | s3 14:45 预判在哪？ | [run_all.py](run_all.py) 的 `build_s3_preview()` → JSON `s3_preview_1445`（不归档不进回测）；前端 `renderS3Preview()` 嵌在 s3 卡片底部，15:05 后显示与确认版的差异 |
-| 60 日回测怎么定位？ | **s8 主** / **s3 仅尾盘** / **s9 观察** / **s5 试错** / **s1、s6、s10 回避**；s2/s4/s7 未回测；s11 仅影子观察（回测 0 可用样本，见 §8） |
+| 250 日回测怎么定位？ | 合法 T+1 全窗口 20251208~20261218（250 个可用交易日，fill_check=PASS）：s1/s3/s5/s6/s8/s9/s10 均为**观察**（7 策略 7/7 净负，胜率均低于 50%，s5 也转负 -0.78%/中位 -2.21%，不构成 edge）；s2/s4/s7 未回测；s11 仅影子观察（回测 0 可用样本，见 §8） |
 | 哪些数据源不能依赖？ | `push2.eastmoney.com`、`push2his.eastmoney.com` 沙箱 **不可达**；`ifzq.gtimg.cn` 已被 WAF 封（501） |
-| 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；60 日回测必须走同花顺 `--source ths` 或 tushare |
+| 东财池能回溯多久？ | ZT/ZB/QS **约 15 个交易日**；250 日回测必须走同花顺 `--source ths`（或 tushare）；250 日全窗口已跑通（fill_check=PASS） |
 | 资金流怎么取多日？ | 用 **emdatah5** 的 `getDBHistoryData`，不要等 push2his；东财与新浪资金流**不可混用**；已接入妖股榜 |
-| 怎么验收？ | `python3 -m pytest -q`（当前 200 passed / 5 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
+| 怎么验收？ | `BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q`（当前 666 passed / 7 skipped / 4 subtests）+ `bash start.sh`（exit 0 且 `date`=今天）+ 前端浏览器实看控制台 |
 
 ---
 
@@ -43,7 +43,7 @@ lessons 只信 #15 之后；#24 已作废（被 #48 推翻）；#42 的胜率分
 |------|------|------|
 | [SKILL.md](SKILL.md) → `INDEX.md` | ✅ 存在 | 无问题；旧的 `/workspace/SKILL.md` 只在 lessons #56 历史记录里出现，不是活指针 |
 | INDEX.md 旧文“README 实测” | ❌ 仓库无 README | 已改为“lessons #57 的 60 日回放实测” |
-| INDEX.md 旧命令 `/workspace/banban-system/...` | ⚠️ 部署机路径，本检出不存在 | 已改为仓库根相对命令；`start.sh:8` 已用 `cd "$(dirname "$0")"`，从任意 cwd 调用都按脚本目录执行 |
+| INDEX.md 旧命令 `/workspace/banban-system/...` | ⚠️ 部署机路径，本检出不存在 | 已改为仓库根相对命令；`start.sh:11` 已用 `cd "$(dirname "$0")"`，从任意 cwd 调用都按脚本目录执行 |
 | lessons #56 提到的 `/workspace/SKILL.md` | ⚠️ 历史记录 | 保留原文作历史，不作为当前入口 |
 
 > **结论**：三份 md 的相互链接都指向存在的文件；根 `SKILL.md` 已从“指向不存在的 `/workspace/SKILL.md`”改为指向 `INDEX.md`。目前没有活跃的坏指针，只剩 lessons #56 的历史叙述提到旧路径，不作为入口。
@@ -122,30 +122,30 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 
 ## 4. 策略地图（11 个 + s8/s9/s11 关系）
 
-| key | 一句话逻辑 | 数据依赖 | 250 日定位（合法 T+1，扣 0.3%） |
+| key | 一句话逻辑 | 数据依赖 | 250 日定位（合法 T+1，250 日 20251208~20261218，扣 0.3%，fill_check=PASS；来源 `backtest_out/hb_20251208_20261218.md`） |
 |-----|-----------|----------|-----------|
-| `s1_chase_next_day` | 今日封板质量好 → 次日竞价 +2~7% 挂涨停 | ZTPool + 腾讯 `gap_up` | **观察**（胜率 37.2% / 均值 -1.01% / 盈亏比 0.70，n=156） |
+| `s1_chase_next_day` | 今日封板质量好 → 次日竞价 +2~7% 挂涨停 | ZTPool + 腾讯 `gap_up` | **观察**（胜率 37.8% / 均值 -0.98% / 盈亏比 0.71，n=156；信号 166 / no_fill 0） |
 | `s2_intraday_predict` | 盘中 0~5% 且弱转强信号 ≥4 → 当日可能涨停 | D-1 ZTPool + 腾讯实时 | **未回测**（盘中无收盘快照） |
-| `s3_eod_buy` | 14:00 前封板、非一字、流通市值≤100亿、score≥50；换手 6~20% 仅加分 → 尾盘买 | ZTPool | **观察**（合法 T+1 胜率 42.2% / 均值 -0.62% / 盈亏比 0.79，n=2926；旧 56.5% 作废：入场=D0 收盘=涨停价、可成交 0 笔） |
+| `s3_eod_buy` | 14:00 前封板、非一字、流通市值≤100亿、score≥50；换手 6~20% 仅加分 → 尾盘买 | ZTPool | **观察**（合法 T+1 胜率 41.5% / 均值 -0.71% / 盈亏比 0.76，n=2813，no_fill 107 已剔；旧 56.5% 作废：入场=D0 收盘=涨停价、可成交 0 笔） |
 | `s4_eod_predict_next` | 尾盘未封板但弱转强 ≥5 → 次日涨停 | D-1 ZTPool + 腾讯实时 | **未回测**（尾盘预判无收盘快照） |
-| `s5_two_board_relay` | 2 板 + 炸过 1 次 + 10:30 前封 + 换手 ≥8% → 接力 | ZTPool | **观察**（胜率 48.3% / 均值 +0.08% / 中位 -0.55%，n=460；左尾重，不构成 edge） |
-| `s6_dragon_pullback` | D-1 涨停池 → 今日绿盘（pct≤0）+ 振幅≤12% 回调低吸；无缩量门槛、无 score 门槛 | D-1 ZTPool + 腾讯实时 | **观察**（胜率 39.0% / 均值 -0.78% / 盈亏比 0.64，n=3651） |
+| `s5_two_board_relay` | 2 板 + 炸 1~2 次 + 10:30 前封 + 换手 ≥8% → 接力 | ZTPool | **观察**（胜率 41.5% / 均值 -0.78% / 中位 -2.21% / 盈亏比 0.79，n=200，no_fill 27 已剔；左尾重，不构成 edge） |
+| `s6_dragon_pullback` | D-1 涨停池 → 今日绿盘（pct≤0）+ 振幅≤12% 回调低吸；无缩量门槛、无 score 门槛 | D-1 ZTPool + 腾讯实时 | **观察**（胜率 39.0% / 均值 -0.78% / 盈亏比 0.64，n=3646） |
 | `s7_charge_alert` | 盘中 7~9.5% 未封 + 放量 → 5 分钟内可能冲板 | QSPool（后端快照名单；P0-3 起前端无 JSONP 自算） | **未回测**（盘中实时无收盘快照，仅有后端名单预警） |
-| `s8_prev_day_setup` | 4 形态埋伏：龙回头深跌 / 堆量 2 连阳 / 炸板回封 / 温和回调缩量 | D-1/D-2 ZTPool+QSPool + 腾讯实时 | **观察**（胜率 42.6% / 均值 -0.35% / 盈亏比 0.89，n=1710） |
-| `s_weak_turn`（s9） | D-1 强 ∩ 今日 -5~+5%，真实量比+绿盘+板块共振，top5 | D-1 ZTPool+QSPool、今日 QSPool、腾讯实时 | **观察**（胜率 33.9% / 均值 -1.84% / 盈亏比 0.52，n=62，仅 15 日；D+3 31.6%；旧同日回转 51.5% 作废） |
-| `s10_dragon_tiger` | 龙虎榜上榜 + 主板 + 总市值≤100亿 → 次日竞价；净买/买占比仅加分，无 score 门槛 | 东财龙虎榜（不强制 ZT/QS） | **观察**（胜率 46.3% / 均值 -0.51% / 盈亏比 0.87，n=1239） |
+| `s8_prev_day_setup` | 4 形态埋伏：龙回头深跌 / 堆量 2 连阳 / 炸板回封 / 温和回调缩量 | D-1/D-2 ZTPool+QSPool + 腾讯实时 | **观察**（胜率 42.7% / 均值 -0.36% / 盈亏比 0.88，n=1711，no_fill 4 已剔） |
+| `s_weak_turn`（s9） | D-1 强 ∩ 今日 -5~+5%，真实量比+绿盘+板块共振，top5 | D-1 ZTPool+QSPool、今日 QSPool、腾讯实时 | **观察**（胜率 40.0% / 均值 -1.21% / 盈亏比 0.67，n=60，no_fill 1 已剔；仅 15 日 20261130~20261218；D+3 33.9%、D+5 32.6%；旧同日回转 51.5% 作废） |
+| `s10_dragon_tiger` | 龙虎榜上榜 + 主板 + 总市值≤100亿 → 次日竞价；净买/买占比仅加分，无 score 门槛 | 东财龙虎榜（不强制 ZT/QS） | **观察**（胜率 43.9% / 均值 -0.78% / 盈亏比 0.79，n=1043，no_fill 197 已剔） |
 | `s11_pre_ambush`（影子） | D 收盘 QSPool 首板前（`zttj.ct=0`）+ 涨 1~9.5% 未封板 + 总市值≤100亿 + 换手≥5% + 成交≥1亿 + 板块共振 → 只出名单/分数/D+1 五档挂单价 | QSPool + 腾讯实时 `total_mv`(f45) + ZTPool hybk 归因 | **影子观察**（不占仓位/不推送/不进权重，与 s8/s9 同票让位；回测 0 可用样本，见 §8） |
 
 **s11 D+1 五档（v4-5tier，影子只展示）**：负档 L1/L2/L3 = 0.970P/0.950P/0.930P，正档 M1/M2 = 1.035P/1.070P，每档 1.2%、满配 6%；gap<-5% 放弃 / -5~+3% 五档 / +3~+7% 只挂 M1/M2 / ≥+7% 不挂。基准 `P0` = **池数据日 D 收盘价**（写入 `plan.p0_date`），跨日/盘前回退池内 `p`；D+1 涨跌停由 `P0×1.10 / P0×0.90` 推，不用腾讯 `f47/prev` 的 D 日口径（否则 M1/M2 误跳）。止损：负档 `max(成本×0.93, 0.905P)` / 正档 `max(成本×0.95, 0.990P)`。规格：`docs/SPEC-s11-五档埋伏-v4.md`，坑位见 lessons #61。
 
 **s8 与 s9 的关系**：
 
-- **s8 = ⑧**（`scan_prev_day_setup`，在 [run_all.py](run_all.py#L365)）：看 **形态**，候选来自 D-1/D-2 的 ZT/QSPool，四个形态 A/B/C/D，收盘跑一次。
+- **s8 = ⑧**（`scan_prev_day_setup`，在 [run_all.py](run_all.py#L586)）：看 **形态**，候选来自 D-1/D-2 的 ZT/QSPool，四个形态 A/B/C/D，收盘跑一次。
 - **s9 = ⑨**（`scan_weak_turn`，在 [weak_turn.py](weak_turn.py#L15)）：看 **强弱转换**，候选 = D-1 强（涨停或涨≥3%）∩ 今日 -5~+5%，再用真实量比/绿盘/板块共振打分。
 - 两者都产出“次日候选”，**允许重叠**；`run()` 按策略分卡输出，s8 与 s9 之间不去重。s8 是当前主策略，s9 因样本少、D+3 衰减快，先观察。
 - s11（影子）反过来：与 s8/s9 同票时让位（`dedupe_codes`），且只收首板前（`zttj.ct=0`）、不参与仓位/推送/权重（#59/#60）。
 
-> 60 日口径：`backtest_out/hb_20260915_20261216.md`（60 个交易日，数据源 ths；s1/s3/s5/s6/s8/s10 为 60 日样本，**s9 因 QS 池仅约 15 日、实际样本 20261126~20261216 共 15 个交易日**，s2/s4/s7 不参与）。
+> 现行口径：`backtest_out/hb_20251208_20261218.md`（250 个可用交易日，数据源 ths，fill_check=PASS；s1/s3/s5/s6/s8/s10 覆盖全窗口，**s9 因 QS 池仅约 15 日、实际样本 20261130~20261218 共 15 个交易日**，s2/s4/s7 不参与）；历史 60 日报告 `backtest_out/hb_20260915_20261216.md` 仅作对照。
 
 ### 4.1 妖股榜 · 全市场主板多头刚启动（纯展示，不是策略）
 
@@ -209,7 +209,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 | 回测 | `test_backtest_stats.py`、`test_backtest_history_fixes.py` | `--stats` 九列表头/数据行、历史回测修复 |
 | API 集成 | `test_dashboard_api.py` | `/api/dashboard` phase 与 JSON 一致；默认跳过，手动 `BANBAN_RUN_INTEGRATION=1` |
 
-**当前基线（2026-12-17 实跑）**：`python3 -m pytest -q` → **200 passed, 5 skipped, 4 subtests passed**（含 `test_start_modes.py` 的 6 条模式回归与 `test_validate_result.py` / `test_doc_numbers.py` / `test_review_stats.py` 的闸门回归）。
+**当前基线（2026-12-21 实跑）**：`BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q` → **666 passed, 7 skipped, 4 subtests passed**（56 个 `test_*.py`、共 673 项；含 `test_start_modes.py` 的模式回归与 `test_validate_result.py` / `test_doc_numbers.py` / `test_review_stats.py` 的闸门回归）。
 
 ### CI workflow
 
@@ -263,12 +263,12 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 
 | 文件 | 过期点 | 建议 |
 |------|--------|------|
-| [tests/README.md](tests/README.md) | 已于 2026-12-17 同步：基线改为 `pytest -q` 实跑数字、补全 21 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
+| [tests/README.md](tests/README.md) | 已同步：基线改为 `pytest -q` 实跑数字（666 passed / 7 skipped / 4 subtests）、补全 56 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
 | [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 84 条，已与 INDEX/PROMPT 对齐） |
 | [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 84 条 | 本轮已完成 |
-| [HANDOFF.md](HANDOFF.md) | §妖股榜相关行（`small_cap_yaogu_top5`、漏斗、`run_all.py:1541-1547`、`index.html:439-471`）仍是 v1 快照口径 | 下次交接时整体重写；事实以 INDEX.md + 代码为准 |
+| [HANDOFF.md](HANDOFF.md) | 已刷新（2026-12-21）：§0–§15 行号按现行代码重算；回测数字同步 `hb_20251208_20261218.md`；妖股榜 v2、冰点清空、观察模式语义已更新 | 已完成；后续改动仍同步维护 |
 
 ---
 
