@@ -5,11 +5,13 @@ name: intraday-remind
 # 不重算选股, 不改任何口径 (与 daily-run 的 15:20 收盘链路完全解耦)
 on:
   schedule:
-    # 窗口 A 早盘 09:30-10:20 (北京时间): 09:30 与 09:55 各判一次
+    # 窗口 A 早盘 09:30-10:20 (北京时间): 09:30 / 09:55 / 10:15 各判一次
     - cron: "30 1 * * 1-5"
     - cron: "55 1 * * 1-5"
-    # 窗口 B 尾盘 14:35-14:53: 14:35 判一次
+    - cron: "15 2 * * 1-5"
+    # 窗口 B 尾盘 14:35-14:53: 14:35 与 14:50 各判一次
     - cron: "35 6 * * 1-5"
+    - cron: "50 6 * * 1-5"
   workflow_dispatch:
     inputs:
       window:
@@ -26,6 +28,11 @@ concurrency:
 
 env:
   TZ: Asia/Shanghai
+  # 飞书群机器人 webhook (推荐, 手机直接收): Secrets 里加 BANBAN_FEISHU_WEBHOOK
+  # 机器人开了"签名校验"就把密钥加到 BANBAN_FEISHU_SECRET
+  BANBAN_FEISHU_WEBHOOK: ${{ secrets.BANBAN_FEISHU_WEBHOOK }}
+  BANBAN_FEISHU_SECRET: ${{ secrets.BANBAN_FEISHU_SECRET }}
+  # 企业微信群机器人 (兼容保留)
   BANBAN_WEBHOOK: ${{ secrets.BANBAN_WEBHOOK }}
 
 jobs:

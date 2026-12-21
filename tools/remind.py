@@ -59,8 +59,15 @@ def judge(row, q, window):
     entry = row.get('entry') or {}
     plan = row.get('plan') or {}
     safe = row.get('safe_line') or {}
+    verdict = str(row.get('verdict') or '')
+    # 清单自己的结论优先: 页面写"不买/缺 ATR", 提醒不许说可买 (lessons #87)
+    if '不买' in verdict:
+        return '放弃', verdict
+    if '缺 ATR' in verdict:
+        return '观望', verdict
     if price <= 0:
         return '观望', '无实时价'
+    chill = '回踩' in verdict     # 等回踩的票, 追上去只是"再等", 不是"放弃"
     if window == 'a':
         a = entry.get('a') or {}
         lo, hi = float(a.get('low') or 0), float(a.get('high') or 0)
@@ -73,6 +80,8 @@ def judge(row, q, window):
         if lo and hi and lo <= price <= hi:
             return '可买', f'开盘 {gap}% · 现价 {price} 在 {lo}~{hi} 区间'
         if hi and price > hi:
+            if chill:
+                return '观望', f'现价 {price} 高于 {hi}, 等回踩到 {lo}~{hi}'
             return '放弃', f'现价 {price} 已高于 {hi}, 追高风险'
         return '观望', f'现价 {price} 低于 {lo}, 等回到区间'
     b = entry.get('b') or {}
@@ -85,6 +94,8 @@ def judge(row, q, window):
     if lo and hi and lo <= price <= hi:
         extra = f' · 当日 {pct}%' if pct is not None else ''
         return '可买', f'现价 {price} 在 {lo}~{hi} 区间{extra}'
+    if hi and price > hi and chill:
+        return '观望', f'现价 {price} 高于 {hi}, 等回踩到 {lo}~{hi}'
     return '观望', f'现价 {price} 不在 {lo}~{hi} 区间'
 
 
@@ -108,11 +119,51 @@ def build_text(dp, window, judgments, stamp):
     return '\n'.join(lines)
 
 
-def push(text, webhook):
-    """企业微信/飞书 markdown 推送; 失败静默 (不阻断提醒本身)."""
+def _md_to_plain(text):
+    """飞书 text 消息不认 markdown, 只去掉最外层语法, 保住换行和缩进."""
+    out = []
+    for ln in text.splitlines():
+        ln = ln.replace('**', '')
+        if ln.startswith('- '):
+            ln = '· ' + ln[2:]
+        if ln.startswith('## '):
+            ln = ln[3:]
+        out.append(ln)
+    return '\n'.join(out)
+
+
+def feishu_sign(secret, timestamp):
+    """飞书自定义机器人签名: base64(hmac_sha256(key=f'{ts}\\n{secret}', msg=''))."""
+    import base64
+    import hashlib
+    import hmac
+    key = f'{timestamp}\n{secret}'.encode('utf-8')
+    digest = hmac.new(key, b'', digestmod=hashlib.sha256).digest()
+    return base64.b64encode(digest).decode('utf-8')
+
+
+def build_payload(url, text, title='买入提醒', feishu_secret=None, ts=None):
+    """按 webhook 域名决定报文格式 (返回 (body_dict, is_bytes))."""
+    host = (url or '').lower()
+    if 'feishu' in host or 'larksuite' in host:
+        body = {'msg_type': 'text', 'content': {'text': f'{title}\n{_md_to_plain(text)}'}}
+        if feishu_secret:
+            import time
+            stamp = str(int(ts if ts is not None else time.time()))
+            body['timestamp'] = stamp
+            body['sign'] = feishu_sign(feishu_secret, stamp)
+        return body
+    if 'sctapi.ftqq.com' in host or 'pushplus' in host:
+        return {'title': title, 'desp': text}
+    # 企业微信 / 钉钉 / 通用 markdown
+    return {'msgtype': 'markdown', 'markdown': {'content': text}}
+
+
+def push(text, webhook, title='买入提醒', feishu_secret=None):
+    """企业微信 / 飞书 / Server酱 推送; 失败静默 (不阻断提醒本身)."""
     if not webhook:
         return False
-    body = json.dumps({'msgtype': 'markdown', 'markdown': {'content': text}}).encode('utf-8')
+    body = json.dumps(build_payload(webhook, text, title, feishu_secret)).encode('utf-8')
     req = urllib.request.Request(webhook, data=body,
                                  headers={'Content-Type': 'application/json'})
     try:
@@ -165,11 +216,17 @@ def main(argv=None):
         with open(summary, 'a', encoding='utf-8') as fh:
             fh.write(text + '\n')
     if not args.dry_run:
-        webhook = os.environ.get('BANBAN_WEBHOOK') or os.environ.get('WEBHOOK_URL')
+        webhook = (os.environ.get('BANBAN_FEISHU_WEBHOOK')
+                   or os.environ.get('FEISHU_WEBHOOK')
+                   or os.environ.get('BANBAN_WEBHOOK')
+                   or os.environ.get('WEBHOOK_URL'))
+        secret = os.environ.get('BANBAN_FEISHU_SECRET') or os.environ.get('FEISHU_SECRET')
         if webhook:
-            print('已推送' if push(text, webhook) else '推送失败')
+            title = f"买入提醒 {stamp} · 窗口 {'A 早盘' if args.window == 'a' else 'B 尾盘'}"
+            ok = push(text, webhook, title=title, feishu_secret=secret)
+            print('已推送到手机' if ok else '推送失败 (看上面错误)')
         else:
-            print('未设置 BANBAN_WEBHOOK → 只写日志/产物, 不推送手机')
+            print('未设置 BANBAN_FEISHU_WEBHOOK / BANBAN_WEBHOOK → 只写日志/产物, 不推送手机')
     return 0
 
 
