@@ -78,7 +78,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 588 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 158 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 141K / 1834 行 | 历史教训 **85 条**（编号 #1–#90；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 141K / 1851 行 | 历史教训 **86 条**（编号 #1–#91；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 约 86K（`stat -c %s` 现算，不写死） / 1467 行 | 唯一前端产物（JSON 驱动 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染）** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
@@ -122,7 +122,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 > 250 日口径（P0-1 复跑，2026-12-20）：`backtest_out/hb_20251208_20261218.md`（20251208~20261218，250 个可用交易日，数据源 ths，**当前默认参数**：`exit_rule=legal_t1` / `fill_check=PASS` / `allow_limit_entry=False` / `cost_pct=0.3`；可成交性闸门剔除 `no_fill` 336 笔、不进胜率分母；s1/s3/s5/s6/s8/s10 覆盖全窗口，**s9 因 QS 池仅约 15 日、实际样本 20261130~20261218**；s2/s4/s7 无收盘快照不参与）。复跑命令：`python3 backtest_history.py --days 250 --limit 400 --source ths`（无 `TUSHARE_TOKEN` 时 `--source auto` 只会回退东财、仅有约 15 个交易日，250 日必须显式 `--source ths`）。s8 是 ⑧（形态埋伏），s9 是 ⑨（独立 `weak_turn.py`，D-1 强 ∩ 今日弱）；两者都产出“次日候选”，允许重叠，前端分卡展示。**s11 与 s8/s9 同票时让位给 s8/s9**（`run()` 用 dedupe_codes 剔除）。
 > **s1 口径修正（2026-12-17）**：**回测**竞价 gap 过滤改按 **D+1 入场日** 计算（修复前错用 D 日 gap）；同日回转的旧 43.3% / 0.53 已作废，合法 T+1 为 37.8% / 均值 -0.98% / n=156。
 > **合成口径**：可回测的 7 个策略（s2/s4/s7 不进统计）的 `exits.legal` 逐笔收益（已扣 0.3%）按 `(date, code)` 同日同票去重（同键保留 `meta.strategies` 顺序中最先出现那笔）、等权平均；**唯一聚合实现 = `tools/backtest_synth.py`**（`python3 tools/backtest_synth.py --json backtest_out/hb_20251208_20261218.json`；同名 JSON 被 `.gitignore` 的 `backtest_out/*.json` 忽略、不入库，复算前需先按报告命令重跑 `backtest_history.py` 生成），结果写回报告「合成组合」段（去重规则/权重/成本/样本起止齐备）。本次 n=8099（逐笔 9629，去重 1530 笔）/ -0.72% / 40.8%；逐笔不去重为 n=9629 / -0.69% / 40.9%。
-> **胜率/gap 口径定义**：[docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)——定义数据源、样本区间、筛选条件与 gap 等价性；**实盘 s1 仍用 D0 gap，与回测 D+1 gap 不等价**，引用前必读。该文档 §2.2 的胜率数字仍是 2026-12-17 旧报告（未开可成交性闸门、窗口 20251205~20261217），**引用数字一律以 `backtest_out/hb_20251208_20261218.md` 为准**。
+> **胜率/gap 口径定义**：[docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)——定义数据源、样本区间、筛选条件与 gap 等价性；**实盘 s1 仍用 D0 gap，与回测 D+1 gap 不等价**，引用前必读。该文档 §2.2 已按 `backtest_out/hb_20251208_20261218.md`（2026-12-21）更新；数字一律以该报告与口径文档 §2.2 为准（12-17 旧报告 10,204 / -0.60% / 41.8% 仅作对照）。
 
 **🎯 首板追高门槛（2026-12-17，`RULES['首板追高']` + `attach_price_returns()`）**: **20 个交易日涨幅 >15% 的首板/冲板候选剔除**（`r20 = 现价 ÷ 20 个交易日前收盘 - 1`，与妖股榜 r20 同口径）。生效范围：**s1 连板数=1、s2 接力板数=1（连板接力放行）、s7**；**s3 尾盘与 s5 二板接力不加**（s2 候选池是 D-1 涨停池，依据只有首板口径单调性，连板未验证）。依据 `docs/题材持续性验证-20261217.md` 首板口径 D+5 均值严格单调（<0% +0.72% n=858 / 0~15% −2.33% / 15~30% −4.18% / 30~50% −5.72%；砍 >15% 保留 77% 样本，D+5 −1.81% → −1.01%）。日K缺失（`r20=null`）不放行也不按 0 猜，逐策略计数写 JSON `return_gates.r20.counts`（`checked/passed/rejected/not_first_board/unknown`）；`backtest.rule_diff` 从 `RULES` 读同一阈值。
 
@@ -131,7 +131,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 **🚫 可成交性预判（`RULES['可成交性预判']` + `attach_no_fill_precheck()`，2026-12-21，台账 #30 选股侧 / 任务单 T5）**: D 收盘价距涨停价 <0.5%（`(D 涨停价 ÷ D 收盘价 - 1) × 100`，`Decimal` 精确比较，严格小于）→ 11 策略每条候选带 `no_fill`（`true`/`false`/`null`，缺价不猜）+ `no_fill_label`（`true` 时「次日高风险买不进」）+ `no_fill_dist_pct`/`no_fill_limit`/`no_fill_close`；顶层 `no_fill_precheck` 汇总（`threshold_pct`/`action=flag_only`/`counts`/`by_strategy`/`codes`）；控制台行尾与页面行内标「🚫 次日高风险买不进」，s3 14:45 预判版同带字段。**只标记不删票**（删票会改策略口径，需单独评审），不改门槛/排序/权重/仓位/推送；回测侧 `no_fill` 闸门在 `backtest_history.py`，不重复做。
 **🍂 板块退潮（`sector.sector_decline`，纯展示）**: 东财 `hybk` 行业口径，今日涨停家数 < 上一交易日（`d1_zt` 同池口径：主板≤100亿非ST）→ 页面标「退潮」。**注：题材持续性结论来自同花顺「涨停原因」，与 hybk 分类不通 → 退潮只做提示，不改任何选股阈值/共振门槛**；上一交易日池缺失时 `available=false`（不按 0 家猜）。
 
-**停推清单（2026-12-17 业务批准，全部 11 策略 `push:false` + `observe`）**: 代码/筛选门槛/归档全保留，看板照常出票并标「观察 · 不占仓位」，`PUSH_KEYS` 为空。**理由逐策略（合法 T+1，250 日 20251208~20261218，扣 0.3%，`fill_check=PASS`）**：①`s1` 37.8%/-0.98%（n=156）、⑩`s10` 43.9%/-0.78%（n=1043）、⑤`s5` 41.5%/-0.78%（n=200，中位 -2.21%，左尾重）、⑨`s9` 40.0%/-1.21%（仅 15 日，持有期错配）、③`s3` 41.5%/-0.71%（n=2813）、⑧`s8` 42.7%/-0.36%（n=1711）、⑥`s6` 39.0%/-0.78%（n=3646）、⑦`s7` 盘中实时无收盘快照/归档不存预警价 → 无法回测。合成组合（同日同票去重）**-0.72%/笔、胜率 40.8%、n=8099，7/7 净负**。数字来源 `backtest_out/hb_20251208_20261218.md`；口径定义见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)（该文档 §2.2 数字为 12-17 旧报告，不作引用）。
+**停推清单（2026-12-17 业务批准，全部 11 策略 `push:false` + `observe`）**: 代码/筛选门槛/归档全保留，看板照常出票并标「观察 · 不占仓位」，`PUSH_KEYS` 为空。**理由逐策略（合法 T+1，250 日 20251208~20261218，扣 0.3%，`fill_check=PASS`）**：①`s1` 37.8%/-0.98%（n=156）、⑩`s10` 43.9%/-0.78%（n=1043）、⑤`s5` 41.5%/-0.78%（n=200，中位 -2.21%，左尾重）、⑨`s9` 40.0%/-1.21%（仅 15 日，持有期错配）、③`s3` 41.5%/-0.71%（n=2813）、⑧`s8` 42.7%/-0.36%（n=1711）、⑥`s6` 39.0%/-0.78%（n=3646）、⑦`s7` 盘中实时无收盘快照/归档不存预警价 → 无法回测。合成组合（同日同票去重）**-0.72%/笔、胜率 40.8%、n=8099，7/7 净负**。数字来源 `backtest_out/hb_20251208_20261218.md`；口径定义见 [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md)（§2.2 已于 2026-12-21 同步新报告数字）。
 
 **s11 影子语义（lessons #59）**: `strategy_manifest.json` 里 `shadow:true` + `push:false`；`backtest.py --weight` 跳过 `SHADOW_KEYS`；`_calc_position` 只吃 s1/s3/s5，影子不占仓位也不占单日新开预算；**冰点期与其余策略一致清空（不保留观察名单，`run_all.py:5276-5281`）**。
 
@@ -276,7 +276,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **85 条**（编号 #1–#90；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **86 条**（编号 #1–#91；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
