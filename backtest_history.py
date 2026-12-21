@@ -1871,8 +1871,29 @@ def run(args):
     _write_json(json_path, payload)
     write_markdown(md_path, payload)
     write_selfcheck(sc_path, payload)
+    # 📉 净值 / 最大回撤 / 夏普 (2026-12-21, lessons #77): 复用 tools/backtest_synth.py 唯一实现,
+    #    自动写进报告「合成组合」段; 失败只告警, 不影响报告其余部分与退出码.
+    try:
+        _attach_equity_section(md_path, payload)
+    except Exception as e:                       # noqa: BLE001
+        print(f'  ⚠️ 合成组合段(含 MDD/夏普)写入失败: {type(e).__name__}: {e} '
+              '(报告其余部分不受影响; 可手动跑 tools/backtest_synth.py --write)')
     print(f'\n  📄 {json_path}\n  📄 {md_path}\n  📄 {sc_path}\n  ⏱️ 耗时 {elapsed}s')
     return payload
+
+
+def _attach_equity_section(md_path, payload):
+    """把「合成组合」段(含 MDD/夏普/净值曲线)写回报告 md.
+
+    单一实现 = tools/backtest_synth.py; 这里只做调用, 不重算任何指标.
+    """
+    tools_dir = os.path.join(_HERE, 'tools')
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import backtest_synth as bs
+    res = bs.synth_stats(payload)
+    section = bs.render_section(res, os.path.basename(md_path))
+    bs.write_into_md(md_path, section)
 
 
 # ============================================================
