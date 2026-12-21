@@ -436,15 +436,30 @@ def fetch_push2ex_pool(kind, date=None, sort=None, pagesize=500, max_pages=6):
             break
     return pool, qdate
 
-def scan_today_limit_up(date=None, with_meta=False):
+def scan_today_limit_up(date=None, with_meta=False, allow_historical=False):
+    """当日涨停池 (主板≤100亿, 非 ST). allow_historical=True 时用于 D-1 回查.
+
+    ⚠️ qdate 语义 (lessons #81): push2ex 的 data.qdate 恒为「接口当前交易日」,
+    对 date=<历史日> 的请求它仍返回今天 —— 12-18 请求回 50 只(真实是 12-18 的池),
+    qdate 却写 20261221. 所以「qdate != 请求日」只能用来判当日是否滞后,
+    拿它校验历史日期会把 D-1 池永远判成 stale → s2/s4/s6 结构性恒空.
+    历史回查的可用性判据改为: 非周末 + 池非空 (假日的池天然是空, 不另加日历).
+    """
     date_str = date or time.strftime('%Y%m%d')
+    today_str = time.strftime('%Y%m%d')
     pool, qdate = fetch_push2ex_pool('ZT', date_str)
     qdate = str(qdate or '')
     weekend = datetime.datetime.strptime(date_str, '%Y%m%d').weekday() >= 5
+    past = date_str < today_str
     meta = {'requested': date_str, 'qdate': qdate, 'fetch_ok': pool is not None,
             'raw_count': len(pool or [])}
     if weekend: meta.update(status='no_data', reason='non_trading_day: 请求日不是交易日')
     elif pool is None: meta.update(status='no_data', reason='fetch_failed: 池接口请求失败')
+    elif past and allow_historical:
+        if not pool:
+            meta.update(status='no_data', reason='empty_pool: 历史日涨停池 0 只')
+        else:
+            meta.update(status='ok', reason='historical_pool: qdate 不参与历史校验')
     elif not qdate: meta.update(status='no_data', reason='qdate_missing: 池未返回交易日')
     elif qdate != date_str: meta.update(status='no_data', reason=f'stale_pool: qdate={qdate} != 请求日 {date_str}')
     elif not pool: meta.update(status='no_data', reason='empty_pool: 涨停池 0 只')
@@ -3985,7 +4000,8 @@ def run():
     t = time.mktime(time.strptime(date_str,'%Y%m%d'))
     for i in range(1, 10):
         d = time.strftime('%Y%m%d', time.localtime(t - i*86400))
-        got = scan_today_limit_up(d)
+        # allow_historical: 历史日的 qdate 恒为今天, 按 qdate 校验会把 D-1 池判成 stale (lessons #81)
+        got = scan_today_limit_up(d, allow_historical=True)
         if got:
             d1_zt = [z for z in got if not is_st_or_delist(z['名称'])]
             d1_date = d
