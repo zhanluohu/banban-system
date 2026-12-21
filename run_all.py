@@ -4217,6 +4217,213 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
     return c
 
 
+def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
+                        atr_map=None, top_n=6, atr_fn=None, r60_codes=None):
+    """明日作战计划 (lessons #85): 竞价池 / 冲二板池 / 低波动池 / 大盘情景.
+
+    ⚠️ 这不是"选股预测", 是**条件 + 触发价 + 失效条件**:
+       - 竞价位: D0 收盘 × 1.02 ~ ×1.07 (铁律 5/6: 高开 2~7% 承接最好, >7% 放弃, 低开放弃)
+       - 所有价位都基于 D0 收盘, 拿不到价就不给该票 (None, 不猜)
+       - 缺口/一字/ST 不在此过滤, 由竞价时段人工执行时判断
+    """
+    zt = zt or []
+    rt_map = rt_map or {}
+    sent = sent or {}
+    atr_map = atr_map or {}
+    strategy_vars = strategy_vars or {}
+    sector_counts = {}
+    for z in zt:
+        ind = z.get('行业') or ''
+        if ind:
+            sector_counts[ind] = sector_counts.get(ind, 0) + 1
+
+    def _num(v, default=0.0):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return default
+
+    def _price(z):
+        p = _num(z.get('最新价')) or _num((rt_map.get(z.get('代码')) or {}).get('price'))
+        return round(p, 2) if p > 0 else None
+
+    def _base_row(z, extra=None):
+        p = _price(z)
+        atr = atr_map.get(z.get('代码'))
+        # 池里的票不在策略候选里时没有 ATR → 按需补一次 (只对最终入池的标的, 不批全池)
+        if atr is None and atr_fn is not None and z.get('代码'):
+            try:
+                atr = atr_fn(z.get('代码'), p)
+                if atr:
+                    atr_map[z.get('代码')] = atr
+            except Exception:                          # noqa: BLE001
+                atr = None
+        row = {
+            'code': z.get('代码'), 'name': z.get('名称'),
+            'industry': z.get('行业') or '', 'lb': z.get('连板数'),
+            'to': round(_num(z.get('换手率')), 1),
+            'zbc': int(_num(z.get('炸板次数'))),
+            'seal_min': seal_to_min(z.get('首次封板时间')),
+            'mv': round(_num(z.get('流通市值')) / 1e8, 0),
+            'ref_price': p,
+            'atr_pct': atr,
+            'sector_zt': sector_counts.get(z.get('行业') or '', 0),
+        }
+        seal_fund = _num(z.get('今日封单'))
+        mv_yi = _num(z.get('流通市值')) / 1e8
+        row['seal_pct'] = round(seal_fund / (_num(z.get('流通市值')) or 1) * 100, 2) if seal_fund > 0 else None
+        if p:
+            row['trigger_low'] = round(p * 1.02, 2)
+            row['trigger_high'] = round(p * 1.07, 2)
+            _pp = per_stock_plan(atr, z.get('连板数')) if atr else None
+            row['stop_pct'] = _pp['stop_loss_pct'] if _pp else -7
+            row['stop_price'] = round(p * (1 + row['stop_pct'] / 100.0), 2)
+        else:
+            row['trigger_low'] = row['trigger_high'] = row['stop_price'] = None
+            row['stop_pct'] = None
+        if extra:
+            row.update(extra)
+        return row
+
+    # ① 竞价追板池: 今日首板 + 封板不晚 + 换手够 + 流通≤100亿 (H1~H7 的"明日可复用"子集)
+    auction = []
+    for z in zt:
+        if not is_mainboard(z.get('代码') or ''):
+            continue
+        if int(_num(z.get('连板数'), 1)) != 1:
+            continue
+        if int(_num(z.get('炸板次数'))) > 1:
+            continue
+        if _num(z.get('换手率')) < 5:
+            continue
+        sm = seal_to_min(z.get('首次封板时间'))
+        if sm < 600 or sm >= 880:
+            continue
+        if _num(z.get('流通市值')) / 1e8 > MAX_MV:
+            continue
+        auction.append(z)
+    auction.sort(key=lambda z: (-(_num(z.get('今日封单')) / (_num(z.get('流通市值')) or 1)),
+                                seal_to_min(z.get('首次封板时间'))))
+    auction_rows = [_base_row(z, {'why': f"首板 · 换手{round(_num(z.get('换手率')), 1)}% · "
+                                         f"{seal_to_min(z.get('首次封板时间'))}分封板 · "
+                                         f"同题材{sector_counts.get(z.get('行业') or '', 0)}只涨停"})
+                    for z in auction[:top_n]]
+
+    # ② 冲二板池: 今日首板里"题材有共振 + 封板早 + 没炸过"的, 明日最容易连板
+    second = [z for z in auction
+              if int(_num(z.get('炸板次数'))) == 0
+              and sector_counts.get(z.get('行业') or '', 0) >= 3
+              and seal_to_min(z.get('首次封板时间')) <= 660]
+    second.sort(key=lambda z: (-sector_counts.get(z.get('行业') or '', 0),
+                               seal_to_min(z.get('首次封板时间'))))
+    second_rows = [_base_row(z, {'why': f"同题材 {sector_counts.get(z.get('行业') or '', 0)} 只涨停 · "
+                                        f"{seal_to_min(z.get('首次封板时间'))}分封板 · 无炸板"})
+                   for z in second[:top_n]]
+
+    # ③ 低波动池 (用户要的"买错也能回本"类): 已有候选里 ATR 小 + 有共振 + T+1 非高危
+    #    诚实口径: 这只是"波动小、止损窄、历史不亏概率高", 不承诺回本
+    low = []
+    seen = set()
+    for short in CANON_SHORTS:
+        for c in (strategy_vars.get(short) or []):
+            code = str(c.get('code') or '')
+            if not code or code in seen:
+                continue
+            atr = atr_map.get(code)
+            if not atr or atr > 4.5:
+                continue
+            if (c.get('risk') or {}).get('risk_grade') == 'high' or c.get('t1_danger') is True:
+                continue
+            sr = c.get('sector_resonance') or {}
+            if int(sr.get('zt_in_same_sector') or 0) < 3:
+                continue
+            pp = c.get('price_plan') or {}
+            if not pp.get('ref_price'):
+                continue
+            seen.add(code)
+            low.append({
+                'code': code, 'name': c.get('name'), 'short': short,
+                'industry': sr.get('industry'), 'sector_zt': sr.get('zt_in_same_sector'),
+                'atr_pct': atr, 'ref_price': pp.get('ref_price'),
+                'stop_price': pp.get('stop_price'), 'stop_pct': (c.get('sell_plan') or {}).get('stop_loss_pct'),
+                'hold_days': pp.get('hold_days'),
+                'target_price': (pp.get('target_price') or {}).get('d3'),
+                'exit_d3_prob': (c.get('trade_viability') or {}).get('exit_d3_prob'),
+            })
+    low.sort(key=lambda r: (r['atr_pct'], -(r['sector_zt'] or 0)))
+    low_rows = low[:top_n]
+
+    # ④ 大盘情景: 只用当日实测情绪, 不外推指数
+    def _f(v, d=0.0):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return d
+
+    phase = sent.get('phase') or '未知'
+    blow = _f(sent.get('blow_up_true_rate', sent.get('blow_up_rate')))
+    lu = sent.get('limit_up_count')
+    mx = sent.get('max_lianban')
+    if blow >= 60 or phase in ('冰点期', '退潮期'):
+        stance, pos_cap = '防守', 30
+        scenario = f'炸板率 {blow}% 偏高 / 情绪 {phase} → 明日只做最强首板, 不接力'
+    elif _f(mx) >= 5 and blow < 45:
+        stance, pos_cap = '进攻', 70
+        scenario = f'最高 {mx} 板 且 炸板率 {blow}% 偏低 → 主升段, 可接力但要打板确认'
+    else:
+        stance, pos_cap = '均衡', 50
+        scenario = f'炸板率 {blow}% / 最高 {mx} 板 / 涨停 {lu} 家 → 震荡分化, 只做题材龙头首板'
+    top_sectors = sorted(sector_counts.items(), key=lambda kv: -kv[1])[:3]
+    # ⑤ s5「2 板接力」漏斗: 用户问"二板为什么没有" → 把每一步淘汰数摆出来, 不只给 0
+    _r60 = set(r60_codes or [])
+    f_boards = [z for z in zt if int(_num(z.get('连板数'), 1)) == 2 and is_mainboard(z.get('代码') or '')]
+    f_zbc = [z for z in f_boards if 1 <= int(_num(z.get('炸板次数'))) <= 2]
+    f_to = [z for z in f_zbc if _num(z.get('换手率')) >= 8]
+    f_seal = [z for z in f_to if seal_to_min(z.get('首次封板时间')) < 630]
+    f_mv = [z for z in f_seal if _num(z.get('流通市值')) / 1e8 <= MAX_MV]
+    f_r60 = [z for z in f_mv if z.get('代码') not in _r60]
+    s5_funnel = {
+        'steps': [
+            {'name': '今日 2 板', 'n': len(f_boards), 'codes': [z.get('名称') for z in f_boards]},
+            {'name': '炸板 1~2 次', 'n': len(f_zbc), 'codes': [z.get('名称') for z in f_zbc]},
+            {'name': '换手≥8%', 'n': len(f_to), 'codes': [z.get('名称') for z in f_to]},
+            {'name': '10:30 前封板', 'n': len(f_seal), 'codes': [z.get('名称') for z in f_seal]},
+            {'name': '流通≤100亿', 'n': len(f_mv), 'codes': [z.get('名称') for z in f_mv]},
+            {'name': '60日涨幅≤50%', 'n': len(f_r60), 'codes': [z.get('名称') for z in f_r60]},
+        ],
+        'verdict': '今日有 2 板接力标的',
+    }
+    if not f_r60:
+        if not f_boards:
+            s5_funnel['verdict'] = '今日没有 2 板票 → 二板接力自然为空'
+        else:
+            prev = len(f_boards)
+            for _s in s5_funnel['steps'][1:]:
+                if _s['n'] == 0:
+                    s5_funnel['verdict'] = f"今日 2 板接力为 0: 死在「{_s['name']}」(前一步还有 {prev} 只)"
+                    break
+                prev = _s['n']
+    tomorrow = {
+        'basis': 'D0 收盘数据; 竞价条件 = 高开 2~7% 才追, 一字/高开>7%/低开 一律放弃',
+        'stance': stance, 'pos_cap_pct': pos_cap, 'scenario': scenario,
+        'sentiment': {'phase': phase, 'blow_up_rate': blow, 'limit_up_count': lu,
+                      'max_lianban': mx, 'zbd_count': sent.get('zbd_count')},
+        'hot_sectors': [{'industry': k, 'zt': v} for k, v in top_sectors],
+        'auction_pool': auction_rows,
+        'second_board_pool': second_rows,
+        'low_vol_pool': low_rows,
+        's5_funnel': s5_funnel,
+        'checklist': [
+            f'竞价高开家数: 若 9:25 高开(>0)个股占比 <30% → 直接降到半仓以下',
+            '开盘 15 分钟炸板率: 若 >50% → 当日只减不加',
+            '首板数量: 若 10:00 前首板 <15 家 → 情绪弱, 不接力',
+        ],
+        'note': ('条件清单, 不是荐股; "买错能回本"无法保证 —— 低波动池只是 ATR 小/止损窄/历史不亏概率高。'
+                 '任何票都可能连续下跌, 止损纪律优先。'),
+    }
+    return tomorrow
+
+
 def run():
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
     assert_rules_ready()
@@ -4265,8 +4472,15 @@ def run():
     s1 = strategy1_竞价追板(zt)
 
     # s1 竞价纪律二次过滤 (铁律5/6/7: 高开 2~7% 承接最好)
+    # ⚠️ 口径修正 (lessons #85): gap_up 是「当日开盘涨幅」。收盘后跑时它描述的是**今天已经发生**的事,
+    #    拿它过滤「明日竞价」是口径错位 —— 会把 7 只结构候选全部砍掉, 用户看到「竞价追板没有股票」。
+    #    规则: 只有当日盘中(09:25–15:00) 跑才用当日 gap 过滤; 收盘/盘后只出结构候选,
+    #    明日触发价由 build_tomorrow_plan 的 auction_pool 给出 (今收 ×1.02 ~ ×1.07).
+    _now_hm = time.strftime('%H%M')
+    _is_intraday = (_now_hm >= '0925' and _now_hm <= '1500'
+                    and date_str == time.strftime('%Y%m%d'))
     s1_codes = [r['code'] for r in s1]
-    if s1_codes:
+    if s1_codes and _is_intraday:
         s1_rt = fetch_realtime(s1_codes)
         s1_filtered = [r for r in s1
                        if 2 <= s1_rt.get(r['code'], {}).get('gap_up', 0) <= 7]
@@ -4274,6 +4488,8 @@ def run():
         if removed > 0:
             print(f"  🔍 s1 竞价纪律过滤: {len(s1)} → {len(s1_filtered)} (移除 gap<2% 或 >7%)")
         s1 = s1_filtered
+    elif s1_codes:
+        print(f"  🔍 s1 结构候选 {len(s1)} 只 (收盘口径不打 gap 过滤: 明日竞价 2~7% 才追, 见「明日作战计划」)")
 
     s3 = strategy3_尾盘选票(zt)
     s5 = strategy5_2板接力(zt)
@@ -4615,6 +4831,21 @@ def run():
         print(f"\n  🔗 融合榜 top{fusion['top_n']} (score×weight+共识): {_top}")
     else:
         print(f"\n  🔗 融合榜: 今日无候选 (各策略均空)")
+
+    # 🎯 明日作战计划: 竞价池 / 冲二板池 / 低波动池 / 大盘情景 (条件清单, 不是荐股)
+    tomorrow = build_tomorrow_plan(
+        zt, rt, sent, strategy_vars, atr_map=_atr_map,
+        atr_fn=lambda _c, _p: atr_pct_from_bars(
+            fetch_sina_kline(_c, RET_KLINE_BARS), today=_today_ymd, price=_p),
+        r60_codes=(ret_ctx.get('r60_codes') or []) if isinstance(ret_ctx, dict) else None)
+    out['tomorrow_plan'] = tomorrow
+    if tomorrow['auction_pool'] or tomorrow['second_board_pool'] or tomorrow['low_vol_pool']:
+        _au = ' / '.join(f"{r['code']}{r['name']}" for r in tomorrow['auction_pool'][:5])
+        print(f"\n  🎯 明日作战 ({tomorrow['stance']}, 仓位≤{tomorrow['pos_cap_pct']}%)")
+        print(f"     竞价池 {len(tomorrow['auction_pool'])} 只: {_au or '—'}")
+        print(f"     冲二板 {len(tomorrow['second_board_pool'])} 只 / 低波动 {len(tomorrow['low_vol_pool'])} 只")
+    else:
+        print("\n  🎯 明日作战: 今日无符合条件标的 (空仓也是操作)")
     with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)
     print(f"\n  ✅ 结果已保存: {out_file}")

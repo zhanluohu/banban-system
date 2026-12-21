@@ -98,6 +98,20 @@ table.hb{border-collapse:collapse;font-size:11px;white-space:nowrap;width:100%}
 table.hb th,table.hb td{padding:4px 6px;border-bottom:1px solid #141b24;text-align:right}
 table.hb th{background:#121922;color:#8b9aab;font-weight:600;font-size:10px}
 table.hb td.l,table.hb th.l{text-align:left}
+/* 🎯 明日作战计划 */
+#tomorrow{margin:14px 0;border:1px solid #24303f;border-radius:8px;background:#0d141c;padding:10px 12px}
+#tomorrow .td-head{font-size:15px;font-weight:700;color:#e2e8f0;margin-bottom:6px}
+#tomorrow .td-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#1e293b;color:#94a3b8;margin-left:8px}
+#tomorrow .td-badge.td-def{background:#422006;color:#fbbf24}
+#tomorrow .td-badge.td-atk{background:#052e16;color:#4ade80}
+#tomorrow .td-scenario{font-size:12px;color:#cbd5e1;line-height:1.7;margin-bottom:8px}
+#tomorrow .td-block{margin:10px 0 4px}
+#tomorrow .td-sub{font-size:12px;font-weight:600;color:#7dd3fc;margin:6px 0 4px}
+#tomorrow .td-checks{margin:2px 0 4px 18px;font-size:12px;color:#cbd5e1;line-height:1.7}
+#tomorrow .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
+#tomorrow .mut{color:#64748b;font-weight:400}
+#tomorrow table.hb td.why,#tomorrow table.hb th:nth-child(6){text-align:left;white-space:normal}
+@media(max-width:600px){#tomorrow table.hb{font-size:10px}}
 table.hb tbody tr:last-child td{border-bottom:none}
 table.hb .sub{font-size:9px;color:#5d6d7e;margin-top:2px;white-space:nowrap}
 table.hb .sub .tag{margin-right:3px}
@@ -215,6 +229,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div id="t1_banner" style="display:none"></div>
 
 <div id="fusion" style="display:none"></div>
+
+<div id="tomorrow" style="display:none"></div>
 
 <div id="strategies"></div>
 
@@ -683,6 +699,9 @@ function renderAll(){
   // ===== 🔗 融合榜 (多策略共识 top5; 只读视图, 不进 counts/权重/回测, lessons #82) =====
   renderFusion(d.fusion || null);
 
+  // ===== 🎯 明日作战计划 (竞价池/冲二板池/低波动池/大盘情景; 条件清单, 不是荐股, lessons #85) =====
+  renderTomorrow(d.tomorrow_plan || null);
+
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
   // s7 只有一份实现 (P0-3): 名单唯一来源 = 后端 JSON 的 d[st.key];
@@ -892,6 +911,53 @@ function renderFusion(fu){
       <tbody>${body}</tbody>
     </table></div>
   </section>`;
+}
+
+function renderTomorrow(tp){
+  const box = document.getElementById('tomorrow');
+  if(!box) return;
+  if(!tp || (! (tp.auction_pool||[]).length && !(tp.second_board_pool||[]).length && !(tp.low_vol_pool||[]).length)){
+    box.style.display = 'none'; box.innerHTML = ''; return;
+  }
+  const px = v => (asNum(v)===null ? '—' : asNum(v));
+  const range = r => (asNum(r.trigger_low)===null || asNum(r.trigger_high)===null)
+      ? '—' : `${px(r.trigger_low)} ~ ${px(r.trigger_high)}`;
+  const rowHtml = (r) => `<tr>
+      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
+      <td>${px(r.ref_price)}</td>
+      <td>${range(r)}</td>
+      <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
+      <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
+      <td class="why">${esc(r.why||'')}</td>
+    </tr>`;
+  const lowRow = (r) => `<tr>
+      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
+      <td>${px(r.ref_price)}</td>
+      <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
+      <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
+      <td>D+${esc(String(r.hold_days||'—'))} / ${px(r.target_price)}</td>
+      <td class="why">${esc(r.industry||'')}${asNum(r.sector_zt)!==null?` · 同题材${asNum(r.sector_zt)}只涨停`:''}${r.exit_d3_prob?` · 历史D+3不亏${esc(String(r.exit_d3_prob))}`:''}</td>
+    </tr>`;
+  const head = (cols) => `<tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>`;
+  const tbl = (rows, cols, fn) => rows.length
+    ? `<table class="hb">${head(cols)}${rows.map(fn).join('')}</table>`
+    : `<div class="mut">（今日无符合条件标的 — 空仓也是操作）</div>`;
+  const secs = (tp.hot_sectors||[]).map(s=>`${esc(s.industry)}(${s.zt})`).join(' / ');
+  box.innerHTML = `
+    <div class="td-head">🎯 明日作战计划
+      <span class="td-badge ${tp.stance==='防守'?'td-def':(tp.stance==='进攻'?'td-atk':'')}">${esc(tp.stance||'—')} · 仓位≤${tp.pos_cap_pct}%</span>
+    </div>
+    <div class="td-scenario">${esc(tp.scenario||'')}${secs?`<div class="mut">今日涨停最集中板块: ${secs}</div>`:''}</div>
+    <div class="td-block"><div class="td-sub">A · 竞价追板池 <span class="mut">高开 2~7% 才追；一字 / 高开&gt;7% / 低开 一律放弃</span></div>
+      ${tbl(tp.auction_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}</div>
+    <div class="td-block"><div class="td-sub">B · 冲二板池 <span class="mut">今日首板里有题材共振 + 封板早 + 没炸过</span></div>
+      ${tbl(tp.second_board_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}
+      ${tp.s5_funnel && (tp.s5_funnel.steps||[]).length ? `<div class="mut" style="margin-top:4px">s5 二板接力漏斗: ${tp.s5_funnel.steps.map(s=>`${esc(s.name)} ${s.n}`).join(' → ')}<br>${esc(tp.s5_funnel.verdict||'')}</div>` : ''}</div>
+    <div class="td-block"><div class="td-sub">C · 低波动池 <span class="mut">ATR 小 / 止损窄 / 有共振（"买错也能回本"无法保证，只是波动与止损更可控）</span></div>
+      ${tbl(tp.low_vol_pool||[], ['标的','D0收盘','止损价','ATR14','持有/目标','入选理由'], lowRow)}</div>
+    ${(tp.checklist||[]).length?`<div class="td-block"><div class="td-sub">D · 明日开盘 15 分钟检查清单</div><ul class="td-checks">${tp.checklist.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+    <div class="td-note">⚠️ ${esc(tp.note||'')}<br><span class="mut">${esc(tp.basis||'')}</span></div>`;
+  box.style.display = '';
 }
 
 function renderBoards(hb){
