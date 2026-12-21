@@ -61,7 +61,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | **停推·观察** | 全部 11 策略 `push:false` + `push_status:observe`，`PUSH_KEYS` 为空 → 一条都不推；理由逐策略见口径文档 §6（①⑩⑤⑥⑧⑨ 合法 T+1 为负或左尾重、③ s3 转负、⑦盘中实时无收盘快照→不可回测）。代码/门槛/看板全保留 |
 | **后端** | Flask `server.py` port **5055**（启动完整刷新+盘中5min轻量+15:05收盘完整；内存态`_MEM`互斥锁） |
 | **前端** | 先 fetch `/api/dashboard`，失败回退 `run_all_result.json`；大盘指数+数据源健康徽章+刷新时间；「🔄 刷新快照」按钮本地走后端、静态站重读 JSON（见 §部署 & 线上页面） |
-| **线上** | https://37q43okmd7zywz20dm3.traesite.cn/ （site id 可用 `BANBAN_SITE_ID` 覆盖） |
+| **线上** | https://37nnich32djjngil31j.traesite.cn/ （site id 可用 `BANBAN_SITE_ID` 覆盖） |
 
 --- 下面是详细参考（需要深挖时再看） ---
 
@@ -222,7 +222,7 @@ Step 1.1~1.4. backtest.py --archive / --backfill / --stats / --weight  # 仅默�
 Step 2. 🚧 新鲜度闸门          # JDATE (run_all_result.json['date']) != 今天 → exit 1
 Step 3. 🚧 页面双自检          # ① 无 '"cd">6位代码<' 硬编码；② STRATS 顺序 == manifest front.order
 Step 4. 🚧 JSON 结构闸门       # tools/validate_result.py: 顶层字段 + manifest 派生策略键 + 候选 code/reasons/score/plan 类型
-Step 5. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37q43okmd7zywz20dm3, 可用 BANBAN_SITE_ID 覆盖)
+Step 5. 部署 traesite          # cp run_all_result.json pages/ → build static-web → site $SITE_ID (默认 37nnich32djjngil31j, 可用 BANBAN_SITE_ID 覆盖)
                                # 部署 CLI 解析: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ /trae/shared/.../deploy-plugin 副本
                                # 默认模式: 都找不到打印「❌ 部署失败：原因」；--intraday: 找不到或 ok!=true → exit 1
 ```
@@ -257,7 +257,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🌐 部署 & 线上页面
 
-- **线上**: https://37q43okmd7zywz20dm3.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
+- **线上**: https://37nnich32djjngil31j.traesite.cn/ （默认站点；换站点用 `BANBAN_SITE_ID=<id> bash start.sh`）
 - **部署 CLI**: `start.sh` 按 ① `BANBAN_DEPLOY_CLI` 环境变量 ② 插件内置路径（`start.sh:182` 的 `CLI_BUILTIN`，本沙箱不存在时自动跳过）③ `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` 顺序解析，并在部署段打印实际来源（env / builtin / shared）；默认模式部署失败时同样打印 `❌ 部署失败：<原因>` 但不 exit 1，`--intraday` 则 exit 1
 - **刷新逻辑**:
   - **静态 JSON（①~⑥ + ⑧⑨⑩）**: `bash start.sh` 收盘后刷新一次；盘中需要更新走 `bash start.sh --intraday`（每小时一次）
@@ -399,9 +399,9 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 
 | 项 | 值 |
 |----|-----|
-| **线上** | `https://37q43okmd7zywz20dm3.traesite.cn/` |
+| **线上** | `https://37nnich32djjngil31j.traesite.cn/` |
 | **GitHub** | `https://github.com/zhanluohu/banban-system.git` |
-| **Site ID** | `37q43okmd7zywz20dm3`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
+| **Site ID** | `37nnich32djjngil31j`（默认；可用环境变量 `BANBAN_SITE_ID` 覆盖） |
 | **推送** | `BANBAN_WEBHOOK` 环境变量（未设则静默跳过） |
 | **部署 CLI** | 优先 `BANBAN_DEPLOY_CLI`；否则用 `start.sh:182` 的插件内置路径；再否则用 `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` |
 | **后端端口** | `BANBAN_PORT`（默认 5055） |

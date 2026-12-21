@@ -233,7 +233,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 | 变量 | 作用 | 默认 / 说明 |
 |------|------|------------|
-| `BANBAN_SITE_ID` | 覆盖部署站点 | 默认 `37q43okmd7zywz20dm3` |
+| `BANBAN_SITE_ID` | 覆盖部署站点 | 默认 `37nnich32djjngil31j` |
 | `BANBAN_DEPLOY_CLI` | 指定部署 CLI | 未设时依次找插件内置路径（`start.sh:182`）、共享目录副本（`start.sh:183`）；默认模式都没有则跳过部署，`--intraday` 则 `exit 1` |
 | `BANBAN_PORT` | Flask 端口 | 默认 `5055` |
 | `BANBAN_WEBHOOK` | 可选推送（企业微信/飞书） | 未设则静默跳过 |

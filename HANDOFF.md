@@ -34,7 +34,7 @@
 
 **线上与部署**：
 
-- 线上站点：`https://37q43okmd7zywz20dm3.traesite.cn/`（默认 `SITE_ID`，`start.sh:177`）。
+- 线上站点：`https://37nnich32djjngil31j.traesite.cn/`（默认 `SITE_ID`，`start.sh:177`）。
 - 部署方式：`bash start.sh` 生成 JSON → `cp run_all_result.json pages/` → 组装 `/tmp/banban-deploy/public/`（`start.sh:132-134`）→ 调 traesite CLI 以 `static-web` 发布（`start.sh:199`）。
 - 本次观测（2026-12-17 约 12:30）：站点 `/` 返回 200；本地根 JSON 为 `date=20261217 time=2026-12-17 12:23:34 phase=分歧期`（`aa01ac6` 合并后产物）。
 - **部署不是自动的**：Flask 的 `full_refresh()` 只更新内存，不复制 `pages/`、不调部署 CLI（`server.py:341-372`）。
@@ -490,7 +490,7 @@ C = 涨停池只数                      （total）
 | 134-156 | 页面自检 2：`STRATS` 顺序 == manifest `front.order` | 不一致 → `exit 1` |
 | 157-161 | 页面自检 3：`python3 tools/validate_result.py`（JSON 契约：顶层字段/策略键/code/reasons/plan） | 第一处错误 → `exit 1` |
 | 162-173 | 部署 CLI 三级解析：env → builtin → shared | 都无 → `CLI=""` |
-| 175 | `SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"` | — |
+| 175 | `SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"` | — |
 | 178 | `echo '{}' > /tmp/exec_cfg.json`（必须是文件，不能进程替换） | — |
 | 181 | `trae-deploy deployments create --site-id ... --type static-web ...` | 输出不含 `"ok":true` → 进入失败分支 |
 | 184-191 | 部署成功；`--intraday` 失败 → 打印日志尾部并 `exit 1` | 盘中硬失败 |
@@ -501,7 +501,7 @@ C = 涨停池只数                      （total）
 
 | 项 | 值 / 解析顺序 | 锚点 |
 |---|---|---|
-| Site ID | 默认 `37q43okmd7zywz20dm3`；`BANBAN_SITE_ID` 覆盖 | `start.sh:177` |
+| Site ID | 默认 `37nnich32djjngil31j`；`BANBAN_SITE_ID` 覆盖 | `start.sh:177` |
 | 部署 CLI | ① `BANBAN_DEPLOY_CLI` ② builtin `/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy` ③ shared `/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy` | `start.sh:175-193` |
 | 本沙箱实际 | builtin **不存在**；shared **存在** → 部署来源会是 `shared`（本次未运行部署） | `ls` 实测 |
 | Flask 端口 | `BANBAN_PORT`，默认 5055 | `server.py:546` |
@@ -678,7 +678,7 @@ lessons #55 原文是“12 环”，实际清单有 13 个落点（最后一项 
 | 2 | `run_all.py:2684` | `    sent = resolve_sentiment(zt_sent_pool, date=date_str)` | ✅ 存在且是情绪入口 |
 | 3 | `run_all.py:1489` | `            zt_excluded.append(code)` | ✅ 存在且对应“涨停/封板剔除” |
 | 4 | `pages/index.html:1125` | `setInterval(loadStatic, 300000);  // 每 5 分钟拉一次后端 dashboard（含 s7 名单+大盘+数据源健康）` | ✅ 存在；页面已无 60s 级 s7 自算定时器（P0-3 删除 fetchLive7） |
-| 5 | `start.sh:177` | `SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"` | ✅ 存在且是站点 ID 默认/覆盖 |
+| 5 | `start.sh:177` | `SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"` | ✅ 存在且是站点 ID 默认/覆盖 |
 
 补充核对（非抽样，因直接影响结论）：`server.py:251` = `_FULL_TIME = (15, 5)`（15:05 完整刷新）；`run_all.py:2807` = 冰点期强制清空注释（确认 §6.2/§7.4/§12 的漂移判断）。
 
