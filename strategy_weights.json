@@ -5,7 +5,8 @@
         "win_rate": 1.0,
         "avg_gain": 2.85,
         "samples": 1,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -15,7 +16,8 @@
         "win_rate": 1.0,
         "avg_gain": 3.28,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -23,7 +25,8 @@
         "win_rate": 1.0,
         "avg_gain": 6.116,
         "samples": 5,
-        "weight": 1.0
+        "weight": 0.58,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -33,7 +36,8 @@
         "win_rate": 0.0,
         "avg_gain": -2.0,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -41,7 +45,8 @@
         "win_rate": 0.4,
         "avg_gain": -1.184,
         "samples": 5,
-        "weight": 0.16
+        "weight": 0.44,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -51,7 +56,8 @@
         "win_rate": 0.5,
         "avg_gain": -0.1,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -59,7 +65,8 @@
         "win_rate": 1.0,
         "avg_gain": 5.654,
         "samples": 5,
-        "weight": 1.0
+        "weight": 0.58,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -69,7 +76,8 @@
         "win_rate": 0.0,
         "avg_gain": -4.455,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -77,7 +85,8 @@
         "win_rate": 0.4,
         "avg_gain": -1.388,
         "samples": 5,
-        "weight": 0.16
+        "weight": 0.44,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -87,7 +96,8 @@
         "win_rate": 0.0,
         "avg_gain": -5.69,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -95,7 +105,8 @@
         "win_rate": 0.4,
         "avg_gain": 0.208,
         "samples": 5,
-        "weight": 0.16
+        "weight": 0.44,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -105,7 +116,8 @@
         "win_rate": 0.0,
         "avg_gain": -1.085,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -113,7 +125,8 @@
         "win_rate": 0.6,
         "avg_gain": 3.904,
         "samples": 5,
-        "weight": 0.36
+        "weight": 0.48,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -123,7 +136,8 @@
         "win_rate": 1.0,
         "avg_gain": 4.67,
         "samples": 2,
-        "weight": 0.5
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
@@ -131,7 +145,8 @@
         "win_rate": 0.5,
         "avg_gain": 3.22,
         "samples": 4,
-        "weight": 0.25
+        "weight": 0.47,
+        "weight_source": "shrunk"
       }
     }
   }

@@ -214,6 +214,10 @@ T1_ARCHIVE_CALIBER = {
 }
 # 降级兜底下限: 炸板率取不到时不得低于 72% (与上次值取 max)
 RATE_FLOOR_DEGRADED = 72.0
+# 三层记忆权重的最小可信样本数 (backtest.export_weights 与权重熔断共用同一常量)
+# 样本 < 30 时权重向中性 0.5 收缩 (置信度 = n/30), 且不做「胜率 0% 清零」熔断;
+# 原因: 5 个样本算出 win_rate=1.0 / 0.0 是噪声, 不能据此决定截断或清零 (lessons #79)
+WEIGHT_MIN_SAMPLES = 30
 # 🎯 首板追高门槛 / 💹 高涨幅风险 (单一来源 = RULES, backtest.rule_diff 也从这里读)
 RET20_LIMIT = RULES['首板追高']['20日涨幅上限']
 RET20_STRATEGIES = tuple(RULES['首板追高']['适用策略'])
@@ -4101,8 +4105,9 @@ def run():
             w = hold_data.get('weight', 0.5)
             samples = hold_data.get('samples', 0)
             wr = hold_data.get('win_rate')
-            # 熔断: 该持有期 ≥ 3 样本且胜率 0% → 这个策略在当前 phase 输出 0 只
-            if samples >= 3 and wr is not None and wr == 0 and lst:
+            # 熔断: 该持有期 ≥ WEIGHT_MIN_SAMPLES 样本且胜率 0% → 这个策略在当前 phase 输出 0 只
+            # (样本不足时不清零: 3 个样本全亏就清空整个策略属噪声驱动, lessons #79)
+            if samples >= WEIGHT_MIN_SAMPLES and wr is not None and wr == 0 and lst:
                 print(f'  🧠🧠 三层记忆熔断: {short} D+{hold} [{phase}] 胜率 0% (n={samples}) → 清零')
                 lst.clear()
             # 权重截断: w=0 → top1, w<0.3 → top2

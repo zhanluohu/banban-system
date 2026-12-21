@@ -28,7 +28,7 @@ if _HERE not in sys.path:
 
 from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
                      CALIBER_V1, sentiment_caliber, RULES, T1_ENTRY_BASIS,
-                     T1_ARCHIVE_CALIBER)
+                     T1_ARCHIVE_CALIBER, WEIGHT_MIN_SAMPLES)
 
 # 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..11
 def _load_strategy_registry():
@@ -666,6 +666,21 @@ def rule_diff(history_path=None):
 # 5. 三层记忆: 输出策略×phase×持有期 胜率权重 (run_all 自动读)
 #    lessons #52: 按持有期分别输出权重 (s3 尾盘买入适合 D+3, s1 竞价追板适合 D+1)
 # ============================================================
+def shrunk_weight(win_rate, n):
+    """样本量收缩后的权重: 中性 0.5 ← 随样本量向「胜率²」靠拢 (lessons #79).
+
+    n=0 → 0.5; n=WEIGHT_MIN_SAMPLES(30) 及以上 → 完全采用 win_rate².
+    中间按置信度 n/30 线性插值, 避免 5 个样本 win_rate=1.0/0.0 直接变成 1.0/0 权重.
+    """
+    try:
+        wr = float(win_rate)
+    except (TypeError, ValueError):
+        return 0.5
+    sample_w = wr ** 2 if n >= 3 else 0.5
+    conf = min(1.0, max(0.0, n / float(WEIGHT_MIN_SAMPLES)))
+    return round(0.5 + (sample_w - 0.5) * conf, 2)
+
+
 def export_weights(history_path=None, out_path=None):
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
@@ -705,13 +720,14 @@ def export_weights(history_path=None, out_path=None):
         if n < 1: continue
         wr = sum(1 for g in gains if g > 0) / n
         avg = sum(gains) / n
-        # 样本 < 3 给默认 0.5, 样本 ≥ 3 权重 = 胜率^2
-        w = round(wr ** 2, 2) if n >= 3 else 0.5
+        # 样本不足 30 时向中性 0.5 收缩 (置信度 n/30), 30 及以上完全采用 胜率²
+        w = shrunk_weight(wr, n)
         weights.setdefault(short, {}).setdefault(phase, {})[hold] = {
             'win_rate': round(wr, 2),
             'avg_gain': round(avg, 4),
             'samples': n,
             'weight': w,
+            'weight_source': 'sample' if n >= WEIGHT_MIN_SAMPLES else 'shrunk',
         }
 
     if not weights:

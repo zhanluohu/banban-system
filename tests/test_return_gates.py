@@ -107,11 +107,39 @@ class AttachPriceReturnsTest(unittest.TestCase):
         self.assertEqual(ctx["gate"]["s2"]["unknown"], 1)
 
     def test_r60_over_80_flagged(self):
-        sv, ctx = self._run({"s3": [_row("600001")]}, prices={"600001": 20.0})
-        row = sv["s3"][0]
+        """60 日涨幅 >80% 打标记: 用 s2 连板票验证 (s3 已被 60日≤20% 硬门槛先剔除, 见下条)."""
+        sv, ctx = self._run({"s2": [_row("600001", lb=2)]}, prices={"600001": 20.0})
+        row = sv["s2"][0]
         self.assertAlmostEqual(row["r60"], 100.0)
         self.assertTrue(any("60日涨幅" in f for f in row["risk_flags"]))
         self.assertEqual(ctx["r60_codes"], ["600001"])
+
+    def test_s3_r60_gate_rejects_high_gain(self):
+        """s3 尾盘选票硬门槛: 60 日涨幅 >20% 剔除 (高位不接力)."""
+        sv, _ctx = self._run({"s3": [_row("600001")]}, prices={"600001": 20.0})
+        self.assertEqual(sv["s3"], [], "60 日 +100% 的票不该进 s3")
+
+    def test_s3_r60_gate_keeps_low_gain(self):
+        """s3 低位启动放行: 60 日涨幅 ≤20% 保留, 且仍能吃到 60 日风险标记."""
+        sv, _ctx = self._run({"s3": [_row("600001")]}, prices={"600001": 10.5})
+        self.assertEqual(len(sv["s3"]), 1)
+        self.assertAlmostEqual(sv["s3"][0]["r60"], 5.0)
+        self.assertEqual(sv["s3"][0]["risk_flags"], [])
+
+    def test_s8_gate_requires_callback_and_low_r60(self):
+        """s8 T-1 埋伏硬门槛: 今日回调 ≥2% + R60 ≤30% + 概率 ≥55%."""
+        ok = _row("600001", pct=-3.0, next_day_limit_up_prob=60)
+        flat = _row("600002", pct=1.0, next_day_limit_up_prob=60)      # 未回调
+        high = _row("600003", pct=-3.0, next_day_limit_up_prob=60)     # R60 超标
+        lowp = _row("600004", pct=-3.0, next_day_limit_up_prob=40)     # 概率不够
+
+        def fetch(code):
+            return _bars([10.0] * 60 + [16.0] * 10) if code == "600003" else _bars([10.0] * 70)
+
+        sv, _ctx = self._run({"s8": [ok, flat, high, lowp]},
+                             kline=fetch, prices={"600001": 9.7, "600002": 10.1,
+                                                  "600003": 16.0, "600004": 9.7})
+        self.assertEqual([r["code"] for r in sv["s8"]], ["600001"])
 
     def test_r20_over_80_flagged_without_r60(self):
         """20 日涨幅 ≥80% 也算涨幅巨大: 60 日不达标时单独吃 r20_extreme."""
