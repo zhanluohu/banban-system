@@ -3417,6 +3417,18 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
             print(f"  🎯 {short} 首板追高门槛 (20日涨幅 ≤{RET20_LIMIT}%): {len(lst)} → {len(kept)} "
                   f"(超限 {g['rejected']} / 日K缺失 {g['unknown']})")
             lst[:] = kept                 # 原地替换: run() 里的局部变量同一列表对象
+    # s5 2板接力硬门槛: 60 个交易日涨幅 > 50% → 已被炒过, 不做接力 (用户要求)
+    # 说明: RET60_RISK=80% 只打标记折半, 这里是独立 s5 专属硬门槛; 不动其他策略
+    # 注意: strategy_vars 的 key 是 's5', 不是 's5_two_board_relay'
+    _S5_R60_MAX = 50
+    s5_lst = strategy_vars.get('s5') or []
+    if s5_lst:
+        _pre = len(s5_lst)
+        s5_lst[:] = [r for r in s5_lst if isinstance(r, dict)
+                     and (r.get('r60') is None or r['r60'] <= _S5_R60_MAX)]
+        _rej = _pre - len(s5_lst)
+        if _rej:
+            print(f"  🔨 s5 2板接力硬门槛 (60日涨幅 ≤{_S5_R60_MAX}%): {_pre} → {len(s5_lst)} (超限 {_rej})")
     if r60_codes:
         print(f"  💹 高涨幅风险 (60日涨幅 >{RET60_RISK}%): {len(r60_codes)} 只 → 标记 + 建议仓位折半")
     if r20_risk_codes:
