@@ -3754,6 +3754,90 @@ def cap_strategy_output(mapping, limit=None):
     return truncated
 
 
+# ============================================================
+# 🔗 融合榜 (fusion): 把多个策略的候选按「分数 × 权重 + 共识加成」排一个 top5
+#    定位: 只读视图。不是第 12 个策略 —— 不改任何单策略门槛/排序/仓位/权重,
+#    不进 counts、不进 strategy_weights、不进回测收益统计 (lessons #82)。
+#    存在的理由: 11 个策略各自为战, 覆盖不同形态 (弱转强/回调/低吸/龙虎榜),
+#    但"同一天被多个策略同时选中"这件事本身是可用的共识信号, 之前没有任何地方体现。
+# ============================================================
+FUSION_TOP_N = 5
+FUSION_CONSENSUS_BONUS = 0.15   # 每多命中一个策略 +0.15 (第 1 个命中不加)
+FUSION_EXCLUDE = {'s7'}         # s7 是盘中冲板即时信号, 不是次日买入候选, 不参与次日融合
+
+
+def _cand_strength(row):
+    """单条候选在本策略内的原始强度: score → hit(弱转强信号数) → 1.0 (过了硬门槛)."""
+    for key in ('score', 'hit', 'hit6'):
+        v = row.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return 1.0
+
+
+def build_fusion(strategy_vars, weights=None, phase='', top_n=None, exclude=None):
+    """多策略共识榜. 返回 {basis, phase, rows, excluded, source_counts}.
+
+    score = Σ_s ( w_s,phase × 该策略内归一化强度 ) + 0.15 × (命中策略数 - 1)
+      · w_s,phase 直接取 strategy_weights.json 的现成权重 (该策略自己的持有期),
+        没有就按 0.5 兜底 —— 不另造一套权重;
+      · 归一化 = 候选强度 / 本策略当日最高强度, 保证不同策略的分数尺度可比;
+      · s11 影子策略不进 (不占仓位/不进权重, lessons #59), s7 不进 (盘中即时信号).
+    """
+    top_n = FUSION_TOP_N if top_n is None else top_n
+    exclude = set(FUSION_EXCLUDE) | set(exclude or ())
+    weights = weights or {}
+    acc = {}
+    used = {}
+    for short in CANON_SHORTS:
+        meta = BY_SHORT[short]
+        if meta.get('shadow') or short in exclude:
+            continue
+        rows = strategy_vars.get(short) or []
+        if not rows:
+            continue
+        hold = STRATEGY_HOLD.get(short, 1)
+        node = (weights.get(short) or {}).get(phase) or {}
+        hold_node = node.get(hold) or node.get(1) or node.get(str(hold)) or {}
+        w = hold_node.get('weight', 0.5) if isinstance(hold_node, dict) else 0.5
+        try:
+            w = float(w)
+        except (TypeError, ValueError):
+            w = 0.5
+        top = max(_cand_strength(r) for r in rows) or 1.0
+        used[short] = len(rows)
+        for r in rows:
+            code = r.get('code')
+            if not code:
+                continue
+            norm = _cand_strength(r) / top
+            item = acc.setdefault(code, {'code': code, 'name': r.get('name'),
+                                         'hits': 0, 'base': 0.0, 'sources': []})
+            item['hits'] += 1
+            item['base'] += w * norm
+            item['sources'].append({'short': short, 'weight': round(w, 4),
+                                    'norm': round(norm, 4), 'contrib': round(w * norm, 4),
+                                    'score': r.get('score'), 'reasons': (r.get('reasons') or [])[:2]})
+    rows = []
+    for item in acc.values():
+        score = item['base'] + FUSION_CONSENSUS_BONUS * max(0, item['hits'] - 1)
+        rows.append({'code': item['code'], 'name': item['name'], 'score': round(score, 4),
+                     'hits': item['hits'],
+                     'sources': sorted(item['sources'], key=lambda x: -x['contrib'])})
+    rows.sort(key=lambda x: (-x['score'], -x['hits'], x['code']))
+    for i, r in enumerate(rows[:top_n], 1):
+        r['rank'] = i
+    return {
+        'basis': 'Σ(策略权重 × 策略内归一化分数) + 0.15×(命中策略数-1)',
+        'phase': phase,
+        'top_n': top_n,
+        'rows': rows[:top_n],
+        'excluded': ['影子策略 (不占仓位/不进权重)'] + [f'{s} (盘中即时信号, 非次日候选)' for s in sorted(exclude - {'s11'})],
+        'source_counts': used,
+        'note': '只读视图: 不进 counts / 不进权重 / 不进回测; 权重取自 strategy_weights.json 当前 phase',
+    }
+
+
 def _fail_no_data(date_str, now, gate):
     """fail-closed: 写显式 status=no_data 并以非 0 退出, 不写「今日 0 只」冒充正常结果."""
     fresh = dict(gate, generated_at=f'{date_str} {time.strftime("%H:%M:%S")}', strategies_on=False)
@@ -4319,6 +4403,14 @@ def run():
     out['counts'] = {key: len(strategy_vars[short])
                      for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS)}
     out['strategy_weights_used'] = weights if weights else None
+    # 🔗 融合榜: 只读视图 (不进 counts/权重/回测), 统计口径见 build_fusion docstring
+    fusion = build_fusion(strategy_vars, weights, sent.get('phase', ''))
+    out['fusion'] = fusion
+    if fusion['rows']:
+        _top = ' / '.join(f"#{r['rank']} {r['code']}{r['name']}({r['hits']}hit)" for r in fusion['rows'])
+        print(f"\n  🔗 融合榜 top{fusion['top_n']} (score×weight+共识): {_top}")
+    else:
+        print(f"\n  🔗 融合榜: 今日无候选 (各策略均空)")
     with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)
     print(f"\n  ✅ 结果已保存: {out_file}")
