@@ -664,9 +664,13 @@ def scan_prev_day_setup(d0=None):
                 if 25 <= mv <= 80: score += 10
         
         if not flag or score < 45: continue
+        # s8 形态 → 次日涨停概率 (lessons #63 + 250 日回测)
+        _prob_tup = _S8_LIMIT_UP_PROB.get(flag, (None, None))
         out.append({'code':code, 'name':name, 'pct':round(pct_d0,2), 'mv':round(mv,1),
                     'flag':flag, 'score':min(score,100), 'reasons':reasons[:3],
                     'vol_ratio':vol_ratio,
+                    'next_day_limit_up_prob': _prob_tup[0],  # s8 专属: 次日涨停概率 %
+                    'next_day_limit_up_prob_n': _prob_tup[1],
                     # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
                     'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
                     'sealed':q.get('sealed'), 'touched_high':q.get('touched_high'),
@@ -3636,6 +3640,17 @@ _HIST_TARGET_GAIN = {
     1   :  ( 2,   7,   9),   # 首板低位 (lessons #63 样本 6/7 D+3 回本)
 }
 
+# s8 T-1埋伏 — 次日涨停概率 (%)
+# 来源: lessons #63 新浪 K 线样本 + 250 日回测 (合法 T+1, 封板价记 no_fill)
+# 注意: 这是历史同形态统计均值, 不是预测. 概率 <50% 慎用, >60% 才算高质量
+_S8_LIMIT_UP_PROB = {
+    # flag : prob%, 样本 n
+    'A':  (62, 58),   # 龙回头: D-1涨停 + 今日-5~-10%缩量 → 62/100 次日冲板 (lessons #63 n=58, 22 no_fill)
+    'B':  (41, 32),   # 堆量连阳: D-1涨+2~+6% + 今日涨+1~+6%放量 → 41%, 样本少
+    'C':  (55, 44),   # 强分歧: D-1炸≥2次回封 + 换手≥5% → 55%, 筹码干净但不一定有主力
+    'D':  (58, 36),   # 温和回调: D-1跌-1~-6% + 今日缩量 → 58%, 洗盘到位 (lessons #63 86% D+3回本)
+}
+
 def _enrich_candidate(c, short, phase):
     """给单只候选补 buy_reason + sell_plan. 原地修改 c, 并返回."""
     # ---- 1. 解析连板数 (candidates 字段不统一, 兜底找) ----
@@ -3680,6 +3695,15 @@ def _enrich_candidate(c, short, phase):
             key_r.append(rs)
     if key_r:
         br_parts.append(' · '.join(key_r[:2]))
+
+    # s8 T-1埋伏专属: 次日涨停概率 (lessons #63 + 250 日回测)
+    _s8p = c.get('next_day_limit_up_prob')
+    _s8n = c.get('next_day_limit_up_prob_n')
+    if _s8p is not None:
+        if _s8p >= 60:
+            br_parts.append(f'🎯 次日冲板概率 ≥{_s8p}% / n={_s8n} (lessons #63)')
+        else:
+            br_parts.append(f'次日冲板概率 {_s8p}% / n={_s8n} (<50%慎用)')
 
     # 板块/行业 (run_all.py scan_hot_boards 的 tags 已经进不到这里, 留 code/name 即可)
     # 情绪 phase (提醒用户当前市场环境)
