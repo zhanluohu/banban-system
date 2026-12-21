@@ -205,6 +205,8 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <div id="t1_banner" style="display:none"></div>
 
+<div id="fusion" style="display:none"></div>
+
 <div id="strategies"></div>
 
 <!-- 📉 历史结论 (250 日): 固定文字, 默认展开; 数字来自 docs 复盘报告, 不随每日数据变化 -->
@@ -591,6 +593,9 @@ function renderAll(){
   // ===== 🛡️ T+1 风险闸门横幅 (熔断/高危/样本不足) =====
   renderT1Risk(d.t1_risk || null);
 
+  // ===== 🔗 融合榜 (多策略共识 top5; 只读视图, 不进 counts/权重/回测, lessons #82) =====
+  renderFusion(d.fusion || null);
+
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
   // s7 只有一份实现 (P0-3): 名单唯一来源 = 后端 JSON 的 d[st.key];
@@ -767,6 +772,41 @@ function hbDegradeNotes(rows, meta){
   });
   return notes;
 }
+// ===== 🔗 融合榜: 多策略共识 Top5 (只读视图; 不进 counts/权重/回测, lessons #82) =====
+// 后端 run_all.build_fusion 输出: {basis, phase, top_n, rows[{rank,code,name,score,hits,sources[]}], excluded}
+function renderFusion(fu){
+  const el = document.getElementById('fusion');
+  if(!el) return;                                        // 先判空再赋值 (lessons #56)
+  const rows = (fu && Array.isArray(fu.rows)) ? fu.rows : [];
+  if(!rows.length){
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  const srcOf = r => {
+    const list = Array.isArray(r.sources) ? r.sources : [];
+    return list.map(s=>`<span class="tag tl" title="权重 ${s.weight} × 归一 ${s.norm} = ${s.contrib}">${esc(s.short)} ${Number(s.contrib||0).toFixed(2)}</span>`).join('');
+  };
+  const body = rows.map(r=>`<tr>
+    <td class="l">${asNum(r.rank)||''}</td>
+    <td class="l"><b>${esc(r.name||'')}</b> <span class="sub">${esc(r.code||'')}</span></td>
+    <td>${Number(r.score||0).toFixed(2)}</td>
+    <td>${asNum(r.hits)||0}</td>
+    <td class="l">${srcOf(r)}</td>
+  </tr>`).join('');
+  el.style.display = 'block';
+  el.innerHTML = `<section>
+    <h2>🔗 融合榜 · 多策略共识 Top${asNum(fu.top_n)||rows.length}
+      <span class="cnt"><span class="hb-badge">只读视图 · 不进权重/回测</span>${fu.phase?`<span class="hb-badge">${esc(fu.phase)}</span>`:''}</span>
+    </h2>
+    <div class="st-desc">口径：${esc(fu.basis||'')}；权重取 <code>strategy_weights.json</code> 当前情绪期的现成值，影子策略与 s7 盘中信号不参与。被越多策略同时选中分数越高——<b>共识是参考，不是买入指令</b>；单策略门槛一只没动，所以这张表不会出现任何单策略筛不出来的票。</div>
+    <div class="hb-scroll"><table class="hb">
+      <thead><tr><th class="l">#</th><th class="l">标的</th><th title="Σ(权重 × 策略内归一化分数) + 0.15×(命中数-1)">融合分</th><th title="有多少个策略同时选中它">命中</th><th class="l">来源(策略·贡献)</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>
+  </section>`;
+}
+
 function renderBoards(hb){
   const el = document.getElementById('hot_boards');
   if(!el) return;                                        // 先判空再赋值 (lessons #56 同类)

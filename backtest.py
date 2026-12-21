@@ -238,11 +238,13 @@ def archive_daily(sent=None, strategies=None, output_path=None):
     run_json = os.path.join(_HERE, 'run_all_result.json')
     explicit_input = sent is not None or strategies is not None
     source_session = None
+    raw_fusion = None
     if os.path.exists(run_json):
         try:
             with open(run_json, 'r', encoding='utf-8') as f:
                 raw = json.load(f)
             source_session = (raw.get('hot_boards') or {}).get('session')
+            raw_fusion = raw.get('fusion')
             if sent is None:
                 sent = raw.get('sentiment', {})
             if strategies is None:
@@ -341,6 +343,10 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'sentiment': sentiment_payload,
         **slim,
     }
+    # 🔗 融合榜: 只读视图一起入库, 便于日后回测"共识"到底有没有用;
+    #    不进 slim (slim 是策略键 → 候选列表), 也不参与 d1_gain 回填/权重统计.
+    if isinstance(raw_fusion, dict) and raw_fusion.get('rows'):
+        payload['fusion'] = raw_fusion
 
     # 覆盖当日快照 — 同名文件先转 _reN 备份 (保留追溯, 统计侧一律排除 _re),
     # 再写最新结果; 旧实现「不覆盖」导致同日最终版只落在 _reN 而不进统计 (12-16 断档)
