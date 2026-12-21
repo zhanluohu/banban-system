@@ -24,3 +24,6 @@ backtest_out/*.json
 .attachments/
 creds.env
 *.env
+
+# 账户权益台账 (本地隐私: 真实资金规模, 严禁入库)
+state/

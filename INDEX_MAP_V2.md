@@ -29,7 +29,7 @@
 | 文件 | 作用 | 权威性 | 备注 |
 |------|------|--------|------|
 | [INDEX.md](INDEX.md) | 事实上的 README：四步闸门、11 策略速查、情绪闸门、数据源坑位、回测、部署、教训检索 | **文档第一权威** | 数字/路径过期时以代码为准回改它 |
-| [agents/PROMPT.md](agents/PROMPT.md) | Agent 行为准则：铁律 10 条、情绪表、11 策略速查、禁止事项 | **第二权威**（行为层） | 事实引用 `run_all.py → RULES`，不复制参数 |
+| [agents/PROMPT.md](agents/PROMPT.md) | Agent 行为准则：铁律 11 条、情绪表、11 策略速查、禁止事项 | **第二权威**（行为层） | 事实引用 `run_all.py → RULES`，不复制参数 |
 | [SKILL.md](SKILL.md) | 10 行跳转页，明确“不再维护内容，避免两处漂移” | **仅入口，无独立事实** | 指向 [INDEX.md](INDEX.md)，该文件存在 |
 | [strategy_manifest.json](strategy_manifest.json) | 11 策略单一来源：key/tag/持有期/前端顺序/控制台列 | **机器可读事实源** | 改策略先改它，再跑 12 环 checklist（#55） |
 | `run_all.py → RULES` | 铁律、阈值、仓位、情绪闸门的最终真值 | **代码最高** | 文档只允许引用，不允许另写一套 |
@@ -247,7 +247,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **70 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **73 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
@@ -266,8 +266,8 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600519&
 | [tests/README.md](tests/README.md) | 已于 2026-12-17 同步：基线改为 `pytest -q` 实跑数字、补全 21 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
-| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 70 条，已与 INDEX/PROMPT 对齐） |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 70 条 | 本轮已完成 |
+| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 73 条，已与 INDEX/PROMPT 对齐） |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 73 条 | 本轮已完成 |
 | [HANDOFF.md](HANDOFF.md) | §妖股榜相关行（`small_cap_yaogu_top5`、漏斗、`run_all.py:1541-1547`、`index.html:439-471`）仍是 v1 快照口径 | 下次交接时整体重写；事实以 INDEX.md + 代码为准 |
 
 ---

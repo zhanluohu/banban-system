@@ -268,12 +268,22 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         print("  ⏸️ 盘中预览 (hot_boards.session=preview) → 跳过归档; 收盘后 (>=15:05) 再归档")
         return None
 
-    # 归档字段精简: 只留 code/name/score/lb/zb/seal_min
+    # 归档字段: code/name/score/lb/zb/seal_min + reasons (2026-12-21 补)
+    #   reasons 是当日信号「为什么选它」的唯一留存 —— 原先只在当日 JSON 里,
+    #   归档被精简掉 → 复盘只能看盈亏, 不能按理由归因. 只存字符串列表,
+    #   非列表/None 一律归一为空列表 (与 run_all 的 reasons 永不为 null 约定一致).
     slim = {}
     for short in STRATEGY_KEYS:
         arr = strategies.get(short, []) or []
         slim[short] = []
         for r in arr:
+            raw_reasons = r.get('reasons')
+            if isinstance(raw_reasons, str):
+                reasons = [raw_reasons]
+            elif isinstance(raw_reasons, (list, tuple)):
+                reasons = [str(x) for x in raw_reasons if x is not None]
+            else:
+                reasons = []
             slim[short].append({
                 'code':   str(r.get('code', '')),
                 'name':   str(r.get('name', '')),
@@ -281,6 +291,7 @@ def archive_daily(sent=None, strategies=None, output_path=None):
                 'lb':     r.get('lb', r.get('连板数', 1)),
                 'zb':     r.get('zb', r.get('炸板次数', 0)),
                 'seal_min': r.get('seal_min', r.get('首次封板时间', 9999)),
+                'reasons': reasons,
             })
 
     # 输出路径

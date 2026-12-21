@@ -72,6 +72,7 @@ RULES = {
     (8,'炸≥3次=烂板不做','筹码不稳定'),
     (9,'封板≥14:40=尾盘不做','跟风偷袭'),
     (10,'空仓也是操作','冰点期不推票就是最好的推票'),
+    (11,'账户回撤≥10%=归零','自峰值回撤 10% 停手观察 5 个交易日, 期间停推(数据源 state/account.json)'),
   ],
   '参数': {
     'MAX_MV': 100,          # 市值上限 (亿): 东财池策略用流通市值 ltsz; 腾讯实时/ s11 用总市值 (lessons #60)
@@ -149,6 +150,15 @@ RULES = {
     '偏热倍数': 1.2,
     '偏冷倍数': 0.8,
   },
+  # 💥 账户回撤硬规则 (2026-12-21): 峰值回撤 ≥10% → 归零观察 5 个交易日, 期间停推
+  #    数据来自 state/account.json (人工录入), 文件缺失 → unknown 不生效, 不按 0 猜
+  #    依据 docs/口径与仓位裁决建议-20261220.md「账户回撤自峰值 ≥10% → 归零观察 5 个交易日」
+  '账户回撤': {
+    '峰值回撤%': 10,
+    '锁定期交易日': 5,
+    '状态': 'enabled',
+    '权益文件': 'state/account.json',
+  },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
     ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
@@ -225,7 +235,7 @@ def print_rules_banner():
     print('║ 🛡️ 打板系统 v3.3 — 开工前必读规则 (不满足就 exit)          ║')
     print('╚══════════════════════════════════════════════════════════╝')
     print()
-    print('📜 铁律 10 条 (违反其中任意一条 = 禁止实盘):')
+    print(f'📜 铁律 {len(RULES["铁律"])} 条 (违反其中任意一条 = 禁止实盘):')
     for n, rule, reason in RULES['铁律']:
         print(f'  {n:>2}. {rule:<20} → {reason}')
     print()
@@ -256,7 +266,7 @@ def print_rules_banner():
           % (RET20_LIMIT, RET60_RISK, RET20_RISK))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
-    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #66)')
+    print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #77, 条数见文件头)')
     print()
 
 def assert_rules_ready():
@@ -2912,6 +2922,73 @@ def _calc_position(sent, s1, s3, s5, history_path=None):
 
 
 # ============================================================
+# 💥 账户回撤硬规则 (2026-12-21)
+#    硬规则不靠主观: 账户权益回撤自峰值 ≥10% → 归零观察 5 个交易日
+#    数据来源: state/account.json (人工/交割单录入), 字段 peak_equity / current_equity / updated_at
+#    文件缺失或数值非法 → status='unknown', 不拦也不当 0 (与 T+1 闸门 n<30 unknown 同一哲学)
+# ============================================================
+ACC_DD_RULES = RULES['账户回撤']
+ACC_DD_MAX = float(ACC_DD_RULES['峰值回撤%'])
+ACC_DD_LOCK_DAYS = int(ACC_DD_RULES['锁定期交易日'])
+ACC_DD_FILE = ACC_DD_RULES['权益文件']
+
+
+def account_drawdown_guard(path=None, rules=None):
+    """读账户权益文件, 算峰值回撤, 返回硬规则判定.
+
+    返回 dict: status(ok|breached|unknown) / drawdown_pct / peak_equity /
+              current_equity / updated_at / threshold_pct / lock_trading_days /
+              breached(bool) / action / source
+    breached=True 时下游必须停推 (push_notify 已接), 且仓位恒 0.
+    """
+    r = rules or ACC_DD_RULES
+    threshold = float(r['峰值回撤%'])
+    lock_days = int(r['锁定期交易日'])
+    src = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), r['权益文件'])
+    base = {
+        'status': 'unknown', 'breached': False, 'drawdown_pct': None,
+        'peak_equity': None, 'current_equity': None, 'updated_at': None,
+        'threshold_pct': threshold, 'lock_trading_days': lock_days,
+        'action': None, 'source': os.path.relpath(src, os.path.dirname(os.path.abspath(__file__))),
+    }
+    if not os.path.exists(src):
+        base['action'] = (f'未找到 {base["source"]} → 回撤规则不生效 (不猜); '
+                          '录入账户权益后自动生效')
+        return base
+    try:
+        with open(src, 'r', encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        base['action'] = f'账户权益文件读取失败 ({type(e).__name__}) → 不生效, 不按 0 猜'
+        return base
+
+    def _num(key):
+        v = doc.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return None
+        v = float(v)
+        return v if v > 0 and v == v and abs(v) != float('inf') else None
+
+    peak, cur = _num('peak_equity'), _num('current_equity')
+    base['peak_equity'], base['current_equity'] = peak, cur
+    base['updated_at'] = doc.get('updated_at')
+    if peak is None or cur is None:
+        base['action'] = 'peak_equity / current_equity 缺失或非正数 → 不生效, 不按 0 猜'
+        return base
+    dd = round((cur / peak - 1.0) * 100.0, 2)
+    base['drawdown_pct'] = dd
+    if dd <= -threshold:
+        base['status'] = 'breached'
+        base['breached'] = True
+        base['action'] = (f'峰值回撤 {dd}% ≤ -{threshold:g}% → 归零观察 {lock_days} 个交易日, '
+                          '期间不推送、不给仓位')
+    else:
+        base['status'] = 'ok'
+        base['action'] = f'峰值回撤 {dd}% > -{threshold:g}% → 正常'
+    return base
+
+
+# ============================================================
 # 🌡️ 涨停家数热度 (纯展示): 今日涨停家数 ÷ 近 60 个交易日涨停家数中位数
 #    口径: 只用 history/ 归档的 sentiment.limit_up_count (与今日同一口径),
 #    不足 60 个交易日 → available=False, 页面显示「历史不足」, 不按 0 或估算值猜
@@ -4120,6 +4197,14 @@ def run():
               f"变化 {len(_d.get('changed') or [])}")
 
     # 输出 JSON: 策略 key 由 manifest 派生, 保持 10 个 key 及顺序
+    # 💥 账户回撤硬规则: 命中 → 停推 + 仓位恒 0; 数据缺失 → unknown (不拦, 不按 0 猜)
+    acc_dd = account_drawdown_guard()
+    if acc_dd['status'] == 'breached':
+        print(f"\n  💥 账户回撤硬规则触发: {acc_dd['action']}")
+    elif acc_dd['status'] == 'unknown':
+        print(f"\n  ℹ️ 账户回撤规则未生效: {acc_dd['action']}")
+    else:
+        print(f"\n  🛡️ 账户回撤: {acc_dd['action']}")
     out = {'date': date_str, 'time': now, 'status': 'ok', 'sentiment': sent,
            # 🌡️ 今日环境 (页面「今日环境」区块的唯一数据源; 只读展示, 不产生买卖建议)
            'env': {
@@ -4168,13 +4253,29 @@ def run():
                                'codes': ret_ctx.get('r20_risk_codes') or []},
            },
            # 🕒 s3 尾盘时间窗: 预判版只在这里, 不写归档不进回测
-           's3_preview_1445': s3_preview}
+           's3_preview_1445': s3_preview,
+           # 💥 账户回撤硬规则 (RULES['账户回撤']): 只读 state/account.json, 不改选股
+           'account_dd': acc_dd}
     # 7.5 enrich: 给所有候选补 buy_reason + sell_plan (lessons #64)
     #    不改选股逻辑, 只给现有 output 追加字段
     _phase_now = sent.get('phase') or '未知'
     for short in CANON_SHORTS:
         for c in (strategy_vars.get(short) or []):
             _enrich_candidate(c, short, _phase_now, zt_meta=_ZT_META, sector_counts=_SECTOR_ZT_COUNT)
+
+    # 7.6 公告利空扫描 (默认关; BANBAN_ANN_RISK=1 触发) —— 只打标记, 不删票/不排序
+    #     覆盖: 减持 / 解禁 / 业绩预警 / 监管问询 / 立案调查 (announcements.py)
+    #     默认关的理由: 每只候选一条 HTTP, 接口稳定性未经过长周期验证; 开启后失败也
+    #     只写 news_status=unknown, 不把「取不到」当「没利空」
+    if os.environ.get('BANBAN_ANN_RISK') == '1':
+        try:
+            from announcements import attach_news_risk
+            _rows = [c for short in ('s1', 's3', 's5') for c in (strategy_vars.get(short) or [])]
+            _n = attach_news_risk(_rows, days=7)
+            print(f'  📰 公告利空扫描: {len(_rows)} 只候选, {_n} 只命中风险标签'
+                  f' (打标记不下架, 见 announcements.RISK_TAGS)')
+        except Exception as _e:                       # noqa: BLE001
+            print(f'  📰 公告利空扫描失败: {type(_e).__name__}: {_e} (不影响主流程)')
 
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
         out[key] = strategy_vars[short]
@@ -4205,6 +4306,10 @@ def push_notify(out, sent, sb):
         return
     if not PUSH_KEYS:
         print("  🧪 观察模式: 11 策略 push 全 false → 今日不推送 (只发布看板)")
+        return
+    acc = (out or {}).get('account_dd') or {}
+    if acc.get('breached'):
+        print(f"  💥 账户回撤硬规则: {acc.get('action')} → 今日不推送")
         return
     try:
         date = out['date']
