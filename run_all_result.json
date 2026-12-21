@@ -1,6 +1,6 @@
 {
   "date": "20261221",
-  "time": "2026-12-21 13:15:12",
+  "time": "2026-12-21 13:16:35",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -684,7 +684,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261221 13:15:32",
+    "generated_at": "20261221 13:16:54",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -749,7 +749,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-21 13:15:32",
+    "asof": "2026-12-21 13:16:53",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -769,24 +769,24 @@
         "rank": 1,
         "code": "002842",
         "name": "翔鹭钨业",
-        "price": 22.5,
-        "pct": 4.6,
+        "price": 22.51,
+        "pct": 4.65,
         "total_mv": 77.32,
         "turnover": 9.5,
-        "amount": 5.65,
-        "vol_ratio": 3.88,
+        "amount": 5.68,
+        "vol_ratio": 3.87,
         "ma": {
           "status": "ok",
-          "ma5": 21.528,
-          "ma10": 21.45,
+          "ma5": 21.53,
+          "ma10": 21.451,
           "ma20": 21.319,
           "cross_days": 1,
           "days_above_ma20": 4,
           "ma20_up": true,
           "prev_slope": -0.478,
-          "dist_ma20": 5.54,
-          "r5": 6.48,
-          "r20": 9.38
+          "dist_ma20": 5.59,
+          "r5": 6.53,
+          "r20": 9.43
         },
         "shape": {
           "bull_align": true,
@@ -829,7 +829,7 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 56.4,
+        "score": 56.5,
         "tags": [
           "MA5金叉1日"
         ]
@@ -838,24 +838,24 @@
         "rank": 2,
         "code": "603859",
         "name": "能科科技",
-        "price": 35.4,
-        "pct": 5.83,
+        "price": 35.54,
+        "pct": 6.25,
         "total_mv": 94.36,
         "turnover": 3.2,
-        "amount": 2.72,
+        "amount": 2.73,
         "vol_ratio": 2.26,
         "ma": {
           "status": "ok",
-          "ma5": 34.266,
-          "ma10": 34.143,
-          "ma20": 34.004,
+          "ma5": 34.294,
+          "ma10": 34.157,
+          "ma20": 34.011,
           "cross_days": 2,
           "days_above_ma20": 1,
           "ma20_up": true,
           "prev_slope": -0.581,
-          "dist_ma20": 4.11,
-          "r5": 3.54,
-          "r20": 7.7
+          "dist_ma20": 4.5,
+          "r5": 3.95,
+          "r20": 8.12
         },
         "shape": {
           "bull_align": true,
@@ -898,7 +898,7 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 50.5,
+        "score": 51.3,
         "tags": [
           "MA5金叉2日"
         ]
@@ -911,8 +911,8 @@
         "pct": 4.45,
         "total_mv": 52.72,
         "turnover": 5.4,
-        "amount": 2.85,
-        "vol_ratio": 6.29,
+        "amount": 2.86,
+        "vol_ratio": 6.27,
         "ma": {
           "status": "ok",
           "ma5": 4.484,
@@ -981,11 +981,11 @@
         "mainboard": 3193,
         "non_st": 3053,
         "not_limit_up": 2987,
-        "pct": 2449,
-        "turnover": 324,
-        "amount": 231,
-        "mv": 138,
-        "vol_ratio": 64,
+        "pct": 2424,
+        "turnover": 321,
+        "amount": 230,
+        "mv": 137,
+        "vol_ratio": 62,
         "ma_bull": 4,
         "no_chase": 4,
         "zt5_zero": 3
@@ -1081,7 +1081,7 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-21",
-      "elapsed_ms": 11825
+      "elapsed_ms": 8704
     }
   },
   "t1_risk": {
@@ -1429,7 +1429,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-21 13:15:32",
+    "generated_at": "2026-12-21 13:16:54",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -1446,7 +1446,7 @@
       "seal_min": 785,
       "zb": 0,
       "lb": 1,
-      "to": 14.3,
+      "to": 14.4,
       "mv": 61.0,
       "amt": 8.3,
       "score": 85,
@@ -1462,7 +1462,7 @@
       "risk_flags": [],
       "ma20": 5.09,
       "ma20_dev": 8.2,
-      "turnover": 14.3,
+      "turnover": 14.4,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -1774,7 +1774,7 @@
     {
       "code": "002660",
       "name": "茂硕电源",
-      "pct": -5.61,
+      "pct": -5.74,
       "mv": 27.8,
       "flag": "A",
       "score": 70,
@@ -1790,11 +1790,11 @@
       "touched_high": false,
       "d1_zb": 0,
       "d1_seal_min": 570,
-      "r20": 21.51,
-      "r60": -6.66,
+      "r20": 21.35,
+      "r60": -6.78,
       "risk_flags": [],
       "ma20": 6.71,
-      "ma20_dev": 12.8,
+      "ma20_dev": 12.7,
       "turnover": 12.7,
       "lhb_net": null,
       "t1_danger": false,
@@ -1845,7 +1845,7 @@
       "reasons": [
         "温和回调D-1跌-2.2%缩量"
       ],
-      "vol_ratio": 0.57,
+      "vol_ratio": 0.58,
       "next_day_limit_up_prob": 58,
       "next_day_limit_up_prob_n": 36,
       "amp": 8.37,
@@ -1902,7 +1902,7 @@
     {
       "code": "000635",
       "name": "英 力 特",
-      "pct": -3.45,
+      "pct": -3.31,
       "mv": 26.6,
       "flag": "C",
       "score": 65,
@@ -2046,11 +2046,11 @@
       "touched_high": false,
       "d1_zb": 3,
       "d1_seal_min": 576,
-      "r20": 15.21,
-      "r60": -9.24,
+      "r20": 15.04,
+      "r60": -9.38,
       "risk_flags": [],
       "ma20": 6.28,
-      "ma20_dev": 11.0,
+      "ma20_dev": 10.8,
       "turnover": 6.7,
       "lhb_net": null,
       "t1_danger": false,
@@ -2099,10 +2099,10 @@
       "code": "600444",
       "name": "国机通用",
       "hybk": "专用设备",
-      "pct": 5.39,
+      "pct": 5.46,
       "hs": 11.3,
       "amt": 2.42,
-      "mv": 21.7,
+      "mv": 21.8,
       "lb": 2.9,
       "amp": 12.63,
       "gap_up": -1.06,
@@ -2115,15 +2115,15 @@
         "量比2.9"
       ],
       "plan": {
-        "p": 14.85,
+        "p": 14.86,
         "p0_date": "20261221",
         "ladder_version": "v4-5tier",
         "levels": {
-          "L1": 14.4,
-          "L2": 14.11,
-          "L3": 13.81,
-          "M1": 15.37,
-          "M2": 15.89
+          "L1": 14.41,
+          "L2": 14.12,
+          "L3": 13.82,
+          "M1": 15.38,
+          "M2": 15.9
         },
         "size_pct": {
           "L1": 1.2,
@@ -2133,11 +2133,11 @@
           "M2": 1.2
         },
         "stops": {
-          "L1": 13.44,
-          "L2": 13.44,
-          "L3": 13.44,
-          "M1": 14.7,
-          "M2": 15.1
+          "L1": 13.45,
+          "L2": 13.45,
+          "L3": 13.45,
+          "M1": 14.71,
+          "M2": 15.11
         },
         "tp_pct": {
           "L1": 8.0,
@@ -2148,16 +2148,16 @@
         },
         "skipped": []
       },
-      "r20": 34.03,
-      "r60": 6.99,
+      "r20": 34.3,
+      "r60": 7.2,
       "risk_flags": [],
-      "ma20": 12.0,
-      "ma20_dev": 23.7,
+      "ma20": 12.01,
+      "ma20_dev": 23.9,
       "turnover": 11.3,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "距MA20 +23.7%"
+        "距MA20 +23.9%"
       ],
       "t1_status": "ok",
       "risk": {
