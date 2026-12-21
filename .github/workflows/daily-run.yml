@@ -6,7 +6,11 @@ name: daily-run
 # 产出: 归档回仓库 + 发布 GitHub Pages (线上主站); traesite 仍由本机 start.sh 部署, 保留作回退
 on:
   schedule:
+    # 主窗口: 北京时间 15:20 = UTC 07:20
     - cron: "20 7 * * 1-5"
+    # 补跑窗口: GitHub 在高峰期会丢排队的定时任务 (2026-12-21 首次 cron 窗口就没产生任何 run)。
+    # 同日重跑只会覆盖 history/ 主档并「无归档变更, 不提交」, 所以补跑是幂等的, 不会产生重复归档。
+    - cron: "50 7 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +30,12 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # 云端默认开公告利空扫描 (本地仍默认关): 只打 risk_flags, 不删票/不改排序
+      BANBAN_ANN_RISK: "1"
+      # 账户回撤硬规则的数据源: 仓库里没有 state/ (隐私), 用 Secret 注入同一份 JSON
+      # 未配置该 Secret 时为空 → guard 按 unknown 处理, 不会误判成 0
+      BANBAN_ACCOUNT_JSON: ${{ secrets.BANBAN_ACCOUNT_JSON }}
     # Pages 部署记录挂在这个 environment 上, Actions 页面能直接点到站点 URL
     environment:
       name: github-pages
@@ -71,14 +81,14 @@ jobs:
         if: steps.trading_day.outputs.fresh == '1'
         run: bash start.sh --no-deploy
 
-      # 归档只提交 history/ 与权重; run_all_result.json 每日 80KB 且页面副本本身不入库,
+      # 归档只提交 history/ 与权重 + 净值曲线; run_all_result.json 每日 80KB 且页面副本本身不入库,
       # 提交它只会喂胖仓库, 站点用 artifact 取 (见下一步)
       - name: 归档提交回仓库
         if: steps.trading_day.outputs.fresh == '1'
         run: |
           git config user.name "banban-bot"
           git config user.email "banban-bot@users.noreply.github.com"
-          git add history/ strategy_weights.json
+          git add history/ strategy_weights.json backtest_out/equity_curve.md
           if git diff --cached --quiet; then
             echo "无归档变更, 不提交"
           else

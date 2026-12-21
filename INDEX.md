@@ -51,7 +51,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | **过滤** | 创业板 300/301、科创板 688、北交所 8xx/4xx |
 | **市值** | ≤ **100 亿** |
 | **纪律** | 单票 ≤6%、总仓 ≤30%、炸板清、**-7% 止损** |
-| **账户回撤** | 峰值回撤 ≥ **10%** → 归零观察 **5 个交易日** + 停推（`RULES['账户回撤']` + `account_drawdown_guard()`；数据 `state/account.json`，用 `python3 tools/account_guard.py --current <权益>` 录入；**文件缺失 = unknown，不生效也不猜**） |
+| **账户回撤** | 峰值回撤 ≥ **10%** → 归零观察 **5 个交易日** + 停推（`RULES['账户回撤']` + `account_drawdown_guard()`；本地数据 `state/account.json`，用 `python3 tools/account_guard.py --current <权益>` 录入；云端用 `BANBAN_ACCOUNT_JSON` Secret 注入同一份 JSON；**两者都缺失 = unknown，不生效也不猜**） |
 | **冰点** | 炸板率 ≥ **72%**（全市场口径）或 最高板≤1 → 追板全停、0 仓 |
 | **分歧** | 炸板率 **67~72%** → 追板减半，总仓 ≤15% |
 | **震荡** | 炸板率 **61~67%** → 严格纪律，总仓 ≤20% |
@@ -69,16 +69,16 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 235K / 4639 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `run_all.py` | 235K / 4653 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 182 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 34K / 782 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 109K / 2344 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
-| `start.sh` | 10K / 248 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布）；`--no-deploy` 可叠加，保留全部闸门只跳过部署 CLI（CI runner 用） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
+| `start.sh` | 10K / 255 行 | 一键启动，两种模式：默认（引擎→归档/回填/统计/**权重**→新鲜度闸门→页面双自检→JSON 结构闸门→部署）/ `--intraday`（引擎→四道闸门→部署，跳过回测闭环，盘中每小时发布）；`--no-deploy` 可叠加，保留全部闸门只跳过部署 CLI（CI runner 用） | 先看闸门条件与模式分支；`start.sh:10` 用 `cd "$(dirname "$0")"` 按脚本目录定位 |
 | `start_flask.sh` | 1.0K / 34 行 | Flask 后端 nohup 启动 + PID 文件 + `curl /api/dashboard` 健康检查（缺 Flask 时自动 pip 安装） | `lessons #53 R4`（用 `cd "$(dirname "$0")"`，不受检出目录限制） |
-| `server.py` | 28K / 587 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
+| `server.py` | 28K / 588 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 156 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 114K / 1530 行 | 历史教训 **74 条**（编号 #1–#79；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 114K / 1550 行 | 历史教训 **75 条**（编号 #1–#80；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1168 行 | 唯一前端产物（JSON 驱动 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
@@ -93,7 +93,9 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `minute_kline.py` | 170 行 | **分钟 K 线（60/30/15/5）**：新浪 `CN_MarketData.getKLineData`，不复权，`.cache/kline_min` TTL 600s，`volume_ratio()` 判放量；**只提供数据，未接进任何策略**（接之前先写 SPEC） | 与 `fetch_sina_kline`（240 日 K）两套口径不可混用 |
 | `announcements.py` | 191 行 | **公告利空扫描**：东财 `np-anotice-stock` 标题关键词分类（减持/解禁/业绩预警/监管问询/立案调查）；默认关，`BANBAN_ANN_RISK=1` 才跑；只打标记不删票，接口失败 → `news_status=unknown` | 关键词表 `RISK_TAGS` 是唯一分类口径，改前先想清楚会不会误杀 |
 | `tools/equity_stats.py` | 198 行 | **净值/最大回撤/夏普**唯一实现：日等权复利曲线 → MDD/卡玛/夏普/最长连亏/最坏单日；被 `tools/backtest_synth.py` 调用写进报告 | 口径见 lessons #76；报告 MDD 是理论曲线，不叠加仓位/情绪闸门 |
-| `tools/account_guard.py` | 113 行 | **账户权益台账**：`--current` 录入 → 写 `state/account.json`（峰值只增不减，`--reset` 才降）；规则判定复用 `run_all.account_drawdown_guard()` | 没这个文件 → 回撤硬规则恒 `unknown`（不拦也不猜） |
+| `tools/account_guard.py` | 113 行 | **账户权益台账**：`--current` 录入 → 写 `state/account.json`（峰值只增不减，`--reset` 才降）；规则判定复用 `run_all.account_drawdown_guard()` | 没这个文件 → 回撤硬规则恒 `unknown`（不拦也不猜）；云端用 `BANBAN_ACCOUNT_JSON` Secret 注入 |
+| `tools/equity_from_history.py` | 181 行 | **日更净值曲线**：只读 `history/*.json` 的 `d1_gain`（扣双边 0.3%），同日同票去重、每日等权复利 → 累计/MDD/夏普；不联网、秒级；产物 `backtest_out/equity_curve.md` | `start.sh` Step 1.6 调用（只报不拦）；交易日 <20 不出年化/夏普/卡玛 |
+| `tools/dispatch_daily.ps1` | 56 行 | **日更兜底触发**：调 GitHub `workflow_dispatch`；token 运行时从 Windows 凭据管理器现取，不落盘；`-RegisterTask` 注册工作日 15:26 计划任务 | 只在本机装；GitHub cron 正常时不需要 |
 
 ---
 
@@ -269,7 +271,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **74 条**（编号 #1–#79；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **75 条**（编号 #1–#80；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
@@ -328,6 +330,21 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 | 5 | 公告类利空 | `announcements.py`（减持/解禁/业绩预警/监管问询/立案调查 关键词分类） | `python3 announcements.py 600000 --days 30`；跑引擎时 `BANBAN_ANN_RISK=1` 给 s1/s3/s5 打 `news_risk` | **默认关**；只打标记不删票；接口失败写 `news_status=unknown` |
 
 新增 5 个单测文件（`test_equity_stats / test_archive_reasons / test_account_guard / test_minute_kline / test_announcements`），全部不联网（夹具 + 打桩）。
+
+### 2026-12-21 第二轮：把「补了但没生效」的四条接通
+
+第一轮补齐的数据/规则大多只在手动跑时生效，云端日更（`daily-run`）里等于不存在。第二轮全部接到日更链路上：
+
+| 项 | 之前 | 现在 |
+|---|---|---|
+| 最大回撤 / 夏普 | 只有手动跑 `backtest_history` 才写报告 | `tools/equity_from_history.py` 只读 `history/` 的 `d1_gain`、不联网、秒级；已挂进 `start.sh` 的 Step 1.6（**只报不拦**），产物 `backtest_out/equity_curve.md` 随归档提交 |
+| 账户回撤 | 云端没有 `state/account.json` → 恒 `unknown` | 支持 `BANBAN_ACCOUNT_JSON` 环境变量/Secret 注入同一份 JSON（优先级高于文件）；`daily-run` 已接 `secrets.BANBAN_ACCOUNT_JSON` |
+| 公告利空 | 默认关，云端也没开 | 云端 `daily-run` 固定 `BANBAN_ANN_RISK=1`；**本地仍默认关** |
+| 定时触发 | 单条 cron；2026-12-21 首次窗口 GitHub 直接没排队 | 双窗口 `20 7` + `50 7`（UTC），同日重跑幂等（覆盖主档 + 无变更不提交）；另加 `tools/dispatch_daily.ps1` 手动/计划任务兜底 |
+
+净值曲线口径：逐笔 = 归档 `d1_gain`（D0 收盘→D+1 收盘，毛收益）− 双边 0.3%；同日同票去重取 manifest 顺序第一笔；非影子策略；缺失不按 0 计；**交易日 <20 时不出年化/夏普/卡玛**（两天折年会算出 1000%，是噪声）。
+
+> ⚠️ 已知边界：净值曲线用的是归档基准（D0 收盘），s1/s3/s5 真实入场在 D+1 开盘，所以它是「同一批票的等权理论曲线」，只能横向比较，不能当实盘收益。
 
 ---
 

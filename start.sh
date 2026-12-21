@@ -85,6 +85,13 @@ if [ "$MODE" = "full" ]; then
     python3 backtest.py --weight 2>&1 | tail -3
     echo ""
     echo ""
+
+    # 1.6 组合净值曲线 (MDD / 夏普 / 卡玛) — 只读 history/, 不联网, 秒级
+    #     只报不拦: 这是报告产物, 失败不能挡住部署 (与 cross_check 同一哲学)
+    echo "📉 Step 1.6/5: 组合净值曲线..."
+    python3 tools/equity_from_history.py || echo "⚠️ 净值曲线生成失败 (只报不拦)"
+    echo ""
+    echo ""
 fi
 # 2. 核心结论 (快速摘要) — keys/labels 由 strategy_manifest.json 派生 (顺序 = console_order)
 if ! MANIFEST_ROWS=$(python3 - <<'PY'

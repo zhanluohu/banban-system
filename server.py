@@ -488,10 +488,11 @@ def api_ztpool():
     """今日涨停池（东财 push2ex）"""
     date = request.args.get('date', None)
     pool = request.args.get('pool', 'zt')  # zt=涨停 / qs=强势股
+    rows = fetch_eastmoney_pool(pool, date)   # 只请求一次: count 与 data 用同一份
     return jsonify({'date': date or time.strftime('%Y%m%d'),
                     'pool': pool,
-                    'count': fetch_eastmoney_pool(pool, date).__len__(),
-                    'data': fetch_eastmoney_pool(pool, date)})
+                    'count': len(rows),
+                    'data': rows})
 
 @app.get('/api/history')
 @handle_err
