@@ -69,7 +69,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 235K / 5708 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `run_all.py` | 235K / 5721 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 182 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 34K / 788 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 109K / 2344 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |

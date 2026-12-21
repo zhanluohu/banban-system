@@ -53,3 +53,44 @@ def test_统计按状态而不是理由():
     js = [(row, '可买', 'x'), (row, '放弃', 'y')]
     text = RM.build_text({'rows': [row]}, 'a', js, '2026-12-21 09:30')
     assert '可买 1 只' in text
+
+
+def test_清单说不买就不许提醒可买():
+    row = _row()
+    row['verdict'] = '不买 (已跌破 MA20)'
+    assert RM.judge(row, {'price': 8.1, 'gap_up': 1.0}, 'a')[0] == '放弃'
+
+
+def test_等回踩的票追高只观望不放弃():
+    row = _row(a=(7.3, 7.52))
+    row['verdict'] = '等回踩 MA20 (乖离偏大)'
+    st, why = RM.judge(row, {'price': 8.1, 'gap_up': 1.0}, 'a')
+    assert st == '观望' and '回踩' in why
+    assert RM.judge(row, {'price': 7.4, 'gap_up': 1.0}, 'a')[0] == '可买'
+
+
+def test_飞书报文用text且去markdown():
+    body = RM.build_payload('https://open.feishu.cn/open-apis/bot/v2/hook/xxx',
+                            '## 标题\n**可买 1 只**\n- 甲 8.1', title='买入提醒')
+    assert body['msg_type'] == 'text'
+    txt = body['content']['text']
+    assert '买入提醒' in txt and '**' not in txt and '##' not in txt
+    assert '· 甲 8.1' in txt
+
+
+def test_飞书签名可复现():
+    body = RM.build_payload('https://open.feishu.cn/open-apis/bot/v2/hook/x', 'hi',
+                            feishu_secret='sec', ts=1700000000)
+    assert body['timestamp'] == '1700000000'
+    assert body['sign'] == RM.feishu_sign('sec', '1700000000')
+    assert len(body['sign']) > 10
+
+
+def test_企微报文保持markdown():
+    body = RM.build_payload('https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=x', '## t')
+    assert body['msgtype'] == 'markdown' and body['markdown']['content'] == '## t'
+
+
+def test_serverchan报文():
+    body = RM.build_payload('https://sctapi.ftqq.com/SCTKEY.send', '**x**', title='买入提醒')
+    assert body['title'] == '买入提醒' and body['desp'] == '**x**'

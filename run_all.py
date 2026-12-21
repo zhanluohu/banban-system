@@ -4793,16 +4793,29 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         else:
             verdict = '可买 (按窗口价)'
         # 两档买入窗口: A 早盘不追高开, B 尾盘不接尖顶
+        # 「等回踩 MA20」的票不能把现价当买点 —— 区间直接给到 MA20~MA20×1.03,
+        # 否则页面写"等回踩"、提醒却说"现价可买", 两种口径打架 (lessons #87)
         entry = {}
         if ref:
-            entry['a'] = {'window': '09:30-10:20', 'low': round(ref * 1.000, 2),
-                          'high': round(ref * 1.030, 2),
-                          'cond': '开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃',
-                          'bad_below': round(ref * 0.98, 2)}
-            entry['b'] = {'window': '14:35-14:53', 'low': round(ref * 0.98, 2),
-                          'high': round(ref * 1.050, 2),
-                          'cond': '当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追',
-                          'bad_below': round(ref * 0.97, 2)}
+            dev = safe.get('dev_pct')
+            ma20 = _fnum(safe.get('ma20'))
+            if verdict.startswith('等回踩') and ma20:
+                lo, hi = round(ma20, 2), round(ma20 * 1.03, 2)
+                entry['a'] = {'window': '09:30-10:20', 'low': lo, 'high': hi,
+                              'cond': f'回踩到 MA20 附近 ({lo}~{hi}) 才买; 现价高于 {hi} 不追',
+                              'bad_below': round(ma20 * 0.97, 2)}
+                entry['b'] = {'window': '14:35-14:53', 'low': lo, 'high': hi,
+                              'cond': f'尾盘回落到 {lo}~{hi} 且不破 MA20 才买; 涨>7% 不追',
+                              'bad_below': round(ma20 * 0.97, 2)}
+            else:
+                entry['a'] = {'window': '09:30-10:20', 'low': round(ref * 1.000, 2),
+                              'high': round(ref * 1.030, 2),
+                              'cond': '开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃',
+                              'bad_below': round(ref * 0.98, 2)}
+                entry['b'] = {'window': '14:35-14:53', 'low': round(ref * 0.98, 2),
+                              'high': round(ref * 1.050, 2),
+                              'cond': '当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追',
+                              'bad_below': round(ref * 0.97, 2)}
         reasons = {
             '题材': f"{it['industry'] or '未知行业'} · 同题材今日涨停 {sector_counts.get(it['industry'], 0)} 只"
                     + (' · 🔥强共振' if sector_counts.get(it['industry'], 0) >= 5
