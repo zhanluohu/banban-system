@@ -4583,6 +4583,10 @@ DAILY_PICKS_SECTOR_MAX = 2        # 同一行业最多 2 只 (避免一把梭在
 DAILY_TARGET_MIN = 5.0            # 目标利润下限 (用户口径: 5%~40%)
 DAILY_TARGET_MAX = 40.0
 DAILY_HOLD_MAX = 15               # 最长持有 15 个交易日
+DAILY_STOP_MIN = 4.0              # 止损下限 (太窄噪声打掉概率高)
+DAILY_STOP_MAX = 7.0              # 止损上限 = 铁律 -7% (原 10% 与铁律冲突, 任务 B V5 口径)
+DAILY_POS_MAX = 6.0               # 单票仓位上限 = 铁律 3 单票 ≤6%
+DAILY_TOTAL_POS_MAX = 30.0        # 总仓上限 = 5 只 × 6% (铁律 3 总仓 ≤30%)
 WINDOW_A = ('09:30', '10:20')     # 早盘买入窗口
 WINDOW_B = ('14:35', '14:53')     # 尾盘买入窗口
 
@@ -4747,8 +4751,9 @@ def _horizon_plan(atr_pct, ref_price):
 
     日可及幅度 ≈ 0.9×ATR (与 per_stock_plan 同口径); n 天累计 ≈ 0.9×ATR×√n。
     · hold_days = 达到 5% 的最短交易日 (夹 1..15)
-    · target_pct = 15 天可及幅度, 夹 5%~40%
-    · stop_pct = clamp(1.5×ATR, 4, 10)
+    · target_pct = hold_days 内可及幅度 0.9×ATR×√hold_days, 夹 5%~40%
+      (口径自洽: 原 15 日可及幅度与 hold_days 错配, 仅 4.3% 触达/68.5% 超时, 任务 B V5)
+    · stop_pct = clamp(1.5×ATR, 4, 7) —— 上限 7% 服从铁律 -7% 止损
     ATR 缺失 → 返回 None (上游退回连板档位, 不猜)
     """
     atr = _fnum(atr_pct, 0)
@@ -4758,8 +4763,8 @@ def _horizon_plan(atr_pct, ref_price):
     reach = lambda n: 0.9 * atr * math.sqrt(n)
     hold = int(math.ceil((DAILY_TARGET_MIN / (0.9 * atr)) ** 2))
     hold = max(1, min(DAILY_HOLD_MAX, hold))
-    target_pct = max(DAILY_TARGET_MIN, min(DAILY_TARGET_MAX, reach(DAILY_HOLD_MAX)))
-    stop_pct = max(4.0, min(10.0, 1.5 * atr))
+    target_pct = max(DAILY_TARGET_MIN, min(DAILY_TARGET_MAX, reach(hold)))
+    stop_pct = max(DAILY_STOP_MIN, min(DAILY_STOP_MAX, 1.5 * atr))
     steps = []
     for n in (1, 3, 5, 10, 15):
         pct = min(DAILY_TARGET_MAX, reach(n))
@@ -4771,7 +4776,8 @@ def _horizon_plan(atr_pct, ref_price):
             'stop_pct': round(stop_pct, 2),
             'stop_price': round(ref_price * (1 - stop_pct / 100), 2) if ref_price else None,
             'steps': steps,
-            'basis': '0.9×ATR14×√n (与 per_stock_plan 同口径)'}
+            'basis': ('0.9×ATR14×√n (与 per_stock_plan 同口径); '
+                      '目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律')}
 
 
 def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=None,
@@ -5000,7 +5006,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             'target_pct': plan['target_pct'] if plan else None,
             'hold_days': plan['hold_days'] if plan else None,
             'steps': plan['steps'] if plan else None,
-            'risk_parity_pos_pct': (round(min(25.0, 1.0 / plan['stop_pct'] * 100), 1)
+            'risk_parity_pos_pct': (round(min(DAILY_POS_MAX, 1.0 / plan['stop_pct'] * 100), 1)
                                     if plan else None),
             'reasons': reasons,
             'valuation': it['val'],
@@ -5028,7 +5034,13 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         'basis': ('候选 = 11 个策略全部候选去重; 先排雷 (公告标题 + 财务/交易硬指标: 立案/行政处罚/'
                   '风险警示/退市/虚假记载/资金占用/非标意见/面值退市 → 直接踢出), 再打分 = 融合分 '
                   '+ 0.10×(命中策略数-1) + 题材共振 + 封单占流通 + 估值低估 − 炸板/亏损/软雷风险; '
-                  '同行业最多 2 只; 目标/止损/持有期按个股 ATR14。'),
+                  '同行业最多 2 只; 目标/止损/持有期按个股 ATR14; 目标 = hold_days 内可及幅度 '
+                  '(0.9×ATR×√hold_days, 夹 5%~40%), 止损 = clamp(1.5×ATR, 4%, 7%) 服从铁律 -7%; '
+                  '建议仓位按 1/止损 风险预算并硬截断单票 ≤6%。'),
+        'position_limits': {'max_single_pct': DAILY_POS_MAX,
+                            'max_total_pct': DAILY_TOTAL_POS_MAX,
+                            'rule': '铁律3: 单票 ≤6% / 总仓 ≤30% (最多 5 只 × 6%); '
+                                    'risk_parity_pos_pct 已按 6% 硬截断'},
         'note': ('清单是"条件 + 价位 + 失效价", 不是保证收益; 5%~40% 是按该股 ATR 推的可及幅度, '
                  '不是承诺; 跌破止损价必须走。排雷是"公告标题级 + 财务硬指标"筛查 (近 45 天), '
                  '商誉减值金额/违规担保/资金占用金额/内控缺陷等要多读公告正文, 下单前仍须人工复核。'),

@@ -39,7 +39,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
@@ -78,8 +78,10 @@ DISC_EXIT_LABELS = {
 DISC_PATH_TP3 = 0.03
 DISC_PATH_TP5 = 0.05
 DISC_PATH_SL10 = 0.10
-# 高开闸门 A/B (默认关闭): 只对 s5/s8/s10 剔除 D+1 开盘高开 >7% 的信号
-GAP_GUARD_STRATEGIES = ('s5', 's8', 's10')
+# 高开闸门 (默认开启): 对 s3/s5/s8/s9/s10 (D+1 开盘入场) 剔除 D+1 开盘高开 >7% 的信号
+# 依据: 铁律 6 "竞价高开 >7% 放弃" + 250 日回测 gap>7% 已成交 219 笔净 -1.92% vs <=7% -0.54%,
+# s3/s10 大样本 H1/H2 双半年均更差; s1 自有 2~7% 竞价纪律, s6 为 D 收盘入场不适用
+GAP_GUARD_STRATEGIES = ('s3', 's5', 's8', 's9', 's10')
 GAP_GUARD_MAX_PCT = 7.0
 PHASE_ORDER = ('冰点/退潮', '分歧期', '震荡期', '主升期', '回暖期', '未知')
 
@@ -588,12 +590,17 @@ def _ths_get(day_ymd, page):
         return None
 
 
+# 同花顺 first_limit_up_time 是北京时间 Unix 戳: 显式按 UTC+8 格式化, 不跟随宿主 TZ
+# (容器默认 UTC 时 datetime.fromtimestamp 会早 8 小时, 封板时间过滤全灭, lessons #90)
+_CN_TZ = timezone(timedelta(hours=8))
+
+
 def _ths_hhmmss(v):
     try:
         ts = int(float(v))
     except (TypeError, ValueError):
         return ''
-    return datetime.fromtimestamp(ts).strftime('%H%M%S')
+    return datetime.fromtimestamp(ts, tz=_CN_TZ).strftime('%H%M%S')
 
 
 def _parse_high_days(text, val=None):
@@ -1028,8 +1035,8 @@ def make_entry_gap(day, klines, kidx):
     return _get
 
 
-def filter_gap_guard(signals, entry_gap, strategy, gap_guard=False, gap_dropped=None, day=None):
-    """高开闸门 (A/B, 默认关闭): 对 s5/s8/s10 剔除 D+1 开盘相对 D 收盘高开 >7% 的信号.
+def filter_gap_guard(signals, entry_gap, strategy, gap_guard=True, gap_dropped=None, day=None):
+    """高开闸门 (默认开启): 对 GAP_GUARD_STRATEGIES 剔除 D+1 开盘相对 D 收盘高开 >7% 的信号.
 
     gap 口径复用 make_entry_gap (D+1 开盘 / D 收盘 - 1, 百分比两位小数);
     gap=None (D+1 无 K 线无法判定) 保留, 与 s1 竞价纪律处理一致.
@@ -1124,10 +1131,10 @@ def replay_env(quotes, cached_http):
 
 
 def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, entry_gap,
-                       gap_guard=False, gap_dropped=None):
+                       gap_guard=True, gap_dropped=None):
     """在 D 日跑已实现的策略, 返回 {short: [signal dict]}
 
-    gap_guard=True (A/B, 默认 False) 时对 s5/s8/s10 应用高开闸门: 剔除
+    gap_guard=True (默认) 时对 s3/s5/s8/s9/s10 应用高开闸门: 剔除
     D+1 开盘相对 D 收盘高开 >7% 的信号; 被滤信号写入 gap_dropped (可选列表)。
     """
     ymd = _ymd(day)
@@ -1158,7 +1165,8 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
             out['s1'] = [dict(r) for r in raw
                          if gaps.get(r['code']) is None or 2 <= gaps[r['code']] <= 7]
     if 's3' in strategies:
-        out['s3'] = [dict(r) for r in R.strategy3_尾盘选票(zt_rows)]
+        raw = [dict(r) for r in R.strategy3_尾盘选票(zt_rows)]
+        out['s3'] = filter_gap_guard(raw, entry_gap, 's3', gap_guard, gap_dropped, day)
     if 's5' in strategies:
         raw = [dict(r) for r in R.strategy5_2板接力(zt_rows)]
         out['s5'] = filter_gap_guard(raw, entry_gap, 's5', gap_guard, gap_dropped, day)
@@ -1172,7 +1180,8 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
             raw = [dict(r) for r in R.scan_prev_day_setup(d0=ymd)]
             out['s8'] = filter_gap_guard(raw, entry_gap, 's8', gap_guard, gap_dropped, day)
         if 's9' in strategies:
-            out['s9'] = [dict(r) for r in W.scan_weak_turn(d0=ymd, d1=_ymd(prev_day) if prev_day else None)]
+            raw = [dict(r) for r in W.scan_weak_turn(d0=ymd, d1=_ymd(prev_day) if prev_day else None)]
+            out['s9'] = filter_gap_guard(raw, entry_gap, 's9', gap_guard, gap_dropped, day)
         if 's10' in strategies:
             raw = [dict(r) for r in R.scan_dragon_tiger(date_str=ymd, force_date=True)]
             out['s10'] = filter_gap_guard(raw, entry_gap, 's10', gap_guard, gap_dropped, day)
@@ -1596,7 +1605,7 @@ def probe_range(store, limit_days):
 # ============================================================
 def run(args):
     t0 = time.time()
-    gap_guard = bool(getattr(args, 'gap_guard', False))
+    gap_guard = bool(getattr(args, 'gap_guard', True))
     cache_dir = os.path.abspath(args.cache_dir)
     kline_dir = os.path.abspath(args.kline_cache_dir)
     out_dir = os.path.abspath(args.out)
@@ -2128,13 +2137,15 @@ def write_markdown(path, p):
                     '若执行「冰点 0 仓」对本次样本无额外剔除。')
     lines.append(ice_line)
 
-    # ---- 3.4 高开闸门对照 (仅 --gap-guard 开启时输出) ----
+    # ---- 3.4 高开闸门对照 (默认开启; --no-gap-guard 关闭时无此节) ----
     gg = p.get('gap_guard')
     if gg:
-        lines += ['', '### 3.4 高开闸门对照（--gap-guard 开启，A/B 实验）', '',
-                  f"高开闸门：对 s5/s8/s10 剔除 D+1 开盘相对 D 收盘高开 "
+        gg_strats = gg.get('strategies') or list(GAP_GUARD_STRATEGIES)
+        lines += ['', '### 3.4 高开闸门对照（默认开启，--no-gap-guard 可关闭）', '',
+                  f"高开闸门：对 {'/'.join(gg_strats)} 剔除 D+1 开盘相对 D 收盘高开 "
                   f">{gg.get('threshold_pct', GAP_GUARD_MAX_PCT)}% 的信号"
-                  '（D+1 无 K 线无法判定时保留，与 s1 竞价纪律一致）；其余策略不受影响。', '',
+                  '（D+1 无 K 线无法判定时保留，与 s1 竞价纪律一致）；'
+                  's1 自有 2~7% 竞价纪律、s6 为 D 收盘入场，不受本闸门影响。', '',
                   '| 策略 | 组别 | 信号 | legal n | 胜率 | 均值 |',
                   '|---|---|---|---|---|---|']
         for s in gg.get('strategies') or GAP_GUARD_STRATEGIES:
@@ -2310,8 +2321,8 @@ def main(argv=None):
                     help='内部调试: 复现旧口径 D+1 收盘卖 (open 入场=当日回转, 不可执行); 默认关闭')
     ap.add_argument('--allow-limit-entry', action='store_true',
                     help='内部调试: 关闭可成交性闸门 (涨停价也当成交), 只用于复现 12-19 前旧报告')
-    ap.add_argument('--gap-guard', action='store_true',
-                    help='A/B 实验 (默认关闭): 对 s5/s8/s10 剔除 D+1 开盘相对 D 收盘高开 >7%% 的信号')
+    ap.add_argument('--gap-guard', action=argparse.BooleanOptionalAction, default=True,
+                    help='高开闸门 (默认开启): 对 s3/s5/s8/s9/s10 剔除 D+1 开盘相对 D 收盘高开 >7%% 的信号; --no-gap-guard 关闭')
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
     ap.add_argument('--strict-qdate', action='store_true',
                     help='严格复核: qdate 必须等于请求日, 否则该日失败')
