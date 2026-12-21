@@ -566,6 +566,9 @@ function renderRow(it, i, key){
   // 20 个交易日涨幅 (r20): 后端 RULES['首板追高'] 同口径; 缺失显示 — 不按 0 猜
   const r20 = asNum(it.r20);
   meta.push(`20日涨幅${r20===null?' —':(r20>0?'+':'')+r20+'%'}`);
+  // 🚫 可成交性预判 (台账 #30 选股侧): D 收盘距涨停价 <0.5% → 只标记不删票; 老快照缺字段不渲染
+  const nfDist = asNum(it.no_fill_dist_pct);
+  if(it.no_fill===true && nfDist!==null) meta.push(`距涨停价${nfDist}%`);
   // reasons 兼容 list 和字符串 (lessons #56: s10 曾输出字符串导致 .map 崩整页)
   const _rs = Array.isArray(it.reasons) ? it.reasons : (typeof it.reasons==='string' ? it.reasons.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []);
   const reasons = _rs.map(r=>`<span class="rs">${r}</span>`).join('');
@@ -608,11 +611,15 @@ function renderRow(it, i, key){
     ? `<div class="reasons">${riskFlags.map(f=>`<span class="rs rt">⚠️ ${esc(f)}</span>`).join('')}
         ${posPct!==null?`<span class="rs">建议仓位 ${posPct}%${halved?'（已折半）':''}</span>`:''}</div>`
     : '';
+  // 🚫 可成交性预判徽标 (it.no_fill 三态: true 才渲染, false/null/缺失不渲染)
+  const noFillHtml = it.no_fill===true
+    ? `<span class="tag tz" title="距涨停价${nfDist!==null?nfDist+'%':'未知'} · 只标记不删票 · D+1 开盘确认">🚫 ${esc(it.no_fill_label||'次日高风险买不进')}</span>`
+    : '';
   return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
-        <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}
+        <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${noFillHtml}${lbHtml}${zbTag(it.zb)}
         ${it.sealed===true?'<span class="tag tl">封住</span>':''}${it.touched_high===true&&it.sealed!==true?'<span class="tag tz">触板未封</span>':''}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>
@@ -1137,7 +1144,7 @@ function renderS3Preview(pv){
           const low = asNum(r.order_low), high = asNum(r.order_high);
           return `<tr>
             <td class="l">${i+1}</td>
-            <td class="l">${r.name||''} <span class="cd">${r.code||''}</span></td>
+            <td class="l">${r.name||''} <span class="cd">${r.code||''}</span>${r.no_fill===true?` <span class="tag tz" title="距涨停价${asNum(r.no_fill_dist_pct)!==null?asNum(r.no_fill_dist_pct)+'%':'未知'} · D+1 开盘确认">🚫 ${esc(r.no_fill_label||'次日高风险买不进')}</span>`:''}</td>
             <td>${hbNum(r.price,2)}</td>
             <td class="${hbCls(r.pct)}">${hbNum(r.pct,2,true)}</td>
             <td>${low!==null&&high!==null?`${low} ~ ${high}`:'—'}</td>

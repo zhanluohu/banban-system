@@ -35,7 +35,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 可选环境变量：`BANBAN_INTEGRATION_TIMEOUT=300`（等待服务就绪，默认 240 秒）。
 
-## 覆盖内容（27 个 `test_*.py` / 279 项）
+## 覆盖内容（56 个 `test_*.py` / 673 项）
 
 | 文件 | 验收线 | 用例数 |
 | --- | --- | --- |
@@ -66,20 +66,22 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_ths_source.py` | 同花顺涨停池适配器：按 total 翻页、`high_days` 解析、unix→HHMMSS、截断判 degraded | 3 |
 | `test_tushare_source.py` | tushare `limit_list_d`：字段映射、分页、区间切日、token 缺失回退（全部 mock，不联网） | 10 |
 | `test_validate_result.py` | `tools/validate_result.py` 三例：正常 / 缺字段 / 类型错；锁 exit code、「路径: … 期望: … 实际: …」文案且只报第一处 | 3 |
+| `test_no_fill_precheck.py` | 选股阶段可成交性预判（台账 #30 选股侧 / 任务单 T5）：阈值 0.5% 单源与严格 `<` 边界、缺价 unknown 不猜、11 策略候选字段齐全且不删票、控制台/页面/JSON 汇总、s3 14:45 预判版、`validate_result` 字段契约 | 22 |
 
 离线保证：lessons 用例把 `run_all.fetch_realtime` 替换为「一调用就失败」的桩；
 `backtest.py --stats` 只做本地归档统计，不发网络请求；文档/清单用例只读文件与本地 git 索引。
 
-## 当前基线（2026-12-17 现跑）
+## 当前基线（2026-12-21 现跑）
 
 ```text
-$ python3 -m pytest -q
-273 passed, 6 skipped, 4 subtests passed in 305.60s (0:05:05)
+$ BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q
+666 passed, 7 skipped, 4 subtests passed in 9.15s
 ```
 
-- 27 个 `test_*.py`，共 **279 项**（273 passed + 6 skipped，0 failed），另有 4 个 subtests。
-- 6 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条
-  `backtest.py --stats` 合计行断言（当前无已回填样本）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）。
+- 56 个 `test_*.py`，共 **673 项**（666 passed + 7 skipped，0 failed），另有 4 个 subtests。
+- 7 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条
+  `backtest.py --stats` 合计行断言（当前无已回填样本）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）
+  + 2 条旧快照缺 `daily_picks` / `tomorrow_plan` 字段断言。
 - `python3 -m pytest -q` 退出码 0 即基线通过；CI 用 Python 3.11 跑同一套（见
   `.github/workflows/tests.yml`：文档数字闸门 → 评审统计实跑 → pytest）。
 

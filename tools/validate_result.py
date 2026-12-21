@@ -117,6 +117,19 @@ def _check_item(strategy_key, index, item):
     if "risk" in item and not isinstance(item["risk"], dict):
         raise SchemaError(f"{base}.risk", "dict", _describe(item["risk"]))
 
+    # 🚫 可成交性预判 (台账 #30 选股侧): no_fill 三态 bool|null, 缺失/老快照允许
+    if "no_fill" in item and item["no_fill"] is not None and not isinstance(item["no_fill"], bool):
+        raise SchemaError(f"{base}.no_fill", "bool|null", _describe(item["no_fill"]))
+    if ("no_fill_label" in item and item["no_fill_label"] is not None
+            and not isinstance(item["no_fill_label"], str)):
+        raise SchemaError(f"{base}.no_fill_label", "str|null", _describe(item["no_fill_label"]))
+    for key in ("no_fill_dist_pct", "no_fill_limit", "no_fill_close"):
+        if key not in item or item[key] is None:
+            continue
+        v = item[key]
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise SchemaError(f"{base}.{key}", "number|null", _describe(v))
+
 
 def load_manifest(path):
     with open(path, encoding="utf-8") as f:
@@ -160,6 +173,27 @@ def validate(doc, strategy_keys):
                 v = ds.get(key)
                 if isinstance(v, bool) or not isinstance(v, (int, float)):
                     raise SchemaError(f"t1_risk.danger_stats.{key}", "number", _describe(v))
+
+    # 🚫 可成交性预判: 顶层汇总结构与计数 (旧快照缺失允许)
+    if "no_fill_precheck" in doc:
+        nf = _require_dict(doc, "no_fill_precheck", "dict")
+        if "threshold_pct" in nf:
+            v = nf["threshold_pct"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+                raise SchemaError("no_fill_precheck.threshold_pct", "正数 (int/float > 0)", _describe(v))
+        for key in ("version", "label", "action", "basis"):
+            if key in nf and not isinstance(nf[key], str):
+                raise SchemaError(f"no_fill_precheck.{key}", "str", _describe(nf[key]))
+        if "counts" in nf:
+            c = _require_dict(nf, "counts", "dict")
+            for key in ("total", "flagged", "unknown"):
+                v = c.get(key)
+                if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                    raise SchemaError(f"no_fill_precheck.counts.{key}", "int >= 0", _describe(v))
+        if "by_strategy" in nf and not isinstance(nf["by_strategy"], dict):
+            raise SchemaError("no_fill_precheck.by_strategy", "dict", _describe(nf["by_strategy"]))
+        if "codes" in nf and not isinstance(nf["codes"], list):
+            raise SchemaError("no_fill_precheck.codes", "list", _describe(nf["codes"]))
 
     # 🕒 s3 尾盘时间窗: 预判版只在这里, 必须是 dict + rows list
     if "s3_preview_1445" in doc:

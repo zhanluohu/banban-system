@@ -10,7 +10,7 @@
 """
 import sys, os, json, time, re, glob, datetime, ssl, logging, math, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 import risk_scan        # 排雷: 公告标题 + 财务/交易硬指标 (lessons #89)
 
@@ -161,6 +161,15 @@ RULES = {
     '状态': 'enabled',
     '权益文件': 'state/account.json',
   },
+  # 🚫 选股阶段可成交性预判 (台账 #30 选股侧 / 任务单 20261220 T5):
+  #    D 日收盘价距涨停价 < 0.5% → 次日大概率一字/秒板买不进, 只在报告里标记「次日高风险买不进」,
+  #    不删票 (删票会改变策略口径, 需单独评审), 也不改任何门槛/排序/权重/仓位/推送;
+  #    回测侧 no_fill 闸门已在 backtest_history.py (allow_limit_entry=False), 不在这里重复剔除
+  '可成交性预判': {
+    '收盘距涨停价%': 0.5,
+    '标记文案': '次日高风险买不进',
+    '动作': 'flag_only',
+  },
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
     ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
@@ -226,6 +235,10 @@ RET20_STRATEGIES = tuple(RULES['首板追高']['适用策略'])
 RET60_RISK = RULES['高涨幅风险']['60日涨幅%']
 RET20_RISK = RULES['高涨幅风险']['20日涨幅%']
 RET60_POS_DIVISOR = RULES['高涨幅风险']['仓位折半']
+# 🚫 选股阶段可成交性预判 (单一来源 = RULES['可成交性预判'])
+NO_FILL_DIST_PCT = RULES['可成交性预判']['收盘距涨停价%']
+NO_FILL_LABEL = RULES['可成交性预判']['标记文案']
+NO_FILL_ACTION = RULES['可成交性预判']['动作']
 RET_KLINE_BARS = 70            # 日K 根数: 需 ≥61 根收盘 (60 个交易日前基准 + 今日一根)
 RET_KLINE_MIN_BARS = 61        # 低于此值视为缓存过短 → 不走缓存重取一次
 # 口径版本: v2-fullmarket = 全市场口径 + 72/67/61 阈值; 旧归档 v1 不参与分桶比较
@@ -270,6 +283,8 @@ def print_rules_banner():
     print('  🎯 首板追高: 20 个交易日涨幅 >%d%% → 剔除 (只对首板子集: s1 lb==1 / s2 接力板数==1 / s7; '
           's3、s5 不适用); 60 日涨幅 >%d%% 或 20 日涨幅 ≥%d%% → 风险标记 + 建议仓位折半(只折一次)'
           % (RET20_LIMIT, RET60_RISK, RET20_RISK))
+    print('  🚫 可成交性预判: D 收盘距涨停价 <%s%% → 标记「%s」(只标记不删票)'
+          % (NO_FILL_DIST_PCT, NO_FILL_LABEL))
     print()
     print('📖 权威手册: /workspace/banban-system/agents/PROMPT.md')
     print('🧠 历史教训: /workspace/banban-system/memory/lessons.md  (已到 #77, 条数见文件头)')
@@ -306,6 +321,9 @@ def assert_rules_ready():
         '首板追高只对首板子集生效 (s1 lb==1 / s2 接力板数==1 / s7); s3、s5 不加该门槛'
     assert RET60_RISK == 80, '60 日涨幅风险线必须是 80%'
     assert RET60_POS_DIVISOR == 2, '60 日涨幅 >80% 的建议仓位必须折半 (÷2)'
+    assert NO_FILL_DIST_PCT == 0.5, '可成交性预判阈值必须是距涨停价 < 0.5%'
+    assert NO_FILL_LABEL == '次日高风险买不进', '可成交性预判标记文案必须是「次日高风险买不进」'
+    assert NO_FILL_ACTION == 'flag_only', '可成交性预判只标记不删票 (删票需单独评审)'
 
 # ============================================================
 # 🛠️ 工具
@@ -2795,6 +2813,11 @@ def print_strategy(n, icon, title, items, cols):
             if isinstance(val, list): val = "、".join(str(x) for x in val)
             if isinstance(val, float): val = f"{val:.1f}"
             line += f"{label}{val:<{width}}"
+        if r.get('no_fill') is True:
+            _nf_d = r.get('no_fill_dist_pct')
+            line += f"  🚫 {r.get('no_fill_label') or NO_FILL_LABEL}"
+            if _nf_d is not None:
+                line += f" (距涨停价 {_nf_d}%)"
         print(line)
 
 def print_summary(sent, counts, pos_info=None):
@@ -3657,6 +3680,108 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
             'r20_risk_codes': r20_risk_codes}
 
 
+# ============================================================
+# 🚫 选股阶段可成交性预判 (台账 #30 选股侧 / 任务单 20261220 T5)
+#    D 日收盘价距涨停价 < 0.5% → 次日大概率一字/秒板买不进 → 报告里标记「次日高风险买不进」.
+#    只打标记: 不删票, 不改门槛/排序/权重/仓位/推送 (删票会改变策略口径, 需单独评审);
+#    回测侧 no_fill 闸门 (backtest_history.py allow_limit_entry=False) 不在这里重复做.
+# ============================================================
+def no_fill_dist_pct(close, limit_up):
+    """收盘价距涨停价% = (涨停价 ÷ 收盘价 - 1) × 100; 缺失/非正 → None (不猜).
+
+    用 Decimal 精确比较, 避免二进制浮点把正好 0.5% 的边界算成 0.499999… 而误标.
+    """
+    if close is None or limit_up is None:
+        return None
+    try:
+        c, cap = Decimal(str(close)), Decimal(str(limit_up))
+        if not (c.is_finite() and cap.is_finite()) or c <= 0 or cap <= 0:
+            return None
+        return (cap / c - Decimal(1)) * Decimal(100)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+def _no_fill_row(row, rt_map):
+    """给单条候选就地补 no_fill 预判字段 (5 个键恒存在, 缺失一律 None, 不按 0 猜).
+
+    D 收盘价 = 实时行情 price (收盘后跑即 D 收盘价), 缺失回落候选自身 price;
+    D 涨停价 = 行情源真值 limit_up (腾讯 f47), 缺失且昨收可用时用 limit_up_price() 按规则算.
+    """
+    code = str(row.get('code') or '')
+    q = (rt_map or {}).get(code) or {}
+    close = q.get('price') or row.get('price')
+    cap = q.get('limit_up') or row.get('limit_up')
+    if not cap:
+        prev = q.get('prev') or row.get('prev')
+        if prev:
+            cap = limit_up_price(code, q.get('name') or row.get('name'), prev)
+    dist = no_fill_dist_pct(close, cap)
+    if dist is None:
+        row.update({'no_fill': None, 'no_fill_label': None, 'no_fill_dist_pct': None,
+                    'no_fill_limit': None, 'no_fill_close': None})
+        return row
+    flagged = dist < Decimal(str(NO_FILL_DIST_PCT))
+    row['no_fill'] = bool(flagged)
+    row['no_fill_label'] = NO_FILL_LABEL if flagged else None
+    row['no_fill_dist_pct'] = float(dist.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+    row['no_fill_limit'] = float(Decimal(str(cap)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+    row['no_fill_close'] = float(Decimal(str(close)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+    return row
+
+
+def attach_no_fill_precheck(strategy_vars, rt_map=None):
+    """给 11 个策略的每条候选打 no_fill 预判, 返回顶层汇总 (只标记, 不删票/不重排).
+
+    rt_map 可注入 (离线测试); 为 None 时按候选代码批量拉一次实时行情.
+    run() 直接复用 ret_ctx['rt'], 不新增请求.
+    返回 {'version','threshold_pct','label','action','basis','counts','by_strategy','codes'}:
+      counts 按候选行计 (同一只票出现在多个策略各计一次); codes 为触发代码去重排序.
+    """
+    rows = [(short, row) for short in CANON_SHORTS
+            for row in (strategy_vars.get(short) or []) if isinstance(row, dict)]
+    if rt_map is None:
+        codes = sorted({str(r.get('code') or '') for _, r in rows if r.get('code')})
+        rt_map = fetch_realtime(codes) if codes else {}
+    by_strategy = {short: {'total': 0, 'flagged': 0, 'unknown': 0, 'codes': []}
+                   for short in CANON_SHORTS}
+    flagged_codes, total = set(), 0
+    flagged_n = unknown_n = 0
+    for short, row in rows:
+        _no_fill_row(row, rt_map)
+        st = by_strategy[short]
+        st['total'] += 1
+        total += 1
+        code = str(row.get('code') or '')
+        if row['no_fill'] is None:
+            st['unknown'] += 1
+            unknown_n += 1
+        elif row['no_fill']:
+            st['flagged'] += 1
+            flagged_n += 1
+            if code:
+                if code not in st['codes']:
+                    st['codes'].append(code)
+                flagged_codes.add(code)
+    summary = {
+        'version': 'no-fill-precheck-v1',
+        'threshold_pct': NO_FILL_DIST_PCT,
+        'label': NO_FILL_LABEL,
+        'action': NO_FILL_ACTION,
+        'basis': (f'距涨停价% = (D 涨停价 ÷ D 收盘价 - 1) × 100, < {NO_FILL_DIST_PCT}% → 「{NO_FILL_LABEL}」; '
+                  'D 收盘价=腾讯实时最新价 (收盘后跑即 D 收盘价), '
+                  'D 涨停价=腾讯 f47 真值/昨收×板块幅度; 缺价 → unknown 不按 0 猜; '
+                  'D+1 开盘实际一字/封板才最终确认 (回测侧 no_fill 闸门); '
+                  '只标记不删票, counts 按候选行计, codes 去重'),
+        'counts': {'total': total, 'flagged': flagged_n, 'unknown': unknown_n},
+        'by_strategy': by_strategy,
+        'codes': sorted(flagged_codes),
+    }
+    print(f"  🚫 可成交性预判 (距涨停价 <{NO_FILL_DIST_PCT}%): {flagged_n} 条标记「{NO_FILL_LABEL}」"
+          f" / unknown {unknown_n} / 共 {total} 条候选 (只标记不删票)")
+    return summary
+
+
 def attach_suggest_pos(strategy_vars, pos_info):
     """把单票建议仓位落到 s1/s3/s5 的每条候选; 60 日 >80% 或 20 日 ≥80% 的票折半 (只折一次).
 
@@ -3744,6 +3869,9 @@ def _s3_preview_rows(zt_list, rt_map, now):
                      'realtime_at': now})
     # 预判版与确认版字段对齐: 同样补 D0 盘口原始值 (此处 sealed 必然 True, 门槛要求)
     attach_rt_fields(rows, rt_map)
+    # 🚫 可成交性预判同样带到 14:45 预判版 (只标记不删票)
+    for r in rows:
+        _no_fill_row(r, rt_map)
     return rows, dropped
 
 
@@ -5102,6 +5230,11 @@ def run():
     # 必须在冰点清空/权重截断之后: 只删尾部 → 与已有分档截断取更严者 (lessons #63/#64)
     truncated = cap_strategy_output(mapping)
 
+    # Part B-1.6: 选股阶段可成交性预判 (台账 #30 选股侧 / 任务单 T5):
+    #    D 收盘距涨停价 <0.5% → 标记「次日高风险买不进」. 只标记不删票 (删票改策略口径, 需单独评审),
+    #    不改排序/权重/仓位/推送; 复用 ret_ctx['rt'] 不新增请求 (回测侧 no_fill 闸门不重复做)
+    no_fill_block = attach_no_fill_precheck(strategy_vars, rt_map=ret_ctx['rt'])
+
     # Part B-2: T+1 风险闸门 (SPEC-T1-risk-gate-v1.md §10): 个股级标红 + 推送剔除
     # 策略级熔断已停用 (归档桶 n=0); 不删票, t1_danger 只用于 push_notify 跳过
     t1_block, t1_danger_codes = apply_t1_risk(strategy_vars, sent, date_str, zt_list=zt,
@@ -5233,7 +5366,9 @@ def run():
            # 🕒 s3 尾盘时间窗: 预判版只在这里, 不写归档不进回测
            's3_preview_1445': s3_preview,
            # 💥 账户回撤硬规则 (RULES['账户回撤']): 只读 state/account.json, 不改选股
-           'account_dd': acc_dd}
+           'account_dd': acc_dd,
+           # 🚫 选股阶段可成交性预判 (台账 #30 选股侧): 距涨停价 <0.5% 标记, 只标记不删票
+           'no_fill_precheck': no_fill_block}
     # 7.5 enrich: 给所有候选补 buy_reason + sell_plan (lessons #64)
     #    不改选股逻辑, 只给现有 output 追加字段
     _phase_now = sent.get('phase') or '未知'
