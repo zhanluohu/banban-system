@@ -36,9 +36,9 @@ try {
 const full = {
   code: '600000', name: '测试', lb: 2, amp: 6.3,
   buy_reason: '2连板强票 · 小盘≤50亿 · 封板坚决',
-  sell_plan: { sell_day: 'D+3', stop_loss_pct: -7, target_gain_pct: { d1: 5, d3: 12, d5: 18 }, sell_rule: 'r', lessons_ref: '#63' },
+  sell_plan: { sell_day: 'D+3', stop_loss_pct: -7, target_gain_pct: { d1: 5, d3: 12, d5: 18 }, sell_rule: 'r', lessons_ref: '#63', target_basis: 'atr14', hist_target_gain_pct: { d1: 2, d3: 7, d5: 9 }, hist_sell_day: 'D+3' },
   price_plan: { ref_price: 10, stop_price: 9.3, target_price: { d1: 10.5, d3: 11.2, d5: 11.8 },
-                hold_days: 3, hold_natural_days: 4, ref_basis: 'D0 收盘价', verdict: '2板 · ✅ 有共振 · ✅ 封单充足 · 持 D+3 · 目标 12% / 止损 -7%' },
+                hold_days: 3, hold_natural_days: 4, ref_basis: 'D0 收盘价', atr_pct: 6.3, basis: 'atr14', verdict: '2板 · ✅ 有共振 · ✅ 封单充足 · 持 D+3 · 目标 12% / 止损 -7%' },
   sector_resonance: { industry: '软件开发', zt_in_same_sector: 3, resonance_level: '✅ 有共振' },
   capital_flow: { seal_amount_wan: 20000, seal_pct_of_mv: 2.4, seal_level: '✅ 封单充足', turnover_rate_pct: 8.5, zbc: 0 },
   entry_plan: { entry_price_est: 10.1, fill_prob: '≈70%' },
@@ -61,6 +61,9 @@ const checks = [
   ['计划含持有自然日', p1.includes('≈4 自然日')],
   ['无数据不出块', p2 === ''],
   ['明细可折叠', d1.includes('<details')],
+  ['显示ATR14', p1.includes('ATR14 6.3%')],
+  ['标注按个股波动', p1.includes('按个股 ATR14 推导')],
+  ['保留连板档位对照', p1.includes('连板档位对照')],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { if (!ok) { bad++; console.log('FAIL ' + name); } else console.log('ok ' + name); }

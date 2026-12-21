@@ -411,7 +411,9 @@ function _renderTradePlan(it){
     if(tgs.length) seg.push(`目标 <b class="px-tg">${tgs.join(' / ')}</b> 元`);
     const hd = asNum(pp.hold_days), hn = asNum(pp.hold_natural_days);
     if(hd!==null) seg.push(`持 D+${hd}${hn!==null?` (≈${hn} 自然日)`:''}`);
-    if(seg.length) html += `<div class="tp px">💰 <b>价位</b>: ${seg.join(' · ')}<span class="tp-ref">${esc(pp.ref_basis||'')}</span></div>`;
+    const atr = asNum(pp.atr_pct);
+    if(atr!==null) seg.push(`ATR14 ${atr}%`);
+    if(seg.length) html += `<div class="tp px">💰 <b>价位</b>: ${seg.join(' · ')}<span class="tp-ref">${esc(pp.ref_basis||'')}${pp.basis==='atr14'?' · 按个股波动推导':(pp.basis==='lb_bucket'?' · 按连板档位(ATR缺失)':'')}</span></div>`;
   }
   if(sp){
     const sd = esc(sp.sell_day||'—');
@@ -425,10 +427,18 @@ function _renderTradePlan(it){
     ].filter(Boolean).join(' → ');
     const note = esc(sp.sell_rule||'');
     const refs = esc(sp.lessons_ref||'');
+    // 千股千面口径: atr14 = 按这只票自己的波动; lb_bucket = ATR 缺失, 退回连板档位
+    const basisTag = sp.target_basis==='atr14'
+      ? ` <span class="tp-ref">按个股 ATR14 推导</span>`
+      : (sp.target_basis==='lb_bucket' ? ` <span class="tp-ref">按连板档位(ATR缺失)</span>` : '');
+    const hist = (sp.target_basis==='atr14' && sp.hist_target_gain_pct)
+      ? `<div class="tp-note">连板档位对照: 持 ${esc(sp.hist_sell_day||'—')} · 目标 D+3 +${asNum(sp.hist_target_gain_pct.d3)!==null?asNum(sp.hist_target_gain_pct.d3):'—'}% （已被个股 ATR 取代）</div>`
+      : '';
     html += `<div class="tp sp">
       🎯 <b>卖出计划</b>: 持 <b class="sd">${sd}</b> · 止损 <b class="sl">${stop!==null?stop+'%':'—'}</b>
-      ${targets?` · 目标 ${targets}`:''}
+      ${targets?` · 目标 ${targets}`:''}${basisTag}
       ${note?`<div class="tp-note">${note}</div>`:''}
+      ${hist}
       ${refs?`<span class="tp-ref">ref: ${refs}</span>`:''}
     </div>`;
   }
