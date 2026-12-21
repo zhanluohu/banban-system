@@ -1605,7 +1605,11 @@ capital_flow / sector_resonance, 前端 `_renderTradePlan` 也在渲染——**�
    hold_days 取 sell_plan.sell_day; hold_natural_days = round(hold_days×1.4); 附一句 verdict。
 2. 前端 `_renderTradePlan` 加"💰 价位"行, 新增 `_renderStockDetail(it)`
    (`<details>` 折叠: 题材共振 / 资金封单+换手 / 成交估算 / 历史不亏概率 / 今日振幅 / T+1 风险 / 建议仓位 / 一句话结论)。
-3. 测试: `tests/test_price_plan.py`(6) + `tests/test_stock_detail.py`(4, 含 node 冒烟) +
+3. 价位兜底: s2/s4/s6/s9 的票大多**不在今日涨停池**, `zt_meta` 查不到收盘价 → 批量 `fetch_realtime`
+   补一次价 (`ref_source='realtime'`), 取不到就 `None`。顺手修掉一个隐患: 旧代码
+   `float(zt_row.get('最新价') or c.get('to') or 0)` 里 `c['to']` 是**换手率**, 一旦池里无价就会把
+   "8.5% 换手" 当成 "8.5 元股价" 去算止损价——已删除该兜底并加回归用例锁死。
+4. 测试: `tests/test_price_plan.py`(10, 含兜底/优先级/换手率回归) + `tests/test_stock_detail.py`(4, 含 node 冒烟) +
    `tests/stock_detail_smoke.js`(10 条渲染断言, 用最小 DOM stub 真跑函数)。
 
 **教训**:
