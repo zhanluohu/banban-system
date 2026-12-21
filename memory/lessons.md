@@ -3,7 +3,7 @@
 > **每次 Executor 或 Reviewer 发现新坑，必须补一条**
 > 索引: lessons.md#1 就是这条
 > 最近更新: 2026-12-21
-> 条目数: **共 82 条**（编号 #1–#87；#24 已作废不计数，#52 拆 A/B 各计 1 条；以本文件实际编号为准，不照抄其他文档里的条数）
+> 条目数: **共 83 条**（编号 #1–#88；#24 已作废不计数，#52 拆 A/B 各计 1 条；以本文件实际编号为准，不照抄其他文档里的条数）
 > 编号说明: #9 / #12 历史上各有重复行，已删除重复行；#52 含两个不同主题，拆为 **#52-A**（s10 龙虎榜 + 三层记忆闭环 + rule-diff）与 **#52-B**（多持有期回测 + 新浪 K 线 + 熔断）
 > 作废标记: 标「已作废」的条目只作历史记录，**不得作为设计依据**（当前：#24 已作废，见 #48）
 
@@ -1743,3 +1743,28 @@ capital_flow / sector_resonance, 前端 `_renderTradePlan` 也在渲染——**�
 8. 提醒只能写 GitHub Step Summary / artifact 时, 用户等于收不到 (不会去翻 Actions 日志)。
    飞书自定义机器人是最短路径: webhook 放 `BANBAN_FEISHU_WEBHOOK` 就直推手机;
    开了"签名校验"再给 `BANBAN_FEISHU_SECRET`。报文按域名自动切换 (飞书 text / 企微 markdown / Server酱)。
+
+## #88 提醒要"真的到手机", 才算交付 (2026-12-21)
+
+**现象**: 盘中提醒写完 GitHub Actions 就结束了 —— 只落 GitHub Step Summary / artifact。
+用户不会去翻 Actions 日志, 等于没提醒。
+
+**这次补齐的三条路 (都不能承诺"一定收到", 但至少要有一条通)**:
+1. **飞书群机器人 webhook** (最省事): 建群 → 设置 → 群机器人 → 自定义机器人 → 复制地址
+   → 填进 `config\feishu_webhook.txt` (不入库) 或 GitHub Secrets `BANBAN_FEISHU_WEBHOOK`。
+   `remind.py` / `push_picks.py` 按域名自动切换报文: 飞书 `msg_type:text` + 可选
+   HMAC-SHA256 签名 / 企业微信 `msgtype:markdown` / Server酱 `title+desp`。
+2. **本地 Task Scheduler**: 交易时段本机基本都开着, 到点就跑, 不用等 Actions 排队。
+   `tools\remind_local.ps1 -Window a|b`, `-Mode picks` 是收盘后推明日整份清单。
+   注册: 周一至周五 09:30 / 09:55 / 10:15 (A), 14:35 / 14:50 (B), 15:45 (picks)。
+3. **GitHub Actions cron**: 保底, 但**会延迟 5~20 分钟**, 不能当"9:30 准点"用。
+
+**Windows 计划任务踩到的三个坑 (都实测过)**:
+- `.ps1` 存成 **UTF-8 无 BOM** → Windows PowerShell 5.1 按 ANSI 读 → 中文乱码 →
+  引号失配 → `Last Result: 1`, 脚本根本没跑起来。**给 5.1 跑的 .ps1 必须带 BOM**。
+- `$ErrorActionPreference='Stop'` + `& python ... 2>&1`: python 往 stderr 写一行 warning
+  就被当成终止错误, 整个脚本跳 catch。**调外部程序时用 Continue**。
+- python `print()` 在无控制台的计划任务里默认 GBK → `UnicodeEncodeError: 'gbk'`。
+  落盘写文件没事, **打印前必须 `PYTHONIOENCODING=utf-8`**, 并设 `[Console]::OutputEncoding`。
+- 另外: 打包进沙盒的 `lark-cli` 靠运行时注入的 `DOUBAO_OFFICE_USER_ACCESS_TOKEN` 认证,
+  **计划任务里没有这个 token, 复制 exe 出来也用不了**。别把沙盒 CLI 当常驻推送通道。

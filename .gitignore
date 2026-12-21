@@ -30,3 +30,8 @@ state/
 
 # 盘中提醒落盘 (每次跑一个文件, 不入库; 需要看内容走 Actions 产物)
 reminders/
+
+# webhook 地址 (含密钥, 严禁入库; 用 config/feishu_webhook.txt.example 做模板)
+config/feishu_webhook.txt
+.cache/
+
