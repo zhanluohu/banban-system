@@ -4054,6 +4054,42 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None):
         'note': '历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损',
     }
 
+    # ---- 8. price_plan: 把「百分比档位」落成「这只票的具体价位」(用户要求: 每只票要能直接看到买/卖/止损多少钱)
+    #    只用已有数据换算: 参考价 = 今日收盘(涨停池最新价), 目标/止损 = 参考价 × (1 + 历史档位%).
+    #    这不是预测: 档位来自 lessons #60/#63 的历史均值, 标了 ref 与口径; 拿不到价格就给 None, 不猜.
+    ref_price = latest_price if latest_price and latest_price > 0 else None
+
+    def _px(pct):
+        try:
+            if ref_price and ref_price > 0 and pct is not None:
+                return round(ref_price * (1 + float(pct) / 100.0), 2)
+        except (TypeError, ValueError):
+            pass
+        return None
+
+    _tg = c['sell_plan'].get('target_gain_pct') or {}
+    try:
+        _hold_days = int(str(c['sell_plan'].get('sell_day', 'D+3')).replace('D+', ''))
+    except (TypeError, ValueError):
+        _hold_days = 3
+    _amp = c.get('amp')
+    try:
+        _amp = float(_amp) if _amp is not None else None
+    except (TypeError, ValueError):
+        _amp = None
+    c['price_plan'] = {
+        'ref_price': ref_price,
+        'ref_basis': 'D0 收盘价 (涨停池最新价)',
+        'stop_price': _px(c['sell_plan'].get('stop_loss_pct')),
+        'target_price': {k: _px(v) for k, v in (_tg or {}).items()},
+        'hold_days': _hold_days,
+        'hold_natural_days': max(_hold_days, int(round(_hold_days * 1.4))),
+        'amp_pct': round(_amp, 2) if _amp is not None else None,
+        'verdict': (f"{lb}板 · {resonance_level} · {fund_level} · 持 {sell_day} "
+                    f"· 目标 {(_tg.get('d3') if _hold_days >= 3 else _tg.get('d1'))}% / 止损 -7%"),
+        'note': '价位由「参考价 × 历史档位」换算, 不是目标价预测; 实盘按竞价与盘口执行',
+    }
+
     return c
 
 
