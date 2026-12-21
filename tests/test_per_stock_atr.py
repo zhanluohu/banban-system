@@ -115,6 +115,8 @@ def test_enrich用ATR覆盖档位并保留历史():
     assert c['price_plan']['basis'] == 'atr14'
     assert c['price_plan']['hold_days'] == expect['hold_days']
     assert c['price_plan']['stop_price'] == round(10.0 * (1 + expect['stop_loss_pct'] / 100.0), 2)
+    # 口径同步: trade_viability.stop_loss_pct 必须跟 sell_plan 一致, 不留固定 -7
+    assert c['trade_viability']['stop_loss_pct'] == expect['stop_loss_pct']
 
 
 def test_ATR缺失退回连板档位并标注():
@@ -128,6 +130,7 @@ def test_ATR缺失退回连板档位并标注():
     assert sp['stop_loss_pct'] == -7
     assert c['price_plan']['basis'] == 'lb_bucket'
     assert '连板历史档位' in c['price_plan']['note']
+    assert c['trade_viability']['stop_loss_pct'] == -7
 
 
 def test_run里算ATR并传给enrich():

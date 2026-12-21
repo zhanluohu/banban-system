@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 import risk_scan        # 排雷: 公告标题 + 财务/交易硬指标 (lessons #89)
+import risk_metrics     # 下行风险口径快照: 解析 backtest_out/hb_*.md (只读展示, 不改选股)
 
 # 统一日志配置 (教训 #51: http_get 静默吞异常导致数据全空还 exit 0)
 logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
@@ -4297,6 +4298,8 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
                                f"约需 {_psp['hold_days']} 个交易日 (波动越大周期越短)")
         _sp['sell_rule'] = (f"按个股波动: 止损 {_psp['stop_loss_pct']}% (1.5×ATR) · "
                             f"目标 D+3 约 +{_psp['target_gain_pct']['d3']}% (0.9×ATR×√3) · 炸板立即清")
+        if isinstance(c.get('trade_viability'), dict):
+            c['trade_viability']['stop_loss_pct'] = _psp['stop_loss_pct']
 
     # ---- 8. price_plan: 把「百分比档位」落成「这只票的具体价位」(用户要求: 每只票要能直接看到买/卖/止损多少钱)
     #    只用已有数据换算: 参考价 = 今日收盘(涨停池最新价), 目标/止损 = 参考价 × (1 + 档位%).
@@ -5419,6 +5422,18 @@ def run():
             _enrich_candidate(c, short, _phase_now, zt_meta=_ZT_META,
                               sector_counts=_SECTOR_ZT_COUNT, px_map=_px_map,
                               atr_pct=_atr_map.get(str(c.get('code', '')).strip()))
+
+    # 7.55 下行风险快照: 解析最新 backtest_out/hb_*.md 的策略级 合法T+1 统计,
+    #      只读挂到每条候选 row['downside'] + 输出 downside_risk; 不改选股/排序/仓位/推送
+    _down_block = risk_metrics.attach_downside_risk(strategy_vars)
+    out['downside_risk'] = _down_block
+    if _down_block.get('status') == 'ok':
+        _syn = _down_block.get('synthetic') or {}
+        print(f"  📉 下行风险快照: {_down_block['source']} "
+              f"(合成 n={_syn.get('n')} 跌破-7%={_syn.get('down7_pct')}% 跌停={_syn.get('limit_down_pct')}% "
+              f"· 覆盖 {_down_block['attached']} 条候选)")
+    else:
+        print(f"  📉 下行风险快照: {_down_block.get('note')}")
 
     # 7.6 公告利空扫描 (默认关; BANBAN_ANN_RISK=1 触发) —— 只打标记, 不删票/不排序
     #     覆盖: 减持 / 解禁 / 业绩预警 / 监管问询 / 立案调查 (announcements.py)
