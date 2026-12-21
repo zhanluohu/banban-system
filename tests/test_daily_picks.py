@@ -6,7 +6,7 @@
   2. 每只票必须给六维理由: 题材 / 交易 / 数据 / 资金 / 公司质地 / 估值与安全线
   3. 目标按个股 ATR14 推 (5%~40%), 持有 1~15 个交易日; ATR 缺失不许编目标
   4. 两档买入窗口: 09:30-10:20 与 14:35-14:53, 都给区间 + 放弃条件
-  5. 止损 = clamp(1.5×ATR, 4%, 10%), 并按单笔风险预算给仓位
+  5. 止损 = clamp(1.5×ATR, 4%, 7%), 并按单笔风险预算给仓位 (单票 ≤6% 硬截断)
   6. ST/退市 不进清单
 """
 import os
@@ -37,9 +37,10 @@ def _sv(**kw):
 def test_目标与止损按ATR推():
     p = R._horizon_plan(5.0, 10.0)
     assert p['hold_days'] == 2                     # ceil((5/4.5)^2)=2
-    assert 15 <= p['target_pct'] <= 20             # 0.9*5*sqrt(15)=17.5
-    assert p['stop_pct'] == 7.5                    # 1.5*5
-    assert abs(p['stop_price'] - 9.25) < 0.01
+    assert p['target_pct'] == round(0.9 * 5.0 * (2 ** 0.5), 1)   # 目标与 hold_days 自洽 ≈6.4
+    assert 5.0 <= p['target_pct'] <= 10.0
+    assert p['stop_pct'] == 7.0                    # 1.5*5=7.5 → 铁律上限 7%
+    assert abs(p['stop_price'] - 9.30) < 0.01
     assert len(p['steps']) == 5
 
 def test_低ATR持有拉长且目标不低于5():
@@ -48,11 +49,25 @@ def test_低ATR持有拉长且目标不低于5():
     assert p['target_pct'] >= R.DAILY_TARGET_MIN
     assert p['stop_pct'] == 4.0                    # clamp 下限
 
-def test_高ATR目标封顶40止损封顶10():
+def test_高ATR目标与止损封顶():
     p = R._horizon_plan(12.0, 10.0)
-    assert p['target_pct'] == R.DAILY_TARGET_MAX
-    assert p['stop_pct'] == 10.0
     assert p['hold_days'] == 1
+    assert p['target_pct'] == round(0.9 * 12.0, 1)  # hold_days=1 → 10.8
+    assert p['stop_pct'] == R.DAILY_STOP_MAX == 7.0  # 铁律 -7% 上限
+    p2 = R._horizon_plan(60.0, 10.0)
+    assert p2['target_pct'] == R.DAILY_TARGET_MAX
+    assert p2['stop_pct'] == 7.0
+
+def test_目标持有止损口径自洽且止损不超7():
+    import math
+    for atr in (0.5, 0.8, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 20.0, 60.0):
+        p = R._horizon_plan(atr, 10.0)
+        assert p is not None, atr
+        assert 1 <= p['hold_days'] <= R.DAILY_HOLD_MAX, atr
+        expect = max(R.DAILY_TARGET_MIN,
+                     min(R.DAILY_TARGET_MAX, 0.9 * atr * math.sqrt(p['hold_days'])))
+        assert p['target_pct'] == round(expect, 1), atr
+        assert R.DAILY_STOP_MIN <= p['stop_pct'] <= R.DAILY_STOP_MAX == 7.0, atr
 
 def test_ATR缺失不给目标():
     assert R._horizon_plan(None, 10.0) is None
@@ -123,7 +138,10 @@ def test_六维理由齐全():
     assert r['plan']['target_pct'] >= R.DAILY_TARGET_MIN
     assert 1 <= r['plan']['hold_days'] <= R.DAILY_HOLD_MAX
     assert r['target_price'] > r['ref_price'] > r['stop_price']
-    assert r['risk_parity_pos_pct'] and r['risk_parity_pos_pct'] <= 25
+    assert r['risk_parity_pos_pct'] and r['risk_parity_pos_pct'] <= R.DAILY_POS_MAX == 6.0
+    assert d['position_limits']['max_single_pct'] == 6.0
+    assert d['position_limits']['max_total_pct'] == 30.0
+    assert d['position_limits']['max_single_pct'] * d['top_n'] <= d['position_limits']['max_total_pct']
 
 def test_两档买入窗口带放弃条件():
     zt = [_zt(code='600003', name='丙', price=10.0)]

@@ -35,7 +35,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 可选环境变量：`BANBAN_INTEGRATION_TIMEOUT=300`（等待服务就绪，默认 240 秒）。
 
-## 覆盖内容（58 个 `test_*.py` / 691 项）
+## 覆盖内容（58 个 `test_*.py` / 695 项）
 
 | 文件 | 验收线 | 用例数 |
 | --- | --- | --- |
@@ -48,10 +48,10 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_backtest_stats.py` | `backtest.py --stats` 退出码、无异常栈、表头九列（策略/score/phase/样本/已回填/胜率/均盈%/均亏%/盈亏比）、数据行可解析、合计行（无归档时相关断言 skip）；盘中 preview 拒绝归档且不改当日主档 | 18 |
 | `test_cross_check.py` | `tools/cross_check.py` 旁路自检：audit 退出码（0/1/2）、`reasons`/`suggest_pos_pct`/`r20·r60` 字段类型与口径对账、池核对/公式、`--write` 契约、`start.sh` 接线（`|| true` 不拦部署）、页面绿红标 | 26 |
 | `test_d1_historical_pool.py` | 历史涨停池回查：当日池 `qdate` 滞后仍判 stale、历史日 `allow_historical=True` 非空即用、周末/空池 `no_data`、`run()` D-1 回查接线 | 6 |
-| `test_daily_picks.py` | 每日买入清单 `build_daily_picks`：合并去重 ≤5 只且同行业 ≤2、六维理由、ATR 目标/止损/持有、A/B 两档买入窗口、ST/退市不进清单、run 接线（含页面烟测） | 20 |
+| `test_daily_picks.py` | 每日买入清单 `build_daily_picks`：合并去重 ≤5 只且同行业 ≤2、六维理由、ATR 目标/止损/持有、A/B 两档买入窗口、ST/退市不进清单、run 接线（含页面烟测） | 21 |
 | `test_dashboard_api.py` | `/api/dashboard` 顶层 `phase` 与 `run_all_result.json` 的 `sentiment.phase` 一致；嵌套 `result.sentiment.phase` 一致；炸板率用真实口径 | 4（默认跳过） |
 | `test_data_freshness_gate.py` | 数据新鲜度硬闸门：滞后池/空池/非交易日/请求失败 fail-closed（`run()` exit 2 且 `status=no_data`）、`start.sh` 不部署/不归档 | 16 |
-| `test_discipline_exit.py` | 卖出纪律路径：同日双触止损优先、跳空、time exit、pending；replay `disc` 与 `legal` 并存、高开闸门 A/B、情绪阶段叠加、报告章节、`backtest_synth --exit-key` | 26 |
+| `test_discipline_exit.py` | 卖出纪律路径：同日双触止损优先、跳空、time exit、pending；replay `disc` 与 `legal` 并存、高开闸门 A/B、情绪阶段叠加、报告章节、`backtest_synth --exit-key` | 28 |
 | `test_doc_index.py` | lessons `## #N` / `## #N-A` 编号唯一；INDEX/lessons 头部 `N 条` 与非作废条目数一致；PROMPT 与 INDEX 版本一致；INDEX 的 skills 清单与 `skills/` 目录吻合 | 4 |
 | `test_doc_numbers.py` | `tools/check_doc_numbers.py`：文档里的文件行数、lessons 条数、策略数必须与磁盘一致 | 1 |
 | `test_env_heat.py` | 今日环境 / 涨停家数热度：60 日中位比值阈值（≥1.2 偏热 / ≤0.8 偏冷）、历史不足不猜、炸板三分量、页面只读 JSON `env` 渲染（含 node 冒烟） | 22 |
@@ -92,7 +92,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_synth_tool.py` | `tools/backtest_synth.py`：同日同票去重、成本、报告段渲染、幂等、拒绝非 `legal_t1`、CLI `--write` | 7 |
 | `test_t1_danger_stats.py` | 个股级复算纯函数：严格 >15%/MA20 先 round、去重口径中位、候选行跌停率、缺失持有期不当 0 | 4 |
 | `test_t1_risk_gate.py` | T+1 风险闸门：个股 15%/15% 三判、n<30 一律 unknown、策略级熔断停用（评级保留不拦）、s3 入场 D+1 开盘、个股级复算 -7.23%/8.5% | 25 |
-| `test_ths_source.py` | 同花顺涨停池适配器：按 total 翻页、`high_days` 解析、unix→HHMMSS、截断判 degraded | 3 |
+| `test_ths_source.py` | 同花顺涨停池适配器：按 total 翻页、`high_days` 解析、unix→HHMMSS、截断判 degraded | 4 |
 | `test_tomorrow_plan.py` | 明日作战计划 `build_tomorrow_plan`：竞价池/触发价/冲二板/低波动/情景三档、run 接线、s1 收盘不用当日 gap 砍候选、s5 漏斗用真实 r60、node 冒烟 | 13 |
 | `test_tushare_source.py` | tushare `limit_list_d`：字段映射、分页、区间切日、token 缺失回退（全部 mock，不联网） | 10 |
 | `test_validate_result.py` | `tools/validate_result.py` 三例：正常 / 缺字段 / 类型错；锁 exit code、「路径: … 期望: … 实际: …」文案且只报第一处 | 3 |
@@ -101,14 +101,14 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 离线保证：lessons 用例把 `run_all.fetch_realtime` 替换为「一调用就失败」的桩；
 `backtest.py --stats` 只做本地归档统计，不发网络请求；文档/清单用例只读文件与本地 git 索引。
 
-## 当前基线（2026-12-21 现跑，P1 + 风控口径合并后）
+## 当前基线（2026-12-21 现跑，合并队列后）
 
 ```text
 $ BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q
-686 passed, 5 skipped, 4 subtests passed in 9.44s
+690 passed, 5 skipped, 4 subtests passed in 9.43s
 ```
 
-- 58 个 `test_*.py`，共 **691 项**（686 passed + 5 skipped，0 failed），另有 4 个 subtests。
+- 58 个 `test_*.py`，共 **695 项**（690 passed + 5 skipped，0 failed），另有 4 个 subtests。
 - 5 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）；旧快照缺 `daily_picks` / `tomorrow_plan` 字段的 2 条断言在 2026-12-21 刷新快照后转绿。
 - `python3 -m pytest -q` 退出码 0 即基线通过；CI 用 Python 3.11 跑同一套（见
   `.github/workflows/tests.yml`：文档数字闸门 → 评审统计实跑 → pytest）。
