@@ -952,7 +952,7 @@ function renderTomorrow(tp){
       ${tbl(tp.auction_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}</div>
     <div class="td-block"><div class="td-sub">B · 冲二板池 <span class="mut">今日首板里有题材共振 + 封板早 + 没炸过</span></div>
       ${tbl(tp.second_board_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}
-      ${tp.s5_funnel && (tp.s5_funnel.steps||[]).length ? `<div class="mut" style="margin-top:4px">s5 二板接力漏斗: ${tp.s5_funnel.steps.map(s=>`${esc(s.name)} ${s.n}`).join(' → ')}<br>${esc(tp.s5_funnel.verdict||'')}</div>` : ''}</div>
+      ${tp.s5_funnel && (tp.s5_funnel.steps||[]).length ? `<div class="mut" style="margin-top:4px">s5 二板接力漏斗: ${tp.s5_funnel.steps.map(s=>`${esc(s.name)} ${s.n}`).join(' → ')}<br>${esc(tp.s5_funnel.verdict||'')}${(()=>{const st=(tp.s5_funnel.steps||[]).find(s=>s.r60_detail);const d=st&&st.r60_detail||[];return d.length?`<br>60日涨幅实测: ${d.map(x=>`${esc(x.name)} ${x.r60==null?'缺失':(x.r60>0?'+':'')+Number(x.r60).toFixed(1)+'%'}`).join(' / ')}`:''})()}</div>` : ''}</div>
     <div class="td-block"><div class="td-sub">C · 低波动池 <span class="mut">ATR 小 / 止损窄 / 有共振（"买错也能回本"无法保证，只是波动与止损更可控）</span></div>
       ${tbl(tp.low_vol_pool||[], ['标的','D0收盘','止损价','ATR14','持有/目标','入选理由'], lowRow)}</div>
     ${(tp.checklist||[]).length?`<div class="td-block"><div class="td-sub">D · 明日开盘 15 分钟检查清单</div><ul class="td-checks">${tp.checklist.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
