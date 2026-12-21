@@ -8,7 +8,7 @@
 ⚠️ 启动必须先看规则(print_rules_banner), 不满足就 exit.
    规则源 = RULES dict (本文件), PROMPT.md 从此引用.
 """
-import sys, os, json, time, re, glob, datetime, ssl, logging, urllib.request, urllib.error
+import sys, os, json, time, re, glob, datetime, ssl, logging, math, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -3452,6 +3452,86 @@ def _ret_kline(code):
     return bars
 
 
+# ============================================================
+# 🌊 个股波动 (ATR14): 每票自己的 目标涨幅 / 止损 / 持有周期 (lessons #84)
+#   口径: 止损 = 1.5×ATR, 目标 = 0.9×ATR×√N (波动随时长按平方根扩展),
+#        兑现天数 N = ceil((goal/(0.9×ATR))²) 夹在 1..5 → 波动越大, 周期越短.
+#   缺失一律 None → 调用方退回连板档位, 不猜.
+# ============================================================
+ATR_WINDOW = 14
+ATR_TARGET_GOAL = {1: 5.0, 2: 8.0}       # 1 板 / 2 板的目标野心(%), >=3 板用 ATR_TARGET_GOAL_HIGH
+ATR_TARGET_GOAL_HIGH = 12.0
+ATR_TARGET_MULT = 0.9
+ATR_STOP_MULT = 1.5
+ATR_STOP_MIN, ATR_STOP_MAX = 4.0, 10.0
+ATR_HOLD_MIN, ATR_HOLD_MAX = 1, 5
+
+
+def atr_pct_from_bars(bars, today=None, price=None, window=ATR_WINDOW):
+    """ATR(N)% = N 日真实波幅均值 ÷ 最新价 × 100.
+
+    bars: 新浪日 K (day/high/low/close). today='YYYY-MM-DD' 时丢掉 >= today 的未完成根,
+    再用 price (收盘价/实时价) 补今日一根 (high=low=close=price → TR=|price-前收|).
+    不足 window+1 根 / 字段非法 → None (不按 0 猜).
+    """
+    rows = []
+    for b in bars or []:
+        try:
+            if today and str(b.get('day') or '') >= str(today):
+                continue
+            hi, lo, cl = float(b['high']), float(b['low']), float(b['close'])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if hi <= 0 or lo <= 0 or cl <= 0:
+            return None
+        rows.append((hi, lo, cl))
+    try:
+        if price is not None and float(price) > 0:
+            p = float(price)
+            rows.append((p, p, p))
+    except (TypeError, ValueError):
+        pass
+    if len(rows) < window + 1:
+        return None
+    trs = []
+    for i in range(len(rows) - window, len(rows)):
+        hi, lo, _cl = rows[i]
+        pc = rows[i - 1][2]
+        trs.append(max(hi - lo, abs(hi - pc), abs(lo - pc)))
+    atr = sum(trs) / float(len(trs))
+    last = rows[-1][2]
+    if last <= 0:
+        return None
+    return round(atr / last * 100, 2)
+
+
+def per_stock_plan(atr_pct, lb):
+    """个股波动 → 这只票自己的 (止损%, 目标%, 持有交易日).
+
+    - goal%: 1 板 5 / 2 板 8 / >=3 板 12 (连板数决定"野心", 与旧档位同一来源)
+    - N = ceil((goal / (0.9×ATR))²) 夹 1..5: ATR 越大越早达标 → 持有越短
+    - 止损 = -clamp(1.5×ATR, 4, 10); 目标 D+1/D+3/D+5 = 0.9×ATR×√N
+    atr_pct 无效 → None (调用方保留连板档位并标注口径)
+    """
+    try:
+        atr = float(atr_pct)
+    except (TypeError, ValueError):
+        return None
+    if atr <= 0:
+        return None
+    try:
+        lb_int = max(1, int(lb or 1))
+    except (TypeError, ValueError):
+        lb_int = 1
+    goal = ATR_TARGET_GOAL.get(lb_int, ATR_TARGET_GOAL_HIGH)
+    hold = int(math.ceil((goal / (ATR_TARGET_MULT * atr)) ** 2))
+    hold = max(ATR_HOLD_MIN, min(ATR_HOLD_MAX, hold))
+    tgt = {f'd{n}': round(ATR_TARGET_MULT * atr * math.sqrt(n), 2) for n in (1, 3, 5)}
+    stop = -round(min(ATR_STOP_MAX, max(ATR_STOP_MIN, ATR_STOP_MULT * atr)), 2)
+    return {'atr_pct': round(atr, 2), 'goal_pct': goal, 'hold_days': hold,
+            'target_gain_pct': tgt, 'stop_loss_pct': stop}
+
+
 def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=None):
     """补 20/60 个交易日涨幅 + 高涨幅风险标记, 并执行首板追高硬门槛.
 
@@ -3882,7 +3962,7 @@ _S8_LIMIT_UP_PROB = {
     'D':  (58, 36),   # 温和回调: D-1跌-1~-6% + 今日缩量 → 58%, 洗盘到位 (lessons #63 86% D+3回本)
 }
 
-def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=None):
+def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=None, atr_pct=None):
     """给单只候选补完整交易五件套: buy_reason + sell_plan + sector_resonance + capital_flow + trade_viability.
     
     改造 2026-12-21: 用户要求每候选必须有
@@ -4062,9 +4142,33 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
         'note': '历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损',
     }
 
+    # ---- 7.7 千股千面 (lessons #84): 有该股 ATR14 → 目标/止损/持有周期全部按这只票自己的波动重算
+    #      没有 ATR → 保留上面的连板档位, 并把口径标成 lb_bucket, 不假装是个股价位
+    c['sell_plan']['target_basis'] = 'lb_bucket'
+    c['sell_plan']['atr_pct'] = None
+    c['sell_plan']['atr_window'] = None
+    _psp = per_stock_plan(atr_pct, lb)
+    if _psp:
+        _sp = c['sell_plan']
+        _sp['hist_target_gain_pct'] = dict(_sp.get('target_gain_pct') or {})
+        _sp['hist_sell_day'] = _sp.get('sell_day')
+        _sp['hist_stop_loss_pct'] = _sp.get('stop_loss_pct')
+        _sp['atr_pct'] = _psp['atr_pct']
+        _sp['atr_window'] = ATR_WINDOW
+        _sp['atr_goal_pct'] = _psp['goal_pct']
+        _sp['stop_loss_pct'] = _psp['stop_loss_pct']
+        _sp['target_gain_pct'] = dict(_psp['target_gain_pct'])
+        _sp['sell_day'] = f"D+{_psp['hold_days']}"
+        _sp['target_basis'] = 'atr14'
+        _sp['why_this_day'] = (f"该股 ATR14={_psp['atr_pct']}% → 目标 {_psp['goal_pct']:.0f}% "
+                               f"约需 {_psp['hold_days']} 个交易日 (波动越大周期越短)")
+        _sp['sell_rule'] = (f"按个股波动: 止损 {_psp['stop_loss_pct']}% (1.5×ATR) · "
+                            f"目标 D+3 约 +{_psp['target_gain_pct']['d3']}% (0.9×ATR×√3) · 炸板立即清")
+
     # ---- 8. price_plan: 把「百分比档位」落成「这只票的具体价位」(用户要求: 每只票要能直接看到买/卖/止损多少钱)
-    #    只用已有数据换算: 参考价 = 今日收盘(涨停池最新价), 目标/止损 = 参考价 × (1 + 历史档位%).
-    #    这不是预测: 档位来自 lessons #60/#63 的历史均值, 标了 ref 与口径; 拿不到价格就给 None, 不猜.
+    #    只用已有数据换算: 参考价 = 今日收盘(涨停池最新价), 目标/止损 = 参考价 × (1 + 档位%).
+    #    档位来源: 有 ATR14 → 这只票自己的波动 (target_basis=atr14); 否则连板档位 (lb_bucket).
+    #    这不是预测: 标了 ref 与口径; 拿不到价格就给 None, 不猜.
     ref_price = latest_price if latest_price and latest_price > 0 else None
 
     def _px(pct):
@@ -4085,18 +4189,29 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
         _amp = float(_amp) if _amp is not None else None
     except (TypeError, ValueError):
         _amp = None
+    _sp_now = c['sell_plan']
+    _stop_now = _sp_now.get('stop_loss_pct')
+    _tgt_show = _tg.get('d3') if _hold_days >= 3 else _tg.get('d1')
     c['price_plan'] = {
         'ref_price': ref_price,
         'ref_basis': px_source or '价格缺失 (非今日涨停池且实时行情未取到)',
         'ref_source': ('zt_pool' if _zt_px > 0 else ('realtime' if _fb_px > 0 else 'none')),
-        'stop_price': _px(c['sell_plan'].get('stop_loss_pct')),
+        'stop_price': _px(_stop_now),
         'target_price': {k: _px(v) for k, v in (_tg or {}).items()},
         'hold_days': _hold_days,
         'hold_natural_days': max(_hold_days, int(round(_hold_days * 1.4))),
         'amp_pct': round(_amp, 2) if _amp is not None else None,
-        'verdict': (f"{lb}板 · {resonance_level} · {fund_level} · 持 {sell_day} "
-                    f"· 目标 {(_tg.get('d3') if _hold_days >= 3 else _tg.get('d1'))}% / 止损 -7%"),
-        'note': '价位由「参考价 × 历史档位」换算, 不是目标价预测; 实盘按竞价与盘口执行',
+        'atr_pct': _sp_now.get('atr_pct'),
+        'basis': _sp_now.get('target_basis') or 'lb_bucket',
+        'hist_target_gain_pct': _sp_now.get('hist_target_gain_pct'),
+        'hist_sell_day': _sp_now.get('hist_sell_day'),
+        'verdict': (f"{lb}板 · {resonance_level} · {fund_level} · 持 D+{_hold_days} "
+                    f"· 目标 {_tgt_show}% / 止损 {_stop_now}%"
+                    + (f" · ATR14 {_sp_now.get('atr_pct')}%" if _sp_now.get('atr_pct') else '')),
+        'note': ('价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, '
+                 '不是目标价预测; 实盘按竞价与盘口执行'
+                 if _sp_now.get('target_basis') == 'atr14' else
+                 '价位由「参考价 × 连板历史档位」换算 (该股 ATR 缺失, 退回档位); 不是目标价预测'),
     }
 
     return c
@@ -4444,10 +4559,32 @@ def run():
         except Exception as _e:                        # noqa: BLE001
             print(f'  ⚠️ 价位兜底取价失败: {type(_e).__name__}: {_e} (price_plan 记 None)')
         print(f'  💰 价位兜底: 需补 {len(set(_need_px))} 只 → 取到 {len(_px_map)} 只 (腾讯实时)')
+    # 7.45 个股波动 ATR14: 每票自己的目标/止损/持有周期都从它推 (lessons #84)
+    #      日 K 走新浪 (与 r20/r60 同源, 有 1h 缓存); 缺失的票不猜, 退回连板档位并在字段里标 lb_bucket
+    _atr_map, _atr_fail, _atr_err = {}, 0, 0
+    _today_ymd = time.strftime('%Y-%m-%d')
+    for code in sorted({str(c.get('code', '')).strip()
+                        for short in CANON_SHORTS
+                        for c in (strategy_vars.get(short) or [])} - {''}):
+        try:
+            _bars = fetch_sina_kline(code, RET_KLINE_BARS)
+            _p = _px_map.get(code) or float((_ZT_META.get(code) or {}).get('最新价') or 0)
+            _a = atr_pct_from_bars(_bars, today=_today_ymd, price=_p or None)
+            if _a:
+                _atr_map[code] = _a
+            else:
+                _atr_fail += 1
+        except Exception as _e:                        # noqa: BLE001
+            _atr_err += 1
+            if _atr_err <= 2:
+                print(f'  ⚠️ ATR 取数失败 {code}: {type(_e).__name__}: {_e}')
+    print(f'  🌊 个股波动 ATR14: {len(_atr_map)} 只有效 / {_atr_fail} 只K线不足 / {_atr_err} 只取数失败'
+          f' (缺失 → 退回连板档位, 不猜)')
     for short in CANON_SHORTS:
         for c in (strategy_vars.get(short) or []):
             _enrich_candidate(c, short, _phase_now, zt_meta=_ZT_META,
-                              sector_counts=_SECTOR_ZT_COUNT, px_map=_px_map)
+                              sector_counts=_SECTOR_ZT_COUNT, px_map=_px_map,
+                              atr_pct=_atr_map.get(str(c.get('code', '')).strip()))
 
     # 7.6 公告利空扫描 (默认关; BANBAN_ANN_RISK=1 触发) —— 只打标记, 不删票/不排序
     #     覆盖: 减持 / 解禁 / 业绩预警 / 监管问询 / 立案调查 (announcements.py)
