@@ -106,6 +106,12 @@ def build_text(dp, window, judgments, stamp):
         return '\n'.join(lines)
     buy = [j for j in judgments if j[1] == '可买']
     lines.append(f"**可买 {len(buy)} 只 / 共 {len(judgments)} 只**")
+    blocked = dp.get('blocked') or []
+    if blocked:
+        lines.append(f"🚫 另有 {len(blocked)} 只被排雷剔除: "
+                     + '; '.join(f"{b.get('code')} {b.get('name') or ''}"
+                                 f"({'/'.join(b.get('reasons') or []) or '高危'})"
+                                 for b in blocked[:5]))
     lines.append('')
     for row, state, why in judgments:
         plan = row.get('plan') or {}

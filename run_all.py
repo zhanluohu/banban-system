@@ -12,6 +12,8 @@ import sys, os, json, time, re, glob, datetime, ssl, logging, math, urllib.reque
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
 from decimal import Decimal, ROUND_HALF_UP
 
+import risk_scan        # 排雷: 公告标题 + 财务/交易硬指标 (lessons #89)
+
 # 统一日志配置 (教训 #51: http_get 静默吞异常导致数据全空还 exit 0)
 logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
 log = logging.getLogger('banban')
@@ -4646,7 +4648,7 @@ def _horizon_plan(atr_pct, ref_price):
 
 def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=None,
                       atr_map=None, fund_map=None, ind_pe=None, kline_fn=None,
-                      top_n=None, sector_max=None):
+                      top_n=None, sector_max=None, risk_map=None):
     """每日 1~5 只买入清单: 全策略候选合并 + 六维理由 + 两档买入窗口 + 1~15 天目标.
 
     与 build_tomorrow_plan 的区别:
@@ -4661,6 +4663,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
     atr_map = atr_map or {}
     fund_map = fund_map or {}
     ind_pe = ind_pe or {}
+    risk_map = risk_map or {}
     top_n = DAILY_PICKS_TOP if top_n is None else top_n
     sector_max = DAILY_PICKS_SECTOR_MAX if sector_max is None else sector_max
 
@@ -4702,12 +4705,20 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             _peer.setdefault(_ind, []).append(_pe)
     _peer_med = {k: (_st.median(v), len(v)) for k, v in _peer.items() if len(v) >= 2}
     scored = []
+    blocked = []       # 排雷踢掉的票: 不进名单, 但要让人知道"看到了, 是不要它"
     for code, item in acc.items():
         z = zt_meta.get(code) or {}
         name = item['name'] or z.get('名称') or ''
         if is_st_or_delist(name):
             continue
         fund = fund_map.get(code) or {}
+        rk = risk_map.get(code) or {}
+        if str(rk.get('level') or '') == '高危':
+            blocked.append({'code': code, 'name': name, 'level': '高危',
+                            'reasons': (rk.get('hard') or [])[:4],
+                            'items': (rk.get('items') or [])[:3],
+                            'shorts': sorted(set(item['shorts']))})
+            continue
         ind = z.get('行业') or fund.get('industry') or ''
         _pm = _peer_med.get(ind) or (None, 0)
         val = _valuation(fund, _match_industry_pe(ind, ind_pe)[0],
@@ -4731,6 +4742,8 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             risk += 0.10
         if fund.get('roe') is not None and fund['roe'] < -20:
             risk += 0.10
+        if str(rk.get('level') or '') == '注意':
+            risk += 0.12       # 软雷 (警示函/冻结/预亏/质押) 扣分, 不删除
         s = (base + 0.10 * max(0, hits - 1)
              + (0.08 if sec_n >= 3 else 0.03 if sec_n >= 1 else 0)
              + (0.05 if seal_pct >= 1.5 else 0)
@@ -4739,6 +4752,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         scored.append({'code': code, 'name': name, 'industry': ind, 'score': round(s, 4),
                        'hits': hits, 'shorts': sorted(set(item['shorts'])),
                        'row': item['rows'][0], 'zt': z, 'fund': fund, 'val': val,
+                       'risk': rk,
                        'seal_pct': round(seal_pct, 2), 'to': to, 'zbc': zbc, 'lb': lb,
                        'float_mv_yi': round(mv, 1) if mv else None})
     scored.sort(key=lambda x: (-x['score'], -x['hits'], x['code']))
@@ -4843,9 +4857,13 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                            f"{safe.get('verdict')}"
                            + (f" · 安全线 MA20={safe['ma20']}" if safe.get('ma20') else ''),
         }
+        # 软雷要在结论上直接看得见 (百傲化学教训: 不许"悄悄"留在名单里)
+        _rk = it.get('risk') or {}
+        if str(_rk.get('level') or '') == '注意' and not verdict.startswith('⚠️'):
+            _tags = '/'.join((_rk.get('soft') or [])[:2])
+            verdict = f"⚠️ {verdict}" + (f" · 风险: {_tags}" if _tags else '')
         rows.append({
-            'rank': rank, 'code': code, 'name': it['name'], 'industry': it['industry'],
-            'score': it['score'], 'hits': it['hits'], 'shorts': it['shorts'],
+            'rank': rank, 'code': code, 'name': it['name'], 'industry': it['industry'],            'score': it['score'], 'hits': it['hits'], 'shorts': it['shorts'],
             'ref_price': ref, 'atr_pct': round(_fnum(atr), 2) or None,
             'entry': entry, 'plan': plan,
             'stop_price': plan['stop_price'] if plan else None,
@@ -4866,6 +4884,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                      'list_date': fund.get('list_date')},
             'verdict': verdict,
             'quality': quality,
+            'risk': it.get('risk') or {},
         })
     return {
         'date': sent.get('date') or '',
@@ -4873,12 +4892,18 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         'picked': len(rows),
         'scored_total': len(scored),
         'rows': rows,
+        'blocked': blocked,
+        'blocked_n': len(blocked),
+        'risk_scanned': sum(1 for v in risk_map.values() if v.get('checked')),
         'windows': {'a': {'range': f'{WINDOW_A[0]}-{WINDOW_A[1]}', 'use': '早盘确认买点'},
                     'b': {'range': f'{WINDOW_B[0]}-{WINDOW_B[1]}', 'use': '尾盘确认买点'}},
-        'basis': ('候选 = 11 个策略全部候选去重; 打分 = 融合分 + 0.10×(命中策略数-1) + 题材共振 '
-                  '+ 封单占流通 + 估值低估 − 炸板风险; 同行业最多 2 只; 目标/止损/持有期按个股 ATR14。'),
+        'basis': ('候选 = 11 个策略全部候选去重; 先排雷 (公告标题 + 财务/交易硬指标: 立案/行政处罚/'
+                  '风险警示/退市/虚假记载/资金占用/非标意见/面值退市 → 直接踢出), 再打分 = 融合分 '
+                  '+ 0.10×(命中策略数-1) + 题材共振 + 封单占流通 + 估值低估 − 炸板/亏损/软雷风险; '
+                  '同行业最多 2 只; 目标/止损/持有期按个股 ATR14。'),
         'note': ('清单是"条件 + 价位 + 失效价", 不是保证收益; 5%~40% 是按该股 ATR 推的可及幅度, '
-                 '不是承诺; 跌破止损价必须走。'),
+                 '不是承诺; 跌破止损价必须走。排雷是"公告标题级 + 财务硬指标"筛查 (近 45 天), '
+                 '商誉减值金额/违规担保/资金占用金额/内控缺陷等要多读公告正文, 下单前仍须人工复核。'),
     }
 
 
@@ -5338,7 +5363,7 @@ def run():
                 _c = str(_r['code'])
                 if _c not in _pick_codes:
                     _pick_codes.append(_c)
-    _fund_map, _ind_pe = {}, {}
+    _fund_map, _ind_pe, _risk_map = {}, {}, {}
     # 不在涨停池的候选 (s2/s4/s6/s9/融合票) 没有实时价 → 补一批腾讯行情, 否则换手/差价全空
     _miss = [c for c in _pick_codes if c not in rt]
     if _miss:
@@ -5355,11 +5380,19 @@ def run():
             _ind_pe = fetch_industry_pe()
         except Exception as _e:
             print(f"  ⚠️ 行业 PE 取数失败, 估值退回绝对值口径: {type(_e).__name__}: {_e}")
+        # 排雷: 公告标题 + 财务/交易硬指标 (百傲化学教训, lessons #89)
+        try:
+            _risk_map = risk_scan.scan(_pick_codes, funds=_fund_map, quotes=rt)
+            _hard = [v for v in _risk_map.values() if v.get('level') == '高危']
+            print(f"  🚫 排雷: {len(_hard)} 只高危被踢出清单"
+                  + (f" ({', '.join(v['code'] + v['name'] for v in _hard[:6])})" if _hard else ''))
+        except Exception as _e:
+            print(f"  ⚠️ 排雷取数失败, 本轮清单不含风险筛查结论: {type(_e).__name__}: {_e}")
     _sent_with_date = dict(sent)
     _sent_with_date['date'] = date_str
     daily = build_daily_picks(
         zt, rt, _sent_with_date, strategy_vars, fusion=fusion, atr_map=_atr_map,
-        fund_map=_fund_map, ind_pe=_ind_pe,
+        fund_map=_fund_map, ind_pe=_ind_pe, risk_map=_risk_map,
         kline_fn=lambda _c: fetch_sina_kline(_c, RET_KLINE_BARS))
     out['daily_picks'] = daily
     if daily['rows']:
