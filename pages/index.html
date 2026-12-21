@@ -151,6 +151,17 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
   #banner{padding:12px}
   #banner .stats{gap:10px 14px}
 }
+/* === trade plan (buy_reason + sell_plan) === */
+.tp-wrap{margin:6px 0 2px;padding:8px 10px;border-radius:6px;background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid #334155;font-size:13px;line-height:1.6}
+.tp{margin:2px 0;color:#cbd5e1}
+.tp.br{border-left:3px solid #10b981;padding-left:8px}
+.tp.sp{border-left:3px solid #f59e0b;padding-left:8px;margin-top:4px}
+.tp b{color:#e2e8f0;font-weight:600}
+.tp .sd{color:#f59e0b}
+.tp .sl{color:#ef4444}
+.tp-note{font-size:12px;color:#94a3b8;margin-top:2px}
+.tp-ref{font-size:11px;color:#64748b;margin-left:6px}
+@media(max-width:600px){.tp-wrap{font-size:12px}}
 </style>
 </head>
 <body>
@@ -368,6 +379,33 @@ function renderLadder(pl){
   return `<div class="meta">D+1 五档: 基准${pl.p}${pl.p0_date?`(${pl.p0_date}收盘)`:''} · 负档 ${neg} · 正档 ${pos}${size?` · ${size}`:''}${skipped}</div>`;
 }
 
+function _renderTradePlan(it){
+  const br = typeof it.buy_reason==='string' && it.buy_reason.trim() ? it.buy_reason.trim() : '';
+  const sp = (it.sell_plan && typeof it.sell_plan==='object') ? it.sell_plan : null;
+  let html = '';
+  if(br) html += `<div class="tp br">📝 <b>买入理由</b>: ${esc(br)}</div>`;
+  if(sp){
+    const sd = esc(sp.sell_day||'—');
+    const stop = asNum(sp.stop_loss_pct);
+    const tg = sp.target_gain_pct && typeof sp.target_gain_pct==='object' ? sp.target_gain_pct : {};
+    const td1 = asNum(tg.d1), td3 = asNum(tg.d3), td5 = asNum(tg.d5);
+    const targets = [
+      td1!==null ? `D+1 +${td1}%` : null,
+      td3!==null ? `D+3 +${td3}%` : null,
+      td5!==null ? `D+5 +${td5}%` : null,
+    ].filter(Boolean).join(' → ');
+    const note = esc(sp.sell_rule||'');
+    const refs = esc(sp.lessons_ref||'');
+    html += `<div class="tp sp">
+      🎯 <b>卖出计划</b>: 持 <b class="sd">${sd}</b> · 止损 <b class="sl">${stop!==null?stop+'%':'—'}</b>
+      ${targets?` · 目标 ${targets}`:''}
+      ${note?`<div class="tp-note">${note}</div>`:''}
+      ${refs?`<span class="tp-ref">ref: ${refs}</span>`:''}
+    </div>`;
+  }
+  return html ? `<div class="tp-wrap">${html}</div>` : '';
+}
+
 function renderRow(it, i, key){
   const code = it.code || '';
   const [cls, label] = boardTag(code);
@@ -444,6 +482,7 @@ function renderRow(it, i, key){
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
       ${reasons?`<div class="reasons">${reasons}</div>`:''}
+      ${(it.buy_reason||(it.sell_plan&&typeof it.sell_plan==='object')) ? _renderTradePlan(it) : ''}
       ${hotHtml}
       ${riskHtml}
       ${t1Note}
