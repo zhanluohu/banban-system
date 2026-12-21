@@ -31,6 +31,32 @@ h1{font-size:16px;font-weight:600;letter-spacing:.5px;display:flex;flex-wrap:wra
 #banner .stats{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap;font-size:11px;color:#7f8d9c}
 #banner .stats b{color:#dbe6f0;font-size:13px;font-weight:600}
 #banner .stats .fx{color:#5d6d7e;font-size:9px;margin-left:4px;white-space:nowrap}
+/* 🧪 观察模式常驻横幅: 与 #banner 同一套配色, 弱化边框不抢视觉 */
+#observe_banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:10px;
+  padding:10px 14px;margin-bottom:12px;border:1px solid #2a3442;
+  background:linear-gradient(135deg,#141a22,#101620);font-size:12px;color:#a7b5c4;line-height:1.6}
+#observe_banner .ob-tag{font-size:11px;font-weight:600;color:#e0c46c;background:#2a2413;
+  border:1px solid #4a3f1c;border-radius:4px;padding:1px 7px;white-space:nowrap}
+#observe_banner .ob-txt b{color:#dbe6f0;font-weight:600}
+/* 🌡️ 今日环境: 一行式, 与 #banner 同色系但更轻 */
+#env_bar,#cc_bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #1c2531;border-radius:10px;
+  padding:9px 14px;margin-bottom:12px;background:#0e131a;font-size:11px;color:#8b9aab}
+#env_bar .env-t,#cc_bar .env-t{font-weight:600;color:#c9d6e2;font-size:12px}
+#env_bar .env-i b,#cc_bar .env-i b{color:#dbe6f0;font-size:13px;font-weight:600;margin-left:3px}
+#env_bar .env-i b.env-hot,#cc_bar .env-i b.env-hot{color:#ff8a5c}
+#env_bar .env-i b.env-cold,#cc_bar .env-i b.env-cold{color:#5fa8d3}
+#env_bar .env-i i,#cc_bar .env-i i{font-style:normal;color:#5d6d7e;font-size:9px;margin-left:3px}
+/* 炸板合计的分项 (池内 + 池外): 要与数字一起读清, 比普通脚注亮一档 */
+#env_bar .env-i i.zb-split{color:#a7b5c4;font-size:10px}
+#env_bar .env-note,#cc_bar .env-note{margin-left:auto;color:#5d6d7e;font-size:10px}
+/* 📉 历史结论（250 日）: 底部可折叠, 默认展开 */
+#hist_conclusion{margin:14px 0 6px;border:1px solid #1c2531;border-radius:10px;background:#0e131a;overflow:hidden}
+#hist_conclusion summary{cursor:pointer;padding:10px 14px;background:#121922;border-bottom:1px solid #1c2531;
+  font-size:12px;color:#c9d6e2;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#hist_conclusion .hc-tip{font-size:10px;color:#5d6d7e;font-weight:400}
+#hist_conclusion .hc-list{margin:0;padding:10px 14px 4px 30px;font-size:11.5px;color:#a7b5c4;line-height:1.85}
+#hist_conclusion .hc-list b{color:#dbe6f0}
+#hist_conclusion .hc-src{padding:4px 14px 12px;font-size:10px;color:#5d6d7e}
 .off{color:#ff6b6b !important}
 .on{color:#3ddc84 !important}
 section{margin-bottom:14px;border:1px solid #1c2531;border-radius:10px;overflow:hidden;background:#0e131a}
@@ -40,6 +66,11 @@ section h2.st-h{gap:8px}
 .st-t{flex:0 0 auto;white-space:nowrap;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .st-h .cnt{flex:1 1 auto;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cold-note{background:#3a2a20;border:1px solid #ffb84d;border-radius:8px;padding:8px 12px;margin-bottom:12px;color:#ffb84d;font-size:12px;line-height:1.5}
+/* 🍂 板块退潮提示: 东财 hybk 行业口径, 只展示不改门槛 */
+.decay-note{margin:6px 0 8px;padding:7px 14px;background:#1b1710;border-left:3px solid #ffb84d;color:#d9b25f;font-size:11px;line-height:1.7}
+.decay-note b{color:#ffb84d;font-weight:600}
+.decay-note span{color:#8b9aab;font-size:10px}
+.decay-note.off{background:#151a20;border-left-color:#4b5a6b;color:#8b9aab}
 .row{display:flex;padding:10px 14px;border-bottom:1px solid #141b24;gap:10px;align-items:flex-start}
 .row:last-child{border-bottom:none}
 .row .idx{color:#4b5a6b;font-size:11px;width:18px;flex-shrink:0;padding-top:2px}
@@ -67,6 +98,49 @@ table.hb{border-collapse:collapse;font-size:11px;white-space:nowrap;width:100%}
 table.hb th,table.hb td{padding:4px 6px;border-bottom:1px solid #141b24;text-align:right}
 table.hb th{background:#121922;color:#8b9aab;font-weight:600;font-size:10px}
 table.hb td.l,table.hb th.l{text-align:left}
+/* 🎯 明日作战计划 */
+#tomorrow{margin:14px 0;border:1px solid #24303f;border-radius:8px;background:#0d141c;padding:10px 12px}
+#tomorrow .td-head{font-size:15px;font-weight:700;color:#e2e8f0;margin-bottom:6px}
+#tomorrow .td-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#1e293b;color:#94a3b8;margin-left:8px}
+#tomorrow .td-badge.td-def{background:#422006;color:#fbbf24}
+#tomorrow .td-badge.td-atk{background:#052e16;color:#4ade80}
+#tomorrow .td-scenario{font-size:12px;color:#cbd5e1;line-height:1.7;margin-bottom:8px}
+#tomorrow .td-block{margin:10px 0 4px}
+#tomorrow .td-sub{font-size:12px;font-weight:600;color:#7dd3fc;margin:6px 0 4px}
+#tomorrow .td-checks{margin:2px 0 4px 18px;font-size:12px;color:#cbd5e1;line-height:1.7}
+#tomorrow .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
+#tomorrow .mut{color:#64748b;font-weight:400}
+#tomorrow table.hb td.why,#tomorrow table.hb th:nth-child(6){text-align:left;white-space:normal}
+@media(max-width:600px){#tomorrow table.hb{font-size:10px}}
+
+/* 📌 每日买入清单 (lessons #87) */
+#picks{margin:14px 0;border:1px solid #24303f;border-radius:8px;background:#0d141c;padding:10px 12px}
+#picks .pk-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:8px}
+#picks .pk-card{border:1px solid #1f2a37;border-radius:8px;padding:8px 10px;background:#0b1119}
+#picks .pk-head{font-size:13px;color:#e2e8f0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+#picks .pk-rank{color:#7dd3fc;font-weight:700}
+#picks .pk-verdict{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:10px;background:#052e16;color:#4ade80}
+#picks .pk-q{font-size:11px;padding:2px 8px;border-radius:10px;background:#1e293b;color:#94a3b8}
+#picks .pk-q-poor{background:#422006;color:#fbbf24}
+#picks .pk-q-good{background:#052e16;color:#4ade80}
+#picks .pk-line{font-size:12px;color:#cbd5e1;line-height:1.9}
+#picks .pk-k{color:#64748b;margin-left:8px;margin-right:2px;font-size:11px}
+#picks .pk-win{display:flex;gap:10px;margin:6px 0;font-size:12px;color:#cbd5e1}
+#picks .pk-win>div{flex:1;border:1px dashed #24303f;border-radius:6px;padding:5px 8px}
+#picks table.pk-tbl{width:100%;font-size:11px;margin:4px 0}
+#picks table.pk-tbl th,#picks table.pk-tbl td{border:1px solid #1f2a37;padding:3px 4px;text-align:center;color:#cbd5e1}
+#picks .pk-reasons{margin-top:6px;border-top:1px dashed #24303f;padding-top:6px}
+#picks .pk-r{display:flex;gap:8px;font-size:11px;line-height:1.7;padding:1px 0}
+#picks .pk-rk{flex:0 0 70px;color:#7dd3fc}
+#picks .pk-rv{color:#94a3b8;word-break:break-word}
+#picks .pk-risk{font-size:11px;padding:2px 8px;border-radius:10px;background:#450a0a;color:#fca5a5}
+#picks .pk-blocked{margin-top:10px;border:1px solid #7f1d1d;border-radius:8px;padding:8px 10px;background:#1a0b0b}
+#picks .pk-blocked h3{margin:0 0 6px;font-size:13px;color:#fca5a5}
+#picks .pk-bl{display:flex;flex-wrap:wrap;gap:6px}
+#picks .pk-bl-item{font-size:11px;color:#fecaca;background:#2a0f0f;border:1px solid #7f1d1d;border-radius:6px;padding:3px 8px}
+#picks .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
+#picks .mut{color:#64748b;font-weight:400}
+@media(max-width:600px){#picks .pk-win{flex-direction:column}}
 table.hb tbody tr:last-child td{border-bottom:none}
 table.hb .sub{font-size:9px;color:#5d6d7e;margin-top:2px;white-space:nowrap}
 table.hb .sub .tag{margin-right:3px}
@@ -120,6 +194,26 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
   #banner{padding:12px}
   #banner .stats{gap:10px 14px}
 }
+/* === trade plan (buy_reason + sell_plan) === */
+.tp-wrap{margin:6px 0 2px;padding:8px 10px;border-radius:6px;background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid #334155;font-size:13px;line-height:1.6}
+.tp{margin:2px 0;color:#cbd5e1}
+.tp.br{border-left:3px solid #10b981;padding-left:8px}
+.tp.sp{border-left:3px solid #f59e0b;padding-left:8px;margin-top:4px}
+.tp b{color:#e2e8f0;font-weight:600}
+.tp .sd{color:#f59e0b}
+.tp .sl{color:#ef4444}
+.tp-note{font-size:12px;color:#94a3b8;margin-top:2px}
+.tp-ref{font-size:11px;color:#64748b;margin-left:6px}
+.tp.px{border-left:3px solid #38bdf8;padding-left:8px;margin-top:4px}
+.tp .px-ref{color:#e2e8f0}
+.tp .px-buy{color:#22d3ee}
+.tp .px-stop{color:#ef4444}
+.tp .px-tg{color:#10b981}
+.tp-det{margin-top:4px}
+.tp-det summary{cursor:pointer;font-size:12px;color:#7dd3fc;outline:none}
+.tp-det .det-body{margin-top:4px;padding:6px 8px;border-radius:5px;background:#0b1220;border:1px solid #1e293b;font-size:12px;line-height:1.7;color:#cbd5e1}
+.tp-det .det-body i{color:#64748b;font-style:normal}
+@media(max-width:600px){.tp-wrap{font-size:12px}}
 </style>
 </head>
 <body>
@@ -137,11 +231,23 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <div id="legend"></div>
 
+<!-- 🧪 观察模式: 常驻提示 (不可折叠), 不随数据/折叠状态消失, 不做成可关的提示条 -->
+<div id="observe_banner">
+  <span class="ob-tag">🧪 观察期</span>
+  <span class="ob-txt">策略处于观察期 · <b>不构成买入建议</b> · 250 日合法 T+1 重算：合成组合 −0.72%/笔、胜率 40.8%（7/7 策略净负）· 详见 backtest_out/hb_20251208_20261218.md</span>
+</div>
+
 <div id="banner" style="display:none">
   <div class="phase" id="bPhase"></div>
   <div class="advice" id="bAdvice"></div>
   <div class="stats" id="bStats"></div>
 </div>
+
+<!-- 🌡️ 今日环境: 只读展示, 数据全取 JSON 的 env 字段 (页面不硬编码任何数字) -->
+<div id="env_bar" style="display:none"></div>
+
+<!-- 🔎 旁路自检 (tools/cross_check.py audit --write): 只报不拦, 旧快照无该字段则整行不显示 -->
+<div id="cc_bar" style="display:none"></div>
 
 <div id="cold_note" class="cold-note" style="display:none">⚠️ 冰点期 · 以下为硬门槛通过的参考票, 建议空仓观望或小仓位试错</div>
 
@@ -151,7 +257,26 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <div id="t1_banner" style="display:none"></div>
 
+<div id="fusion" style="display:none"></div>
+
+<div id="picks" style="display:none"></div>
+
+<div id="tomorrow" style="display:none"></div>
+
 <div id="strategies"></div>
+
+<!-- 📉 历史结论 (250 日): 固定文字, 默认展开; 数字来自 docs 复盘报告, 不随每日数据变化 -->
+<details id="hist_conclusion" open>
+  <summary><span>📉 历史结论（250 日 · 固定文字，非今日信号）</span><span class="hc-tip">点此收起/展开</span></summary>
+  <ul class="hc-list">
+    <li><b>合成组合仍为负</b> — 250 日合法 T+1（D+1 开盘买、D+2 收盘卖、逐笔扣 0.3%、可成交性闸门 fill_check=PASS）：n=8099（同日同票去重）、胜率 40.8%、均值 −0.72%；7/7 策略净均值为负（s5 也转负 −0.78%、中位 −2.21%），不构成 edge</li>
+    <li><b>基准对照待按新口径重算</b> — 旧基准对照是 D+1 当日回转（不可执行）口径，已作废；重算完成前不展示收益率数字</li>
+    <li><b>出场越久越差</b> — 合法 T+1（D+2 收盘卖）优于持有到 D+3 / D+5，持有期越长回撤越大</li>
+    <li><b>成本可致命</b> — 每次换仓 0.3% 双边成本，可把「打平」做成「腰斩」</li>
+    <li><b>本系统不提供买入建议</b> — 只做观察与研究，任何名单都不构成买入建议</li>
+  </ul>
+  <div class="hc-src">依据：backtest_out/hb_20251208_20261218.md §合成组合 · tools/backtest_synth.py（250 日合法 T+1，同日同票去重）· 口径定义见 docs/口径-gap与胜率归因.md</div>
+</details>
 
 <footer>
   只做主板 · 创业板/科创板/北交所已过滤<br>
@@ -160,18 +285,22 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 </div>
 
 <script>
+// 只留 key / live: 名称、说明 (tip)、定位一律由 strategy_manifest.json 派生 (renderCardHead/metaOf),
+// 这里不再手写文案, 避免 manifest 改了页面还是旧话术
+// 注: live 现在只是与 manifest 对齐的注册标记 (run_all.py --check-registry 校验顺序 + live),
+//     页面不再读它, 也不再据此切换数据源 (P0-3: s7 只展示后端名单)
 const STRATS = [
-  {key:'s8_prev_day_setup',     name:'💡 T-1埋伏',      tip:'前一日形态好（龙回头/堆量/炸板回封）→ 次日竞价关注'},
-  {key:'s_weak_turn',           name:'💪 弱转强精选',   tip:'今日-5~+5% 且 D-1强（涨停/涨≥3%）→ 次日涨停候选, 振幅小+绿盘+板块共振优先'},
-  {key:'s7_charge_alert',     name:'⚡ 冲板预警',     tip:'7~9.5% 未封板 + 放量 → 盯 5 分钟内是否冲板', live:true},
-  {key:'s1_chase_next_day',   name:'① 次日竞价追板', tip:'尾盘封板 → 次日9:25竞价+2~5%挂涨停排队'},
-  {key:'s3_eod_buy',          name:'③ 尾盘买入',     tip:'封板坚决 → 14:50前买入, 次日高开走'},
-  {key:'s5_two_board_relay',  name:'⑤ 2板接力',      tip:'连板=2 + 炸≥1 + 10:30前封 + 换手≥8%'},
-  {key:'s2_intraday_predict', name:'② 盘中预判',     tip:'0~5% 弱转强信号命中≥4 → 当日可能涨停'},
-  {key:'s4_eod_predict_next', name:'④ 尾盘预判',     tip:'0~5% 弱转强命中≥5 + 未封过 → 次日涨停'},
-  {key:'s6_dragon_pullback',  name:'⑥ 龙回头低吸',   tip:'前5日封板 → 缩量回调 → 今日绿盘承接'},
-  {key:'s10_dragon_tiger',    name:'🐉 龙虎榜异动',   tip:'东财龙虎榜上榜+机构/游资净买+买占比≥60% → 次日竞价候选 (盘中自动回退 D-1)'},
-  {key:'s11_pre_ambush',      name:'🕳️ 提前埋伏 (影子·观察期)', tip:'首板前(zttj.ct=0) + 1~9.5%未封板+换手≥5%+成交≥1亿+板块共振 → 影子观察: 不占仓位/不推送/不进权重; D+1 五档 L1/L2/L3+M1/M2 各1.2%(满配6%), 正档限价不追市价'}
+  {key:'s8_prev_day_setup'},
+  {key:'s_weak_turn'},
+  {key:'s7_charge_alert',     live:true},
+  {key:'s1_chase_next_day'},
+  {key:'s3_eod_buy'},
+  {key:'s5_two_board_relay'},
+  {key:'s2_intraday_predict'},
+  {key:'s4_eod_predict_next'},
+  {key:'s6_dragon_pullback'},
+  {key:'s10_dragon_tiger'},
+  {key:'s11_pre_ambush'}
 ];
 const CST_OFFSET = 8 * 3600 * 1000;  // 中国标准时间 UTC+8
 
@@ -202,6 +331,7 @@ function posCls(p){
   if(p==='可做') return 'pos-ok';
   if(p==='少做') return 'pos-mid';
   if(p==='停推·观察') return 'pos-off';
+  if(String(p||'').indexOf('观察')===0) return 'pos-off';   // 观察模式: 11 策略统一「观察 · 不占仓位」
   return 'pos-na';
 }
 function posTagHtml(p){
@@ -234,11 +364,14 @@ function renderLegend(){
   </details>`;
 }
 // 卡片头部: 名称 + 定位标签 + 影子标记 + 一句话说明, 文案全部来自 manifest
-function renderCardHead(st, n, liveTag){
+// trunc: 后端每策略上限截断信息 {limit,before,after}; 仅在确实被截断时标注
+function renderCardHead(st, n, trunc){
   const meta = metaOf(st.key);
   const shadow = meta.shadow ? '<span class="tag pos-tag pos-shadow">影子·不占仓位</span>' : '';
   const desc = meta.desc ? `<div class="st-desc">${esc(meta.desc)}</div>` : '';
-  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}${liveTag}</span><span class="cnt">${n} 只</span></h2>${desc}`;
+  const lim = (trunc && typeof trunc==='object') ? asNum(trunc.limit) : null;
+  const cut = lim ? ` <span class="tag tl">（已截取前 ${lim}）</span>` : '';
+  return `<h2 class="st-h"><span class="st-t">${esc(meta.label)}${posTagHtml(meta.positioning)}${shadow}</span><span class="cnt">${n} 只${cut}</span></h2>${desc}`;
 }
 async function loadManifest(){
   try{
@@ -266,11 +399,6 @@ function cstIsTrading(){
   const m = d.getUTCHours()*60 + d.getUTCMinutes();
   return (m>=565 && m<=695) || (m>=775 && m<=905); // 9:25-11:35, 12:55-15:05 北京时间
 }
-function cstTimeStr(){
-  const d=cstNow();
-  return `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`;
-}
-
 function boardTag(code){
   if(/^(300|301)/.test(code)) return ['t20','20%板'];
   if(/^688/.test(code)) return ['t20','20%板'];
@@ -303,10 +431,115 @@ function renderLadder(pl){
   const neg = ['L1','L2','L3'].map(cell).join(' · ');
   const pos = ['M1','M2'].map(cell).join(' · ');
   const per = asNum(sz.L1);
-  const size = per!==null ? `仓位${per}%/档 满配6%` : '';
+  const size = per!==null ? `参考每档${per}% 满配6% (观察期不占仓位)` : '';
   const skipped = Array.isArray(pl.skipped) && pl.skipped.length
     ? ` · 跳档 ${pl.skipped.map(x=>x&&x.tier).filter(Boolean).join('/')}` : '';
   return `<div class="meta">D+1 五档: 基准${pl.p}${pl.p0_date?`(${pl.p0_date}收盘)`:''} · 负档 ${neg} · 正档 ${pos}${size?` · ${size}`:''}${skipped}</div>`;
+}
+
+function _renderTradePlan(it){
+  const br = typeof it.buy_reason==='string' && it.buy_reason.trim() ? it.buy_reason.trim() : '';
+  const sp = (it.sell_plan && typeof it.sell_plan==='object') ? it.sell_plan : null;
+  const pp = (it.price_plan && typeof it.price_plan==='object') ? it.price_plan : null;
+  let html = '';
+  if(br) html += `<div class="tp br">📝 <b>买入理由</b>: ${esc(br)}</div>`;
+  // 💰 价位: 参考价 → 止损价/目标价 (元). 由后端 price_plan 换算, 没有就不渲染, 不用百分比猜价位
+  if(pp){
+    const ref = asNum(pp.ref_price), stopPx = asNum(pp.stop_price);
+    const tps = (pp.target_price && typeof pp.target_price==='object') ? pp.target_price : {};
+    const t1 = asNum(tps.d1), t3 = asNum(tps.d3), t5 = asNum(tps.d5);
+    const seg = [];
+    if(ref!==null) seg.push(`参考 <b class="px-ref">${ref}</b> 元`);
+    if(stopPx!==null) seg.push(`止损 <b class="px-stop">${stopPx}</b> 元`);
+    const tgs = [];
+    if(t1!==null) tgs.push(`D+1 ${t1}`);
+    if(t3!==null) tgs.push(`D+3 ${t3}`);
+    if(t5!==null) tgs.push(`D+5 ${t5}`);
+    if(tgs.length) seg.push(`目标 <b class="px-tg">${tgs.join(' / ')}</b> 元`);
+    const hd = asNum(pp.hold_days), hn = asNum(pp.hold_natural_days);
+    if(hd!==null) seg.push(`持 D+${hd}${hn!==null?` (≈${hn} 自然日)`:''}`);
+    const atr = asNum(pp.atr_pct);
+    if(atr!==null) seg.push(`ATR14 ${atr}%`);
+    if(seg.length) html += `<div class="tp px">💰 <b>价位</b>: ${seg.join(' · ')}<span class="tp-ref">${esc(pp.ref_basis||'')}${pp.basis==='atr14'?' · 按个股波动推导':(pp.basis==='lb_bucket'?' · 按连板档位(ATR缺失)':'')}</span></div>`;
+  }
+  if(sp){
+    const sd = esc(sp.sell_day||'—');
+    const stop = asNum(sp.stop_loss_pct);
+    const tg = sp.target_gain_pct && typeof sp.target_gain_pct==='object' ? sp.target_gain_pct : {};
+    const td1 = asNum(tg.d1), td3 = asNum(tg.d3), td5 = asNum(tg.d5);
+    const targets = [
+      td1!==null ? `D+1 +${td1}%` : null,
+      td3!==null ? `D+3 +${td3}%` : null,
+      td5!==null ? `D+5 +${td5}%` : null,
+    ].filter(Boolean).join(' → ');
+    const note = esc(sp.sell_rule||'');
+    const refs = esc(sp.lessons_ref||'');
+    // 千股千面口径: atr14 = 按这只票自己的波动; lb_bucket = ATR 缺失, 退回连板档位
+    const basisTag = sp.target_basis==='atr14'
+      ? ` <span class="tp-ref">按个股 ATR14 推导</span>`
+      : (sp.target_basis==='lb_bucket' ? ` <span class="tp-ref">按连板档位(ATR缺失)</span>` : '');
+    const hist = (sp.target_basis==='atr14' && sp.hist_target_gain_pct)
+      ? `<div class="tp-note">连板档位对照: 持 ${esc(sp.hist_sell_day||'—')} · 目标 D+3 +${asNum(sp.hist_target_gain_pct.d3)!==null?asNum(sp.hist_target_gain_pct.d3):'—'}% （已被个股 ATR 取代）</div>`
+      : '';
+    html += `<div class="tp sp">
+      🎯 <b>卖出计划</b>: 持 <b class="sd">${sd}</b> · 止损 <b class="sl">${stop!==null?stop+'%':'—'}</b>
+      ${targets?` · 目标 ${targets}`:''}${basisTag}
+      ${note?`<div class="tp-note">${note}</div>`:''}
+      ${hist}
+      ${refs?`<span class="tp-ref">ref: ${refs}</span>`:''}
+    </div>`;
+  }
+  const det = _renderStockDetail(it);
+  if(det) html += det;
+  return html ? `<div class="tp-wrap">${html}</div>` : '';
+}
+
+// 🔍 个股明细: 每只票自己的题材/资金/成交/概率/波动/风险 — 千股千面, 不是模板
+function _renderStockDetail(it){
+  const L = [];
+  const sr = (it.sector_resonance && typeof it.sector_resonance==='object') ? it.sector_resonance : null;
+  if(sr){
+    const n = asNum(sr.zt_in_same_sector);
+    L.push(`📡 题材: ${esc(sr.industry||'—')}${n!==null?` · 同题材今日 ${n} 只涨停`:''} · ${esc(sr.resonance_level||'—')}`);
+  }
+  const cf = (it.capital_flow && typeof it.capital_flow ==='object') ? it.capital_flow : null;
+  if(cf){
+    const amt = asNum(cf.seal_amount_wan), pct = asNum(cf.seal_pct_of_mv);
+    const to = asNum(cf.turnover_rate_pct), zbc = asNum(cf.zbc);
+    const bits = [];
+    if(amt!==null) bits.push(`封单 ${amt} 万`);
+    if(pct!==null) bits.push(`占流通市值 ${pct}%`);
+    if(to!==null) bits.push(`换手 ${to}%`);
+    if(zbc!==null) bits.push(`炸板 ${zbc} 次`);
+    L.push(`💰 资金: ${esc(cf.seal_level||'—')}${bits.length?` · ${bits.join(' · ')}`:''}`);
+  }
+  const ep = (it.entry_plan && typeof it.entry_plan==='object') ? it.entry_plan : null;
+  if(ep){
+    const px = asNum(ep.entry_price_est);
+    L.push(`🛒 可成交: ${px!==null?`D+1 估算买入 ${px} 元`:'—'}${ep.fill_prob?` · ${esc(ep.fill_prob)}`:''}`);
+  }
+  const tv = (it.trade_viability && typeof it.trade_viability==='object') ? it.trade_viability : null;
+  if(tv){
+    const bits = [];
+    if(tv.exit_d1_prob) bits.push(`D+1 ${tv.exit_d1_prob}`);
+    if(tv.exit_d3_prob) bits.push(`D+3 ${tv.exit_d3_prob}`);
+    if(tv.exit_d5_prob) bits.push(`D+5 ${tv.exit_d5_prob}`);
+    if(bits.length) L.push(`📊 历史不亏概率: ${bits.join(' / ')}`);
+  }
+  const amp = asNum(it.amp) !== null ? asNum(it.amp) : (asNum(it.price_plan && it.price_plan.amp_pct));
+  if(amp!==null) L.push(`🌊 今日振幅 ${amp}% <i>(波动参考, 不是预测)</i>`);
+  const risk = (it.risk && typeof it.risk==='object') ? it.risk : null;
+  if(risk && risk.risk_grade && risk.risk_grade!=='unknown'){
+    const lbl = risk.risk_grade==='high' ? '高危' : (risk.risk_grade==='mid' ? '偏高' : '尚可');
+    L.push(`🛡️ T+1 风险 ${lbl}${risk.d1_down7_prob!==undefined?` · P(≤-7%)=${risk.d1_down7_prob}%`:''} · n=${risk.sample_n||0}`);
+  }
+  const posPct = asNum(it.suggest_pos_pct);
+  if(posPct!==null) L.push(`📦 建议仓位 ${posPct}%`);
+  const vd = it.price_plan && typeof it.price_plan==='object' ? it.price_plan.verdict : '';
+  if(vd) L.push(`✅ 一句话结论: ${esc(vd)}`);
+  if(!L.length) return '';
+  return `<details class="tp-det"><summary>🔍 个股明细（题材 / 资金 / 成交 / 概率 / 风险）</summary>
+    <div class="det-body">${L.map(x=>`<div>${x}</div>`).join('')}</div></details>`;
 }
 
 function renderRow(it, i, key){
@@ -316,10 +549,23 @@ function renderRow(it, i, key){
   if(it.pct!==undefined) meta.push(`涨${it.pct}%`);
   if(it.gap!==undefined) meta.push(`距板${it.gap}%`);
   if(it.seal_min!==undefined) meta.push(fmtSeal(it.seal_min));
+  // 盘口原始值 (后端只补字段): 缺失/非数字 (null/undefined/缺失 key) 一律不渲染, 不按 0 显示
+  const amp = asNum(it.amp);
+  if(amp!==null) meta.push(`振幅${amp}%`);
+  const gapUp = asNum(it.gap_up);
+  if(gapUp!==null) meta.push(`开盘${gapUp>0?'+':''}${gapUp}%`);
+  // D-1 口径 (来源 D-1 涨停池, 不是今日): 有值才显示, 缺失说明源头没有该字段
+  const d1zb = asNum(it.d1_zb);
+  if(d1zb!==null && d1zb>0) meta.push(`D-1炸${d1zb}`);
+  const d1sm = asNum(it.d1_seal_min);
+  if(d1sm!==null && d1sm<1440) meta.push(`D-1 ${Math.floor(d1sm/60)}:${String(d1sm%60).padStart(2,'0')}封`);
   // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #59)
   const to = it.to!==undefined ? it.to : it.hs;
   if(to!==undefined) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
+  // 20 个交易日涨幅 (r20): 后端 RULES['首板追高'] 同口径; 缺失显示 — 不按 0 猜
+  const r20 = asNum(it.r20);
+  meta.push(`20日涨幅${r20===null?' —':(r20>0?'+':'')+r20+'%'}`);
   // reasons 兼容 list 和字符串 (lessons #56: s10 曾输出字符串导致 .map 崩整页)
   const _rs = Array.isArray(it.reasons) ? it.reasons : (typeof it.reasons==='string' ? it.reasons.split(/[,，]/).map(s=>s.trim()).filter(Boolean) : []);
   const reasons = _rs.map(r=>`<span class="rs">${r}</span>`).join('');
@@ -352,17 +598,28 @@ function renderRow(it, i, key){
   }
   const t1Flags = Array.isArray(it.t1_flags) ? it.t1_flags : [];
   const t1Note = danger
-    ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态 D+5 中位 -8.8%、跌停率 11.1%，今日不推送</div>`
+    ? `<div class="t1note">🚨 高危·出货嫌疑${t1Flags.length?`（${t1Flags.join(' · ')}）`:''} — 历史同类形态${dangerStatsText(STATE.dangerStats)}，今日不推送</div>`
+    : '';
+  // 💹 高涨幅风险 (60 日 >80% 或 20 日 ≥80%, 同一折半逻辑): risk_flags 标记 + 建议仓位折半 (s1/s3/s5 才占仓位)
+  const riskFlags = Array.isArray(it.risk_flags) ? it.risk_flags.filter(f=>typeof f==='string') : [];
+  const posPct = asNum(it.suggest_pos_pct);
+  const halved = riskFlags.some(f=>f.indexOf('60日涨幅')>=0 || f.indexOf('20日涨幅')>=0);
+  const hotHtml = (riskFlags.length || posPct!==null)
+    ? `<div class="reasons">${riskFlags.map(f=>`<span class="rs rt">⚠️ ${esc(f)}</span>`).join('')}
+        ${posPct!==null?`<span class="rs">建议仓位 ${posPct}%${halved?'（已折半）':''}</span>`:''}</div>`
     : '';
   return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
         <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${lbHtml}${zbTag(it.zb)}
+        ${it.sealed===true?'<span class="tag tl">封住</span>':''}${it.touched_high===true&&it.sealed!==true?'<span class="tag tz">触板未封</span>':''}
         ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
       ${reasons?`<div class="reasons">${reasons}</div>`:''}
+      ${(it.buy_reason||(it.sell_plan&&typeof it.sell_plan==='object')) ? _renderTradePlan(it) : ''}
+      ${hotHtml}
       ${riskHtml}
       ${t1Note}
       ${plan}
@@ -372,15 +629,53 @@ function renderRow(it, i, key){
 }
 
 // 统一刷新状态 (两处刷新共用同一个 state)
-const STATE = { last:null, live7:null, live7_at:'', seq:0, stale_alerted:false,
-                ds:null, health:null, lightAt:null, fullAt:null, manifest:null };
+const STATE = { last:null, stale_alerted:false,
+                ds:null, health:null, lightAt:null, fullAt:null, manifest:null,
+                dangerStats:null };
 
 // 缺值统一判空: 只接受有限数字, 避免渲染 "-%" 这类误导
 function asNum(v){ return (typeof v==='number' && isFinite(v)) ? v : null; }
 
+// T+1 个股级依据: 数字来自后端 t1_risk.danger_stats (复算命令见 SPEC-T1-risk-gate-v1.md §10.7)
+// 口径必须一起展示: 样本区间 + n(去重/候选行) + 买入价, 缺一项就退回「口径见闸门」, 不裸报数字
+function dangerStatsText(ds){
+  if(!ds || typeof ds!=='object') return '（口径见 T+1 风险闸门）';
+  const med = asNum(ds.d5_median), ld = asNum(ds.d1_limitdown);
+  const nu = asNum(ds.n_unique), nr = asNum(ds.n_rows);
+  const range = String(ds.range||'');
+  const basis = String(ds.basis||'');
+  if(med===null || ld===null || nu===null) return '（样本口径见 T+1 风险闸门）';
+  const nTxt = nr!==null ? `n=${nu}（去重）/ ${nr}（候选行）` : `n=${nu}`;
+  return `（60 日回放 ${range}，${nTxt}，${basis}）D+5 中位 ${med}%、D+1 跌停率 ${ld}%`;
+}
+
+// 横幅炸板口径 (与「今日环境」/ run_all.py build_env_zb 同源):
+//   合计   = 池内炸板 A (blow_up_count) + 池外新增 B (zb_new_count, 与涨停池去重后)
+//   炸板率 = 合计 / (涨停 C + B)  → 小字把两个分项摆出来, 三个数可自行验算
+// zb_pool_count 是去重前的炸板池只数, 只在老快照缺 B 时兜底, 不参与新口径合计.
+function bannerZb(s){
+  s = (s && typeof s==='object') ? s : {};
+  const zbc = asNum(s.blow_up_count);        // 池内炸板 A
+  const zbNew = asNum(s.zb_new_count);       // 池外新增 B
+  const zbPool = asNum(s.zb_pool_count);     // 老快照兜底: 去重前只数
+  const out = zbNew!==null ? zbNew : zbPool;
+  const lim = asNum(s.limit_up_count ?? s.limit_up);
+  let total = null;
+  if(zbc!==null && out!==null) total = zbc + out;
+  else if(zbc!==null) total = zbc;
+  else if(out!==null) total = out;
+  let expr = '', formula = '';
+  if(zbc!==null && out!==null){
+    expr = `池内${zbc} + ${zbNew!==null?'池外新增':'炸板池'}${out}`;
+    if(lim!==null) formula = `(${zbc}+${out})/(${lim}+${out})`;
+  }
+  return {total, expr, formula};
+}
+
 function renderAll(){
   const d = STATE.last;
   if(!d) return;
+  STATE.dangerStats = (d.t1_risk && typeof d.t1_risk==='object' && d.t1_risk.danger_stats) || null;
   const s = d.sentiment || {};
   const b = document.getElementById('banner');
   b.style.display='block';
@@ -389,12 +684,12 @@ function renderAll(){
     `${s.phase||'—'} <span class="${on?'on':'off'}" style="font-size:12px;font-weight:400">${on?'· 追板开启':'· 追板暂停'}</span>`;
   document.getElementById('bAdvice').textContent = s.advice || '';
 
-  // 炸板拆两个口径: blow_up_count(涨停池内炸板) + zb_pool_count(炸板池新增).
-  // 横幅显示合计 39 = 池内18 + 炸板池21, 炸板率小字标注真实公式 (18+21)/(32+21), 避免按 18/32 误算.
+  // 炸板拆两个口径: blow_up_count(涨停池内炸板 A) + zb_new_count(池外新增 B, 已与涨停池去重).
+  // 横幅合计/炸板率与「今日环境」区块、run_all.py build_env_zb 同源: 合计 = A+B, 炸板率 = (A+B)/(C+B).
+  // zb_pool_count 是去重前的炸板池只数, 只在老快照缺 B 时兜底; 拿它当 B 会在两池重叠时重复计数.
   const lim = asNum(s.limit_up_count ?? s.limit_up);
-  const zbc = asNum(s.blow_up_count);
-  const zbp = asNum(s.zb_pool_count);
   const rate = asNum(s.blow_up_true_rate);
+  const zb = bannerZb(s);
   const stats = [];
   if(lim!==null){
     // 涨停是全市场口径, 主板子集与策略池必须另注, 不能裸写一个数字
@@ -404,21 +699,24 @@ function renderAll(){
     if(pool!==null) caliber.push(`策略池${pool}`);
     stats.push(`<div>涨停 <b>${lim}</b><span class="fx">${caliber.join(' · ')}</span></div>`);
   }
-  let zbTotal = null, zbExpr = '';
-  if(zbc!==null && zbp!==null){ zbTotal = zbc + zbp; zbExpr = `池内${zbc} + 炸板池${zbp}`; }
-  else if(zbc!==null){ zbTotal = zbc; }
-  else if(zbp!==null){ zbTotal = zbp; }
-  if(zbTotal!==null){
-    stats.push(`<div>炸板 <b>${zbTotal}</b>${zbExpr?`<span class="fx">${zbExpr}</span>`:''}</div>`);
+  if(zb.total!==null){
+    stats.push(`<div>炸板 <b>${zb.total}</b>${zb.expr?`<span class="fx">${zb.expr}</span>`:''}</div>`);
   }
+  // 炸板率只读真实口径 blow_up_true_rate = (A+B)/(C+B) 全市场; 旧 blow_up_rate(池内 zbc/总数)
+  // 仍在 API 里保留备查, 页面不再引用 (2026-12-17: 66.67 <-> 47.92 两个口径不可混看)
   if(rate!==null){
-    const formula = (zbc!==null && zbp!==null && lim!==null)
-      ? `<span class="fx">(${zbc}+${zbp})/(${lim}+${zbp})</span>` : '';
-    stats.push(`<div>炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
+    const formula = zb.formula ? `<span class="fx">${zb.formula}</span>` : '';
+    stats.push(`<div title="真实炸板率 blow_up_true_rate, 全市场 (A+B)/(C+B)">真实炸板率 <b class="${rate>=72?'off':''}">${rate}%</b>${formula}</div>`);
   }
   if(asNum(s.max_lianban)!==null) stats.push(`<div>最高板 <b>${s.max_lianban}</b></div>`);
   if(asNum(s.lianban_count)!==null) stats.push(`<div>连板数 <b>${s.lianban_count}</b></div>`);
   document.getElementById('bStats').innerHTML = stats.join('');
+
+  // ===== 🌡️ 今日环境 (一行式; 全部读 d.env, 缺字段显示 —, 不猜) =====
+  renderEnv(d.env || {}, s);
+
+  // ===== 🔎 旁路自检 (d.cross_check, tools/cross_check.py 写入; 只报不拦) =====
+  renderCrossCheck(d.cross_check);
 
   // ===== 板块热榜 =====
   renderSector(d.sector || {});
@@ -429,23 +727,41 @@ function renderAll(){
   // ===== 🛡️ T+1 风险闸门横幅 (熔断/高危/样本不足) =====
   renderT1Risk(d.t1_risk || null);
 
+  // ===== 🔗 融合榜 (多策略共识 top5; 只读视图, 不进 counts/权重/回测, lessons #82) =====
+  renderFusion(d.fusion || null);
+
+  // ===== 📌 每日买入清单 (全策略合并 1~5 只 · 六维理由 · 两档窗口 · 1~15 天目标, lessons #87) =====
+  renderPicks(d.daily_picks || null);
+
+  // ===== 🎯 明日作战计划 (竞价池/冲二板池/低波动池/大盘情景; 条件清单, 不是荐股, lessons #85) =====
+  renderTomorrow(d.tomorrow_plan || null);
+
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
-  const listOf = st => (st.live && STATE.live7) ? STATE.live7 : (d[st.key] || []);
+  // s7 只有一份实现 (P0-3): 名单唯一来源 = 后端 JSON 的 d[st.key];
+  // 页面早期用 JSONP 自算过一份 (calcCharge/fetchLive7), 口径与后端不同且会覆盖后端, 已删除.
+  const listOf = st => (d[st.key] || []);
+  // 每策略上限 5 只的截断元信息 (后端 run_all.py cap_strategy_output 输出)
+  const truncMap = (d.strategy_truncation && typeof d.strategy_truncation==='object') ? d.strategy_truncation : {};
   const rows = STRATS.map(st=>{
     // 冰点期强制 0 只 (双保险: 后端 run_all.py 也 lst.clear(), lessons #63)
     const raw = listOf(st);
     const list = s.strategies_on ? raw : [];
-    const liveTag = (st.live && STATE.live7_at)
-      ? ` <span class="tag tl">${cstIsTrading()?'实时':'盘中快照'} ${STATE.live7_at}</span>` : '';
     const emptyHint = !s.strategies_on
       ? '❄️ 冰点期空仓 · 铁律 0 仓, 不买入任何候选'
-      : st.live
-        ? (cstIsTrading() ? '当前无 7~9.5% 放量未封板票' : '⑦ 盘中实时 · 盘后不刷新')
+      : st.key==='s7_charge_alert'
+        ? '当前无 7~9.5% 放量未封板票（后端快照）'
         : '今日无符合条件的票';
     const s3pv = st.key==='s3_eod_buy' ? renderS3Preview(d.s3_preview_1445) : '';
+    // ⑦ 名单来源说明: 页面不自算, 门槛 (20日涨幅/T+1) 与截断标注全部由后端给出
+    const s7Note = st.key==='s7_charge_alert'
+      ? `<div class="st-desc">本卡只展示后端 s7 名单（含 20 日涨幅 ≤15% 首板门槛、T+1 闸门与截断标注）；页面不再自行计算，刷新粒度随后端快照定时刷新</div>`
+      : '';
+    const trunc = (truncMap[st.key] && list.length === truncMap[st.key].after)
+      ? truncMap[st.key] : null;
     return `<section>
-      ${renderCardHead(st, list.length, liveTag)}
+      ${renderCardHead(st, list.length, trunc)}
+      ${s7Note}
       ${list.length ? list.map((it,i)=>renderRow(it,i,st.key)).join('') : `<div class="empty">${emptyHint}</div>`}
       ${s3pv}
     </section>`;
@@ -516,7 +832,7 @@ function hbTable(rows, emptyHint){
       <th colspan="5">特大单净额(亿)</th><th colspan="5">大单净额(亿)</th>
       <th rowspan="2">区间净额(亿)</th><th rowspan="2">连续净流入</th>
       <th rowspan="2" title="MA5&gt;MA10&gt;MA20; 金叉=MA5上穿MA10距今天数 / 站上=连续站上MA20天数 / 距MA20=现价偏离%">MA状态</th>
-      <th rowspan="2">妖股分</th>
+      <th rowspan="2" title="启动分 = 新鲜度(金叉/站上MA20) 30 + 量能(量比) 25 + 涨幅 20 + 换手 15 + 成交额 10；资金流只做同分次级键">启动分</th>
     </tr>
     <tr>
       <th>1日</th><th>2日</th><th>3日</th><th>5日</th><th>10日</th>
@@ -587,11 +903,7 @@ function hbDegradeNotes(rows, meta){
     reason: `量比缺失（${volUnknown} 只）`,
     fields: '放量门槛无法判断 → 不上榜'
   });
-  const zt10Unknown = asNum(meta.zt10_unknown) || 0;
-  if(zt10Unknown > 0) notes.push({
-    reason: `近 10 日涨停次数未知（${zt10Unknown} 只）`,
-    fields: '涨停基因评分按 0（不影响入榜）'
-  });
+  // zt10 自 M5 起不参与启动分 (字段保留在 JSON 里供追溯), 不再作为降级提示
   if(meta.reason==='universe_unavailable') notes.push({
     reason: '全市场列表不可用，榜单为空', fields: '不读旧 JSON、不用昨日数据补位'
   });
@@ -600,6 +912,148 @@ function hbDegradeNotes(rows, meta){
   });
   return notes;
 }
+// ===== 🔗 融合榜: 多策略共识 Top5 (只读视图; 不进 counts/权重/回测, lessons #82) =====
+// 后端 run_all.build_fusion 输出: {basis, phase, top_n, rows[{rank,code,name,score,hits,sources[]}], excluded}
+function renderFusion(fu){
+  const el = document.getElementById('fusion');
+  if(!el) return;                                        // 先判空再赋值 (lessons #56)
+  const rows = (fu && Array.isArray(fu.rows)) ? fu.rows : [];
+  if(!rows.length){
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  const srcOf = r => {
+    const list = Array.isArray(r.sources) ? r.sources : [];
+    return list.map(s=>`<span class="tag tl" title="权重 ${s.weight} × 归一 ${s.norm} = ${s.contrib}">${esc(s.short)} ${Number(s.contrib||0).toFixed(2)}</span>`).join('');
+  };
+  const body = rows.map(r=>`<tr>
+    <td class="l">${asNum(r.rank)||''}</td>
+    <td class="l"><b>${esc(r.name||'')}</b> <span class="sub">${esc(r.code||'')}</span></td>
+    <td>${Number(r.score||0).toFixed(2)}</td>
+    <td>${asNum(r.hits)||0}</td>
+    <td class="l">${srcOf(r)}</td>
+  </tr>`).join('');
+  el.style.display = 'block';
+  el.innerHTML = `<section>
+    <h2>🔗 融合榜 · 多策略共识 Top${asNum(fu.top_n)||rows.length}
+      <span class="cnt"><span class="hb-badge">只读视图 · 不进权重/回测</span>${fu.phase?`<span class="hb-badge">${esc(fu.phase)}</span>`:''}</span>
+    </h2>
+    <div class="st-desc">口径：${esc(fu.basis||'')}；权重取 <code>strategy_weights.json</code> 当前情绪期的现成值，影子策略与 s7 盘中信号不参与。被越多策略同时选中分数越高——<b>共识是参考，不是买入指令</b>；单策略门槛一只没动，所以这张表不会出现任何单策略筛不出来的票。</div>
+    <div class="hb-scroll"><table class="hb">
+      <thead><tr><th class="l">#</th><th class="l">标的</th><th title="Σ(权重 × 策略内归一化分数) + 0.15×(命中数-1)">融合分</th><th title="有多少个策略同时选中它">命中</th><th class="l">来源(策略·贡献)</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>
+  </section>`;
+}
+
+// ===== 📌 每日买入清单: 全策略合并 1~5 只 · 六维理由 · 两档买入窗口 · 1~15 天目标 (lessons #87) =====
+// 后端 run_all.build_daily_picks 输出: {date, top_n, picked, scored_total, rows[], windows, basis, note}
+function renderPicks(dp){
+  const el = document.getElementById('picks');
+  if(!el) return;
+  const rows = (dp && Array.isArray(dp.rows)) ? dp.rows : [];
+  const blk = (dp && Array.isArray(dp.blocked)) ? dp.blocked : [];
+  if(!rows.length && !blk.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const px = v => (asNum(v)===null ? '—' : asNum(v));
+  const DIMS = ['题材','交易','数据','资金','公司质地','估值与安全线'];
+  const card = r => {
+    const p = r.plan || {};
+    const e = r.entry || {};
+    const a = e.a || {}, b = e.b || {};
+    const steps = Array.isArray(r.steps) ? r.steps : [];
+    const reasons = r.reasons || {};
+    return `<div class="pk-card">
+      <div class="pk-head">
+        <span class="pk-rank">#${asNum(r.rank)||''}</span>
+        <b>${esc(r.name||'')}</b> <span class="sub">${esc(r.code||'')}</span>
+        <span class="tag">${esc(r.industry||'')}</span>
+        <span class="tag tl">${(r.shorts||[]).map(esc).join('+')} · ${asNum(r.hits)||1} 命中</span>
+        <span class="pk-verdict">${esc(r.verdict||'')}</span>
+        ${(r.risk&&r.risk.level==='注意')?`<span class="pk-risk">⚠️ ${esc(((r.risk.soft||[]).slice(0,2)).join(' / '))}</span>`:''}
+        ${r.quality?`<span class="pk-q pk-q-${esc(r.quality)}">质地 ${r.quality==='good'?'好':(r.quality==='poor'?'差':'一般')}</span>`:''}
+      </div>
+      <div class="pk-line">
+        <span class="pk-k">现价(D0收盘)</span> ${px(r.ref_price)}
+        <span class="pk-k">持有</span> ${asNum(p.hold_days)||'—'} 个交易日
+        <span class="pk-k">目标</span> +${asNum(p.target_pct)||'—'}% (${px(r.target_price)})
+        <span class="pk-k">止损</span> -${asNum(p.stop_pct)||'—'}% (${px(r.stop_price)})
+        <span class="pk-k">建议仓位</span> ≤${asNum(r.risk_parity_pos_pct)||'—'}%
+      </div>
+      <div class="pk-win">
+        <div><b>窗口 A ${esc(a.window||'')}</b> 买 ${px(a.low)} ~ ${px(a.high)}<div class="mut">${esc(a.cond||'')}</div></div>
+        <div><b>窗口 B ${esc(b.window||'')}</b> 买 ${px(b.low)} ~ ${px(b.high)}<div class="mut">${esc(b.cond||'')}</div></div>
+      </div>
+      <table class="pk-tbl"><thead><tr>${steps.map(s=>`<th>D+${asNum(s.days)}</th>`).join('')}</tr></thead>
+      <tbody><tr>${steps.map(s=>`<td>+${asNum(s.pct)}%<br><span class="mut">${px(s.price)}</span></td>`).join('')}</tr></tbody></table>
+      <div class="pk-reasons">${DIMS.map(k=>`<div class="pk-r"><div class="pk-rk">${k}</div><div class="pk-rv">${esc(reasons[k]||'—')}</div></div>`).join('')}</div>
+    </div>`;
+  };
+  el.style.display='block';
+  el.innerHTML = `<section>
+    <h2>📌 每日买入清单 · ${asNum(dp.picked)||rows.length} 只
+      <span class="cnt"><span class="hb-badge">早盘 ${esc((dp.windows&&dp.windows.a&&dp.windows.a.range)||'09:30-10:20')}</span>
+      <span class="hb-badge">尾盘 ${esc((dp.windows&&dp.windows.b&&dp.windows.b.range)||'14:35-14:53')}</span>
+      <span class="hb-badge">全策略合并 ${asNum(dp.scored_total)||0} 只候选</span></span>
+    </h2>
+    <div class="st-desc">${esc(dp.basis||'')}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走。</div>
+    <div class="pk-wrap">${rows.map(card).join('')}</div>
+    ${(dp.blocked&&dp.blocked.length)?`<div class="pk-blocked">
+      <h3>🚫 今日被排雷剔除 ${dp.blocked.length} 只（不进买入清单，只在这里留档）</h3>
+      <div class="pk-bl">${dp.blocked.map(b=>`<span class="pk-bl-item"><b>${esc(b.code)} ${esc(b.name||'')}</b> · ${esc((b.reasons||[]).join(' / ')||'高危')}</span>`).join('')}</div>
+      <div class="mut" style="margin-top:6px">命中即剔除的硬雷：立案 / 行政处罚 / 风险警示(ST) / 退市 / 虚假记载 / 资金占用 / 非标审计意见 / 面值退市。公告只按标题筛（近 45 天），商誉、担保、占用金额仍要自己翻公告。</div>
+    </div>`:''}
+    <div class="td-note">⚠️ ${esc(dp.note||'')}</div>
+  </section>`;
+}
+
+function renderTomorrow(tp){
+  const box = document.getElementById('tomorrow');
+  if(!box) return;
+  if(!tp || (! (tp.auction_pool||[]).length && !(tp.second_board_pool||[]).length && !(tp.low_vol_pool||[]).length)){
+    box.style.display = 'none'; box.innerHTML = ''; return;
+  }
+  const px = v => (asNum(v)===null ? '—' : asNum(v));
+  const range = r => (asNum(r.trigger_low)===null || asNum(r.trigger_high)===null)
+      ? '—' : `${px(r.trigger_low)} ~ ${px(r.trigger_high)}`;
+  const rowHtml = (r) => `<tr>
+      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
+      <td>${px(r.ref_price)}</td>
+      <td>${range(r)}</td>
+      <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
+      <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
+      <td class="why">${esc(r.why||'')}</td>
+    </tr>`;
+  const lowRow = (r) => `<tr>
+      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
+      <td>${px(r.ref_price)}</td>
+      <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
+      <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
+      <td>D+${esc(String(r.hold_days||'—'))} / ${px(r.target_price)}</td>
+      <td class="why">${esc(r.industry||'')}${asNum(r.sector_zt)!==null?` · 同题材${asNum(r.sector_zt)}只涨停`:''}${r.exit_d3_prob?` · 历史D+3不亏${esc(String(r.exit_d3_prob))}`:''}</td>
+    </tr>`;
+  const head = (cols) => `<tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>`;
+  const tbl = (rows, cols, fn) => rows.length
+    ? `<table class="hb">${head(cols)}${rows.map(fn).join('')}</table>`
+    : `<div class="mut">（今日无符合条件标的 — 空仓也是操作）</div>`;
+  const secs = (tp.hot_sectors||[]).map(s=>`${esc(s.industry)}(${s.zt})`).join(' / ');
+  box.innerHTML = `
+    <div class="td-head">🎯 明日作战计划
+      <span class="td-badge ${tp.stance==='防守'?'td-def':(tp.stance==='进攻'?'td-atk':'')}">${esc(tp.stance||'—')} · 仓位≤${tp.pos_cap_pct}%</span>
+    </div>
+    <div class="td-scenario">${esc(tp.scenario||'')}${secs?`<div class="mut">今日涨停最集中板块: ${secs}</div>`:''}</div>
+    <div class="td-block"><div class="td-sub">A · 竞价追板池 <span class="mut">高开 2~7% 才追；一字 / 高开&gt;7% / 低开 一律放弃</span></div>
+      ${tbl(tp.auction_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}</div>
+    <div class="td-block"><div class="td-sub">B · 冲二板池 <span class="mut">今日首板里有题材共振 + 封板早 + 没炸过</span></div>
+      ${tbl(tp.second_board_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}
+      ${tp.s5_funnel && (tp.s5_funnel.steps||[]).length ? `<div class="mut" style="margin-top:4px">s5 二板接力漏斗: ${tp.s5_funnel.steps.map(s=>`${esc(s.name)} ${s.n}`).join(' → ')}<br>${esc(tp.s5_funnel.verdict||'')}${(()=>{const st=(tp.s5_funnel.steps||[]).find(s=>s.r60_detail);const d=st&&st.r60_detail||[];return d.length?`<br>60日涨幅实测: ${d.map(x=>`${esc(x.name)} ${x.r60==null?'缺失':(x.r60>0?'+':'')+Number(x.r60).toFixed(1)+'%'}`).join(' / ')}`:''})()}</div>` : ''}</div>
+    <div class="td-block"><div class="td-sub">C · 低波动池 <span class="mut">ATR 小 / 止损窄 / 有共振（"买错也能回本"无法保证，只是波动与止损更可控）</span></div>
+      ${tbl(tp.low_vol_pool||[], ['标的','D0收盘','止损价','ATR14','持有/目标','入选理由'], lowRow)}</div>
+    ${(tp.checklist||[]).length?`<div class="td-block"><div class="td-sub">D · 明日开盘 15 分钟检查清单</div><ul class="td-checks">${tp.checklist.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+    <div class="td-note">⚠️ ${esc(tp.note||'')}<br><span class="mut">${esc(tp.basis||'')}</span></div>`;
+  box.style.display = '';
+}
+
 function renderBoards(hb){
   const el = document.getElementById('hot_boards');
   if(!el) return;                                        // 先判空再赋值 (lessons #56 同类)
@@ -637,20 +1091,22 @@ function renderBoards(hb){
   </section>`;
 }
 
-// ===== 🛡️ T+1 风险闸门 (个股高危 + 策略熔断 + 样本不足) =====
-// 后端字段: t1_risk.{stocks, circuit, by_strategy, thresholds, disabled_thresholds}
-// 个股高危已在后端从推送中剔除, 这里只做标注与熔断说明, 不改名单
+// ===== 🛡️ T+1 风险闸门 (个股级 + 样本不足; 策略级熔断已停用) =====
+// 后端字段: t1_risk.{stocks, circuit, circuit_status, danger_stats, by_strategy, thresholds, disabled_thresholds}
+// 个股高危已在后端从推送中剔除, 这里只做标注与口径说明, 不改名单
 function renderT1Risk(t1){
   const el = document.getElementById('t1_banner');
   if(!el) return;
   if(!t1 || typeof t1!=='object'){ el.style.display='none'; el.innerHTML=''; return; }
   const circ = Array.isArray(t1.circuit) ? t1.circuit : [];
+  const ds = (t1.danger_stats && typeof t1.danger_stats==='object') ? t1.danger_stats : null;
   const stk = (t1.stocks && typeof t1.stocks==='object') ? t1.stocks : {};
   const danger = asNum(stk.danger) || 0;
   const unknown = asNum(stk.unknown) || 0;
   const parts = [];
-  if(circ.length) parts.push(`<div class="off">⛔ T+1 熔断停推: ${circ.join(' / ')} — 该 phase P(D+1≤-7%) ≥25% 或 P(跌停) ≥10%</div>`);
-  if(danger) parts.push(`<div>🚨 高危·出货嫌疑 ${danger} 只（距MA20&gt;15% 且 龙虎榜净卖/换手&gt;15%）→ 已从推送剔除，仅页面标注</div>`);
+  if(circ.length) parts.push(`<div class="off">⛔ T+1 熔断停推: ${circ.join(' / ')}</div>`);
+  if(danger) parts.push(`<div>🚨 高危·出货嫌疑 ${danger} 只（距MA20&gt;15% 且 龙虎榜净卖/换手&gt;15%）→ 已从推送剔除，仅页面标注；策略级熔断已停用，拦截只走个股级</div>`);
+  if(danger && ds) parts.push(`<div>📐 个股级依据: ${dangerStatsText(ds)}</div>`);
   if(unknown) parts.push(`<div style="color:#8b9aab">样本不足 ${unknown} 条: T+1 概率按 unknown 处理（不拦，不按 0 算）</div>`);
   if(!parts.length){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display = 'block';
@@ -676,7 +1132,7 @@ function renderS3Preview(pv){
   const body = rows.length
     ? `<div class="hb-scroll"><table class="hb"><thead><tr>
         <th class="l">#</th><th class="l">名称/代码</th><th>现价</th><th>涨幅%</th>
-        <th>挂单区间</th><th>换手%</th><th>评分</th><th>封板</th></tr></thead><tbody>`
+        <th>参考挂单价</th><th>换手%</th><th>评分</th><th>封板</th></tr></thead><tbody>`
       + rows.map((r,i)=>{
           const low = asNum(r.order_low), high = asNum(r.order_high);
           return `<tr>
@@ -708,6 +1164,92 @@ function renderS3Preview(pv){
 }
 
 // ===== 板块热榜 =====
+// 🍂 退潮 = 东财 hybk 行业口径: 今日涨停家数 < 上一交易日同池口径; 只做展示提示,
+// 不改任何选股阈值/共振门槛 (题材持续性结论来自同花顺涨停原因, 两套分类不能互相套阈值)
+// ===== 🌡️ 今日环境: 情绪档位 / 真实炸板率 / 最高板 / 涨停 / 炸板 / 跌停 / 涨停家数热度 =====
+// 只读展示: 全部取 JSON env(缺字段回退 sentiment), 页面不硬编码任何数字, 不产生买卖建议
+function renderEnv(env, sent){
+  const box = document.getElementById('env_bar');
+  if(!box) return;
+  const s = sent || {};
+  const e = env || {};
+  const pick = (k, ...alts) => {
+    for(const src of [e, s]) for(const key of [k, ...alts]){
+      const v = asNum(src[key]);
+      if(v!==null) return v;
+    }
+    return null;
+  };
+  const cell = (label, val, extra) =>
+    `<span class="env-i">${label} <b class="${extra&&extra.cls||''}">${val===null?'—':val}</b>${extra&&extra.note?`<i>${extra.note}</i>`:''}</span>`;
+  const heat = (e.zt_heat && typeof e.zt_heat==='object') ? e.zt_heat : null;
+  let heatCell;
+  if(!heat){
+    heatCell = cell('涨停家数热度', null, {note:'未计算'});
+  } else if(!heat.available){
+    heatCell = cell('涨停家数热度', null, {note:`历史不足 ${asNum(heat.n)!==null?heat.n:0}/${asNum(heat.window)||60} 日`});
+  } else {
+    const lv = String(heat.level||'');
+    const cls = lv==='偏热' ? 'env-hot' : (lv==='偏冷' ? 'env-cold' : '');
+    heatCell = cell('涨停家数热度', lv||'—',
+      {cls, note:`${asNum(heat.ratio)!==null?heat.ratio+'× 中位':'—'}`});
+  }
+  const dt = asNum(e.dt_count);
+  // 炸板家数: 合计 = 池内炸板(env.zb_count) + 池外新增(env.zb_new_count), 与真实炸板率同源
+  // 例: 涨停 50 / 炸板 47（池内 30 + 池外 17）→ 70.15% = 47 ÷ (50 + 17), 两个分项摆出来即可验算
+  const zbTotal = asNum(e.zb_total_count);
+  const zbIn = pick('zb_count','blow_up_count');
+  const zbNew = pick('zb_new_count');
+  let zbCell;
+  if(zbTotal!==null){
+    // 分项齐全才摆括号; 只有合计 (理论上不该发生) 时只显示合计, 不拼半截表达式
+    const zbParts = (zbIn!==null && zbNew!==null)
+      ? `<i class="zb-split">（池内 ${zbIn} + 池外 ${zbNew}）</i>` : '';
+    zbCell = `<span class="env-i">炸板家数 <b>${zbTotal}</b>${zbParts}</span>`;
+  } else {
+    // 老快照无合计字段: 退回原显示 (只给池内炸板数), 不拼 undefined 也不报错
+    zbCell = cell('炸板家数', pick('zb_count','blow_up_count'));
+  }
+  box.innerHTML = `<span class="env-t">🌡️ 今日环境</span>`
+    + cell('情绪档位', e.phase || s.phase || null)
+    + cell('真实炸板率', pick('blow_up_true_rate'), {note:'%'})
+    + cell('最高板', pick('max_board','max_lianban'))
+    + cell('涨停家数', pick('zt_count','limit_up_count'))
+    + zbCell
+    + cell('跌停家数', dt, {note: dt===null?'未采集':''})
+    + heatCell
+    + `<span class="env-note">只读展示 · 不构成买卖建议</span>`;
+  box.style.display = 'block';
+}
+
+// ===== 🔎 旁路自检 (d.cross_check): 只报不拦, 一行极简提示 =====
+// 字段契约见 tools/cross_check.py: {ok, checked, issues, items[{strategy,code,name,kind,actual}]}
+// 旧快照没有 cross_check 时整行不显示; 有异常只列前 3 条, 不做折叠面板
+function renderCrossCheck(cc){
+  const box = document.getElementById('cc_bar');
+  if(!box) return;
+  if(!cc || typeof cc!=='object'){ box.style.display = 'none'; return; }
+  const checked = asNum(cc.checked);
+  const issues = asNum(cc.issues);
+  const items = Array.isArray(cc.items) ? cc.items : [];
+  const issueCount = issues===null ? items.length : issues;
+  let html = `<span class="env-t">🔎 旁路自检</span>`;
+  if(issueCount===0){
+    html += `<span class="env-i">结果 <b class="on">自检通过（${checked===null?'—':checked} 项）</b></span>`;
+  } else {
+    html += `<span class="env-i">结果 <b class="off">自检 ${issueCount} 项异常</b></span>`;
+    items.slice(0,3).forEach(it=>{
+      const row = (it && typeof it==='object') ? it : {};
+      const who = [row.name||'', row.code||''].filter(Boolean).join(' ');
+      html += `<span class="env-i">${esc(row.strategy||'—')} ${esc(who||'—')}`
+        + ` <i>${esc(row.kind||'—')} ${esc(row.actual||'')}</i></span>`;
+    });
+  }
+  html += `<span class="env-note">旁路自检 · 只报不拦</span>`;
+  box.innerHTML = html;
+  box.style.display = 'block';
+}
+
 function renderSector(sb){
   const el = document.getElementById('sector');
   const cold = sb.observation_only;
@@ -717,16 +1259,28 @@ function renderSector(sb){
   const concept = sb.concept_top || [];
   const industry = sb.industry_top || [];
   const hybk = sb.hybk_stats || [];
+  const dec = (sb.sector_decline && typeof sb.sector_decline==='object') ? sb.sector_decline : null;
+  const decBoards = (dec && Array.isArray(dec.boards)) ? dec.boards : [];
   const showAny = concept.length || industry.length || hybk.length;
   if(!showAny){
     html += `<div class="empty">今日无板块数据</div>`;
   } else {
+    if(dec && dec.available && decBoards.length){
+      const txt = decBoards.slice(0,6).map(b=>`${b.name}(${b.zt_prev}→${b.zt_today})`).join(' · ');
+      html += `<div class="decay-note">🍂 退潮板块（涨停家数今日 &lt; 上一交易日${dec.prev_date?` ${dec.prev_date}`:''}）：
+        <b>${txt}</b><br><span>仅展示提示 · 东财 hybk 行业口径 · 不改选股阈值/共振门槛</span></div>`;
+    } else if(dec && dec.available === false){
+      html += `<div class="decay-note off">🍂 退潮判定不可用（上一交易日涨停池缺失，不按 0 家猜）</div>`;
+    }
     if(hybk.length){
       html += `<div style="margin:6px 0 10px 0;font-size:13px;color:#dbe6f0">💰 涨停按行业归因 (今日主板涨停按 hybk 分组):</div>`;
       html += hybk.slice(0,6).map(h=>{
         const codes = h.stocks.map(s=>`${s.code}${s.name||''}(${s.lb}板)`).join(' ');
         const mlb = h.max_lb>=3 ? `<span class="tag tl">${h.max_lb}板高标</span>` : '';
         const watchTag = h.watch === true ? ` 🔥 关注` : '';
+        const decTag = h.declining === true
+          ? ` <span class="tag tw" title="今日涨停 ${h.zt_count} 只 &lt; 上一交易日 ${h.zt_prev} 只（东财 hybk 行业口径，仅展示不改门槛）">🍂退潮 ${h.zt_prev}→${h.zt_count}</span>`
+          : '';
         const rowStyle = h.watch === true ? 'color:#ffa94d' : 'color:#a7b5c4';
         const nameStyle = h.watch === true ? 'color:#ffa94d' : 'color:#dbe6f0';
         let leaderHtml = '';
@@ -736,7 +1290,7 @@ function renderSector(sb){
             + '</div>';
         }
         return `<div style="font-size:12px;${rowStyle};padding:2px 0">
-          · <b style="${nameStyle}">${h.name}${watchTag}</b>: ${h.zt_count}只 ${mlb}<br>
+          · <b style="${nameStyle}">${h.name}${decTag}${watchTag}</b>: ${h.zt_count}只 ${mlb}<br>
           <span style="padding-left:16px;color:#7f8d9c">${codes}</span>${leaderHtml}</div>`;
       }).join('');
     }
@@ -756,63 +1310,11 @@ function renderSector(sb){
   el.innerHTML = html;
 }
 
-// ===== ⑦ 冲板预警: JSONP 直连东财, 盘中每分钟刷新 =====
-function isMainboard(code){ return /^(600|601|603|605|000|001|002|003)/.test(code); }
-function isST(name){ return /ST|退/.test(name||''); }
-
-function calcCharge(pool){
-  const out = [];
-  (pool||[]).forEach(p=>{
-    const code = String(p.c||''), name = p.n||'';
-    if(!isMainboard(code) || isST(name)) return;
-    const zdp = p.zdp||0;
-    if(!(zdp>=7 && zdp<9.5)) return;
-    const price = (p.p||0)/1000, ztp = (p.ztp||0)/1000;  // p/ztp 是厘, 除 1000 变元
-    if(price<=0 || ztp<=0 || price>=ztp-1e-6) return;     // 已封板 → 归涨停池
-    const mv = p.ltsz||0;
-    if(mv<=0 || mv>1e10) return;
-    const hs = p.hs||0, amt = p.amount||0, lb = p.lb||0;
-    if(hs<4 || amt<1e8) return;
-    const gap = (ztp/price-1)*100;
-    let score = 10; const reasons = [];
-    if(gap<=1.5){ score+=30; reasons.push(`距板${gap.toFixed(1)}%`); }
-    else if(gap<=3){ score+=15; reasons.push(`距板${gap.toFixed(1)}%`); }
-    if(lb>=2){ score+=20; reasons.push(`量比${lb.toFixed(1)}`); }
-    else if(lb>=1.5){ score+=10; }
-    if(hs>=5 && hs<=15){ score+=15; reasons.push(`换手${hs.toFixed(1)}%`); }
-    if(mv/1e8>=25 && mv/1e8<=80) score+=15;
-    if(score<55) return;
-    out.push({code, name, pct:+zdp.toFixed(2), to:+hs.toFixed(1),
-              gap:+gap.toFixed(2), lb:p.lbc||1, mv:Math.round(mv/1e8),
-              amt:+(amt/1e8).toFixed(2), score:Math.min(score,100), reasons:reasons.slice(0,2)});
-  });
-  out.sort((a,b)=>b.score-a.score || a.gap-b.gap);
-  return out.slice(0,5);
-}
-
-function fetchLive7(){
-  const cb = 'cbLive7_' + (++STATE.seq);
-  const s = document.createElement('script');
-  const to = setTimeout(cleanup, 8000);
-  function cleanup(){
-    clearTimeout(to);
-    try{ delete window[cb]; }catch(e){ window[cb]=undefined; }
-    s.remove();
-  }
-  window[cb] = (res)=>{
-    try{
-      const pool = (res && res.data && res.data.pool) || [];
-      STATE.live7 = calcCharge(pool);
-      STATE.live7_at = cstTimeStr();
-      if(STATE.last) renderAll();
-    }catch(e){}
-    cleanup();
-  };
-  s.src = `https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt`
-        + `&Pageindex=0&pagesize=200&sort=zdp%3Adesc&date=${cstDateStr()}&cb=${cb}&_=${Date.now()}`;
-  s.onerror = cleanup;
-  document.head.appendChild(s);
-}
+// ===== ⑦ 冲板预警: 名单唯一来源是后端快照 (run_all.scan_charge_watch) =====
+// P0-3 (2026-12-20): 这里原先有 calcCharge()/fetchLive7() 一份 JSONP 自算实现, 已删除.
+//   删除原因: ①量比取 QSPool 的 lb (实测既不是量比也不是连板数, lessons #62/#65), 与后端腾讯 f[49] 不同源;
+//   ②无日K → 不过「首板追高 20日涨幅 ≤15%」; ③不经过 T+1 闸门; ④有结果时直接覆盖后端 s7 名单.
+//   现在页面只渲染 d.s7_charge_alert, 口径、门槛、截断标注全部与 JSON 一致; 刷新粒度随后端快照.
 
 // ===== 数据源健康 + 后端刷新时间 (常驻 #ds_status, 不随后续 innerHTML 重写消失) =====
 function fmtAgo(sec){
@@ -946,9 +1448,7 @@ async function refreshSnapshot(){
 renderLegend();                                           // 先按代号占位, manifest 到达后重绘
 loadManifest();                                           // 名称/说明/定位的唯一来源
 loadStatic();
-fetchLive7();                                             // 先抓一次, 盘后也有快照
-setInterval(()=>{ if(cstIsTrading()) fetchLive7(); }, 60000);  // 盘中每分钟刷新 ⑦
-setInterval(loadStatic, 300000);                          // 每 5 分钟拉一次后端 dashboard（含大盘+数据源健康）
+setInterval(loadStatic, 300000);                          // 每 5 分钟拉一次后端 dashboard（含 s7 名单+大盘+数据源健康）
 setInterval(renderStatusBar, 30000);                      // 刷新时间稳定跳动, 不被 renderAll 覆盖
 </script>
 </body>

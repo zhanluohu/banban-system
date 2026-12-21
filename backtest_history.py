@@ -3,10 +3,17 @@
 📊 历史回测 (S1 数据层 + S2/S3 replay) — 独立脚本, 不改每日流程
 
 策略 replay: s1 s3 s5 s6 s8 s9 s10 (②④⑦ 是盘中/实时策略, 不进统计)
-  s3 / s6        入场 = D 收盘
-  s1/s5/s8/s9/s10 入场 = D+1 开盘
-  出场 = D+1 / D+3 / D+5 收盘
+  s6        入场 = D 收盘
+  s1/s3/s5/s8/s9/s10 入场 = D+1 开盘
+  **默认出场 = 合法 T+1** (2026-12-17 起唯一对外口径):
+    open 入场 (D+1 开盘买) -> D+2 收盘卖 (A 股 T+1 最早可卖点)
+    close 入场 (s6, D 收盘买) -> D+1 收盘卖
+  诊断出场 D+3 / D+5 收盘 (D 相对, 仅参考, 不对外)
+  旧口径 "D+1 开盘买、D+1 收盘卖" (当日回转) 不可执行, 仅 --legacy-d1-exit 内部调试,
+  报告会标「不可执行」, 禁止作为对外数字。
   s1 竞价纪律 2~7% 作用在 D+1 入场日 (gap = D+1 开盘 / D 收盘 - 1)
+  可成交性: 入场价封在涨停价 → 记 no_fill, 不产生成交/不进分母 (台账 #30);
+            --allow-limit-entry 仅供复现 12-19 前旧报告, 不可对外
 
 用法:
   python3 backtest_history.py --probe-range
@@ -53,7 +60,28 @@ UT = '7eea3edcaed734bea9cbfc24409ed989'
 PAGESIZE = 500
 MAX_PAGES = 6
 RETRIES = 3
-HOLDS = (1, 3, 5)
+HOLDS = (1, 3, 5)                 # 诊断持有期 (D 相对); 合法 T+1 单独统计
+LEGAL_EXIT_KEY = 'legal'          # 合法 T+1: 入场后第一个交易日收盘
+DIAG_EXIT_KEYS = ('d3', 'd5')     # 诊断持有期 (D 相对收盘, 仅参考)
+COST_PCT = 0.3                    # 对外口径: 双边成本 0.3% (逐笔扣减)
+# 卖出纪律诊断路径 (裁决 §3.2): 仅诊断/上界参考, 不改合法 T+1 口径, 必须与主口径分表
+DISC_EXIT_KEYS = ('disc_tp3', 'disc_tp5')
+DISC_EXIT_RULES = {               # key → (tp_pct, sl_pct, max_hold)
+    'disc_tp3': (0.03, 0.10, 10),
+    'disc_tp5': (0.05, 0.10, 10),
+}
+DISC_EXIT_LABELS = {
+    'disc_tp3': '纪律TP3/SL10/D10',
+    'disc_tp5': '纪律TP5/SL10/D10',
+}
+# 路径字段固定阈值: 首触 +3% / +5% / -10%, 同日双触 (+3% 且 -10%)
+DISC_PATH_TP3 = 0.03
+DISC_PATH_TP5 = 0.05
+DISC_PATH_SL10 = 0.10
+# 高开闸门 A/B (默认关闭): 只对 s5/s8/s10 剔除 D+1 开盘高开 >7% 的信号
+GAP_GUARD_STRATEGIES = ('s5', 's8', 's10')
+GAP_GUARD_MAX_PCT = 7.0
+PHASE_ORDER = ('冰点/退潮', '分歧期', '震荡期', '主升期', '回暖期', '未知')
 
 # ── tushare (limit_list_d) ────────────────────────────────
 # token 只从环境变量读, 不落盘/不进日志/不进报告
@@ -77,9 +105,46 @@ ONLINE_KEYS = {
     's10': 's10_dragon_tiger',
 }
 # 入场价定义 (规格): D 收盘 或 D+1 开盘
-ENTRY_KIND = {'s1': 'open', 's3': 'close', 's5': 'open', 's6': 'close',
+# s3 尾盘买入: 信号日 D 收盘时票是封板价, 按 D 收盘成交 = 按涨停价成交 (60 日 737 笔可成交 0 笔),
+# 因此回测入场改用 D+1 开盘 (可执行价); s6 龙回头是绿盘回调, D 收盘可成交, 保持 close.
+ENTRY_KIND = {'s1': 'open', 's3': 'open', 's5': 'open', 's6': 'close',
               's8': 'open', 's9': 'open', 's10': 'open'}
 ENTRY_DESC = {'close': 'D 日收盘', 'open': 'D+1 开盘'}
+# 可成交性闸门 (台账 #30): 入场价已封在涨停价 → 排队买不进, 记 no_fill 不进胜率分母。
+# 涨停价按前一交易日收盘 ×1.1 取两位小数 (主板 ±10%), 容差 0.005 元覆盖四舍五入。
+# --allow-limit-entry 仅用于复现 2026-12-19 之前的旧报告, 不得作为对外数字。
+LIMIT_UP_RATIO = 1.1
+LIMIT_UP_TOL = 0.005
+NO_FILL = 'no_fill'
+
+
+def limit_up_price(prev_close):
+    """主板涨停价: 昨收 ×1.1 四舍五入到分."""
+    try:
+        return round(float(prev_close) * LIMIT_UP_RATIO + 1e-9, 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def entry_blocked_by_limit(klines, j, px):
+    """入场价是否已触涨停价 (一字板 / 开盘即封 / 收盘封板).
+
+    j = 入场 bar 下标; px = 该 bar 的入场价 (open 或 close)。
+    前一交易日收盘取 klines[j-1]; 没有前一日 → 无法判定, 按可成交处理 (不因缺数据丢样本)。
+    """
+    if j <= 0 or j >= len(klines):
+        return False
+    try:
+        prev_close = float(klines[j - 1]['close'])
+    except (KeyError, TypeError, ValueError):
+        return False
+    lu = limit_up_price(prev_close)
+    if lu is None or lu <= 0:
+        return False
+    try:
+        return float(px) >= lu - LIMIT_UP_TOL
+    except (TypeError, ValueError):
+        return False
 
 
 # ============================================================
@@ -843,7 +908,12 @@ def get_kline(code, kline_dir, days=120, use_cache=True, offline=False):
 
 
 def prefetch_klines(codes, kline_dir, workers=6, use_cache=True, offline=False):
-    """并发预热 K 线缓存, 返回 {code: [bars]}"""
+    """并发预热 K 线缓存, 返回 {code: [bars]}
+
+    KLINE_BARS 需覆盖最远信号日到其 D+5: 253 个交易日的窗口约需 260 根日 K,
+    取 400 根留足余量 (新浪按 datalen 返回最近 N 根)。
+    """
+    KLINE_BARS = 400
     out = {}
     todo = []
     for c in codes:
@@ -857,7 +927,7 @@ def prefetch_klines(codes, kline_dir, workers=6, use_cache=True, offline=False):
             todo.append(c)
     if todo:
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            for c, data in zip(todo, ex.map(lambda x: fetch_sina_kline(x, days=120, use_cache=False), todo)):
+            for c, data in zip(todo, ex.map(lambda x: fetch_sina_kline(x, days=KLINE_BARS, use_cache=False), todo)):
                 out[c] = data or []
                 if data:
                     try:
@@ -958,6 +1028,36 @@ def make_entry_gap(day, klines, kidx):
     return _get
 
 
+def filter_gap_guard(signals, entry_gap, strategy, gap_guard=False, gap_dropped=None, day=None):
+    """高开闸门 (A/B, 默认关闭): 对 s5/s8/s10 剔除 D+1 开盘相对 D 收盘高开 >7% 的信号.
+
+    gap 口径复用 make_entry_gap (D+1 开盘 / D 收盘 - 1, 百分比两位小数);
+    gap=None (D+1 无 K 线无法判定) 保留, 与 s1 竞价纪律处理一致.
+    gap_dropped 传入列表时记录被滤信号 (含原始 sig/date/gap), 供报告「高开闸门对照」。
+    """
+    rows = [dict(r) for r in (signals or [])]
+    if not gap_guard or strategy not in GAP_GUARD_STRATEGIES or not rows:
+        return rows
+    codes = [r.get('code') for r in rows if r.get('code')]
+    gaps = entry_gap(codes) if codes else {}
+    kept = []
+    for r in rows:
+        g = gaps.get(r.get('code'))
+        if g is not None and g > GAP_GUARD_MAX_PCT:
+            if gap_dropped is not None:
+                rec = {'strategy': strategy, 'code': r.get('code'),
+                       'name': r.get('name', ''), 'gap': g, 'sig': dict(r)}
+                if day is not None:
+                    try:
+                        rec['date'] = _iso(day)
+                    except Exception:
+                        rec['date'] = None
+                gap_dropped.append(rec)
+            continue
+        kept.append(r)
+    return kept
+
+
 # ============================================================
 # 5. 回放环境: 用缓存池/模拟行情替换 run_all 的联网函数
 # ============================================================
@@ -1023,8 +1123,13 @@ def replay_env(quotes, cached_http):
         (R.fetch_realtime, W.fetch_realtime, R.http_get, W.http_get) = saved
 
 
-def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, entry_gap):
-    """在 D 日跑已实现的策略, 返回 {short: [signal dict]}"""
+def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, entry_gap,
+                       gap_guard=False, gap_dropped=None):
+    """在 D 日跑已实现的策略, 返回 {short: [signal dict]}
+
+    gap_guard=True (A/B, 默认 False) 时对 s5/s8/s10 应用高开闸门: 剔除
+    D+1 开盘相对 D 收盘高开 >7% 的信号; 被滤信号写入 gap_dropped (可选列表)。
+    """
     ymd = _ymd(day)
     zt_rows = to_strategy_rows(store.pool('ZT', day)['pool'])
     # 同花顺池无成交额 → 按 (date, code) 补同花顺日线成交额; 补不到的票剔除并计数
@@ -1053,9 +1158,10 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
             out['s1'] = [dict(r) for r in raw
                          if gaps.get(r['code']) is None or 2 <= gaps[r['code']] <= 7]
     if 's3' in strategies:
-        out['s3'] = [dict(r) for r in R.strategy3_尾盘买入(zt_rows)]
+        out['s3'] = [dict(r) for r in R.strategy3_尾盘选票(zt_rows)]
     if 's5' in strategies:
-        out['s5'] = [dict(r) for r in R.strategy5_2板接力(zt_rows)]
+        raw = [dict(r) for r in R.strategy5_2板接力(zt_rows)]
+        out['s5'] = filter_gap_guard(raw, entry_gap, 's5', gap_guard, gap_dropped, day)
 
     with replay_env(quotes, cached_http):
         if 's6' in strategies:
@@ -1063,19 +1169,137 @@ def run_day_strategies(day, store, quotes, cached_http, prev_day, strategies, en
             d1_codes = [z['代码'] for z in d1_rows]
             out['s6'] = [dict(r) for r in R.strategy6_龙回头(quotes(d1_codes) if d1_codes else {}, d1_rows)]
         if 's8' in strategies:
-            out['s8'] = [dict(r) for r in R.scan_prev_day_setup(d0=ymd)]
+            raw = [dict(r) for r in R.scan_prev_day_setup(d0=ymd)]
+            out['s8'] = filter_gap_guard(raw, entry_gap, 's8', gap_guard, gap_dropped, day)
         if 's9' in strategies:
             out['s9'] = [dict(r) for r in W.scan_weak_turn(d0=ymd, d1=_ymd(prev_day) if prev_day else None)]
         if 's10' in strategies:
-            out['s10'] = [dict(r) for r in R.scan_dragon_tiger(date_str=ymd, force_date=True)]
+            raw = [dict(r) for r in R.scan_dragon_tiger(date_str=ymd, force_date=True)]
+            out['s10'] = filter_gap_guard(raw, entry_gap, 's10', gap_guard, gap_dropped, day)
     return out
 
 
 # ============================================================
 # 6. replay / 统计
 # ============================================================
-def replay_one(strategy, sig, day, klines):
-    """入场: s3/s6 = D 收盘, 其余 = D+1 开盘; 出场 D+1/D+3/D+5 收盘"""
+def _bar_ohlc(bar):
+    """取单根 K 线 (open, high, low, close); 缺 high/low 时用 open/close 兜底."""
+    try:
+        o = float(bar['open'])
+        c = float(bar['close'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    try:
+        h = float(bar['high'])
+    except (KeyError, TypeError, ValueError):
+        h = max(o, c)
+    try:
+        l = float(bar['low'])
+    except (KeyError, TypeError, ValueError):
+        l = min(o, c)
+    return o, h, l, c
+
+
+def _simulate_discipline_exit(klines, entry_day_idx, entry_price, tp_pct, sl_pct, max_hold=10):
+    """卖出纪律路径模拟 (裁决 §3.2, 诊断口径; 不改合法 T+1).
+
+    entry_day_idx = 首个可交易/持仓 bar 下标:
+      open 入场 (s1/s3/s5/s8/s9/s10): 入场日 j (D+1), 窗口 j..j+max_hold-1 (D+1..D+10);
+      s6 close 入场: i+1 (D 收盘买入, 从下一交易日起算), 窗口 i+1..i+max_hold.
+    每个持仓 bar 判定顺序 (跳空按开盘价成交, 同日双触止损优先):
+      a) open <= entry*(1-sl) → 以 open 成交, reason='sl_gap'
+      b) open >= entry*(1+tp) → 以 open 成交, reason='tp_gap'
+      c) low  <= entry*(1-sl) → 以止损价成交, reason='sl'
+      d) high >= entry*(1+tp) → 以止盈价成交, reason='tp'
+    第 max_hold 根仍未触发 → 该 bar 收盘平仓, reason='time'.
+    数据不足 max_hold 根且未触发 → status='pending' (不进入统计); 已触发则正常返回 ok.
+    ret/mfe10/mae10 均为百分比毛收益 (未扣成本, 成本由 stats_for 扣减).
+    10 日窗口路径字段 (固定阈值 TP3/TP5/SL10, 按可用窗口 bars 计算, 与是否提前出场无关):
+      mfe10/max(high), mae10/min(low), first_tp3_day/first_tp5_day/first_sl10_day,
+      same_day_both (同日 low<=entry*0.90 且 high>=entry*1.03).
+    """
+    empty_path = {'mfe10': None, 'mae10': None, 'first_tp3_day': None,
+                  'first_tp5_day': None, 'first_sl10_day': None, 'same_day_both': False}
+    try:
+        entry_price = float(entry_price)
+    except (TypeError, ValueError):
+        entry_price = None
+    if not entry_price or entry_price <= 0:
+        return {'status': 'bad_entry', 'ret': None, 'exit_reason': None,
+                'exit_day': None, 'exit_price': None, **empty_path}
+    klines = klines or []
+    try:
+        start = int(entry_day_idx)
+    except (TypeError, ValueError):
+        start = len(klines)
+    window = klines[start:start + max_hold] if start >= 0 else []
+    tp_px = entry_price * (1 + tp_pct)
+    sl_px = entry_price * (1 - sl_pct)
+    tp3_px = entry_price * (1 + DISC_PATH_TP3)
+    tp5_px = entry_price * (1 + DISC_PATH_TP5)
+    sl10_px = entry_price * (1 - DISC_PATH_SL10)
+    exit_px = exit_reason = exit_day = None
+    max_high = min_low = None
+    first_tp3 = first_tp5 = first_sl10 = None
+    same_day_both = False
+    for n, bar in enumerate(window, 1):
+        hl = _bar_ohlc(bar)
+        if hl is None:
+            continue
+        o, h, l, c = hl
+        if max_high is None or h > max_high:
+            max_high = h
+        if min_low is None or l < min_low:
+            min_low = l
+        if first_tp3 is None and h >= tp3_px:
+            first_tp3 = n
+        if first_tp5 is None and h >= tp5_px:
+            first_tp5 = n
+        if first_sl10 is None and l <= sl10_px:
+            first_sl10 = n
+        if l <= sl10_px and h >= tp3_px:
+            same_day_both = True
+        if exit_reason is not None:
+            continue
+        if o <= sl_px:
+            exit_px, exit_reason, exit_day = o, 'sl_gap', n
+        elif o >= tp_px:
+            exit_px, exit_reason, exit_day = o, 'tp_gap', n
+        elif l <= sl_px:
+            exit_px, exit_reason, exit_day = sl_px, 'sl', n
+        elif h >= tp_px:
+            exit_px, exit_reason, exit_day = tp_px, 'tp', n
+        elif n == max_hold:
+            exit_px, exit_reason, exit_day = c, 'time', n
+    path = {
+        'mfe10': round((max_high / entry_price - 1) * 100, 2) if max_high is not None else None,
+        'mae10': round((min_low / entry_price - 1) * 100, 2) if min_low is not None else None,
+        'first_tp3_day': first_tp3,
+        'first_tp5_day': first_tp5,
+        'first_sl10_day': first_sl10,
+        'same_day_both': same_day_both,
+    }
+    if exit_reason is None:
+        return {'status': 'pending', 'ret': None, 'exit_reason': None,
+                'exit_day': None, 'exit_price': None, **path}
+    return {'status': 'ok',
+            'ret': round((exit_px / entry_price - 1) * 100, 2),
+            'exit_reason': exit_reason, 'exit_day': exit_day,
+            'exit_price': exit_px, **path}
+
+
+def replay_one(strategy, sig, day, klines, legacy_same_day=False, allow_limit_entry=False):
+    """入场: s6 = D 收盘, 其余 (含 s3) = D+1 开盘.
+
+    默认出场 = 合法 T+1: 入场后第一个交易日收盘.
+      open 入场 (D+1 开盘买)  -> D+2 收盘 (A 股 T+1 最早可卖点)
+      close 入场 (s6, D 收盘买) -> D+1 收盘
+    另给诊断出场 d3/d5 (D 相对收盘, 仅参考).
+    可成交性 (台账 #30): allow_limit_entry=False 时, 入场价已封涨停价 → status='no_fill',
+    不产生成交与收益, 不进胜率分母; 单独计数并在报告/ selfcheck 里露出.
+    legacy_same_day=True 只用于内部调试: open 入场按 D+1 收盘卖 (当日回转, 不可执行),
+    报告必须标「不可执行」, 不得作为对外数字.
+    """
     kind = ENTRY_KIND[strategy]
     t = {'date': _iso(day), 'code': sig.get('code'), 'name': sig.get('name', ''),
          'score': sig.get('score'), 'entry_kind': kind,
@@ -1098,25 +1322,103 @@ def replay_one(strategy, sig, day, klines):
         t['status'] = 'bad_entry'
         return t
     t['entry_date'] = klines[j]['day']
-    for h in HOLDS:
-        k = i + h
+    # 可成交性闸门 (台账 #30): 入场价已封涨停价 → 实盘买不进
+    if not allow_limit_entry and entry_blocked_by_limit(klines, j, t['entry_price']):
+        t['status'] = NO_FILL
+        t['no_fill_reason'] = f'limit_up_{kind}'
+        t['entry_price'] = None
+        t['entry_date'] = None
+        return t
+
+    def _record(key, k):
         if k >= len(klines):
-            t['exits'][f'd{h}'] = {'status': 'pending'}
-            continue
+            t['exits'][key] = {'status': 'pending'}
+            return
         try:
             px = float(klines[k]['close'])
         except Exception:
-            t['exits'][f'd{h}'] = {'status': 'bad_exit'}
+            t['exits'][key] = {'status': 'bad_exit'}
+            return
+        # 跌停判定: 出场日收盘 / 前一日收盘 - 1 <= -9.8% (主板 ±10%, 留 0.2pp 容差)
+        ld = None
+        if k > 0:
+            try:
+                prev = float(klines[k - 1]['close'])
+                ld = (px / prev - 1) * 100 <= -9.8 if prev else None
+            except Exception:
+                ld = None
+        t['exits'][key] = {'status': 'ok', 'date': klines[k]['day'], 'price': px,
+                           'ret': round((px / t['entry_price'] - 1) * 100, 2)
+                           if t['entry_price'] else None, 'ld': ld}
+
+    # 合法 T+1: 入场后第一个交易日收盘
+    _record(LEGAL_EXIT_KEY, j + 1)
+    # 诊断持有期: D+3 / D+5 收盘 (必须晚于入场日)
+    for h in (3, 5):
+        if i + h > j:
+            _record(f'd{h}', i + h)
+    # 旧口径 (仅调试): open 入场当日回转 D+1 收盘 = 入场日收盘, 不可执行
+    if legacy_same_day and kind == 'open':
+        _record('legacy', i + 1)
+    # 卖出纪律诊断路径 (TP3/TP5 + SL10 + D10 收盘): 仅诊断, 不改 legal/d3/d5 语义
+    # open 入场从入场日 j 起算 (j..j+9, 即 D+1..D+10); s6 close 入场从 i+1 起算 (i+1..i+10)
+    disc_start = j if kind == 'open' else i + 1
+    path10 = None
+    for key in DISC_EXIT_KEYS:
+        tp, sl, hold = DISC_EXIT_RULES[key]
+        sim = _simulate_discipline_exit(klines, disc_start, t['entry_price'], tp, sl,
+                                        max_hold=hold)
+        if path10 is None:
+            path10 = {k: sim.get(k) for k in ('mfe10', 'mae10', 'first_tp3_day',
+                                              'first_tp5_day', 'first_sl10_day',
+                                              'same_day_both')}
+        if sim.get('status') != 'ok':
+            t['exits'][key] = {'status': sim.get('status') or 'pending'}
             continue
-        t['exits'][f'd{h}'] = {'status': 'ok', 'date': klines[k]['day'], 'price': px,
-                               'ret': round((px / t['entry_price'] - 1) * 100, 2) if t['entry_price'] else None}
+        k = disc_start + sim['exit_day'] - 1
+        ld = None
+        if k > 0:
+            try:
+                px_exit = float(klines[k]['close'])
+                prev = float(klines[k - 1]['close'])
+                ld = (px_exit / prev - 1) * 100 <= -9.8 if prev else None
+            except Exception:
+                ld = None
+        epx = sim.get('exit_price')
+        t['exits'][key] = {
+            'status': 'ok', 'date': klines[k]['day'],
+            'price': round(float(epx), 4) if epx is not None else None,
+            'ret': sim.get('ret'), 'ld': ld,
+            'exit_reason': sim.get('exit_reason'), 'exit_day': sim.get('exit_day'),
+        }
+    if path10 is not None:
+        t['path10'] = path10
     return t
 
 
-def stats_for(trades, hold):
-    rets = [tr['exits'][f'd{hold}']['ret'] for tr in trades
-            if tr['exits'].get(f'd{hold}', {}).get('status') == 'ok'
-            and tr['exits'][f'd{hold}'].get('ret') is not None]
+def _pctl(sorted_vals, q):
+    """线性插值分位数 (无需 numpy); sorted_vals 已升序."""
+    n = len(sorted_vals)
+    if not n:
+        return None
+    if n == 1:
+        return sorted_vals[0]
+    pos = (n - 1) * q
+    lo = int(pos)
+    hi = min(lo + 1, n - 1)
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
+
+
+def stats_for(trades, hold, cost=0.0):
+    """hold 可为 int (兼容旧 d{h}) 或 exits 键名 ('legal'/'d3'/'d5').
+
+    cost>0 时逐笔扣双边成本 (对外口径 0.3%)。
+    """
+    key = f'd{hold}' if isinstance(hold, int) else str(hold)
+    rows = [tr['exits'][key] for tr in trades
+            if tr['exits'].get(key, {}).get('status') == 'ok'
+            and tr['exits'][key].get('ret') is not None]
+    rets = [r['ret'] - cost for r in rows]
     n = len(rets)
     out = {'n': n, 'pf': None}
     if not n:
@@ -1124,12 +1426,141 @@ def stats_for(trades, hold):
     wins = [r for r in rets if r > 0]
     losses = [r for r in rets if r <= 0]
     out['win_rate'] = round(len(wins) / n * 100, 1)
+    out['mean'] = round(sum(rets) / n, 2)
+    s = sorted(rets)
+    out['median'] = round(_pctl(s, 0.5), 2)
+    out['p10'] = round(_pctl(s, 0.10), 2)
+    out['min'] = round(s[0], 2)
+    out['max'] = round(s[-1], 2)
+    out['dd7'] = round(sum(1 for r in rets if r <= -7) / n * 100, 1)
+    ld_rows = [r for r in rows if r.get('ld') is not None]
+    out['limit_down'] = (round(sum(1 for r in ld_rows if r['ld']) / len(ld_rows) * 100, 1)
+                         if ld_rows else None)
     if n >= 10:
         out['avg_win'] = round(sum(wins) / len(wins), 2) if wins else None
         out['avg_loss'] = round(sum(losses) / len(losses), 2) if losses else None
         gross_loss = abs(sum(losses))
         out['pf'] = round(sum(wins) / gross_loss, 2) if gross_loss > 0 else None
     return out
+
+
+def derive_day_phase(zt_pool, zb_pool):
+    """从当日 ZT/ZB 原始池派生情绪阶段 (阈值复用 run_all.classify_phase).
+
+    炸板率口径同 run_all.analyze_sentiment v2 (全市场, 不做主板/ST 过滤):
+      A = ZT 池 zbc>0 只数, C = ZT 池只数, B = ZB 池中不在 ZT 代码集的只数;
+      rate = (A + B) / (C + B) * 100.
+    ZB 池不可用/为空时退化为 ZT 池内炸板率 A/C (basis='zt_only').
+    最高板 = 主板非 ST 的 ZT 行 max(lbc); lbc 缺失/<=0 时 max_board_ok=False
+    (不得触发「最高板≤1 → 冰点」, 与 run_all 降级口径一致).
+    算不出 (无 ZT 行 / zbc 字段缺失) → phase='未知', 报告说明原因。
+    """
+    rows = R._all_rows(zt_pool)
+    if not rows:
+        return {'phase': '未知', 'rate': None, 'max_board': None,
+                'max_board_ok': False, 'basis': 'no_zt', 'zbc_missing': False}
+    zbc_missing, lbc_missing = R._pool_missing(zt_pool)
+    if zbc_missing:
+        return {'phase': '未知', 'rate': None, 'max_board': None,
+                'max_board_ok': False, 'basis': 'zbc_missing', 'zbc_missing': True}
+    total = len(rows)
+    zbc_count = sum(1 for r in rows if (r['zbc'] or 0) > 0)
+    zt_codes = {r['code'] for r in rows}
+    zb_rows = R._all_rows(zb_pool)
+    if zb_rows:
+        zb_new = sum(1 for r in zb_rows if r['code'] not in zt_codes)
+        rate = round((zbc_count + zb_new) / (total + zb_new) * 100, 2) if (total + zb_new) else 0.0
+        basis = 'zt_zb'
+    else:
+        zb_new = 0
+        rate = round(zbc_count / total * 100, 2)
+        basis = 'zt_only'
+    mb_rows = R._mainboard_rows(zt_pool)
+    lbst = [r['lbc'] for r in mb_rows if r['lbc']]
+    max_lb = max(lbst) if lbst else 0
+    max_board_ok = (not lbc_missing) and max_lb >= 1
+    phase, _on, _why = R.classify_phase(rate, max_lb, max_board_ok)
+    return {'phase': phase, 'rate': rate, 'max_board': max_lb,
+            'max_board_ok': max_board_ok, 'basis': basis,
+            'zbc_missing': False, 'lbc_missing': bool(lbc_missing),
+            'zb_new': zb_new, 'limit_up_count': total}
+
+
+def _brief_stats(st):
+    """报告用简版统计 (n/胜率/均值/中位/P10); 无样本只留 n=0."""
+    if not st or not st.get('n'):
+        return {'n': 0}
+    return {k: st.get(k) for k in ('n', 'win_rate', 'mean', 'median', 'p10')}
+
+
+def phase_breakdown(trades_by_strategy, strategies, day_records, cost=COST_PCT,
+                    exit_key=LEGAL_EXIT_KEY):
+    """按信号日 D 的 phase 聚合合法 T+1 统计: 策略 × 阶段 + 冰点期汇总."""
+    phase_by_date = {}
+    basis_counts = {}
+    unknown_days = []
+    for r in day_records or []:
+        d = str(r.get('date') or '')
+        iso = f'{d[:4]}-{d[4:6]}-{d[6:8]}' if len(d) == 8 and d.isdigit() else d
+        ph = r.get('phase') or '未知'
+        phase_by_date[iso] = ph
+        b = r.get('phase_basis') or 'unknown'
+        basis_counts[b] = basis_counts.get(b, 0) + 1
+        if ph == '未知':
+            unknown_days.append(r.get('date'))
+    phases = list(PHASE_ORDER)
+    for s in strategies:
+        for tr in trades_by_strategy.get(s) or []:
+            ph = phase_by_date.get(tr.get('date'), '未知')
+            if ph not in phases:
+                phases.append(ph)
+    by_strategy = {}
+    for s in strategies:
+        row = {}
+        for ph in phases:
+            subset = [tr for tr in (trades_by_strategy.get(s) or [])
+                      if phase_by_date.get(tr.get('date'), '未知') == ph]
+            row[ph] = _brief_stats(stats_for(subset, exit_key, cost=cost))
+        by_strategy[s] = row
+    all_trades = [tr for s in strategies for tr in (trades_by_strategy.get(s) or [])]
+    ice_trades = [tr for tr in all_trades
+                  if phase_by_date.get(tr.get('date')) == '冰点/退潮']
+    return {
+        'phases': phases,
+        'by_strategy': by_strategy,
+        'ice': _brief_stats(stats_for(ice_trades, exit_key, cost=cost)),
+        'overall': _brief_stats(stats_for(all_trades, exit_key, cost=cost)),
+        'basis_counts': basis_counts,
+        'unknown_days': unknown_days,
+        'exit_key': exit_key,
+        'cost_pct': cost,
+    }
+
+
+def fill_stats(trades):
+    """成交可行性计数: 信号 → 可成交 / 涨停买不进 / 无K线 / 待定."""
+    out = {'signals': len(trades)}
+    for tr in trades:
+        out[tr['status']] = out.get(tr['status'], 0) + 1
+    out['filled'] = out.get('ok', 0)
+    return out
+
+
+def fill_gate_meta(allow_limit_entry, fill, strategies):
+    """报告口径字段 (P0-1): fill_check 结论 + 逐策略 no_fill 计数.
+
+    fill_check 只有两个合法值: PASS = 闸门开启正常 (默认参数), OFF = 用
+    --allow-limit-entry 关闭 (仅复现 2026-12-19 前旧报告, 不可对外).
+    """
+    no_fill = {s: (fill.get(s) or {}).get(NO_FILL, 0) for s in strategies}
+    return {
+        'fill_check': 'OFF' if allow_limit_entry else 'PASS',
+        'fill_check_desc': ('--allow-limit-entry 关闭闸门: 入场价封涨停也当成交, 不可对外'
+                            if allow_limit_entry else
+                            '入场价封在涨停价 (昨收×1.1) → 记 no_fill, 不进胜率分母'),
+        'no_fill': no_fill,
+        'no_fill_total': sum(no_fill.values()),
+    }
 
 
 # ============================================================
@@ -1165,6 +1596,7 @@ def probe_range(store, limit_days):
 # ============================================================
 def run(args):
     t0 = time.time()
+    gap_guard = bool(getattr(args, 'gap_guard', False))
     cache_dir = os.path.abspath(args.cache_dir)
     kline_dir = os.path.abspath(args.kline_cache_dir)
     out_dir = os.path.abspath(args.out)
@@ -1257,6 +1689,11 @@ def run(args):
                'zt_reason': zt.get('reason', ''), 'zb_reason': zb.get('reason', ''),
                'qs_reason': qs.get('reason', ''), 'lhb_reason': lhb.get('reason', '')}
         rec['zt_dup_rows'] = rec['zt_raw'] - rec['zt'] if rec['zt_raw'] > rec['zt'] else 0
+        ph = derive_day_phase(zt.get('pool') or [], zb.get('pool') or [])
+        rec['phase'] = ph['phase']
+        rec['phase_rate'] = ph.get('rate')
+        rec['phase_max_board'] = ph.get('max_board')
+        rec['phase_basis'] = ph.get('basis')
         day_records.append(rec)
         flags = []
         if rec['zt_stale']:
@@ -1297,6 +1734,7 @@ def run(args):
 
     # --- 逐日 replay ---
     signals = {s: [] for s in strategies}
+    gap_dropped = [] if gap_guard else None
     for idx, d in enumerate(days):
         ymd = _ymd(d)
         prev_day = days[idx - 1] if idx > 0 else (d - timedelta(days=1))
@@ -1306,7 +1744,8 @@ def run(args):
                              zt_codes, zb_codes)
         cached_http = make_cached_http(store, day_pools)
         got = run_day_strategies(d, store, quotes, cached_http, prev_day, strategies,
-                                 make_entry_gap(d, klines, kidx))
+                                 make_entry_gap(d, klines, kidx),
+                                 gap_guard=gap_guard, gap_dropped=gap_dropped)
         day_records[idx]['quote_derived'] = quotes.derived
         for s in strategies:
             for r in got[s]:
@@ -1318,13 +1757,58 @@ def run(args):
     trades = {s: [] for s in strategies}
     for s in strategies:
         for sig in signals[s]:
-            trades[s].append(replay_one(s, sig, _norm_date(sig['date']), klines.get(sig['code']) or []))
-    stats = {s: {f'd{h}': stats_for(trades[s], h) for h in HOLDS} for s in strategies}
+            trades[s].append(replay_one(s, sig, _norm_date(sig['date']),
+                                        klines.get(sig['code']) or [],
+                                        legacy_same_day=args.legacy_d1_exit,
+                                        allow_limit_entry=args.allow_limit_entry))
+    stat_keys = ((LEGAL_EXIT_KEY,) + DIAG_EXIT_KEYS + DISC_EXIT_KEYS
+                 + (('legacy',) if args.legacy_d1_exit else ()))
+    stats = {s: {k: stats_for(trades[s], k, cost=COST_PCT) for k in stat_keys}
+             for s in strategies}
+    fill = {s: fill_stats(trades[s]) for s in strategies}
+    phase_stats = phase_breakdown(trades, strategies, day_records, cost=COST_PCT)
+    gap_guard_payload = None
+    if gap_guard:
+        by_s = {}
+        for s in GAP_GUARD_STRATEGIES:
+            if s not in strategies:
+                continue
+            dropped_trades = [
+                replay_one(s, it['sig'], _norm_date(it['date']),
+                           klines.get((it['sig'] or {}).get('code')) or [],
+                           legacy_same_day=args.legacy_d1_exit,
+                           allow_limit_entry=args.allow_limit_entry)
+                for it in (gap_dropped or []) if it.get('strategy') == s
+            ]
+            kept_trades = trades.get(s) or []
+            all_trades = kept_trades + dropped_trades
+            by_s[s] = {
+                'dropped': dict(stats_for(dropped_trades, LEGAL_EXIT_KEY, cost=COST_PCT),
+                                signals=len(dropped_trades)),
+                'kept': dict(stats_for(kept_trades, LEGAL_EXIT_KEY, cost=COST_PCT),
+                             signals=len(kept_trades)),
+                'all': dict(stats_for(all_trades, LEGAL_EXIT_KEY, cost=COST_PCT),
+                            signals=len(all_trades)),
+            }
+        gap_guard_payload = {
+            'threshold_pct': GAP_GUARD_MAX_PCT,
+            'strategies': [s for s in GAP_GUARD_STRATEGIES if s in strategies],
+            'by_strategy': by_s,
+            'dropped_total': len(gap_dropped or []),
+            'post_filter_mean': {
+                s: (stats.get(s, {}).get(LEGAL_EXIT_KEY) or {}).get('mean')
+                for s in strategies},
+        }
 
     for s in strategies:
+        st = stats[s][LEGAL_EXIT_KEY]
+        f = fill[s]
         print(f'  🎯 {STRATEGY_NAMES[s]}: {len(signals[s])} 信号, '
-              f'D+1 n={stats[s]["d1"]["n"]} ' +
-              (f'胜率={stats[s]["d1"].get("win_rate", "-")}%' if stats[s]['d1'].get('n') else ''))
+              f'合法T+1 n={st["n"]} ' +
+              (f'胜率={st.get("win_rate", "-")}% 均值={st.get("mean", "-")}%'
+               if st.get('n') else '') +
+              (f'  [涨停买不进 {f.get(NO_FILL)} / 待定 {f.get("pending_entry", 0)}]'
+               if f.get(NO_FILL) else ''))
 
     # --- 线上一致性 ---
     online = _read_json(os.path.join(_HERE, 'run_all_result.json')) or {}
@@ -1350,6 +1834,12 @@ def run(args):
             'start': _ymd(days[0]), 'end': _ymd(days[-1]),
             'trading_days': len(days), 'strategies': strategies,
             'holds': list(HOLDS), 'entry': {s: ENTRY_KIND[s] for s in strategies},
+            'exit_rule': 'legal_t1',
+            'exit_rule_desc': '合法 T+1: open 入场 D+2 收盘 / s6 close 入场 D+1 收盘',
+            'cost_pct': COST_PCT,
+            'allow_limit_entry': bool(args.allow_limit_entry),
+            **fill_gate_meta(args.allow_limit_entry, fill, strategies),
+            'legacy_d1_exit': bool(args.legacy_d1_exit),
             'qdate_policy': 'strict' if args.strict_qdate else 'content',
             'data_source': source,
             'data_source_note': note,
@@ -1366,9 +1856,14 @@ def run(args):
         'signals': signals,
         'trades': trades,
         'stats': stats,
+        'fill': fill,
+        'phase_stats': phase_stats,
         'online_check': online_check,
         'no_kline_codes': no_kline,
     }
+    if gap_guard_payload is not None:
+        payload['gap_guard'] = gap_guard_payload
+        payload['meta']['gap_guard'] = True
     base = f'{"_".join([_ymd(days[0]), _ymd(days[-1])])}'
     json_path = os.path.join(out_dir, f'hb_{base}.json')
     md_path = os.path.join(out_dir, f'hb_{base}.md')
@@ -1376,8 +1871,29 @@ def run(args):
     _write_json(json_path, payload)
     write_markdown(md_path, payload)
     write_selfcheck(sc_path, payload)
+    # 📉 净值 / 最大回撤 / 夏普 (2026-12-21, lessons #77): 复用 tools/backtest_synth.py 唯一实现,
+    #    自动写进报告「合成组合」段; 失败只告警, 不影响报告其余部分与退出码.
+    try:
+        _attach_equity_section(md_path, payload)
+    except Exception as e:                       # noqa: BLE001
+        print(f'  ⚠️ 合成组合段(含 MDD/夏普)写入失败: {type(e).__name__}: {e} '
+              '(报告其余部分不受影响; 可手动跑 tools/backtest_synth.py --write)')
     print(f'\n  📄 {json_path}\n  📄 {md_path}\n  📄 {sc_path}\n  ⏱️ 耗时 {elapsed}s')
     return payload
+
+
+def _attach_equity_section(md_path, payload):
+    """把「合成组合」段(含 MDD/夏普/净值曲线)写回报告 md.
+
+    单一实现 = tools/backtest_synth.py; 这里只做调用, 不重算任何指标.
+    """
+    tools_dir = os.path.join(_HERE, 'tools')
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import backtest_synth as bs
+    res = bs.synth_stats(payload)
+    section = bs.render_section(res, os.path.basename(md_path))
+    bs.write_into_md(md_path, section)
 
 
 # ============================================================
@@ -1395,14 +1911,25 @@ def _sig_desc(x):
 def _stats_line(st):
     if not st.get('n'):
         return '0 (无到期样本)'
-    line = f"n={st['n']} 胜率={st['win_rate']}%"
+    line = f"n={st['n']} 胜率={st['win_rate']}% 均值={st.get('mean', '-')}%"
+    line += f" 中位={st.get('median', '-')}% P10={st.get('p10', '-')}%"
+    line += f" 跌破-7%={st.get('dd7', '-')}%"
+    line += (f" 跌停={st['limit_down']}%" if st.get('limit_down') is not None else ' 跌停=-')
     if 'avg_win' in st:
         line += (f" 均盈={st['avg_win'] if st['avg_win'] is not None else '-'}%"
                  f" 均亏={st['avg_loss'] if st['avg_loss'] is not None else '-'}%"
                  f" 盈亏比={st['pf'] if st['pf'] is not None else '-'}")
     else:
-        line += ' (<10 笔, 按规格只给胜率)'
+        line += ' (<10 笔, 只给分布不下盈亏比结论)'
     return line
+
+
+def _fmt_pct(v):
+    return '-' if v is None else f'{round(float(v), 2)}%'
+
+
+def _fmt_day(v):
+    return '-' if v is None else f'{round(float(v), 2)}'
 
 
 def write_markdown(path, p):
@@ -1413,7 +1940,18 @@ def write_markdown(path, p):
              f"- 数据源: `{m.get('data_source', 'eastmoney')}`"
              + (f" — {m['data_source_note']}" if m.get('data_source_note') else ''),
              f"- 入场价: " + ', '.join(f"{s}={ENTRY_DESC[m['entry'][s]]}" for s in m['strategies']),
-             f"- 出场价: D+1 / D+3 / D+5 收盘",
+             '- 出场价（对外唯一口径）: **合法 T+1 = 入场后第一个交易日收盘**'
+             '（open 入场 = D+2 收盘；s6 close 入场 = D+1 收盘）',
+             '- 诊断持有期: D+3 / D+5 收盘（D 相对，仅参考，不对外）',
+             '- 纪律路径（诊断）: TP3/TP5 + SL10 + D10 收盘（仅诊断上界，与合法 T+1 分表，见 §3.2）',
+             f'- 成本: 逐笔扣双边 {m.get("cost_pct", COST_PCT)}%（对外口径）',
+             f"- 口径字段: exit_rule=`{m.get('exit_rule')}` / fill_check=`{m.get('fill_check')}` / "
+             f"allow_limit_entry=`{m.get('allow_limit_entry')}` / "
+             f"cost_pct=`{m.get('cost_pct')}`",
+             f"- 可成交性闸门: {m.get('fill_check_desc', '')}；本次 `no_fill` 合计 "
+             f"{m.get('no_fill_total', 0)} 笔（不进胜率分母，逐策略见 §3.1）",
+             ('- ⚠️ **旧口径 D+1 开盘买、D+1 收盘卖（当日回转）不可执行**，'
+              '本报告含 legacy 行仅供调试，禁止引用' if m.get('legacy_d1_exit') else ''),
              f"- 生成: {m['generated_at']}, 耗时 {m['elapsed_sec']}s", '',
              '## 1. 每日四池条数 (拉到 tc 为止)', '',
              '| 日期 | ZT | ZB | QS | 龙虎榜 | 备注 |', '|---|---|---|---|---|---|']
@@ -1455,11 +1993,162 @@ def write_markdown(path, p):
         lines.append('')
 
     lines += ['## 3. 结果统计', '',
-              's3/s6 入场 = D 收盘; s1/s5/s8/s9/s10 入场 = D+1 开盘; 出场 = D+1/D+3/D+5 收盘.', '',
-              '| 策略 | 持有期 | 统计 |', '|---|---|---|']
+              '对外唯一口径 = **合法 T+1**：open 入场（s1/s3/s5/s8/s9/s10）'
+              'D+1 开盘买 → D+2 收盘卖；s6 为 D 收盘买 → D+1 收盘卖。'
+              f'统计已逐笔扣双边 {COST_PCT}% 成本；D+3/D+5 仅为诊断持有期。', '',
+              '| 策略 | 口径 | 统计 |', '|---|---|---|']
+    exit_rows = [(LEGAL_EXIT_KEY, '合法T+1'), ('d3', 'D+3诊断'), ('d5', 'D+5诊断')]
+    if m.get('legacy_d1_exit'):
+        exit_rows.append(('legacy', '旧口径·不可执行'))
     for s in m['strategies']:
-        for h in HOLDS:
-            lines.append(f'| {s} | D+{h} | {_stats_line(p["stats"][s][f"d{h}"])} |')
+        for key, label in exit_rows:
+            lines.append(f'| {s} | {label} | {_stats_line(p["stats"][s][key])} |')
+
+    fill = p.get('fill') or {}
+    if fill:
+        lines += ['', '### 3.1 成交可行性 (可成交性闸门)', '',
+                  (f"入场价封在涨停价（昨收×1.1）→ 记 `no_fill`，不产生成交、不进胜率分母。"
+                   f"本报告：`fill_check={m.get('fill_check', 'PASS')}`，"
+                   f"`no_fill` 合计 {m.get('no_fill_total', 0)} 笔。"
+                   + ('⚠️ **本次用 --allow-limit-entry 关闭了闸门，仅可用于复现旧报告**'
+                      if m.get('allow_limit_entry') else '')),
+                  '',
+                  '| 策略 | 信号 | 可成交 | 涨停买不进 | 无K线 | D+1未到期 | 买不进占比 |',
+                  '|---|---|---|---|---|---|---|']
+        for s in m['strategies']:
+            f = fill.get(s) or {}
+            nf = f.get(NO_FILL, 0)
+            base = f.get('signals') or 0
+            lines.append(
+                f'| {s} | {base} | {f.get("filled", 0)} | {nf} | '
+                f'{f.get("no_kline", 0) + f.get("no_bar_D", 0)} | {f.get("pending_entry", 0)} | '
+                f'{(round(nf / base * 100, 1) if base else 0)}% |')
+
+    # ---- 3.2 卖出纪律路径 (诊断口径, 不改合法 T+1) ----
+    disc_cost = m.get('cost_pct', COST_PCT)
+    lines += ['', '### 3.2 纪律路径（诊断口径：TP3/TP5 + SL10 + D10 收盘）', '',
+              '卖出纪律路径仅作诊断/上界参考，**不改合法 T+1 口径、不与主口径混排**：'
+              'open 入场从入场日 D+1 起算 10 个交易日（j..j+9，即 D+1..D+10）；'
+              's6 close 入场从下一交易日 D+1 起算（i+1..i+10）；'
+              '每日先判 -10% 止损（跳空按开盘价、同日双触止损优先），再判 +3% / +5% 止盈'
+              '（跳空按开盘价）；第 10 日未触发按收盘平仓；'
+              f'逐笔扣双边 {disc_cost}% 成本（成本继续由 stats_for 扣减）。', '',
+              '| 策略 | 口径 | 统计 |', '|---|---|---|']
+    disc_rows = [(LEGAL_EXIT_KEY, '合法T+1'),
+                 ('disc_tp3', DISC_EXIT_LABELS['disc_tp3']),
+                 ('disc_tp5', DISC_EXIT_LABELS['disc_tp5'])]
+    stats_by_s = p.get('stats') or {}
+    for s in m['strategies']:
+        smap = stats_by_s.get(s) or {}
+        for key, label in disc_rows:
+            lines.append(f'| {s} | {label} | {_stats_line(smap.get(key) or {})} |')
+
+    trades_by_s = p.get('trades') or {}
+    all_trades = [tr for s in m['strategies'] for tr in (trades_by_s.get(s) or [])]
+    sens_costs = sorted({round(float(COST_PCT), 4), 0.75}
+                        | ({round(float(disc_cost), 4)} if disc_cost is not None else set()))
+    lines += ['', '**全策略汇总成本敏感性（逐笔池未去重）**', '',
+              '| 成本 | 合法T+1 均值 / 胜率 | 纪律TP3 均值 / 胜率 | 纪律TP5 均值 / 胜率 |',
+              '|---|---|---|---|']
+    for c in sens_costs:
+        cells = []
+        for key, _label in disc_rows:
+            st = stats_for(all_trades, key, cost=c) if all_trades else {}
+            if st.get('n'):
+                cells.append(f"{st.get('mean')}% / {st.get('win_rate')}% (n={st['n']})")
+            else:
+                cells.append('-')
+        lines.append(f'| {c}% | ' + ' | '.join(cells) + ' |')
+
+    path_rows = [tr.get('path10') for s in m['strategies']
+                 for tr in (trades_by_s.get(s) or []) if tr.get('path10')]
+    if path_rows:
+        mfes = sorted(x['mfe10'] for x in path_rows if x.get('mfe10') is not None)
+        maes = sorted(x['mae10'] for x in path_rows if x.get('mae10') is not None)
+        meds = {}
+        for fld in ('first_tp3_day', 'first_tp5_day', 'first_sl10_day'):
+            vals = sorted(x[fld] for x in path_rows if x.get(fld) is not None)
+            meds[fld] = _pctl(vals, 0.5) if vals else None
+        n_path = len(path_rows)
+        both_n = sum(1 for x in path_rows if x.get('same_day_both'))
+        lines += ['', '**10 日窗口路径分布（全策略汇总，固定阈值 TP3/TP5/SL10）**', '',
+                  '| 指标 | 值 |', '|---|---|',
+                  f'| 路径样本 n | {n_path} |',
+                  f"| MFE10 中位 / P10 | {_fmt_pct(_pctl(mfes, 0.5))} / "
+                  f"{_fmt_pct(_pctl(mfes, 0.10))} |",
+                  f"| MAE10 中位 / P10 | {_fmt_pct(_pctl(maes, 0.5))} / "
+                  f"{_fmt_pct(_pctl(maes, 0.10))} |",
+                  f"| 首次触 +3% 日序号中位 | {_fmt_day(meds['first_tp3_day'])} |",
+                  f"| 首次触 +5% 日序号中位 | {_fmt_day(meds['first_tp5_day'])} |",
+                  f"| 首次触 -10% 日序号中位 | {_fmt_day(meds['first_sl10_day'])} |",
+                  f'| 同日双触（low≤-10% 且 high≥+3%） | {both_n} 笔 '
+                  f'({round(both_n / n_path * 100, 2)}%) |']
+
+    # ---- 3.3 策略 × 情绪阶段 (信号日 D, 合法 T+1) ----
+    ps = p.get('phase_stats')
+    if not ps:
+        ps = phase_breakdown(trades_by_s, m['strategies'], p.get('days') or [])
+    lines += ['', '### 3.3 策略 × 情绪阶段（信号日 D 的 phase，合法 T+1 口径）', '',
+              '情绪阶段阈值同 `run_all.classify_phase`：炸板率≥72 或 最高板≤1 → 冰点/退潮；'
+              '≥67 分歧期；≥61 震荡期；<61 且最高板≥7 主升期；否则回暖期。'
+              '炸板率口径同 run_all（A=ZT 池 zbc>0 只数，B=ZB 池去重新增只数，C=ZT 池只数，'
+              'rate=(A+B)/(C+B)）；ZB 池不可用/为空的日子退化为 ZT 池内炸板率 A/C（见 basis 标注）。']
+    bc = ps.get('basis_counts') or {}
+    if bc:
+        lines.append('- 阶段派生输入 basis: '
+                     + ', '.join(f'{k}={v} 日' for k, v in sorted(bc.items())))
+    unk = ps.get('unknown_days') or []
+    lines.append(f'- 无法派生阶段（无 ZT 行或 zbc 字段缺失）标 `未知` 的交易日: {len(unk)} 个'
+                 + ((': ' + ', '.join(str(x) for x in unk[:10])
+                     + (' ...' if len(unk) > 10 else '')) if unk else ''))
+    lines += ['', '| 策略 | 阶段 | 合法T+1 n | 胜率 | 均值 | 中位 | P10 |',
+              '|---|---|---|---|---|---|---|']
+    phases = ps.get('phases') or list(PHASE_ORDER)
+    for s in m['strategies']:
+        smap = (ps.get('by_strategy') or {}).get(s) or {}
+        for ph in phases:
+            st = smap.get(ph) or {}
+            n = st.get('n', 0)
+            if n:
+                lines.append(f"| {s} | {ph} | {n} | {st.get('win_rate')}% | "
+                             f"{st.get('mean')}% | {st.get('median')}% | {st.get('p10')}% |")
+            else:
+                lines.append(f'| {s} | {ph} | 0 | - | - | - | - |')
+    ice = ps.get('ice') or {}
+    ov = ps.get('overall') or {}
+    ice_n = ice.get('n', 0)
+    if ice_n:
+        share = (f"，占全部合法 T+1 {ov['n']} 笔的 {round(ice_n / ov['n'] * 100, 1)}%"
+                 if ov.get('n') else '')
+        ice_line = (f"- **冰点期汇总**: 合法 T+1 交易 {ice_n} 笔，均值 {ice.get('mean')}%，"
+                    f"胜率 {ice.get('win_rate')}%{share}；若执行「冰点 0 仓」将剔除以上笔数"
+                    '（仅量化影响，不改本报告主口径）。')
+    else:
+        ice_line = ('- **冰点期汇总**: 合法 T+1 交易 0 笔（无到期样本，均值 -）；'
+                    '若执行「冰点 0 仓」对本次样本无额外剔除。')
+    lines.append(ice_line)
+
+    # ---- 3.4 高开闸门对照 (仅 --gap-guard 开启时输出) ----
+    gg = p.get('gap_guard')
+    if gg:
+        lines += ['', '### 3.4 高开闸门对照（--gap-guard 开启，A/B 实验）', '',
+                  f"高开闸门：对 s5/s8/s10 剔除 D+1 开盘相对 D 收盘高开 "
+                  f">{gg.get('threshold_pct', GAP_GUARD_MAX_PCT)}% 的信号"
+                  '（D+1 无 K 线无法判定时保留，与 s1 竞价纪律一致）；其余策略不受影响。', '',
+                  '| 策略 | 组别 | 信号 | legal n | 胜率 | 均值 |',
+                  '|---|---|---|---|---|---|']
+        for s in gg.get('strategies') or GAP_GUARD_STRATEGIES:
+            v = (gg.get('by_strategy') or {}).get(s)
+            if not v:
+                continue
+            for label, key in (('被滤组', 'dropped'), ('保留组', 'kept'), ('全体', 'all')):
+                st = v.get(key) or {}
+                lines.append(f"| {s} | {label} | {st.get('signals', 0)} | {st.get('n', 0)} | "
+                             f"{_fmt_pct(st.get('win_rate'))} | {_fmt_pct(st.get('mean'))} |")
+        pfm = gg.get('post_filter_mean') or {}
+        lines.append('- 剔除后各策略合法 T+1 均值: ' + ', '.join(
+            f'{s}={_fmt_pct(pfm.get(s))}' if pfm.get(s) is not None else f'{s}=-'
+            for s in m['strategies']))
 
     oc = p.get('online_check') or {}
     lines += ['', '## 4. 线上一致性 (run_all_result.json)', '']
@@ -1544,15 +2233,25 @@ def write_selfcheck(path, p):
                    f'{len(no_k)} 只无 K 线, 已用池/龙虎榜字段派生行情 (amp/gap 记 0): '
                    f'{no_k[:8]}' if no_k else '全部有 K 线'))
     bad_entry = [t for s in m['strategies'] for t in p['trades'][s]
-                 if t['status'] not in ('ok', 'pending_entry')]
+                 if t['status'] not in ('ok', 'pending_entry', NO_FILL)]
     pending_entry = sum(1 for s in m['strategies'] for t in p['trades'][s]
                         if t['status'] == 'pending_entry')
     checks.append(('replay 入场可算', 'FAIL' if bad_entry else 'PASS',
                    f'{len(bad_entry)} 笔无法入场: '
                    + ', '.join(f"{t['date']}/{t['code']}={t['status']}" for t in bad_entry[:8])
                    if bad_entry else f'全部可入场 (另有 {pending_entry} 笔 D+1 未到期)'))
-    pending = {s: sum(1 for t in p['trades'][s] for h in HOLDS
-                      if t['exits'].get(f'd{h}', {}).get('status') == 'pending')
+    fill = p.get('fill') or {}
+    no_fill = {s: (v or {}).get(NO_FILL, 0) for s, v in fill.items()}
+    total_nf = sum(no_fill.values())
+    checks.append(('成交可行性闸门 fill_check',
+                   'PASS' if m.get('fill_check') == 'PASS' else 'WARN',
+                   ('⚠️ 已用 --allow-limit-entry 关闭: 涨停买不进的样本被当成成交, 报告不可对外'
+                    if m.get('allow_limit_entry') else
+                    f'fill_check={m.get("fill_check")}; 涨停买不进剔除 {total_nf} 笔 (不进分母): '
+                    + ', '.join(f'{s}={n}' for s, n in no_fill.items() if n))))
+    pending = {s: sum(1 for t in p['trades'][s]
+                      for key in (LEGAL_EXIT_KEY, 'd3', 'd5', 'legacy')
+                      if t['exits'].get(key, {}).get('status') == 'pending')
                for s in m['strategies']}
     checks.append(('样本到期情况', 'PASS',
                    '未到期(待补): ' + ', '.join(f'{s}={n}' for s, n in pending.items())))
@@ -1607,6 +2306,12 @@ def main(argv=None):
     ap.add_argument('--out', default=os.path.join(_HERE, 'backtest_out'))
     ap.add_argument('--report-only', action='store_true', help='只用缓存重出报告 (不联网)')
     ap.add_argument('--probe-range', action='store_true', help='探测最远可回溯日期')
+    ap.add_argument('--legacy-d1-exit', action='store_true',
+                    help='内部调试: 复现旧口径 D+1 收盘卖 (open 入场=当日回转, 不可执行); 默认关闭')
+    ap.add_argument('--allow-limit-entry', action='store_true',
+                    help='内部调试: 关闭可成交性闸门 (涨停价也当成交), 只用于复现 12-19 前旧报告')
+    ap.add_argument('--gap-guard', action='store_true',
+                    help='A/B 实验 (默认关闭): 对 s5/s8/s10 剔除 D+1 开盘相对 D 收盘高开 >7%% 的信号')
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
     ap.add_argument('--strict-qdate', action='store_true',
                     help='严格复核: qdate 必须等于请求日, 否则该日失败')

@@ -7,7 +7,7 @@ lessons #48: s2/s4 候选池写成今日涨停池 → 永远空 → 正确做法
 """
 import time, json
 from run_all import (
-    http_get, is_mainboard, is_st_or_delist,
+    http_get, is_mainboard, is_st_or_delist, seal_to_min,
     scan_today_limit_up, fetch_realtime, fetch_push2ex_pool, RULES
 )
 
@@ -31,7 +31,7 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
         t = time.mktime(time.strptime(d0, '%Y%m%d'))
         for i in range(1, 10):
             d = time.strftime('%Y%m%d', time.localtime(t - i*86400))
-            if scan_today_limit_up(d):
+            if scan_today_limit_up(d, allow_historical=True):
                 d1 = d; break
         if d1 is None: return []
     
@@ -59,6 +59,7 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
             'zbc': p.get('zbc', 0) or 0,
             'hs': p.get('hs', 0) or 0,
             'lbc': p.get('lbc', 1) or 1,
+            'fbt': p.get('fbt', ''),        # D-1 首次封板 (HHmmss 整数, lessons #47)
             'name': p.get('n',''),
             'hybk': p.get('hybk',''),
         }
@@ -169,6 +170,12 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
             'reasons': reasons[:3],
             'hybk': hb,
             'vol_ratio': vol_ratio,
+            # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
+            'amp': q.get('amp'), 'gap_up': q.get('gap_up'),
+            'sealed': q.get('sealed'), 'touched_high': q.get('touched_high'),
+            # D-1 炸板/封板只来自 D-1 ZTPool; 只有 QSPool 涨≥3% 的票 → None (源头无)
+            'd1_zb': (zt.get('zbc') if zt else None),
+            'd1_seal_min': (seal_to_min(zt.get('fbt')) if zt else None),
         })
     
     out.sort(key=lambda x: (-x['score'], abs(x['pct'])))

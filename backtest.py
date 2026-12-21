@@ -27,7 +27,8 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from run_all import (fetch_realtime, scan_today_limit_up, is_mainboard,  # noqa: E402
-                     CALIBER_V1, sentiment_caliber, RULES)
+                     CALIBER_V1, sentiment_caliber, RULES, T1_ENTRY_BASIS,
+                     T1_ARCHIVE_CALIBER, WEIGHT_MIN_SAMPLES)
 
 # 策略注册表 — 单一源 strategy_manifest.json, 键序 = order 1..11
 def _load_strategy_registry():
@@ -228,16 +229,22 @@ def archive_daily(sent=None, strategies=None, output_path=None):
     """
     把当天 run_all 结果归档到 history/YYYY-MM-DD.json.
     同日重复归档以最新结果为准覆盖; 旧版本转 _reN 备份 (保留追溯, 不参与统计).
+    盘中预览 (hot_boards.session=preview) 拒绝归档并返回 None —— 归档基准是 D0 收盘.
     sent       = run_all analyze_sentiment() 的返回
     strategies = dict {'s1': [...], 's2': [...], ...}
     output_path = 默认 history/YYYY-MM-DD.json
     """
     # 读取 run_all 最新结果 (用户也可以传 sent/strategies 覆盖)
     run_json = os.path.join(_HERE, 'run_all_result.json')
+    explicit_input = sent is not None or strategies is not None
+    source_session = None
+    raw_fusion = None
     if os.path.exists(run_json):
         try:
             with open(run_json, 'r', encoding='utf-8') as f:
                 raw = json.load(f)
+            source_session = (raw.get('hot_boards') or {}).get('session')
+            raw_fusion = raw.get('fusion')
             if sent is None:
                 sent = raw.get('sentiment', {})
             if strategies is None:
@@ -256,12 +263,29 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         if sent is None:
             sent = {}
 
-    # 归档字段精简: 只留 code/name/score/lb/zb/seal_min
+    # 盘中预览不归档: 归档口径的 D0 必须真是收盘价. 引擎在 15:05 前把
+    # hot_boards.session 标成 preview (盘中实时价冒充收盘价会让日后的 d1_gain 全部偏).
+    # 显式传 sent/strategies 的调用 (回测/用例) 由调用方保证口径, 不走这道闸门.
+    if source_session == 'preview' and not explicit_input:
+        print("  ⏸️ 盘中预览 (hot_boards.session=preview) → 跳过归档; 收盘后 (>=15:05) 再归档")
+        return None
+
+    # 归档字段: code/name/score/lb/zb/seal_min + reasons (2026-12-21 补)
+    #   reasons 是当日信号「为什么选它」的唯一留存 —— 原先只在当日 JSON 里,
+    #   归档被精简掉 → 复盘只能看盈亏, 不能按理由归因. 只存字符串列表,
+    #   非列表/None 一律归一为空列表 (与 run_all 的 reasons 永不为 null 约定一致).
     slim = {}
     for short in STRATEGY_KEYS:
         arr = strategies.get(short, []) or []
         slim[short] = []
         for r in arr:
+            raw_reasons = r.get('reasons')
+            if isinstance(raw_reasons, str):
+                reasons = [raw_reasons]
+            elif isinstance(raw_reasons, (list, tuple)):
+                reasons = [str(x) for x in raw_reasons if x is not None]
+            else:
+                reasons = []
             slim[short].append({
                 'code':   str(r.get('code', '')),
                 'name':   str(r.get('name', '')),
@@ -269,6 +293,7 @@ def archive_daily(sent=None, strategies=None, output_path=None):
                 'lb':     r.get('lb', r.get('连板数', 1)),
                 'zb':     r.get('zb', r.get('炸板次数', 0)),
                 'seal_min': r.get('seal_min', r.get('首次封板时间', 9999)),
+                'reasons': reasons,
             })
 
     # 输出路径
@@ -292,6 +317,8 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'blow_up_basis': blow_up_basis,
         'strategies_on': sent.get('strategies_on', True),
         'max_lianban':   sent.get('max_lianban', 0),
+        # 涨停家数 = 热度分母 (run_all.load_zt_count_history 只认这个字段, 同义同类型 int)
+        'limit_up_count': sent.get('limit_up_count'),
         # 口径版本: v1=主板口径(旧) / v2-fullmarket=全市场口径 + 72/67/61/≥7 阈值
         'phase_version': sent.get('phase_version') or 'v1',
         'rate_caliber':  sent.get('rate_caliber') or 'main_board',
@@ -316,6 +343,10 @@ def archive_daily(sent=None, strategies=None, output_path=None):
         'sentiment': sentiment_payload,
         **slim,
     }
+    # 🔗 融合榜: 只读视图一起入库, 便于日后回测"共识"到底有没有用;
+    #    不进 slim (slim 是策略键 → 候选列表), 也不参与 d1_gain 回填/权重统计.
+    if isinstance(raw_fusion, dict) and raw_fusion.get('rows'):
+        payload['fusion'] = raw_fusion
 
     # 覆盖当日快照 — 同名文件先转 _reN 备份 (保留追溯, 统计侧一律排除 _re),
     # 再写最新结果; 旧实现「不覆盖」导致同日最终版只落在 _reN 而不进统计 (12-16 断档)
@@ -343,14 +374,26 @@ def archive_daily(sent=None, strategies=None, output_path=None):
 #    用新浪日 K 线 (交易日) 计算真实收盘价收益
 #    lessons #52: 回填不能只用 fetch_realtime 快照
 # ============================================================
+def _gain_filled(row, hold):
+    """该持有期是否已有数字收益 (None/缺失 = 未到期或上次没取到 K 线, 需重试)."""
+    v = row.get(f'd{hold}_gain')
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def backfill_results(history_path=None):
+    """回填 d1/d3/d5 (P0-5): 按各自到期日回填, 不再要求归档距今 ≥5 天.
+
+    - D+1 收盘出来后即可回填 d1_gain (归档日早于今天即可入队);
+    - d3/d5 各自等自己的第 3/5 个交易日 K 线出现才写, 未到期不写、不写 None,
+      下次运行继续补 (旧实现统一卡 5 天, 且把未到期写成 None 后永久跳过);
+    - 已有数字的持有期不重算, 只补缺的。
+    """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
     if not os.path.isdir(history_path):
         print(f"  ℹ️ history/ 目录不存在, 跳过回填")
         return
 
-    max_hold = max(HOLDS)  # 5
     today = datetime.now().strftime('%Y-%m-%d')
     files = sorted(glob.glob(os.path.join(history_path, '*.json')))
     files = [f for f in files if '_re' not in os.path.basename(f) and '_kline' not in os.path.basename(f)]
@@ -362,20 +405,20 @@ def backfill_results(history_path=None):
     for fp in files:
         name = os.path.basename(fp).replace('.json', '')
         try:
-            d = datetime.strptime(name, '%Y-%m-%d')
+            d = datetime.strptime(name, '%Y-%m-%d').date()
         except ValueError:
             continue
-        min_age = (datetime.now() - d).days
-        if min_age < max_hold:
-            print(f"  ⏩ 跳过 {name} (距今 {min_age} 天 < {max_hold} 天)")
+        if d >= datetime.now().date():
+            print(f"  ⏩ 跳过 {name} (归档日不早于今天, D+1 收盘还没出)")
             continue
         candidates.append((fp, name))
 
     if not candidates:
-        print(f"  ℹ️ 无文件满足 ≥ {max_hold} 天持有期回填条件")
+        print(f"  ℹ️ 没有早于今天的归档可回填 (D+1 收盘出来后即可回填)")
         return
 
-    print(f"  🔍 需要回填的归档文件: {len(candidates)} 个")
+    print(f"  🔍 需要回填的归档文件: {len(candidates)} 个 (D+1 次日即可回填; d3/d5 按各自到期日)")
+
 
     all_codes = set()
     file_structure = []
@@ -410,18 +453,18 @@ def backfill_results(history_path=None):
 
     backfills = 0
     skipped = 0
+    pending = 0
     for fp, refs, data, fdate in file_structure:
         changed = False
         for short, idx, code, full_key in refs:
             rows = data[full_key] if full_key in data else data[short]
             row = rows[idx]
-            if all(f'd{h}_gain' in row for h in HOLDS):
+            # None / 缺失 = 未到期或上次没取到 K 线 → 本次重试; 只有数字才算已回填
+            if all(_gain_filled(row, h) for h in HOLDS):
                 continue
             klines = kc.get(code, [])
             if not klines:
-                skipped += 1
-                for h in HOLDS:
-                    row[f'd{h}_gain'] = None
+                skipped += 1          # 不写 None: 下次运行继续补
                 continue
             # 找买入日索引 (归档日或之后最近交易日)
             buy_idx = None
@@ -432,13 +475,17 @@ def backfill_results(history_path=None):
             if buy_idx is None:
                 skipped += 1; continue
             buy_close = float(klines[buy_idx]['close'])
-            max_gain_overall = -999
+            max_gain_overall = row.get('d_max_gain_overall', -999)
+            if not isinstance(max_gain_overall, (int, float)) or isinstance(max_gain_overall, bool):
+                max_gain_overall = -999
+            wrote = False
             for hold in HOLDS:
                 sell_idx = buy_idx + hold
                 if sell_idx >= len(klines):
-                    row[f'd{hold}_gain'] = None
-                    row[f'd{hold}_max_gain'] = None
+                    pending += 1      # 该持有期还没到期: 不写, 下次继续
                     continue
+                if _gain_filled(row, hold):
+                    continue          # 已回填过的持有期不重算
                 sc = float(klines[sell_idx]['close'])
                 gain = round((sc/buy_close - 1)*100, 2)
                 ph = max(float(klines[j]['high']) for j in range(buy_idx+1, sell_idx+1))
@@ -449,14 +496,16 @@ def backfill_results(history_path=None):
                 if mg > max_gain_overall:
                     max_gain_overall = mg
                 backfills += 1
-            if max_gain_overall > -999:
+                wrote = True
+            if wrote and max_gain_overall > -999:
                 row['d_max_gain_overall'] = round(max_gain_overall, 2)
-            changed = True
+            changed = changed or wrote
         if changed:
             with open(fp, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2, default=str)
 
-    print(f"  ✅ 回填完成: {backfills} 条回填 | {skipped} 条跳过  (回填日={today})")
+    print(f"  ✅ 回填完成: {backfills} 条回填 | {skipped} 条缺K线跳过 | "
+          f"{pending} 条持有期未到期 (下次继续)  (回填日={today})")
 
 
 # ============================================================
@@ -482,6 +531,10 @@ def print_signal_health(history_path=None):
     print(f"\n{'═'*70}")
     print(f"📊 信号健康度统计  (基于 {len(archives)} 天归档, 已排除旧口径/字段缺失归档)")
     print(f"{'═'*70}")
+    print(f"口径: 本表 d1_gain = {T1_ARCHIVE_CALIBER['entry_basis_desc']} → "
+          f"{T1_ARCHIVE_CALIBER['exit_desc']}, {T1_ARCHIVE_CALIBER['return_basis_desc']}; "
+          f"与 backtest_history 的合法 T+1 净收益 (扣 0.3%) 不可混算")
+    print("分组: entry_basis=d0_close 的归档基准与真实入场一致; d1_open/none 只作诊断")
 
     # key = (strategy_short, score_bucket, phase) → list of d1_gain (None 表示未回填)
     buckets = {}
@@ -503,43 +556,61 @@ def print_signal_health(history_path=None):
                 key = (short, sb, phase)
                 buckets.setdefault(key, []).append(row)
 
-    # 输出 table
+    # 输出 table (P0-4): 按 entry_basis 分组, d0_close 与 d1_open/none 不共表、不合计
     if skipped_v1:
         print(f"  ℹ️ 已排除 {skipped_v1} 个 v1 归档出五档 (主板口径/旧阈值, 单独记为 v1-未分桶)")
-    header = f"{'策略':<4} {'score':<7} {'phase':<10} {'样本':>5} {'已回填':>6} {'胜率':>7} {'均盈%':>7} {'均亏%':>7} {'盈亏比':>6}"
-    print(header)
-    print('-' * len(header))
-
-    total_rows = 0
-    win_rows = 0
-    sum_profit = 0.0
-    for key, rows in sorted(buckets.items()):
-        short, sb, phase = key
-        filled = [r for r in rows if r.get('d1_gain') is not None]
-        n_fill = len(filled)
-        if n_fill == 0:
-            win_rate = '--'
-            avg_gain = '--'
-            avg_loss = '--'
-            pf_ratio = '--'
-        else:
-            gains = [r['d1_gain'] for r in filled]
-            wins  = [g for g in gains if g > 0]
-            losses = [g for g in gains if g < 0]
-            win_rate = f"{len(wins)/n_fill*100:.1f}%"
-            avg_gain = f"{sum(wins)/len(wins):+.2f}" if wins else '0.00'
-            avg_loss = f"{sum(losses)/len(losses):+.2f}" if losses else '0.00'
-            pf_ratio = f"{(sum(wins)/len(wins))/abs(sum(losses)/len(losses)):.2f}" if wins and losses and sum(losses)!=0 else '--'
-            total_rows += n_fill
-            win_rows += len(wins)
-            sum_profit += sum(gains)
-        print(f"{short:<4} {sb:<7} {phase:<10} {len(rows):>5} {n_fill:>6} {win_rate:>7} {avg_gain:>7} {avg_loss:>7} {pf_ratio:>6}")
-
-    if total_rows > 0:
+    groups = (
+        ('d0_close',
+         'A. d0_close 组 — 归档基准与真实入场一致 (D0 收盘买), 本组数字可直接引用',
+         lambda s: T1_ENTRY_BASIS.get(s) == 'd0_close'),
+        ('d1_open/none',
+         'B. d1_open / none 组 — 真实入场不是 D0 收盘, 本组 d1_gain 只作诊断, 不得引用',
+         lambda s: T1_ENTRY_BASIS.get(s) != 'd0_close'),
+    )
+    for _gname, title, keep in groups:
+        items = [(k, v) for k, v in sorted(buckets.items()) if keep(k[0])]
+        print(f"\n{title}")
+        if not items:
+            print('  (本组无归档样本)')
+            continue
+        header = (f"{'策略':<4} {'score':<7} {'phase':<10} {'样本':>5} {'已回填':>6} "
+                  f"{'胜率':>7} {'均盈%':>7} {'均亏%':>7} {'盈亏比':>6} {'entry_basis':<11}")
+        print(header)
         print('-' * len(header))
-        overall_wr = f"{win_rows/total_rows*100:.1f}%"
-        overall_pf = f"{sum_profit/total_rows:+.2f}"
-        print(f"{'📌 合计':<34} {total_rows:>5} {total_rows:>6} {overall_wr:>7} {'':>7} {'':>7} {overall_pf:>6}")
+
+        total_rows = 0
+        win_rows = 0
+        sum_profit = 0.0
+        for key, rows in items:
+            short, sb, phase = key
+            filled = [r for r in rows if r.get('d1_gain') is not None]
+            n_fill = len(filled)
+            if n_fill == 0:
+                win_rate = '--'
+                avg_gain = '--'
+                avg_loss = '--'
+                pf_ratio = '--'
+            else:
+                gains = [r['d1_gain'] for r in filled]
+                wins  = [g for g in gains if g > 0]
+                losses = [g for g in gains if g < 0]
+                win_rate = f"{len(wins)/n_fill*100:.1f}%"
+                avg_gain = f"{sum(wins)/len(wins):+.2f}" if wins else '0.00'
+                avg_loss = f"{sum(losses)/len(losses):+.2f}" if losses else '0.00'
+                pf_ratio = f"{(sum(wins)/len(wins))/abs(sum(losses)/len(losses)):.2f}" if wins and losses and sum(losses)!=0 else '--'
+                total_rows += n_fill
+                win_rows += len(wins)
+                sum_profit += sum(gains)
+            basis = T1_ENTRY_BASIS.get(short, 'none')
+            print(f"{short:<4} {sb:<7} {phase:<10} {len(rows):>5} {n_fill:>6} {win_rate:>7} "
+                  f"{avg_gain:>7} {avg_loss:>7} {pf_ratio:>6} {basis:<11}")
+
+        if total_rows > 0:
+            print('-' * len(header))
+            overall_wr = f"{win_rows/total_rows*100:.1f}%"
+            overall_pf = f"{sum_profit/total_rows:+.2f}"
+            print(f"{'📌 合计':<34} {total_rows:>5} {total_rows:>6} {overall_wr:>7} "
+                  f"{'':>7} {'':>7} {overall_pf:>6} {_gname:<11}")
     print()
 
 
@@ -601,6 +672,21 @@ def rule_diff(history_path=None):
 # 5. 三层记忆: 输出策略×phase×持有期 胜率权重 (run_all 自动读)
 #    lessons #52: 按持有期分别输出权重 (s3 尾盘买入适合 D+3, s1 竞价追板适合 D+1)
 # ============================================================
+def shrunk_weight(win_rate, n):
+    """样本量收缩后的权重: 中性 0.5 ← 随样本量向「胜率²」靠拢 (lessons #79).
+
+    n=0 → 0.5; n=WEIGHT_MIN_SAMPLES(30) 及以上 → 完全采用 win_rate².
+    中间按置信度 n/30 线性插值, 避免 5 个样本 win_rate=1.0/0.0 直接变成 1.0/0 权重.
+    """
+    try:
+        wr = float(win_rate)
+    except (TypeError, ValueError):
+        return 0.5
+    sample_w = wr ** 2 if n >= 3 else 0.5
+    conf = min(1.0, max(0.0, n / float(WEIGHT_MIN_SAMPLES)))
+    return round(0.5 + (sample_w - 0.5) * conf, 2)
+
+
 def export_weights(history_path=None, out_path=None):
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
@@ -640,13 +726,14 @@ def export_weights(history_path=None, out_path=None):
         if n < 1: continue
         wr = sum(1 for g in gains if g > 0) / n
         avg = sum(gains) / n
-        # 样本 < 3 给默认 0.5, 样本 ≥ 3 权重 = 胜率^2
-        w = round(wr ** 2, 2) if n >= 3 else 0.5
+        # 样本不足 30 时向中性 0.5 收缩 (置信度 n/30), 30 及以上完全采用 胜率²
+        w = shrunk_weight(wr, n)
         weights.setdefault(short, {}).setdefault(phase, {})[hold] = {
             'win_rate': round(wr, 2),
             'avg_gain': round(avg, 4),
             'samples': n,
             'weight': w,
+            'weight_source': 'sample' if n >= WEIGHT_MIN_SAMPLES else 'shrunk',
         }
 
     if not weights:

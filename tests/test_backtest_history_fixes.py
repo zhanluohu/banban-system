@@ -144,5 +144,131 @@ class S1EntryGapTest(unittest.TestCase):
                          'D+1 gap 0.5% 的 600001 必须剔除; 无 D+1 K 线的 600002 保留')
 
 
+class LegalT1ExitTest(unittest.TestCase):
+    """默认出场必须是合法 T+1: open 入场(D+1 开盘) → D+2 收盘, 不得当日回转."""
+
+    DAY = date(2026, 12, 16)
+
+    def _klines(self):
+        return [
+            {'day': '2026-12-16', 'open': 10.0, 'close': 10.5},   # D
+            {'day': '2026-12-17', 'open': 10.4, 'close': 10.6},   # D+1 入场
+            {'day': '2026-12-18', 'open': 10.6, 'close': 10.9},   # D+2
+            {'day': '2026-12-21', 'open': 10.9, 'close': 11.0},
+        ]
+
+    def test_open_entry_exits_at_d2_close(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines())
+        self.assertEqual(tr['entry_date'], '2026-12-17', '入场仍为 D+1 开盘')
+        self.assertEqual(tr['entry_price'], 10.4)
+        legal = tr['exits']['legal']
+        self.assertEqual(legal['date'], '2026-12-18', '默认出场必须是 D+2 收盘')
+        self.assertEqual(legal['ret'], round((10.9 / 10.4 - 1) * 100, 2))
+
+    def test_default_never_sells_on_entry_day(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines())
+        ok = [v for v in tr['exits'].values() if v.get('status') == 'ok']
+        self.assertTrue(ok, '至少应有合法 T+1 出场')
+        for row in ok:
+            self.assertGreater(row['date'], tr['entry_date'],
+                               '任何默认出场都不得落在入场日(D+1 收盘 = 当日回转)')
+
+    def test_no_legacy_key_by_default(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines())
+        self.assertNotIn('legacy', tr['exits'], '旧口径只能由内部调试开关显式开启')
+
+    def test_s6_close_entry_exits_next_day(self):
+        tr = H.replay_one('s6', {'code': '600000'}, self.DAY, self._klines())
+        self.assertEqual(tr['entry_date'], '2026-12-16', 's6 入场仍是 D 收盘')
+        self.assertEqual(tr['exits']['legal']['date'], '2026-12-17',
+                         'close 入场的最早合法卖点是 D+1 收盘')
+
+    def test_legacy_flag_is_same_day_and_flagged(self):
+        tr = H.replay_one('s1', {'code': '600000'}, self.DAY, self._klines(),
+                          legacy_same_day=True)
+        self.assertEqual(tr['exits']['legacy']['date'], tr['entry_date'],
+                         'legacy 行就是「D+1 买 D+1 卖」的当日回转')
+
+
+class StatsDistributionTest(unittest.TestCase):
+    def test_stats_include_distribution_fields(self):
+        rets = [-10, -7, -3, -1, 0, 2, 5, 8, 10, 12]
+        trades = [{'exits': {'legal': {'status': 'ok', 'ret': r, 'ld': r <= -9.8}}}
+                  for r in rets]
+        st = H.stats_for(trades, 'legal')
+        self.assertEqual(st['n'], 10)
+        self.assertEqual(st['mean'], 1.6)
+        self.assertEqual(st['median'], 1.0)
+        self.assertEqual(st['dd7'], 20.0)
+        self.assertEqual(st['limit_down'], 10.0)
+        self.assertLess(st['p10'], st['median'])
+
+
+class ReportCaliberMetaTest(unittest.TestCase):
+    """P0-1: 报告必须写 exit_rule/fill_check/allow_limit_entry/cost_pct + no_fill 计数."""
+
+    def _payload(self, allow_limit_entry=False, no_fill=1):
+        trades = {'s1': [
+            {'date': '2026-12-16', 'code': '600000', 'name': '甲股', 'status': 'ok',
+             'entry_kind': 'open', 'entry_date': '2026-12-17', 'entry_price': 10.0,
+             'exits': {'legal': {'status': 'ok', 'date': '2026-12-18', 'price': 10.2,
+                                 'ret': 2.0, 'ld': False}}},
+        ] + [{'date': '2026-12-16', 'code': f'60000{i}', 'name': '乙股',
+              'status': H.NO_FILL, 'entry_kind': 'open', 'entry_date': None,
+              'entry_price': None, 'exits': {}} for i in range(1, no_fill + 1)]}
+        fill = {'s1': H.fill_stats(trades['s1'])}
+        meta = {'generated_at': '2026-12-20 10:00:00', 'start': '20261216', 'end': '20261218',
+                'trading_days': 1, 'strategies': ['s1'], 'holds': [1, 3, 5],
+                'entry': {'s1': 'open'},
+                'exit_rule': 'legal_t1', 'cost_pct': H.COST_PCT,
+                'allow_limit_entry': allow_limit_entry,
+                **H.fill_gate_meta(allow_limit_entry, fill, ['s1']),
+                'legacy_d1_exit': False, 'qdate_policy': 'content',
+                'data_source': 'ths', 'elapsed_sec': 1.0}
+        return {'meta': meta,
+                'days': [{'date': '20261216', 'zt': 1, 'zb': 0, 'qs': 0, 'lhb': 0,
+                          'zt_stale': False, 'zb_stale': False, 'lhb_ok': True,
+                          'lhb_reason': '', 'zt_dup_rows': 0, 'zt_qdate': '20261216',
+                          'zb_qdate': '', 'quote_derived': 0}],
+                'missing_days': [], 'signals': {'s1': []},
+                'trades': trades,
+                'stats': {'s1': {'legal': H.stats_for(trades['s1'], 'legal'),
+                                 'd3': {}, 'd5': {}}},
+                'fill': fill, 'online_check': {}, 'no_kline_codes': []}
+
+    def _write(self, payload):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        md = Path(tmp.name) / 'hb.md'
+        sc = Path(tmp.name) / 'selfcheck.md'
+        H.write_markdown(str(md), payload)
+        H.write_selfcheck(str(sc), payload)
+        return md.read_text(encoding='utf-8'), sc.read_text(encoding='utf-8')
+
+    def test_meta_carries_four_caliber_fields(self):
+        m = self._payload()['meta']
+        self.assertEqual(m['exit_rule'], 'legal_t1')
+        self.assertEqual(m['fill_check'], 'PASS')
+        self.assertIs(m['allow_limit_entry'], False)
+        self.assertEqual(m['cost_pct'], H.COST_PCT)
+        self.assertEqual(m['no_fill'], {'s1': 1})
+        self.assertEqual(m['no_fill_total'], 1)
+
+    def test_markdown_states_fill_check_and_no_fill(self):
+        md, sc = self._write(self._payload(no_fill=3))
+        self.assertIn('exit_rule=`legal_t1`', md)
+        self.assertIn('fill_check=`PASS`', md)
+        self.assertIn('allow_limit_entry=`False`', md)
+        self.assertIn(f'cost_pct=`{H.COST_PCT}`', md)
+        self.assertIn('`no_fill` 合计 3 笔', md)
+        self.assertIn('fill_check=PASS', sc)
+
+    def test_allow_limit_entry_marks_fill_check_off(self):
+        md, sc = self._write(self._payload(allow_limit_entry=True))
+        self.assertEqual(self._payload(True)['meta']['fill_check'], 'OFF')
+        self.assertIn('fill_check=`OFF`', md)
+        self.assertIn('⚠️ 已用 --allow-limit-entry 关闭', sc)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2,11 +2,14 @@
 
 覆盖:
   - 日 K 归一: 丢掉 >= today 的当日根, 用实时价补今日一根
-  - 多头刚启动: MA5>MA10>MA20 + 3 日内金叉 + 站上 MA20 ≤10 日 + MA20 近 3 日上行
-  - 防追高: 距 MA20 ≤20% 且近 5 日涨幅 ≤15%
+  - 多头刚启动 (M5): MA5>MA10>MA20 + 3 日内金叉 + 站上 MA20 1~5 日 + MA20 近 3 日上行
+    + 拐头前 MA20 的 3 日斜率 ≤0.2% (前期走平)
+  - 防追高: 距 MA20 ≤20% 且近 5 日 ≤15% 且近 20 日 ≤25%
   - 首次启动: 近 5 日无涨停 (zt5=0) 硬条件
   - 涨停剔除三判: p >= ztp / 腾讯 sealed / code ∈ ZTPool, 任一命中即剔除并计数
-  - 基础门槛: 涨幅 0~9.5% / 换手 ≥3% / 成交额 ≥1.5 亿 / 总市值 15~100 亿 / 量比 ≥1.2
+  - 基础门槛: 涨幅 0~9.5% / 换手 ≥3% / 成交额 ≥1.5 亿 / 总市值 15~100 亿 / 量比 ≥1.5
+  - 启动分: 新鲜度(金叉/站上 MA20) 30 + 量能(量比) 25 + 涨幅 20 + 换手 15 + 成交额 10;
+    zt10 / bottom_start 不参与打分
   - 排序全序、不足 5 只如实少、空榜降级不造数据、前端单榜契约
 """
 import datetime as _dt
@@ -94,8 +97,10 @@ class MaBlockTest(unittest.TestCase):
         self.assertEqual(ma['cross_days'], 2)
         self.assertEqual(ma['days_above_ma20'], 3)
         self.assertTrue(ma['ma20_up'])
+        self.assertLessEqual(ma['prev_slope'], run_all.HOT_MA20_PREV_SLOPE_MAX)
         self.assertLess(ma['dist_ma20'], run_all.HOT_MAX_DIST_MA20_PCT)
         self.assertLess(ma['r5'], run_all.HOT_MAX_R5_PCT)
+        self.assertLess(ma['r20'], run_all.HOT_MAX_R20_PCT)
 
     def test_insufficient_bars_not_guessed(self):
         ok, ma = run_all._hot_ma_block([10.0] * 20)
@@ -113,10 +118,31 @@ class MaBlockTest(unittest.TestCase):
         self.assertFalse(ma['ma20_up'], "MA20 走平不是上行")
         self.assertFalse(ok)
 
+    def test_days_above_ma20_counts_first_usable_bar(self):
+        """站上 MA20 的天数要从最早可算 MA20 的那根算起 (少算 1 天 = 门槛被放宽)."""
+        closes = [round(10.0 + 0.1 * i, 4) for i in range(run_all.HOT_MIN_BARS)]
+        ok, ma = run_all._hot_ma_block(closes)
+        self.assertEqual(ma['status'], 'ok')
+        today, first_usable = run_all.HOT_MIN_BARS - 1, 19
+        self.assertEqual(ma['days_above_ma20'], today - first_usable + 1,
+                         "20 日均线最早可从第 20 根算起, 循环下界漏掉 i=19 会少算 1 天")
+
     def test_days_above_ma20_cap_participates(self):
         with mock.patch.object(run_all, 'HOT_MA20_ABOVE_MAX', 2):
             ok, _ = run_all._hot_ma_block(_series())
         self.assertFalse(ok, "站上 MA20 超过上限必须被拦下 (本样本 3 日)")
+
+    def test_days_above_ma20_cap_defaults_to_five(self):
+        self.assertEqual(run_all.HOT_MA20_ABOVE_MAX, 5, "M5 回退到 1~5 日")
+
+    def test_prev_slope_gate_participates(self):
+        """B3: 拐头前 MA20 的 3 日斜率 >0.2% (已经在涨) 必须拦下."""
+        ok, ma = run_all._hot_ma_block(_series())
+        self.assertTrue(ok)
+        self.assertAlmostEqual(ma['prev_slope'], 0.0, places=3, msg="平地样本前期斜率应为 0")
+        with mock.patch.object(run_all, 'HOT_MA20_PREV_SLOPE_MAX', -1.0):
+            ok2, _ = run_all._hot_ma_block(_series())
+        self.assertFalse(ok2, "前期斜率条件必须真的参与判定 (不是只算不用)")
 
     def test_cross_window_participates(self):
         with mock.patch.object(run_all, 'HOT_MA_CROSS_DAYS', 1):
@@ -150,7 +176,8 @@ class ZtCountTest(unittest.TestCase):
 class ScoreAndSortTest(unittest.TestCase):
     def _row(self, **kw):
         row = {'code': '600001', 'pct': 10.0, 'turnover': 30.0, 'amount': 20.0,
-               'zt10': 4, 'total_mv': 50.0,
+               'vol_ratio': 3.0, 'total_mv': 50.0,
+               'ma': {'cross_days': 0, 'days_above_ma20': 1},
                'flow': {'main': {'d5': 3.0}, 'lg': {'d5': 0.5}, 'xl': {'d5': 2.5},
                         'inconsistent': False, 'divergence': False},
                'shape': {'bull_align': True, 'bottom_start': False}}
@@ -158,19 +185,51 @@ class ScoreAndSortTest(unittest.TestCase):
         return row
 
     def test_full_score(self):
-        self.assertEqual(run_all._hot_score(self._row()), 100.0, "评分函数沿用 v1: 满分 100 封顶")
+        self.assertEqual(run_all._hot_score(self._row()), 100.0,
+                         "启动分 = 新鲜度30 + 量能25 + 涨幅20 + 换手15 + 成交额10")
 
-    def test_missing_flow_scores_zero_without_penalty(self):
-        base = dict(pct=5.0, turnover=10.0, amount=5.0, zt10=1)
-        with_flow = run_all._hot_score(self._row(**base))
-        without = run_all._hot_score(self._row(flow=None, **base))
-        self.assertEqual(with_flow - without, 30.0, "资金流缺失只是 0 分, 不扣分")
+    def test_zt10_and_bottom_start_removed_from_score(self):
+        without = self._row(zt10=0)
+        with_dead = self._row(zt10=4, shape={'bull_align': True, 'bottom_start': True})
+        self.assertEqual(run_all._hot_score(without), run_all._hot_score(with_dead),
+                         "zt10(恒0,15分) 与 bottom_start(恒False,5分) 已摘掉, 不再影响启动分")
+
+    def test_flow_not_in_startup_score(self):
+        rich = self._row()
+        none = self._row(flow=None)
+        self.assertEqual(run_all._hot_score(rich), run_all._hot_score(none),
+                         "资金流只做同分次级键, 不进启动分")
+
+    def test_freshness_rewards_newer_start(self):
+        new = run_all._hot_score(self._row(ma={'cross_days': 0, 'days_above_ma20': 1}))
+        old = run_all._hot_score(self._row(ma={'cross_days': 2, 'days_above_ma20': 5}))
+        self.assertEqual(new - old, 22.0, "金叉 0 vs 2 日 (15-5=10) + 站上 MA20 1 vs 5 日 (15-3=12)")
+
+    def test_volume_ratio_tiers(self):
+        base = self._row(ma={}, pct=0.0, turnover=3.0, amount=1.5)
+        for vr, pts in ((3.0, 25), (2.5, 22), (2.0, 18), (1.5, 12)):
+            self.assertEqual(run_all._hot_score(dict(base, vol_ratio=vr)), pts,
+                             f"量比 {vr} 应得 {pts} 分")
+
+    def test_missing_fields_score_zero_without_penalty(self):
+        self.assertEqual(run_all._hot_score({}), 0.0, "字段缺失按 0 分, 不抛错")
+        self.assertEqual(run_all._hot_score({'pct': None, 'turnover': None,
+                                             'amount': None, 'vol_ratio': None}), 0.0)
 
     def test_sort_key_total_order(self):
         a = self._row(code='600002')
         b = self._row(code='600001')
         self.assertEqual([r['code'] for r in sorted([a, b], key=run_all._hot_sort_key)],
                          ['600001', '600002'], "同分同额按代码升序, 不依赖字典顺序")
+
+    def test_sort_by_startup_score_before_flow(self):
+        high = self._row(code='600002', ma={'cross_days': 0, 'days_above_ma20': 1},
+                         flow={'main': {'d5': 0.0}})
+        low = self._row(code='600001', ma={'cross_days': 2, 'days_above_ma20': 5},
+                        flow={'main': {'d5': 9.0}})
+        high['score'], low['score'] = run_all._hot_score(high), run_all._hot_score(low)
+        self.assertEqual([r['code'] for r in sorted([low, high], key=run_all._hot_sort_key)],
+                         ['600002', '600001'], "启动分优先, 资金流只做次级键")
 
     def test_tags_are_list_and_capped(self):
         tags = run_all._hot_tags(self._row(ma={'cross_days': 0},
@@ -265,14 +324,14 @@ class ScanHotBoardsTest(unittest.TestCase):
 
     def test_vol_ratio_gate_uses_tencent_field(self):
         low, rl, bl = self._good(code='600001')
-        rl['vol_ratio'] = 1.19
+        rl['vol_ratio'] = 1.49
         ok, ro, bo = self._good(code='600002')
-        ro['vol_ratio'] = 1.2
+        ro['vol_ratio'] = 1.5
         hb = self._scan({low['code']: low, ok['code']: ok}, zt=[],
                         rt={low['code']: rl, ok['code']: ro},
                         bars={low['code']: bl, ok['code']: bo})
         self.assertEqual([r['code'] for r in hb['bull_start_top5']], ['600002'])
-        self.assertEqual(hb['bull_start_top5'][0]['vol_ratio'], 1.2)
+        self.assertEqual(hb['bull_start_top5'][0]['vol_ratio'], 1.5, "B5: 量比硬门槛 1.5")
 
     def test_vol_ratio_missing_is_not_zero(self):
         row, rt, bars = self._good()
@@ -296,6 +355,16 @@ class ScanHotBoardsTest(unittest.TestCase):
         self.assertEqual(hb['meta']['no_chase_rejected_codes'], ['600005'])
         self.assertEqual(hb['meta']['funnel']['ma_bull'], 1)
         self.assertEqual(hb['meta']['funnel']['no_chase'], 0)
+
+    def test_no_chase_r20_rejection(self):
+        """B6: 近 20 日涨幅上限必须与 r5/dist 同时生效 (阈值收紧验证参与)."""
+        row, rt, bars = self._good(code='600010')
+        with mock.patch.object(run_all, 'HOT_MAX_R20_PCT', 1.0):
+            hb = self._scan({row['code']: row}, zt=[], rt={row['code']: rt},
+                            bars={row['code']: bars})
+        self.assertEqual(hb['bull_start_top5'], [])
+        self.assertEqual(hb['meta']['no_chase_rejected_codes'], ['600010'])
+        self.assertEqual(hb['meta']['funnel']['ma_bull'], 1)
 
     def test_no_chase_dist_ma20_rejection(self):
         """防追高: 距 MA20 超上限必须剔除 (阈值收紧到 1% 验证该条件真的参与)."""
@@ -450,6 +519,8 @@ class FrontendContractTest(unittest.TestCase):
         self.assertNotIn('small_cap_yaogu_top5', self.html, "前端不应再引用旧字段")
         self.assertNotIn('strong_yaogu_top6', self.html)
         self.assertIn('全市场主板多头刚启动', self.html)
+        self.assertIn('启动分', self.html, "打分改名后前端表头必须同步 (妖股分 → 启动分)")
+        self.assertNotIn('妖股分', self.html)
 
     def test_limit_up_exclusion_visible(self):
         self.assertIn('涨停剔除 ${zt} 只', self.html)

@@ -3,8 +3,8 @@
 # 用法:
 #   bash start.sh                        # 收盘后完整链路: 引擎 + 归档/回填/统计/权重 + 闸门 + 部署
 #   bash start.sh --intraday             # 盘中发布: 引擎 + 闸门 + 部署 (跳过 archive/backfill/stats/weight, 不写 history/)
-#   bash start.sh --no-deploy            # 只跑引擎 + 闸门, 不部署 (本地验收用, 可与 --intraday 组合)
-#   BANBAN_SKIP_DEPLOY=1 bash start.sh   # 同上, 环境变量开关 (两者等价)
+#   bash start.sh --no-deploy            # 同默认链路, 但跳过部署 CLI (CI/离线校验: 无 trae-deploy 的环境)
+#   BANBAN_SKIP_DEPLOY=1 bash start.sh   # 同 --no-deploy, 环境变量开关 (两者等价, 可与 --intraday 组合)
 # 部署退出码语义 (两种模式一致):
 #   主动跳过 (--no-deploy / BANBAN_SKIP_DEPLOY=1 / 找不到部署 CLI) → exit 0
 #   真实部署失败 (CLI 非 0 退出 或 返回缺 "ok":true)              → exit 1, 并打印实际原因
@@ -14,16 +14,16 @@ set -e
 # 固定在脚本所在目录执行: 从任意 cwd 调用都不会跑错目录; cd 失败由 set -e 直接退出
 cd "$(dirname "$0")"
 
-# 模式: 默认 full (收盘后完整链路); --intraday = 盘中发布; --no-deploy = 显式跳过部署
+# 模式: 默认 full (收盘后完整链路, 行为与旧版一致); --intraday = 盘中发布
+# --no-deploy 可与两者组合: 保留全部闸门, 只跳过部署 CLI 调用 (CI runner 无 trae-deploy)
 MODE="full"
-SKIP_DEPLOY=0
-for ARG in "$@"; do
-    case "$ARG" in
+NO_DEPLOY=0
+for arg in "$@"; do
+    case "$arg" in
         --intraday) MODE="intraday" ;;
-        --no-deploy) SKIP_DEPLOY=1 ;;
-        "") ;;
+        --no-deploy) NO_DEPLOY=1 ;;
         *)
-            echo "❌ 未知参数: $ARG"
+            echo "❌ 未知参数: $arg"
             echo "   用法: bash start.sh [--intraday] [--no-deploy]"
             exit 2
             ;;
@@ -31,7 +31,7 @@ for ARG in "$@"; do
 done
 # 环境变量开关与 --no-deploy 等价: BANBAN_SKIP_DEPLOY=1
 if [ "${BANBAN_SKIP_DEPLOY:-0}" = "1" ]; then
-    SKIP_DEPLOY=1
+    NO_DEPLOY=1
 fi
 
 echo ""
@@ -52,42 +52,55 @@ python3 run_all.py
 DONE=$(date +%s)
 echo "✅ 策略引擎跑完 ($((DONE-START))秒)"
 
-# 1.1~1.4 回测闭环 — 仅收盘后完整链路执行
+# 1.0 旁路自检 (tools/cross_check.py): 规则核对结果写回 JSON 顶层 cross_check
+#     只报不拦 — `|| true` 是硬要求: 自检自身失败绝不允许阻断部署
+#     (历史上部署假成功与闸门误拦两头都出过, 这里只做展示不做闸门)
+python3 tools/cross_check.py audit --write || true
+echo ""
+# 1.1 数据新鲜度闸门 — 逐字段显式取值; 缺失/为空一律拒绝; 必须先于归档/回测
+TODAY=$(date +%Y%m%d)
+JDATE=$(python3 -c "import json;print(json.load(open('run_all_result.json')).get('date',''))" 2>/dev/null || true)
+RSTATUS=$(python3 -c "import json;print(json.load(open('run_all_result.json')).get('status',''))" 2>/dev/null || true)
+FSTATUS=$(python3 -c "import json;f=json.load(open('run_all_result.json')).get('data_freshness') or {};print(f.get('status',''))" 2>/dev/null || true)
+JREASON=$(python3 -c "import json;f=json.load(open('run_all_result.json')).get('data_freshness') or {};print(f.get('reason',''))" 2>/dev/null || true)
+if [ -z "$JDATE" ] || [ -z "$RSTATUS" ] || [ "$JDATE" != "$TODAY" ] || [ "$RSTATUS" != "ok" ] || [ "$FSTATUS" != "ok" ]; then
+    echo "❌ 数据新鲜度闸门未通过: date=${JDATE:-空}(今天 $TODAY) status=${RSTATUS:-空} data_freshness=${FSTATUS:-空} reason=${JREASON:-空} — 拒绝部署"
+    exit 1
+fi
+echo "✅ 数据新鲜度校验通过: $JDATE / status=$RSTATUS / data_freshness=$FSTATUS"
+echo ""
+# 1.2~1.5 回测闭环 — 仅收盘后完整链路执行, 且必须已通过新鲜度闸门
 # 盘中发布模式整段跳过: 归档会覆盖 history/ 当日主档 (旧版转 _re 备份), 盘中不能改主档
 if [ "$MODE" = "full" ]; then
-    # 1.1 归档今日推荐到回测闭环
+    # 1.2 归档今日推荐到回测闭环
     # 顺序约束: 归档必须在最终一次 run_all.py 之后 (同日重跑覆盖主档, 旧版转 _re 备份)
-    echo "📦 Step 1.1/4: 归档今日快照..."
+    echo "📦 Step 1.2/5: 归档今日快照..."
     python3 backtest.py --archive 2>&1 | tail -3
     echo ""
 
-    # 1.2 回填昨日结果 (T+1)
+    # 1.3 回填昨日结果 (T+1)
     python3 backtest.py --backfill 2>&1 | tail -1
     echo ""
 
-    # 1.3 信号健康度统计
-    echo "📊 Step 1.3/4: 信号健康度..."
+    # 1.4 信号健康度统计
+    echo "📊 Step 1.4/5: 信号健康度..."
     python3 backtest.py --stats 2>&1 | tail -10
     echo ""
     echo ""
 
-    # 1.4 策略权重导出 (三层记忆: 策略 × phase × 持有期)
-    echo "⚖️  Step 1.4/4: 权重导出..."
+    # 1.5 策略权重导出 (三层记忆: 策略 × phase × 持有期)
+    echo "⚖️  Step 1.5/5: 权重导出..."
     python3 backtest.py --weight 2>&1 | tail -3
     echo ""
     echo ""
-fi
 
-# 1.5 数据新鲜度闸门 — 不是今天的就直接报错, 不允许上线旧数据
-TODAY=$(date +%Y%m%d)
-JDATE=$(python3 -c "import json;print(json.load(open('run_all_result.json'))['date'])")
-if [ "$JDATE" != "$TODAY" ]; then
-    echo "❌ 数据日期是 $JDATE, 不是今天 $TODAY — 拒绝部署"
-    exit 1
+    # 1.6 组合净值曲线 (MDD / 夏普 / 卡玛) — 只读 history/, 不联网, 秒级
+    #     只报不拦: 这是报告产物, 失败不能挡住部署 (与 cross_check 同一哲学)
+    echo "📉 Step 1.6/5: 组合净值曲线..."
+    python3 tools/equity_from_history.py || echo "⚠️ 净值曲线生成失败 (只报不拦)"
+    echo ""
+    echo ""
 fi
-echo "✅ 数据新鲜度校验通过: $JDATE"
-echo ""
-
 # 2. 核心结论 (快速摘要) — keys/labels 由 strategy_manifest.json 派生 (顺序 = console_order)
 if ! MANIFEST_ROWS=$(python3 - <<'PY'
 import json, sys
@@ -175,41 +188,42 @@ if ! python3 tools/validate_result.py; then
     exit 1
 fi
 # 部署 CLI 解析顺序: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ 共享目录副本
+# 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh (放在部署判定外: 完成横幅也要用)
+SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"
 CLI_BUILTIN="/data/user/plugins/trae-remote-official/deployment/0.0.58/skills/deployment/scripts/trae-deploy"
 CLI_SHARED="/trae/shared/agv2_76509a2ee9a212b8fcd11224db7cff728708c19c/consolidate/deploy-plugin/0.0.58/skills/deployment/scripts/trae-deploy"
 if [ -n "${BANBAN_DEPLOY_CLI:-}" ]; then
     CLI="$BANBAN_DEPLOY_CLI"; CLI_SRC="env (BANBAN_DEPLOY_CLI)"
 elif [ -f "$CLI_BUILTIN" ]; then
+    chmod +x "$CLI_BUILTIN" 2>/dev/null || true
     CLI="$CLI_BUILTIN"; CLI_SRC="builtin"
 elif [ -f "$CLI_SHARED" ]; then
     CLI="$CLI_SHARED"; CLI_SRC="shared"
 else
     CLI=""; CLI_SRC="none"
 fi
-# 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh
-SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
-echo "🔗 站点: $SITE_ID"
-echo "🧰 部署 CLI: ${CLI:-<未找到>} (来源: $CLI_SRC)"
-echo '{}' > /tmp/exec_cfg.json
-DEPLOY_LOG=/tmp/banban_deploy.log
-# 部署状态三态: ok=已发布 / skipped=主动跳过(exit 0) / failed=真实失败(exit 1)
+# 部署状态三态: ok=已发布 / skipped=主动跳过(exit 0) / failed=真实失败(exit 1, 两种模式一致)
 DEPLOY_STATUS="skipped"
 SKIP_REASON=""
-if [ "$SKIP_DEPLOY" = "1" ]; then
-    # 主动跳过①: 显式开关 --no-deploy / BANBAN_SKIP_DEPLOY=1, 不是失败
+DEPLOY_LOG=/tmp/banban_deploy.log
+if [ "$NO_DEPLOY" = "1" ]; then
+    # 主动跳过①: 显式开关 --no-deploy / BANBAN_SKIP_DEPLOY=1, 不是失败 (CI runner 没有 trae-deploy)
     SKIP_REASON="显式开关 (--no-deploy 或 BANBAN_SKIP_DEPLOY=1)"
 elif [ -z "$CLI" ] || [ ! -f "$CLI" ]; then
     # 主动跳过②: 没有可用部署 CLI (BANBAN_DEPLOY_CLI 指向不存在的文件也归此类), 不是失败
     SKIP_REASON="未找到部署 CLI (来源: $CLI_SRC${CLI:+, 路径不存在: $CLI})"
 else
+    echo "🔗 站点: $SITE_ID"
+    echo "🧰 部署 CLI: $CLI (来源: $CLI_SRC)"
+    echo '{}' > /tmp/exec_cfg.json
     CLI_EXIT=0
-    # 注意: 这里不能吞掉退出码, 有 CLI 且真的失败必须走 failed 分支
+    # 不能吞掉退出码: 有 CLI 且真的失败必须走 failed 分支, 否则就是「部署假成功」
     bash "$CLI" deployments create --site-id "$SITE_ID" --type static-web --source-dir /tmp/banban-deploy --execution-config /tmp/exec_cfg.json --app-tags "234,156,134,301" > "$DEPLOY_LOG" 2>&1 || CLI_EXIT=$?
     if [ "$CLI_EXIT" -eq 0 ] && grep -q '"ok":true' "$DEPLOY_LOG"; then
         DEPLOY_STATUS="ok"
         echo "✅ 部署成功"
     else
-        # 真实失败: 两种模式都非 0 退出, 文案给出实际原因 (旧版这里误报「CLI 不可用」且 exit 0)
+        # 真实失败: 两种模式都 exit 1, 文案给出实际原因; 该分支不出现任何成功字样
         DEPLOY_STATUS="failed"
         if [ "$CLI_EXIT" -ne 0 ]; then
             echo "❌ 部署失败 — 原因: 部署 CLI 退出码 $CLI_EXIT (来源: $CLI_SRC)"
@@ -220,7 +234,7 @@ else
         if grep -q '"error"' "$DEPLOY_LOG"; then
             echo "   error: $(grep -o '"error"[[:space:]]*:[[:space:]]*{[^}]*}' "$DEPLOY_LOG" | head -1 | sed 's/^"error"[[:space:]]*:[[:space:]]*//')"
         fi
-        echo "   CLI: ${CLI}"
+        echo "   CLI: $CLI"
         echo "   站点: $SITE_ID"
         echo "   日志: $DEPLOY_LOG (尾 5 行)"
         tail -5 "$DEPLOY_LOG" 2>/dev/null || true
@@ -228,8 +242,8 @@ else
     fi
 fi
 if [ "$DEPLOY_STATUS" = "skipped" ]; then
-    echo "⏭️  部署跳过 — 原因: $SKIP_REASON"
-    if [ "$SKIP_DEPLOY" = "1" ]; then
+    echo "⏭️  部署跳过 — 原因: $SKIP_REASON (未上线; 页面副本已生成在 pages/)"
+    if [ "$NO_DEPLOY" = "1" ]; then
         echo "   要发布: 去掉 --no-deploy / BANBAN_SKIP_DEPLOY=0 后重跑 bash start.sh"
     else
         echo "   来源顺序: ① BANBAN_DEPLOY_CLI ② $CLI_BUILTIN ③ $CLI_SHARED"
@@ -246,10 +260,14 @@ echo ""
 echo "════════════════════════════════════════════════════════════"
 echo " 🎉 完成!"
 echo " 🧭 模式: $MODE (intraday=盘中只发布, full=收盘完整链路)"
-echo " 📤 部署: $DEPLOY_STATUS (ok=已发布, skipped=主动跳过未发布)"
-echo " 📱 线上: https://$SITE_ID.traesite.cn/"
-echo " 📁 结果: /workspace/banban-system/run_all_result.json"
-echo " 📖 手册: /workspace/banban-system/agents/PROMPT.md"
-echo " 🧠 教训: /workspace/banban-system/memory/lessons.md"
+echo " 📤 部署: $DEPLOY_STATUS (ok=已发布, skipped=主动跳过)"
+if [ "$DEPLOY_STATUS" = "skipped" ]; then
+    echo " 📱 线上: 本次未发布; 页面副本: $(pwd)/pages/"
+else
+    echo " 📱 线上: https://$SITE_ID.traesite.cn/"
+fi
+echo " 📁 结果: $(pwd)/run_all_result.json"
+echo " 📖 手册: $(pwd)/agents/PROMPT.md"
+echo " 🧠 教训: $(pwd)/memory/lessons.md"
 echo "════════════════════════════════════════════════════════════"
 echo ""

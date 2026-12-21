@@ -20,3 +20,18 @@ history/*_re*.json
 history/_kline_*.json
 # 历史回测产物 (backtest_out/*.md 进版本库, JSON 不入库)
 backtest_out/*.json
+# 会话附件目录 (用户上传的凭证截图) 与凭证文件, 严禁入库
+.attachments/
+creds.env
+*.env
+
+# 账户权益台账 (本地隐私: 真实资金规模, 严禁入库)
+state/
+
+# 盘中提醒落盘 (每次跑一个文件, 不入库; 需要看内容走 Actions 产物)
+reminders/
+
+# webhook 地址 (含密钥, 严禁入库; 用 config/feishu_webhook.txt.example 做模板)
+config/feishu_webhook.txt
+.cache/
+
