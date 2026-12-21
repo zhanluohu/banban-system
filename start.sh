@@ -174,7 +174,7 @@ if ! python3 tools/validate_result.py; then
 fi
 # 部署 CLI 解析顺序: ① BANBAN_DEPLOY_CLI ② 插件写死路径 ③ 共享目录副本
 # 站点 ID 可用环境变量覆盖: BANBAN_SITE_ID=<id> bash start.sh (放在部署分支外: 完成横幅也要用)
-SITE_ID="${BANBAN_SITE_ID:-37q43okmd7zywz20dm3}"
+SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"
 # --no-deploy: 上面四道闸门照跑, 只跳过部署调用 (CI runner 没有 trae-deploy, 不能假装部署过)
 if [ "$NO_DEPLOY" = "1" ]; then
     echo "⏭️  --no-deploy: 跳过线上部署 (未上线; 页面副本已生成在 pages/)"
