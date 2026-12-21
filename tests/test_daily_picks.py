@@ -193,7 +193,7 @@ def test_换手与流通缺失时用实时兜底():
     # 不在涨停池的票 (无 zt_meta) 也要有换手/流通, 不能写 0.0% / None
     zt = []
     sv = _sv(s1=[{'code': '600071', 'name': '辛', 'score': 60}])
-    rt = {'600071': {'price': 10.0, 'turnover': 6.5, 'total_mv': 88.0}}
+    rt = {'600071': {'price': 10.0, 'turnover': 6.5, 'float_mv': 88.0, 'total_mv': 120.0}}
     d = R.build_daily_picks(zt, rt_map=rt, strategy_vars=sv, sent={'date': '20261221'},
                             atr_map={'600071': 4.0},
                             fund_map={'600071': {'pe': 25, 'pb': 2, 'roe': 10,

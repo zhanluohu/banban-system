@@ -28,9 +28,9 @@ class DragonTigerFieldsTest(unittest.TestCase):
         # 002979: 净买 +1.98亿, 买占比 66%; 600376: 净卖 -0.22亿, 买占比 27%
         # 行情字段必须用 fetch_realtime 真实产出的 vol_yi (亿); turnover_wan 不存在
         self.quotes = {
-            "002979": {"name": "雷赛智能", "total_mv": 50.0, "pct": 9.99,
+            "002979": {"name": "雷赛智能", "float_mv": 50.0, "pct": 9.99,
                        "sealed": True, "touched_high": True, "vol_yi": 0.5},
-            "600376": {"name": "首开股份", "total_mv": 81.77, "pct": 10.0,
+            "600376": {"name": "首开股份", "float_mv": 81.77, "pct": 10.0,
                        "sealed": False, "touched_high": False, "vol_yi": 0.1},
         }
 
@@ -49,6 +49,8 @@ class DragonTigerFieldsTest(unittest.TestCase):
         self.assertIn("净买+2.0亿", win["reasons"])
         self.assertIn("买占比66%", win["reasons"])
         self.assertIsInstance(win["reasons"], list)
+        self.assertEqual(win["mv_basis"], "float")
+        self.assertEqual(win["mv"], 50.0)
 
         lose = res["600376"]
         self.assertEqual(lose["score"], 50)          # 净卖/卖占比只提示不加分
@@ -101,7 +103,7 @@ class DragonTigerOrderTest(unittest.TestCase):
 
     def test_tied_scores_ordered_by_net_buy_then_code(self):
         quotes = {
-            code: {"name": f"测试{code[-1]}", "total_mv": 50.0, "pct": 10.0,
+            code: {"name": f"测试{code[-1]}", "float_mv": 50.0, "pct": 10.0,
                    "sealed": True, "touched_high": True, "vol_yi": 1.0}
             for code in ("600001", "600002", "600003")
         }

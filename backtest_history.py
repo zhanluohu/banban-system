@@ -991,7 +991,8 @@ def make_quotes(day, klines, kidx, info, lhb_info, zt_codes, zb_codes):
                 'amp': round((high - low) / prev_close * 100, 2) if prev_close > 0 else 0,
                 'vol_yi': round(amount / 1e8, 2),
                 'turnover_wan': round(amount / 1e4, 2),
-                'total_mv': round(ltsz / 1e8, 2) if ltsz else 0.0,
+                'float_mv': round(ltsz / 1e8, 2) if ltsz else 0.0,
+                'mv_basis': 'float',
                 'sealed': c in zt_codes,
                 'touched_high': c in zt_codes or c in zb_codes,
                 'derived': derived,
@@ -1822,10 +1823,8 @@ def run(args):
                 topk = (theirs == mine[:len(theirs)]) and (bool(theirs) or not mine)
                 online_check['items'][s] = {'replay': mine, 'online': theirs,
                                             'topk': topk, 'same': mine == theirs}
-            # s10 的市值门槛线上用腾讯"总市值", replay 只有流通市值 (龙虎榜/池字段),
-            # 候选集天然不同, 不参与整体判定, 单独在 selfcheck 里说明
-            online_check['matched'] = all(v['topk'] for s, v in online_check['items'].items()
-                                          if s != 's10')
+            # 2026-12-21 起策略/回测统一流通市值 (线上 float_mv=f44, replay ltsz), s10 也纳入整体判定
+            online_check['matched'] = all(v['topk'] for v in online_check['items'].values())
 
     elapsed = round(time.time() - t0, 1)
     payload = {
@@ -2262,8 +2261,8 @@ def write_selfcheck(path, p):
     s10 = (oc.get('items') or {}).get('s10')
     if s10:
         checks.append(('s10 候选口径', 'PASS' if s10.get('topk') else 'WARN',
-                       '一致' if s10.get('topk') else
-                       '线上用腾讯总市值(元), replay 用流通市值 → 候选集不可比: '
+                       '一致 (流通市值口径已统一)' if s10.get('topk') else
+                       '线上/回放均已用流通市值 (float_mv), 候选仍不一致请查日期/权重: '
                        f"replay={s10['replay']} 线上={s10['online']}"))
     checks.append(('缺数日不填充', 'PASS',
                    f"{len(p['missing_days'])} 日跳过, 未用 0/前值填充"))

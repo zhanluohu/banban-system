@@ -8,7 +8,7 @@
 ⚠️ 启动必须先看规则(print_rules_banner), 不满足就 exit.
    规则源 = RULES dict (本文件), PROMPT.md 从此引用.
 """
-import sys, os, json, time, re, glob, datetime, ssl, logging, math, urllib.request, urllib.error
+import sys, os, json, time, re, glob, datetime, ssl, logging, math, http.client, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
@@ -17,6 +17,16 @@ import risk_scan        # 排雷: 公告标题 + 财务/交易硬指标 (lessons
 # 统一日志配置 (教训 #51: http_get 静默吞异常导致数据全空还 exit 0)
 logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
 log = logging.getLogger('banban')
+
+# 运行期非致命异常记录: 分类 (scope/category) + 摘要, 写入输出 JSON runtime_issues, 不静默退化
+RUNTIME_ISSUES = []
+RUNTIME_ISSUES_MAX = 200
+
+def record_issue(scope, category, detail=''):
+    detail = str(detail)[:200]
+    if len(RUNTIME_ISSUES) < RUNTIME_ISSUES_MAX:
+        RUNTIME_ISSUES.append({'scope': scope, 'category': category, 'detail': detail})
+    log.warning(f'  ⚠️ runtime_issue [{scope}/{category}]: {detail}')
 
 # ============================================================
 # 🧾 策略单一来源: strategy_manifest.json
@@ -27,7 +37,7 @@ MANIFEST_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strate
 try:
     with open(MANIFEST_FILE, encoding='utf-8') as _mf:
         MANIFEST = json.load(_mf)
-except Exception as _e:
+except (OSError, ValueError) as _e:
     raise SystemExit(f'❌ 读取 strategy_manifest.json 失败: {_e}')
 
 STRATS = sorted(MANIFEST['strategies'], key=lambda s: s['order'])
@@ -77,7 +87,7 @@ RULES = {
     (11,'账户回撤≥10%=归零','自峰值回撤 10% 停手观察 5 个交易日, 期间停推(数据源 state/account.json)'),
   ],
   '参数': {
-    'MAX_MV': 100,          # 市值上限 (亿): 东财池策略用流通市值 ltsz; 腾讯实时/ s11 用总市值 (lessons #60)
+    'MAX_MV': 100,          # 市值上限 (亿): 策略统一流通市值 (东财 ltsz / 腾讯 f[44]); 妖股榜单列总市值
     'BLOW_UP_PAUSE': 72,    # 全市场口径炸板率 ≥72% → 冰点, 追板暂停
     'BLOW_UP_REDUCE': 67,   # ≥67% → 分歧, 追板减半
     'BLOW_UP_MID': 61,      # ≥61% → 震荡
@@ -170,12 +180,14 @@ RULES = {
     '标记文案': '次日高风险买不进',
     '动作': 'flag_only',
   },
+  # 方案 C (2026-12-21): 不实现 allowlist, 仅冰点 strategies_on=False 清空全部 11 策略;
+  # 其余 phase 策略全出, 下方 action 仅为展示文案; 以后启用 phase 差异化需先回测验证
   '情绪闸门': [
-    ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓','0%'),
-    ('⚡ 分歧期','67~72%','只做硬门槛全过','≤15%'),
-    ('📊 震荡期','61~67%','正常+严格纪律','≤20%'),
-    ('🌱 回暖期','<61% 且 最高板<7','正常启动','≤20% (目标25%)'),
-    ('🔥 主升期','<61% 且 最高板≥7','全力出击','≤20% (目标30%)'),
+    ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓 (清空 11 策略)','0%'),
+    ('⚡ 分歧期','67~72%','仅展示 · 策略全出 (待验证)','≤15%'),
+    ('📊 震荡期','61~67%','仅展示 · 策略全出 (待验证)','≤20%'),
+    ('🌱 回暖期','<61% 且 最高板<7','仅展示 · 策略全出 (待验证)','≤20% (目标25%)'),
+    ('🔥 主升期','<61% 且 最高板≥7','仅展示 · 策略全出 (待验证)','≤20% (目标30%)'),
   ],
   '策略': [(s['tag'], s['key'], s['name'], s['desc']) for s in STRATS],
 }
@@ -344,12 +356,14 @@ def http_get_bytes(url, headers=None, timeout=15, max_retries=2):
                 if attempt > 0:
                     log.warning(f'  ✅ {url[:50]} 重试第 {attempt} 次成功')
                 return raw
-        except Exception as e:
+        except (OSError, ValueError, TypeError, AttributeError, RuntimeError,
+                http.client.HTTPException) as e:
             if attempt < max_retries:
                 log.warning(f'  ⚠️ http_get 失败 (第{attempt+1}次, 重试中): {url[:50]}... {type(e).__name__}: {e}')
                 time.sleep(0.5 * (attempt + 1))
             else:
                 log.warning(f'  ❌ http_get 彻底失败 (已重试{max_retries+1}次): {url[:60]}... {type(e).__name__}: {e}')
+                record_issue('http_get', 'request', f'{url[:80]}:{type(e).__name__}: {e}')
                 return None
 
 def http_get(url, headers=None, timeout=15, max_retries=2):
@@ -370,7 +384,8 @@ def seal_to_min(s):
             h, m = int(p[:2]), int(p[2:4])
         else: return 9999
         return h*60 + m if 0<=h<=23 and 0<=m<=59 else 9999
-    except: return 9999
+    except (TypeError, ValueError, IndexError):
+        return 9999
 
 def is_mainboard(code):
     """只做沪深主板: 沪 600/601/603/605 + 深 000/001/002/003.
@@ -429,10 +444,13 @@ def fetch_push2ex_pool(kind, date=None, sort=None, pagesize=500, max_pages=6):
                f'&dpt=wz.ztzt&Pageindex={page}&pagesize={pagesize}&sort={sort}'
                f'&date={date_str}&_={int(time.time()*1000)}')
         raw = http_get(url)
-        if not raw: return None, None
+        if not raw:
+            record_issue('fetch_push2ex_pool', 'http_empty', kind)
+            return None, None
         try:
             data = json.loads(raw).get('data') or {}
-        except Exception:
+        except (ValueError, TypeError, AttributeError) as e:
+            record_issue('fetch_push2ex_pool', 'json_decode', f'{kind}:{type(e).__name__}: {e}')
             return None, None
         q = str(data.get('qdate') or '')
         if qdate and q and q != qdate: return None, None   # 翻页期间 qdate 变了 = 数据不一致
@@ -519,10 +537,13 @@ def scan_charge_watch():
     url = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
            f'&dpt=wz.ztzt&Pageindex=0&pagesize=200&sort=zdp%3Adesc&date={date_str}&_={ts}')
     raw = http_get(url)
-    if not raw: return []
+    if not raw:
+        record_issue('s7', 'qspool_empty', 'http_get returned empty')
+        return []
     try:
         pool = json.loads(raw)['data']['pool']
-    except Exception:
+    except (ValueError, TypeError, KeyError) as e:
+        record_issue('s7', 'qspool_parse', f'{type(e).__name__}: {e}')
         return []
     out = []
     pre = []
@@ -552,15 +573,15 @@ def scan_charge_watch():
     for it in pre:
         gap = it['gap']
         q = rt.get(it['code']) or {}
-        lb = q.get('vol_ratio')     # 缺量比 → 不加分, 也不按 0 猜
-        if lb is None:
+        vr = q.get('vol_ratio')     # 缺量比 → 不加分, 也不按 0 猜
+        if vr is None:
             log.warning(f'  ⚠️ s7: {it["code"]} 腾讯量比缺失, 量能项不加分')
         score, reasons = 10, []
         if gap <= 1.5:   score += 30; reasons.append(f'距板{gap:.1f}%')
         elif gap <= 3:   score += 15; reasons.append(f'距板{gap:.1f}%')
-        if lb is not None:
-            if lb >= 2:      score += 20; reasons.append(f'量比{lb:.1f}')
-            elif lb >= 1.5:  score += 10
+        if vr is not None:
+            if vr >= 2:      score += 20; reasons.append(f'量比{vr:.1f}')
+            elif vr >= 1.5:  score += 10
         if 5 <= it['hs'] <= 15: score += 15; reasons.append(f'换手{it["hs"]:.1f}%')
         if 25 <= it['mv'] / 1e8 <= 80: score += 15
         if score < 55: continue
@@ -568,8 +589,8 @@ def scan_charge_watch():
             'code': it['code'], 'name': it['name'],
             'pct': round(it['zdp'], 2), 'to': round(it['hs'], 1),
             'gap': round(gap, 2),
-            'lb': round(lb, 1) if lb is not None else None,   # 量比 (腾讯 f[49]), 不是连板数
-            'mv': round(it['mv'] / 1e8), 'amt': round(it['amt'] / 1e8, 2),
+            'vol_ratio': round(vr, 1) if vr is not None else None,   # 量比 (腾讯 f[49])
+            'mv': round(it['mv'] / 1e8), 'mv_basis': 'float', 'amt': round(it['amt'] / 1e8, 2),
             # 盘口原始值 (只补字段, 不改判定): 本策略门槛要求池内价<涨停价 (未封板)
             'amp': q.get('amp'), 'gap_up': q.get('gap_up'),
             'sealed': q.get('sealed'), 'touched_high': q.get('touched_high'),
@@ -652,7 +673,7 @@ def scan_prev_day_setup(d0=None):
                                    'd1_zbc':0})
         cand_map[code]['tags'].add('B')
     
-    # 今日实时数据 (fetch_realtime) — 没有 vol_ratio, 手动算
+    # 今日实时数据 (fetch_realtime) — 无成交量能字段, 手动算成交额比 amount_ratio
     codes = list(cand_map.keys())
     rt = fetch_realtime(codes)
     rt_d2 = {}
@@ -669,10 +690,10 @@ def scan_prev_day_setup(d0=None):
         q = rt.get(code, {})
         if not q: continue
         pct_d0 = q['pct']
-        # 手动算量比 = 今日成交额 vs D-1 成交额 (fetch_realtime 无 vol_ratio!)
+        # 手动算成交额比 amount_ratio = 今日成交额 vs D-1 成交额 (fetch_realtime 无成交量能字段)
         d0_amount = q.get('vol_yi', 0) * 1e8   # 亿→元
         d1_amount = info['d1_amount']
-        vol_ratio = round(d0_amount / max(d1_amount, 1), 2) if d1_amount else 1.0
+        amount_ratio = round(d0_amount / max(d1_amount, 1), 2) if d1_amount else 1.0
         gap_up = q.get('gap_up', 0)
         
         # 跳过今天已经涨停的 (埋伏就是还没启动的)
@@ -685,7 +706,7 @@ def scan_prev_day_setup(d0=None):
             score += 50; reasons.append(f'龙回头跌{pct_d0:.0f}%/前日板')
             flag = 'A'
             if -8 <= pct_d0 <= -6: score += 10
-            if vol_ratio < 0.85: score += 10       # 缩量 = 抛压已出清
+            if amount_ratio < 0.85: score += 10       # 缩量 = 抛压已出清
             if 25 <= mv <= 80: score += 10
         
         # === B: 堆量 2 连阳 ===
@@ -693,7 +714,7 @@ def scan_prev_day_setup(d0=None):
         if 'B' in info['tags'] and info['d1_pct'] >= 2 and (1 <= pct_d0 <= 6):
             score += 40; reasons.append(f'堆量阳{info["d1_pct"]:.0f}→{pct_d0:.0f}%')
             flag = flag or 'B'
-            if vol_ratio >= 1.2: score += 10
+            if amount_ratio >= 1.2: score += 10
             if 25 <= mv <= 80: score += 10
         
         # === C: D-1 炸≥2次回封 + 换手≥5% ===
@@ -706,18 +727,19 @@ def scan_prev_day_setup(d0=None):
         # 用户说的 "昨天跌-1~-6% 今天涨停" 的埋伏形态
         if code in rt_d2 and (-6 <= info['d1_pct'] <= -1):
             # D-1 温和回调, 今天绿盘或微红盘, 缩量 → 埋伏
-            if pct_d0 <= 1 and vol_ratio < 1.0:
+            if pct_d0 <= 1 and amount_ratio < 1.0:
                 score += 45; reasons.append(f'温和回调D-1跌{info["d1_pct"]:.1f}%缩量')
                 flag = flag or 'D'
-                if pct_d0 < 0 and vol_ratio < 0.8: score += 15  # 绿盘+极度缩量 = 最好
+                if pct_d0 < 0 and amount_ratio < 0.8: score += 15  # 绿盘+极度缩量 = 最好
                 if 25 <= mv <= 80: score += 10
         
         if not flag or score < 45: continue
         # s8 形态 → 次日涨停概率 (lessons #63 + 250 日回测)
         _prob_tup = _S8_LIMIT_UP_PROB.get(flag, (None, None))
         out.append({'code':code, 'name':name, 'pct':round(pct_d0,2), 'mv':round(mv,1),
+                    'mv_basis':'float',
                     'flag':flag, 'score':min(score,100), 'reasons':reasons[:3],
-                    'vol_ratio':vol_ratio,
+                    'amount_ratio':amount_ratio,
                     'next_day_limit_up_prob': _prob_tup[0],  # s8 专属: 次日涨停概率 %
                     'next_day_limit_up_prob_n': _prob_tup[1],
                     # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
@@ -751,19 +773,25 @@ def fetch_realtime(codes):
             raw_bytes = urllib.request.urlopen(req, context=ctx, timeout=8).read()
             raw = raw_bytes.decode('gbk', errors='ignore')
             break
-        except Exception as e:
+        except (OSError, ValueError, TypeError, AttributeError, RuntimeError,
+                http.client.HTTPException) as e:
             if attempt < 2:
                 time.sleep(0.3)
             else:
                 log.warning(f'  ❌ fetch_realtime 腾讯接口彻底失败 (已重试3次): {type(e).__name__}: {e}')
+                record_issue('fetch_realtime', 'network', f'{type(e).__name__}: {e}')
                 return {}
     if raw is None: return {}
     res = {}
     for t in tcodes:
         m = re.search(rf'v_{re.escape(t)}="([^"]+)"', raw)
-        if not m: continue
+        if not m:
+            record_issue('fetch_realtime', 'missing_quote', t)
+            continue
         f = m.group(1).split('~')
-        if len(f) < 46: continue
+        if len(f) < 46:
+            record_issue('fetch_realtime', 'short_fields', f'{t}:len={len(f)}')
+            continue
         try:
             code = t[2:]
             price = float(f[3]); prev = float(f[4]); open_p = float(f[5])
@@ -778,6 +806,8 @@ def fetch_realtime(codes):
                 turnover = None
             # 腾讯 qt 市值字段 (lessons #60): f[44]=流通市值, f[45]=总市值, 单位都是亿元
             # 2026-12-16 实测: 兆威机电 f44=228.91/f45=294.54, 与东财 QSPool ltsz/tshare 一一对应
+            # 策略侧统一流通市值 float_mv=f[44]; total_mv=f[45] 仅总市值展示/妖股榜口径
+            float_mv = float(f[44]) if len(f)>44 and f[44] else 0
             total_mv = float(f[45]) if len(f)>45 and f[45] else 0
             # 真实量比 = 腾讯 f[49] (2026-12-17 实测: 茅台 0.65 / 平安银行 1.36);
             # 东财 QSPool 的 lb 不是量比, 不能替代 (lessons #62)
@@ -797,13 +827,15 @@ def fetch_realtime(codes):
                 'amp': round((high-low)/prev*100,2) if prev>0 else 0,
                 'vol_yi': round(turnover_wan/1e4,2),
                 'turnover': turnover,
+                'float_mv': round(float_mv,2),
                 'total_mv': round(total_mv,2),
                 'vol_ratio': vol_ratio,
                 'limit_up': limit_up,
                 'sealed': price >= limit_up*0.995,
                 'touched_high': high >= limit_up*0.995,
             }
-        except Exception:
+        except (ValueError, TypeError, KeyError, IndexError) as e:
+            record_issue('fetch_realtime', 'row_parse', f'{t}:{type(e).__name__}: {e}')
             continue
     return res
 
@@ -882,8 +914,9 @@ def fetch_lhb_detail(date_str=None, force_date=False):
             detail['buy'][code] = float(b)
             detail['sell'][code] = float(s)
             detail['explain'][code] = str(it.get('EXPLAIN', '') or '')[:30]
-    except Exception as e:
-        print(f'  ⚠️ 龙虎榜解析失败: {e}')
+    except (ValueError, TypeError, KeyError, AttributeError) as e:
+        print(f'  ⚠️ 龙虎榜解析失败: {type(e).__name__}: {e}')
+        record_issue('lhb', 'parse', f'{type(e).__name__}: {e}')
     return query_date, detail
 
 def fetch_lhb_net_map(date_str=None, force_date=False):
@@ -913,7 +946,7 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
         # fetch_realtime 返回 dict key 就是原始传入的纯 code, 直接 match
         if code not in lhb_codes: continue
         if not is_mainboard(code): continue
-        mv = rt.get('total_mv', 0)
+        mv = rt.get('float_mv', 0)
         if mv > MAX_MV: continue
 
         score = 50
@@ -942,7 +975,7 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
             'name': rt.get('name',''),
             'score': score,
             'pct': rt.get('pct', 0),
-            'mv': mv,
+            'mv': mv, 'mv_basis': 'float',
             'reasons': reasons,  # 必须存 list, 前端 renderRow 用 .map() (lessons #56, 字符串会崩整页)
             'lhb': True,
             'lhb_date': query_date,
@@ -958,12 +991,12 @@ def scan_dragon_tiger(date_str=None, top_n=5, force_date=False):
     results.sort(key=lambda x: (-x['score'], -(x.get('lhb_net_buy') or 0), x['code']))
     # 放宽: 不卡 score≥40, 只要上榜就出 (但 top_n 截断)
     results = results[:top_n]
-    print(f'  🐉 s10 龙虎榜: {query_date} 上榜 {len(lhb_codes)} 只 → 主板≤100亿 {len(results)} 只')
+    print(f'  🐉 s10 龙虎榜: {query_date} 上榜 {len(lhb_codes)} 只 → 主板流通市值≤100亿 {len(results)} 只')
     return results
 
 # ============================================================
 # 🕳️ 策略⑪ 提前埋伏 (影子版, lessons #59 / #61)
-#   D 日收盘筛池: 东财 QSPool(强势股池) → 主板 / 总市值≤100亿 / 当日未封板 /
+#   D 日收盘筛池: 东财 QSPool(强势股池) → 主板 / 流通市值≤100亿 / 当日未封板 /
 #   涨幅 +1%~+9.5% / 换手率≥5% / 成交额≥1亿 / 板块热榜共振 (同行业今日有涨停)
 #   影子语义: 只出名单+分数; 不占仓位、不推送、不进权重导出;
 #             与 s8/s9 同票时让位给 s8/s9; 情绪冰点期不做 top2 截断 (无仓位风险)
@@ -1050,12 +1083,13 @@ def scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     except Exception as e:
         log.warning(f'  ❌ s11 提前埋伏失败, 输出空列表 (其他策略不受影响): '
                     f'{type(e).__name__}: {e}')
+        record_issue('s11', 'exception', f'{type(e).__name__}: {e}')
         return []
 
 def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     """提前埋伏 (影子版): D 日收盘筛池, 只出名单+分数+D+1 挂单价, 不参与仓位与推送.
 
-    硬门槛 (量化规格): 主板 / 首板启动前 / 总市值≤100亿 / 当日未封板 / 涨 +1%~+9.5% /
+    硬门槛 (量化规格): 主板 / 首板启动前 / 流通市值≤100亿 / 当日未封板 / 涨 +1%~+9.5% /
       换手≥5% / 成交额≥1亿 / 板块热榜共振 (同行业今日有涨停)
     首板前: QSPool `zttj` = {days: 统计窗口, ct: 窗口内涨停次数} (2026-12-16 实测,
       与 ZTPool `lbc` 交叉校验: 首开股份 3天3板 → zttj={days:3,ct:3}, lbc=3);
@@ -1130,8 +1164,8 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
     for it in pre:
         q = rt.get(it['code']) or {}
         if not q: continue
-        mv = q.get('total_mv', 0) or 0             # 总市值 (亿元, 腾讯 f[45], lessons #60)
-        if mv <= 0 or mv > MAX_MV: continue         # 总市值 ≤100亿
+        mv = q.get('float_mv', 0) or 0             # 流通市值 (亿元, 腾讯 f[44], 策略统一口径)
+        if mv <= 0 or mv > MAX_MV: continue         # 流通市值 ≤100亿
         # 池数据日 == 请求日(今日) 时才用腾讯实时做二次确认; 跨日/盘前池是 D-1,
         # 实时价与涨幅已是 D+1 盘中口径, 混用会把 D+1 走势当成 D 信号.
         pct_rt = q.get('pct', it['pct']) if pool_is_current else it['pct']
@@ -1151,20 +1185,20 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
         if amount >= 2e8: score += SCORE_W_S11['amt_big']
         # 量比只认腾讯 f[49] (2026-12-17 实测: QSPool 的 lb 与 f49 相关仅 0.17, 不是量比, lessons #65).
         # 跨日池的 f49 是 D+1 盘中口径, 与 D 信号不同源 → 记 None, 不拿池内 lb 顶替.
-        lb = q.get('vol_ratio') if pool_is_current else None
-        if lb is not None:
-            if lb >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{lb:.1f}')
-            elif lb >= 1.0: score += SCORE_W_S11['lb_mid']
+        vr = q.get('vol_ratio') if pool_is_current else None
+        if vr is not None:
+            if vr >= 1.5:   score += SCORE_W_S11['lb_high']; reasons.append(f'量比{vr:.1f}')
+            elif vr >= 1.0: score += SCORE_W_S11['lb_mid']
         if pool_is_current and q.get('touched_high'):
             score += SCORE_W_S11['touched_penalty']; reasons.append('⚠️触板回落')
 
         out.append({
             'code': it['code'], 'name': it['name'], 'hybk': hb,
-            'pct': round(pct_rt, 2), 'hs': round(hs, 1),
-            'amt': round(amount / 1e8, 2), 'mv': round(mv, 1),
-            'lb': round(lb, 1) if lb is not None else None,   # 量比 (腾讯 f[49]), 不是连板数
+            'pct': round(pct_rt, 2), 'to': round(hs, 1),
+            'amt': round(amount / 1e8, 2), 'mv': round(mv, 1), 'mv_basis': 'float',
+            'vol_ratio': round(vr, 1) if vr is not None else None,   # 量比 (腾讯 f[49])
             # 盘口原始值 (只补字段, 不改判定): 跨日/盘前池的腾讯行情是 D+1 口径,
-            # 与 D 信号不同源 → 一律 None, 不拿次日盘中值冒充 D0 (同 lb 的处理)
+            # 与 D 信号不同源 → 一律 None, 不拿次日盘中值冒充 D0 (同 vol_ratio 的处理)
             **{k: (q.get(k) if pool_is_current else None) for k in RT_BOARD_FIELDS},
             'score': max(score, 1), 'reasons': reasons[:3],   # reasons 一律 list (lessons #56)
             # D+1 五档挂单计划: 基准 = D 收盘 P0, 涨跌停由 P0 推 (不能用腾讯 f47/prev 的 D 日口径)
@@ -1654,7 +1688,8 @@ def _hot_empty_board(session='final', reason='universe_unavailable', t0=None):
                      'amount': '亿元', 'flow': '亿元', 'vol_ratio': '倍'},
             'caliber': {'pool': 'sina_hs_a_full_market',
                         'flow': 'eastmoney_emdatah5_getDBHistoryData',
-                        'kline': 'sina_daily_unadjusted'},
+                        'kline': 'sina_daily_unadjusted',
+                        'mv_basis': 'total'},
             'bull_start_top5': [],
             'meta': {'universe': 0, 'pool_zt': 0,
                      'funnel': {k: 0 for k in HOT_FUNNEL_KEYS},
@@ -1682,6 +1717,7 @@ def scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
     except Exception as e:
         log.warning(f'  ❌ 妖股榜失败, 输出空榜 (其他策略不受影响): '
                     f'{type(e).__name__}: {e}')
+        record_issue('hot_boards', 'exception', f'{type(e).__name__}: {e}')
         return _hot_empty_board(reason='scan_failed')
 
 
@@ -1890,7 +1926,8 @@ def _scan_hot_boards(date_str=None, zt_pool=None, market=None, now=None):
                      'amount': '亿元', 'flow': '亿元', 'vol_ratio': '倍'},
             'caliber': {'pool': 'sina_hs_a_full_market',
                         'flow': 'eastmoney_emdatah5_getDBHistoryData',
-                        'kline': 'sina_daily_unadjusted'},
+                        'kline': 'sina_daily_unadjusted',
+                        'mv_basis': 'total'},
             'bull_start_top5': top, 'meta': meta}
 
 
@@ -1905,7 +1942,9 @@ def load_strategy_weights():
     try:
         with open(wp) as f:
             return json.load(f)
-    except: return {}
+    except (OSError, ValueError) as e:
+        record_issue('weights', 'load', f'{type(e).__name__}: {e}')
+        return {}
 
 
 # ============================================================
@@ -2120,15 +2159,9 @@ def analyze_sentiment(zt_pool, zb_pool=None, zbd_count=0, degraded=False,
     use_rate = rate_new
     phase, strategies_on, why = classify_phase(use_rate, max_lb, max_board_ok)
     if not strategies_on:
-        advice = f'{why}{detail} → 追板全面暂停!'
-    elif phase == '主升期':
-        advice = f'{why} → 策略1/3/5全力出击!'
-    elif phase == '回暖期':
-        advice = f'{why} → 正常操作'
-    elif phase == '震荡期':
-        advice = f'{why}{detail} → 严格纪律, 炸板立即清'
+        advice = f'{why}{detail} → 冰点清空全部 11 策略 (0 仓)'
     else:
-        advice = f'{why}{detail} → 追板减半, 只做最强龙头'
+        advice = f'{why}{detail} → {phase} 仅展示 · 策略全出 (待验证)'
     return {
         'phase': phase, 'advice': advice, 'strategies_on': strategies_on,
         'limit_up_count': total, 'blow_up_count': zbc_count,
@@ -2158,7 +2191,9 @@ def _history_sentiments(history_path=None):
             # 旧档读取侧推导口径版本, 只在内存里标注, 不回写文件
             s['caliber'] = sentiment_caliber(s)
             out.append(s)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+            record_issue('history_sentiments', 'read',
+                         f'{os.path.basename(fp)}:{type(e).__name__}: {e}')
             continue
     return out
 
@@ -2245,11 +2280,14 @@ def scan_sector_board(zt_list, sent, prev_zt=None, prev_date=None):
 
     def fetch_board(url):
         raw = http_get(url, headers=headers)
-        if not raw: return []
+        if not raw:
+            record_issue('sector_board', 'http_empty', url)
+            return []
         try:
             data = json.loads(raw)
             diff = ((data.get('data') or {}).get('diff')) or []
-        except Exception:
+        except (ValueError, TypeError, AttributeError) as e:
+            record_issue('sector_board', 'json_decode', f'{url}:{type(e).__name__}: {e}')
             return []
         out = []
         for row in diff:
@@ -2271,7 +2309,8 @@ def scan_sector_board(zt_list, sent, prev_zt=None, prev_date=None):
                     'leader_lb': leader_lb,
                     'board_zb': board_zb,
                 })
-            except Exception:
+            except (TypeError, ValueError, KeyError, AttributeError) as e:
+                record_issue('sector_board', 'row_parse', f'{type(e).__name__}: {e}')
                 continue
         return out
 
@@ -2519,6 +2558,7 @@ def strategy1_竞价追板(zt_list):
             'rank':0,'code':z['代码'],'name':z['名称'],
             'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
             'to':round(to,1),'mv':round(mv,0),'amt':round(amt,1),
+            'mv_basis':'float',
             'score':score,'reasons':reasons,
         })
     results.sort(key=lambda x:-x['score'])
@@ -2550,7 +2590,7 @@ def strategy3_尾盘选票(zt_list):
         results.append({
             'rank':0,'code':z['代码'],'name':z['名称'],
             'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
-            'to':round(z['换手率'],1),'mv':round(mv,0),
+            'to':round(z['换手率'],1),'mv':round(mv,0),'mv_basis':'float',
             'amt':round(z['成交额']/1e8,1),'score':score,'reasons':reasons,
         })
     results.sort(key=lambda x:-x['score'])
@@ -2576,7 +2616,7 @@ def strategy5_2板接力(zt_list):
         results.append({
             'rank':0,'code':z['代码'],'name':z['名称'],
             'seal_min':sm,'zb':z['炸板次数'],'lb':z['连板数'],
-            'to':round(z['换手率'],1),'mv':round(mv,0),
+            'to':round(z['换手率'],1),'mv':round(mv,0),'mv_basis':'float',
             'amt':round(z['成交额']/1e8,1),
             'score': None,  # 硬门槛策略不做可解释评分 (s2/s4/s6 才走 SCORE_W_*)
             'reasons': [
@@ -2618,7 +2658,7 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
     d1_seal = {z['代码']: seal_to_min(z.get('首次封板时间')) for z in d1_zt}
     pool_codes = list(d1_codes)
     if rt_today:
-        pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
+        pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c].get('float_mv', 0)<=MAX_MV]
     pool_codes = list(set(pool_codes))
     if not pool_codes: return []
     rt = rt_d1 if rt_d1 else {}
@@ -2640,7 +2680,7 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
             'W1': q['buy_power'] > 1.0,       # 外盘>内盘
             'W2': q['gap_up'] >= 0,            # 不低开
             'W3': q['price'] > q['open'],      # 运行在开盘价之上
-            'W4': q['total_mv'] > 0,           # 有市值数据
+            'W4': q.get('float_mv', 0) > 0,           # 有流通市值数据
             'W5': code in d1_codes,            # D-1 曾涨停过
             'W6': q['vol_yi'] > 0.1,           # 有成交
         }
@@ -2648,7 +2688,7 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
         if hit6 < 4: continue
         
         # 评分 (仅展示/可解释; 不改 hit6 门槛与 -hit6 排序)
-        mv = q['total_mv']
+        mv = q.get('float_mv', 0)
         score = SCORE_W_S2['base'] + hit6 * SCORE_W_S2['per_hit']
         reasons = [f'弱转强{hit6}/6']
         if w['W2']: reasons.append('不低开')
@@ -2663,7 +2703,7 @@ def strategy2_盘中预判(rt_d1, d1_zt, rt_today=None):
         results.append({
             'rank':0,'code':code,'name':q['name'],'pct':pct,
             'buy_power':q['buy_power'],'gap_up':q['gap_up'],
-            'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
+            'vol_yi':q['vol_yi'],'mv':q.get('float_mv',0),'mv_basis':'float',
             'hit6':hit6,'weak':w,'ever_sealed':code in d1_codes,
             'lb': (d1_lb.get(code, 1) + 1) if code in d1_codes else 1,
             # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
@@ -2688,7 +2728,7 @@ def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
     d1_seal = {z['代码']: seal_to_min(z.get('首次封板时间')) for z in d1_zt}
     pool_codes = list(d1_codes)
     if rt_today:
-        pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c]['total_mv']<=MAX_MV]
+        pool_codes += [c for c in rt_today if is_mainboard(c) and rt_today[c].get('float_mv', 0)<=MAX_MV]
     pool_codes = list(set(pool_codes))
     if not pool_codes: return []
     rt = rt_d1 if rt_d1 else {}
@@ -2706,7 +2746,7 @@ def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
             'W1': q['buy_power'] > 1.2,
             'W2': q['gap_up'] >= -1,
             'W3': q['vol_yi'] > 0.3,
-            'W4': q['total_mv'] > 0 and q['total_mv'] <= MAX_MV,
+            'W4': q.get('float_mv', 0) > 0 and q.get('float_mv', 0) <= MAX_MV,
             'W5': q['pct'] > 1,
             'W6': q['price'] > q['open'],
             'W7': q['amp'] < 10,
@@ -2723,11 +2763,11 @@ def strategy4_尾盘预判(rt_d1, d1_zt, rt_today=None):
         if w['W5']: score += SCORE_W_S4['above_1pct']; reasons.append(f'涨{q["pct"]:.1f}%')
         if w['W6']: reasons.append('站上开盘价')
         if w['W7']: score += SCORE_W_S4['amp_tight']; reasons.append(f'振幅{q["amp"]:.1f}%')
-        if 25 <= q['total_mv'] <= 80: score += SCORE_W_S4['mv_mid']; reasons.append('中小市值')
+        if 25 <= q.get('float_mv', 0) <= 80: score += SCORE_W_S4['mv_mid']; reasons.append('中小市值')
         
         results.append({
             'rank':0,'code':code,'name':q['name'],'pct':q['pct'],
-            'vol_yi':q['vol_yi'],'total_mv':q['total_mv'],
+            'vol_yi':q['vol_yi'],'mv':q.get('float_mv',0),'mv_basis':'float',
             'hit':hit,'weak':w,
             # 盘口原始值 (只补字段, 不改判定): 本策略硬门槛已排除封过板的票 → sealed/touched_high 恒 False
             'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
@@ -2770,7 +2810,7 @@ def strategy6_龙回头(rt_d1, d1_zt):
         
         results.append({
             'rank':0,'code':code,'name':z['名称'],'pct':q['pct'],
-            'vol_yi':q['vol_yi'],'lb':z['连板数'],'mv':round(mv_yi,0),
+            'vol_yi':q['vol_yi'],'lb':z['连板数'],'mv':round(mv_yi,0),'mv_basis':'float',
             # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
             'amp':q.get('amp'), 'gap_up':q.get('gap_up'),
             'sealed':q.get('sealed'), 'touched_high':q.get('touched_high'),
@@ -3407,6 +3447,7 @@ def apply_t1_risk(strategy_vars, sent, date_str, stats_map=None, zt_list=None,
         if code not in closes_cache:
             bars = kline_fetch(code) if code else []
             closes_cache[code] = _hot_closes(bars, price, today)
+        # 换手字段统一为 to; legacy 行仍可能有 hs (s11 旧归档/外部输入) → 保留 fallback
         turnover = row.get('to', row.get('hs'))
         if turnover is None:
             turnover = q.get('turnover')
@@ -4112,15 +4153,20 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
     lb = (c.get('lb_history') or c.get('lb') or c.get('continuous_limits')
           or c.get('limit_up_days') or 1)
     try: lb = int(lb)
-    except: lb = 1
+    except (TypeError, ValueError):
+        record_issue('enrich', 'lb', f'{c.get("code","")}:{c.get("lb")!r}')
+        lb = 1
     lb = max(1, lb)
 
-    mktcap = (c.get('mktcap') or c.get('total_mv') or c.get('mv')
-              or c.get('total_market_cap') or 0)
+    # 市值统一流通口径: 优先 float_mv/mv, 仅兼容旧候选的 total_mv 字段名 (不改变已统一后的取值)
+    mktcap = (c.get('mktcap') or c.get('float_mv') or c.get('mv')
+              or c.get('total_mv') or c.get('total_market_cap') or 0)
     try:
         mktcap = float(mktcap)
         if mktcap >= 1e9: mktcap = mktcap / 1e8
-    except: mktcap = 0
+    except (TypeError, ValueError):
+        record_issue('enrich', 'mktcap', f'{c.get("code","")}:{mktcap!r}')
+        mktcap = 0
 
     code = str(c.get('code', '')).strip()
     name = str(c.get('name', '')).strip()
@@ -4390,7 +4436,8 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
                 atr = atr_fn(z.get('代码'), p)
                 if atr:
                     atr_map[z.get('代码')] = atr
-            except Exception:                          # noqa: BLE001
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as e:
+                record_issue('tomorrow_plan', 'atr', f'{z.get("代码")}:{type(e).__name__}: {e}')
                 atr = None
         row = {
             'code': z.get('代码'), 'name': z.get('名称'),
@@ -4911,7 +4958,8 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         if kline_fn and ref:
             try:
                 closes = _hot_closes(kline_fn(code), ref, sent.get('date') or '')
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
+                record_issue('daily_picks', 'kline', f'{code}:{type(e).__name__}: {e}')
                 closes = []
         safe = _safe_line(ref, closes, atr)
         it['industry'] = it['industry'] or (fund.get('industry') or '')
@@ -4919,7 +4967,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         # 缺失字段兜底: 不在今日涨停池的票 (s2/s4/s6/s9/融合票) 没有 zt_meta,
         # 换手率取腾讯实时, 流通市值取东财 f21 —— 不写 0.0% / None (lessons #87)
         to = round(_fnum(it['to']) or _fnum(q.get('turnover')), 2) or None
-        float_mv = it['float_mv_yi'] or fund.get('float_mv_yi') or q.get('total_mv')
+        float_mv = it['float_mv_yi'] or fund.get('float_mv_yi') or q.get('float_mv') or q.get('total_mv')
         seal_wan = round(_fnum(z.get('今日封单')) / 1e4, 0) if z else None
         # 质地分级: 亏损或 ROE<0 → poor, ROE>=8 且 PE>0 → good
         pe_v, roe_v = fund.get('pe'), fund.get('roe')
@@ -5036,6 +5084,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
 
 
 def run():
+    RUNTIME_ISSUES.clear()
     # === 启动闸门: 规则先于一切, 不满足就 exit ===
     assert_rules_ready()
     print_rules_banner()
@@ -5141,8 +5190,9 @@ def run():
                     zbd_count += 1
         if zbd_count > 0:
             print(f"  🔍 盘中炸板跳水监测: {zbd_count} 只主板票封过板但未封住 (教训 #50)")
-    except Exception as e:
-        print(f"  ⚠️ 炸板跳水监测跳过: {e}")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+        print(f"  ⚠️ 炸板跳水监测跳过: {type(e).__name__}: {e}")
+        record_issue('zbd_monitor', 'exception', f'{type(e).__name__}: {e}')
     
     # 4.2 仅当炸板池主路径不可用且无旧归档可用时, 用 touched_high 重算 L2
     if sent.get('degraded') and sent.get('blow_up_basis') not in ('zb_pool', 'history'):
@@ -5166,9 +5216,10 @@ def run():
     try:
         from weak_turn import scan_weak_turn
         s_weak = scan_weak_turn()
-    except Exception as e:
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError) as e:
         s_weak = []
-        print(f'  ⚠️ weak_turn 失败: {e}')
+        print(f'  ⚠️ weak_turn 失败: {type(e).__name__}: {e}')
+        record_issue('weak_turn', 'exception', f'{type(e).__name__}: {e}')
 
     # --- s10 龙虎榜异动 Rumor Scanner (lessons #52) ---
     s10 = scan_dragon_tiger(date_str)
@@ -5245,10 +5296,6 @@ def run():
         cfg = BY_SHORT[short]['console']
         print_strategy(BY_SHORT[short]['order'], cfg['icon'], cfg['title'], strategy_vars[short],
                        [tuple(c) for c in cfg['cols']])
-        if short == 's7' and s7 and not sent['strategies_on']:
-            print("  ⚠️ 冰点期 → ⑦只做观察, 不追! 等次日竞价确认")
-        if short == 's10' and s10 and not sent['strategies_on']:
-            print("  ⚠️ 冰点期 → ⑩龙虎榜只做观察, 等情绪回暖后跟进!")
         if short == 's11' and s11:
             print("  🕳️ 影子·观察期 → 只出名单/分数, 不占仓位 · 不推送 · 不进权重")
     
@@ -5272,8 +5319,8 @@ def run():
         qs_raw_url = (f'https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989'
                       f'&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort=zdp%3Adesc&date={date_str}')
         qs_all_for_report = json.loads(http_get(qs_raw_url) or '{}').get('data',{}).get('pool',[])
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+        record_issue('freshness', 'qspool_report', f'{type(e).__name__}: {e}')
     freshness = build_data_freshness(
         date_str, zt, qs_all=qs_all_for_report,
         rt_total=len(rt)+len(rt_d1), zbd_count=zbd_count,
@@ -5368,7 +5415,9 @@ def run():
            # 💥 账户回撤硬规则 (RULES['账户回撤']): 只读 state/account.json, 不改选股
            'account_dd': acc_dd,
            # 🚫 选股阶段可成交性预判 (台账 #30 选股侧): 距涨停价 <0.5% 标记, 只标记不删票
-           'no_fill_precheck': no_fill_block}
+           'no_fill_precheck': no_fill_block,
+           # 运行期异常可观测记录 (P1-3): record_issue() 收集, 上限 RUNTIME_ISSUES_MAX
+           'runtime_issues': list(RUNTIME_ISSUES)}
     # 7.5 enrich: 给所有候选补 buy_reason + sell_plan (lessons #64)
     #    不改选股逻辑, 只给现有 output 追加字段
     _phase_now = sent.get('phase') or '未知'
@@ -5390,8 +5439,9 @@ def run():
                 p = row.get('price')
                 if p:
                     _px_map[code] = float(p)
-        except Exception as _e:                        # noqa: BLE001
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as _e:
             print(f'  ⚠️ 价位兜底取价失败: {type(_e).__name__}: {_e} (price_plan 记 None)')
+            record_issue('px_fallback', 'fetch_realtime', f'{type(_e).__name__}: {_e}')
         print(f'  💰 价位兜底: 需补 {len(set(_need_px))} 只 → 取到 {len(_px_map)} 只 (腾讯实时)')
     # 7.45 个股波动 ATR14: 每票自己的目标/止损/持有周期都从它推 (lessons #84)
     #      日 K 走新浪 (与 r20/r60 同源, 有 1h 缓存); 缺失的票不猜, 退回连板档位并在字段里标 lb_bucket
@@ -5408,8 +5458,9 @@ def run():
                 _atr_map[code] = _a
             else:
                 _atr_fail += 1
-        except Exception as _e:                        # noqa: BLE001
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as _e:
             _atr_err += 1
+            record_issue('atr', 'fetch', f'{code}:{type(_e).__name__}: {_e}')
             if _atr_err <= 2:
                 print(f'  ⚠️ ATR 取数失败 {code}: {type(_e).__name__}: {_e}')
     print(f'  🌊 个股波动 ATR14: {len(_atr_map)} 只有效 / {_atr_fail} 只K线不足 / {_atr_err} 只取数失败'
@@ -5431,8 +5482,9 @@ def run():
             _n = attach_news_risk(_rows, days=7)
             print(f'  📰 公告利空扫描: {len(_rows)} 只候选, {_n} 只命中风险标签'
                   f' (打标记不下架, 见 announcements.RISK_TAGS)')
-        except Exception as _e:                       # noqa: BLE001
+        except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError) as _e:
             print(f'  📰 公告利空扫描失败: {type(_e).__name__}: {_e} (不影响主流程)')
+            record_issue('announcements', 'risk_scan', f'{type(_e).__name__}: {_e}')
 
     for short, key in zip(CANON_SHORTS, STRATEGY_JSON_KEYS):
         out[key] = strategy_vars[short]
@@ -5473,7 +5525,8 @@ def run():
         try:
             _closes = _hot_closes(fetch_sina_kline(_c, RET_KLINE_BARS), _px, _today_ymd)
             _r60_map[_c] = price_return(_closes, 60)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as _e:
+            record_issue('r60', 'kline', f'{_c}:{type(_e).__name__}: {_e}')
             _r60_map[_c] = None
     tomorrow = build_tomorrow_plan(
         zt, rt, sent, strategy_vars, atr_map=_atr_map,
@@ -5504,25 +5557,29 @@ def run():
     if _miss:
         try:
             rt.update(fetch_realtime(_miss))
-        except Exception as _e:
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as _e:
             print(f"  ⚠️ 候选补实时价失败: {type(_e).__name__}: {_e}")
+            record_issue('daily_picks', 'rt_fetch', f'{type(_e).__name__}: {_e}')
     if _pick_codes:
         try:
             _fund_map = fetch_fundamentals(_pick_codes)
-        except Exception as _e:
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as _e:
             print(f"  ⚠️ 基本面取数失败, 估值/质地按无数据处理: {type(_e).__name__}: {_e}")
+            record_issue('daily_picks', 'fundamentals', f'{type(_e).__name__}: {_e}')
         try:
             _ind_pe = fetch_industry_pe()
-        except Exception as _e:
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as _e:
             print(f"  ⚠️ 行业 PE 取数失败, 估值退回绝对值口径: {type(_e).__name__}: {_e}")
+            record_issue('daily_picks', 'industry_pe', f'{type(_e).__name__}: {_e}')
         # 排雷: 公告标题 + 财务/交易硬指标 (百傲化学教训, lessons #89)
         try:
             _risk_map = risk_scan.scan(_pick_codes, funds=_fund_map, quotes=rt)
             _hard = [v for v in _risk_map.values() if v.get('level') == '高危']
             print(f"  🚫 排雷: {len(_hard)} 只高危被踢出清单"
                   + (f" ({', '.join(v['code'] + v['name'] for v in _hard[:6])})" if _hard else ''))
-        except Exception as _e:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError) as _e:
             print(f"  ⚠️ 排雷取数失败, 本轮清单不含风险筛查结论: {type(_e).__name__}: {_e}")
+            record_issue('daily_picks', 'risk_scan', f'{type(_e).__name__}: {_e}')
     _sent_with_date = dict(sent)
     _sent_with_date['date'] = date_str
     daily = build_daily_picks(
@@ -5618,8 +5675,9 @@ def push_notify(out, sent, sb):
                 print(f"  📡 推送成功 ({len(markdown)} chars)")
             else:
                 print(f"  ⚠️ 推送返回异常: {resp}")
-    except Exception as e:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as e:
         print(f"  ⚠️ 推送失败: {type(e).__name__}: {str(e)[:60]} (不影响主流程)")
+        record_issue('push', 'exception', f'{type(e).__name__}: {e}')
 
 # ============================================================
 # 🧾 策略注册表自检 (只读, 不跑策略/不发请求) — python3 run_all.py --check-registry
@@ -5669,8 +5727,8 @@ def _scan_backtest(path):
             sys.path.insert(0, root)
         bt = importlib.import_module('backtest')
         return list(bt.STRATEGY_KEYS), dict(bt.STRATEGY_FULL)
-    except Exception:
-        pass
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+        record_issue('registry', 'backtest_import', f'{type(e).__name__}: {e}')
     tree = _ast_parse(path)
     keys = _ast_assign(tree, 'STRATEGY_KEYS')
     full = _ast_assign(tree, 'STRATEGY_FULL')
@@ -5722,7 +5780,7 @@ def check_registry():
     try:
         with open(MANIFEST_FILE, encoding='utf-8') as f:
             manifest = json.load(f)
-    except Exception as e:
+    except (OSError, ValueError) as e:
         print(f'❌ 读取 strategy_manifest.json 失败: {e}')
         return 1
 

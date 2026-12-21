@@ -469,6 +469,7 @@ class ScanHotBoardsTest(unittest.TestCase):
                     'flow_failed_codes', 'kline_failed_codes', 'insufficient_bars_codes'):
             self.assertIn(key, meta)
         self.assertEqual(set(meta['funnel']), set(run_all.HOT_FUNNEL_KEYS))
+        self.assertEqual(hb['caliber'].get('mv_basis'), 'total', "妖股榜市值口径必须为总市值")
         r = hb['bull_start_top5'][0]
         for key in ('rank', 'code', 'name', 'price', 'pct', 'total_mv', 'turnover',
                     'amount', 'vol_ratio', 'ma', 'shape', 'zt5', 'zt10', 'flow', 'score', 'tags'):
