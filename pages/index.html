@@ -559,9 +559,9 @@ function renderRow(it, i, key){
   if(d1zb!==null && d1zb>0) meta.push(`D-1炸${d1zb}`);
   const d1sm = asNum(it.d1_seal_min);
   if(d1sm!==null && d1sm<1440) meta.push(`D-1 ${Math.floor(d1sm/60)}:${String(d1sm%60).padStart(2,'0')}封`);
-  // 换手: 多数策略用 to; s11 提前埋伏输出的是 hs (lessons #59)
-  const to = it.to!==undefined ? it.to : it.hs;
-  if(to!==undefined) meta.push(`换手${to}%`);
+  // 换手字段统一为 to; legacy 行 (旧 s11 快照/外部输入) 仍可能有 hs → 保留 fallback
+  const to = it.to!==undefined && it.to!==null ? it.to : it.hs;
+  if(to!==undefined && to!==null) meta.push(`换手${to}%`);
   if(it.amt!==undefined) meta.push(`成交${it.amt}亿`);
   // 20 个交易日涨幅 (r20): 后端 RULES['首板追高'] 同口径; 缺失显示 — 不按 0 猜
   const r20 = asNum(it.r20);
@@ -580,8 +580,10 @@ function renderRow(it, i, key){
       ? renderLadder(pl)
       : `<div class="meta">D+1 挂单: 基准${pl.p} · L1 ${pl.l1} · L2 ${pl.l2} · L3 ${pl.l3} · 止损${pl.stop}</div>`;
   }
-  // s7/s11 的 lb 是量比, 不是连板数 → 不套「N板」标签
-  const lbHtml = ['s7_charge_alert','s11_pre_ambush'].includes(key) ? '' : lbTag(it.lb);
+  // lb 仅作连板数 (s7 量比→vol_ratio, s11 换手→to, 不再占用 lb)
+  // legacy 快照兼容: 旧 s11 行 (无 mv_basis) 的 lb 是量比(非连板), 不能渲染成「N板」
+  const legacyLbVol = it.mv_basis === undefined && it.hs !== undefined && it.lb !== undefined && it.vol_ratio === undefined;
+  const lbHtml = legacyLbVol ? '' : lbTag(it.lb);
   // === 🛡️ T+1 风险 (SPEC-T1-risk-gate-v1.md): 个股高危标红 + 策略级样本/概率 ===
   const danger = it.t1_danger === true;
   const risk = (it.risk && typeof it.risk==='object') ? it.risk : null;
@@ -615,13 +617,16 @@ function renderRow(it, i, key){
   const noFillHtml = it.no_fill===true
     ? `<span class="tag tz" title="距涨停价${nfDist!==null?nfDist+'%':'未知'} · 只标记不删票 · D+1 开盘确认">🚫 ${esc(it.no_fill_label||'次日高风险买不进')}</span>`
     : '';
+  const mvNum = asNum(it.mv);
+  const hasScore = it.score !== undefined;
+  const scoreNum = asNum(it.score);
   return `<div class="row${danger?' danger':''}">
     <div class="idx">${i+1}</div>
     <div class="main">
       <div class="nm">${it.name||''}<span class="cd">${code}</span>
         <span class="tag ${cls}">${label}</span>${danger?'<span class="tag td">高危·出货嫌疑</span>':''}${noFillHtml}${lbHtml}${zbTag(it.zb)}
         ${it.sealed===true?'<span class="tag tl">封住</span>':''}${it.touched_high===true&&it.sealed!==true?'<span class="tag tz">触板未封</span>':''}
-        ${it.mv!==undefined?`<span class="tag tl">mv=${it.mv}亿</span>`:''}
+        ${mvNum!==null?`<span class="tag tl">mv=${mvNum}亿</span>`:''}
       </div>
       ${meta.length?`<div class="meta">${meta.join(' · ')}</div>`:''}
       ${reasons?`<div class="reasons">${reasons}</div>`:''}
@@ -631,7 +636,7 @@ function renderRow(it, i, key){
       ${t1Note}
       ${plan}
     </div>
-    ${it.score!==undefined?`<div class="score"><div class="v">${it.score}</div><div class="l">评分</div></div>`:''}
+    ${hasScore?`<div class="score"><div class="v">${scoreNum!==null?scoreNum:'—'}</div><div class="l">评分</div></div>`:''}
   </div>`;
 }
 
@@ -1157,9 +1162,9 @@ function renderS3Preview(pv){
     : `<div class="empty">${pv.note||'无预判名单'}</div>`;
   let diffHtml = '';
   if(diff){
-    const add = (diff.added||[]).map(r=>`<div class="add">➕ 收盘新增 ${r.name||''}(${r.code||''}) 评分${r.score!==undefined?r.score:'—'} 收盘涨${r.close_pct!==undefined&&r.close_pct!==null?r.close_pct+'%':'—'}</div>`).join('');
+    const add = (diff.added||[]).map(r=>`<div class="add">➕ 收盘新增 ${r.name||''}(${r.code||''}) 评分${asNum(r.score)!==null?asNum(r.score):'—'} 收盘涨${r.close_pct!==undefined&&r.close_pct!==null?r.close_pct+'%':'—'}</div>`).join('');
     const rem = (diff.removed||[]).map(r=>`<div class="rm">➖ 预判落空 ${r.name||''}(${r.code||''}) 14:45 涨${r.pct_1445!==undefined&&r.pct_1445!==null?r.pct_1445+'%':'—'}</div>`).join('');
-    const chg = (diff.changed||[]).map(r=>`<div class="chg">🔁 ${r.name||''}(${r.code||''}) 14:45 涨${r.pct_1445!==undefined&&r.pct_1445!==null?r.pct_1445+'%':'—'} → 收盘${r.close_pct!==undefined&&r.close_pct!==null?r.close_pct+'%':'—'} · 评分 ${r.score_1445!==undefined?r.score_1445:'—'}→${r.score!==undefined?r.score:'—'}</div>`).join('');
+    const chg = (diff.changed||[]).map(r=>`<div class="chg">🔁 ${r.name||''}(${r.code||''}) 14:45 涨${r.pct_1445!==undefined&&r.pct_1445!==null?r.pct_1445+'%':'—'} → 收盘${r.close_pct!==undefined&&r.close_pct!==null?r.close_pct+'%':'—'} · 评分 ${asNum(r.score_1445)!==null?asNum(r.score_1445):'—'}→${asNum(r.score)!==null?asNum(r.score):'—'}</div>`).join('');
     diffHtml = `<div class="s3pv-diff"><div>差异 vs 15:05 确认版: 新增 ${(diff.added||[]).length} / 落空 ${(diff.removed||[]).length} / 变化 ${(diff.changed||[]).length} / 一致 ${asNum(diff.same)||0}</div>${add}${rem}${chg}</div>`;
   }
   return `<div class="s3pv">

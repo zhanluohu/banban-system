@@ -18,7 +18,7 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
     
     Phase 1. 交叉池: (D-1 涨停池 ∪ D-1 涨≥3%) ∩ 今日 QSPool(-5~+5%)
     Phase 2. 硬门槛: 主板 + 市值≤100亿 + 换手≥3% + 今日没封过板
-    Phase 3. 加分项: 振幅<8%(缩量代理) + 绿盘 + 板块共振 + 首板
+    Phase 3. 加分项: 成交额比 amount_ratio (缩量<0.85) + 绿盘 + 板块共振 + 首板
     Phase 4. 输出 top_n 带 score + reasons
     """
     MAX_MV = RULES['参数']['MAX_MV']
@@ -122,7 +122,8 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
         if q.get('sealed') or q.get('touched_high'): continue
         
         # H3: 换手 ≥ 3%
-        # 注意: fetch_realtime (腾讯) 返回里没有换手字段, 只有 QSPool 的 hs, 不能写 q.get('to')
+        # 换手取今日 QSPool 的 hs (东财口径; 输出字段统一为 to, 不再输出 hs).
+        # 腾讯 fetch_realtime f38 为同一指标的另一来源, 本策略不混用两套口径.
         hs = info0['hs'] or 0
         if hs < 3: continue
         
@@ -132,14 +133,14 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
         # === 加分项 ===
         score, reasons = 10, []
         hb = (zt['hybk'] if zt else d1_qs_strong.get(code, {}).get('hybk', '')) or ''
-        # 真实量比 = 今日成交额 / D-1 成交额 (Devil 实测: amp 代理缩量误判率 38%, 见 lessons #49)
+        # 成交额比 amount_ratio = 今日成交额 / D-1 成交额 (教训 #49: amp 代理缩量误判率 38%)
         d1_amt = (zt['amount'] if zt else d1_qs_strong.get(code, {}).get('amount', 0)) or 0
-        vol_ratio = round(info0['amount'] / d1_amt, 2) if d1_amt else 1.0
+        amount_ratio = round(info0['amount'] / d1_amt, 2) if d1_amt else 1.0
         
-        # W1: 缩量 (真实量比, 不再用振幅代理). 量比<0.85=抛压出清
-        if vol_ratio < 0.85: score += 20; reasons.append(f'缩量{vol_ratio:.2f}')
-        elif vol_ratio < 1.0: score += 10
-        elif vol_ratio > 1.5: score -= 10; reasons.append(f'放量{vol_ratio:.2f}')  # 放量滞涨=出货嫌疑
+        # W1: 缩量 (成交额比, 不再用振幅代理). amount_ratio<0.85=抛压出清
+        if amount_ratio < 0.85: score += 20; reasons.append(f'缩量{amount_ratio:.2f}')
+        elif amount_ratio < 1.0: score += 10
+        elif amount_ratio > 1.5: score -= 10; reasons.append(f'放量{amount_ratio:.2f}')  # 放量滞涨=出货嫌疑
         
         # W2: 绿盘 (回踩更深, 反转弹性大)
         if pct_rt < 0: score += 15; reasons.append(f'绿盘{pct_rt:.1f}%')
@@ -164,12 +165,13 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
             'code': code, 'name': info0['name'],
             'pct': round(pct_rt, 2),
             'd1_pct': round(zt['d1_pct'] if zt else d1_qs_strong[code]['d1_pct'], 2),
-            'hs': round(hs, 1),
+            'to': round(hs, 1),
             'mv': round(info0['ltsz'] / 1e8, 1),
+            'mv_basis': 'float',
             'score': max(score, 1),
             'reasons': reasons[:3],
             'hybk': hb,
-            'vol_ratio': vol_ratio,
+            'amount_ratio': amount_ratio,
             # 盘口原始值 (只补字段, 不改判定): D0 振幅/开盘涨幅/封住/触板
             'amp': q.get('amp'), 'gap_up': q.get('gap_up'),
             'sealed': q.get('sealed'), 'touched_high': q.get('touched_high'),

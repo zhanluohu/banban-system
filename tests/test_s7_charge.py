@@ -39,7 +39,8 @@ class ScanChargeWatchTest(unittest.TestCase):
         # 池 lb=9.9 若被当量比会拿满 20 分; 腾讯 f49=1.0 → 量能项 0 分
         out = self._scan([_pool_row(lb=9.9)], {'600001': {'vol_ratio': 1.0}})
         self.assertEqual(len(out), 1)
-        self.assertEqual(out[0]['lb'], 1.0, "输出量比必须是腾讯 f[49]")
+        self.assertEqual(out[0]['vol_ratio'], 1.0, "输出量比字段 vol_ratio 必须取腾讯 f[49]")
+        self.assertEqual(out[0]['mv_basis'], 'float')
         self.assertEqual(out[0]['score'], 70, "基础10+距板30+换手15+市值15, 量比不加分")
         self.assertNotIn('量比', ' '.join(out[0]['reasons']))
 
@@ -52,7 +53,7 @@ class ScanChargeWatchTest(unittest.TestCase):
         with self.assertLogs('banban', level='WARNING') as cm:
             out = self._scan([_pool_row(lb=9.9)], {})
         self.assertEqual(len(out), 1, "量比缺失只是不加分, 预警票不剔除")
-        self.assertIsNone(out[0]['lb'])
+        self.assertIsNone(out[0]['vol_ratio'])
         self.assertEqual(out[0]['score'], 70)
         self.assertTrue(any('量比缺失' in line for line in cm.output))
 
