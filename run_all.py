@@ -1183,7 +1183,7 @@ def _scan_pre_ambush(date_str=None, top_n=6, dedupe_codes=None, zt_list=None):
 #   多头刚启动: MA5>MA10>MA20 + MA5 上穿 MA10 在 3 日内 + 站上 MA20 ≤10 日 + MA20 近 3 日上行
 #   防追高: 距 MA20 ≤20% 且近 5 日涨幅 ≤15%
 #   首次启动: 近 5 日无涨停 (zt5=0), 硬条件
-#   放量: 量比 ≥1.2 (腾讯 f[49] 实时量比; QSPool 的 lb 不是量比, lessons #62)
+#   放量: 量比 ≥1.5 (HOT_MIN_VOL_RATIO; 腾讯 f[49] 实时量比; QSPool 的 lb 不是量比, lessons #62)
 #   资金流: 东财 emdatah5 getDBHistoryData 日序列合成 1/2/3/5/10 日 + 连续净流入天数
 #     (push2his 在本环境 TLS 断, 不可用; 新浪资金流口径不同, 禁止混用/相加, lessons #58)
 #   总市值: 新浪 mktcap(万元→亿) 优先, 回退腾讯 f[45]; 禁止用 ltsz / 腾讯 f[44] (流通市值)

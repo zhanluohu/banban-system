@@ -132,13 +132,22 @@ class StartModeTest(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
         self.assertIn("部署失败", proc.stdout)
 
-    def test_full_mode_deploy_failure_keeps_exit_zero_but_reports_failure(self):
-        """默认模式保持 exit 0 旧语义, 但必须打 ❌ 部署失败 + 原因, 不得留成功字样."""
+    def test_deploy_false_cli_exits_nonzero_with_reason(self):
+        """待办 01 验收: BANBAN_DEPLOY_CLI=/bin/false 必须 exit 1 且打印原因."""
+        proc = self._run([], "/bin/false")
+        self.assertNotEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertIn("❌ 部署失败：", proc.stdout)
+        self.assertRegex(proc.stdout, r"CLI 退出码 \d+", "无 error.message/code 时应打印退出码")
+        self.assertNotIn("部署成功", proc.stdout)
+
+    def test_full_mode_deploy_failure_exits_nonzero(self):
+        """默认模式部署失败必须非 0 并打印原因, 不得把未上线当成功 (P0-1)."""
         proc = self._run([], self.fail_cli)
-        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertNotEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
         self.assertIn("❌ 部署失败：", proc.stdout)
         self.assertIn("TEST", proc.stdout, "失败原因(error.code)未打印")
         self.assertNotIn("部署成功", proc.stdout, "失败分支不得出现「部署成功」字样")
+        self.assertNotIn("🎉 完成!", proc.stdout, "部署失败不得继续打印完成横幅")
 
     def test_default_site_id_is_active(self):
         """默认站点必须是 37nnich32djjngil31j, 过期的 37q43okmd7zywz20dm3 不得残留.
@@ -160,6 +169,7 @@ class StartModeTest(unittest.TestCase):
         self.assertIn("部署成功", success_branch)
         self.assertNotIn("部署成功", fail_branch)
         self.assertIn("❌ 部署失败：", fail_branch)
+        self.assertIn("exit 1", fail_branch, "部署失败分支必须显式 exit 1")
 
     def test_unknown_argument_is_rejected(self):
         """未知参数不能悄悄落回完整链路(那会顺手归档)."""

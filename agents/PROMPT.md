@@ -82,16 +82,16 @@
 cd "$(git rev-parse --show-toplevel)" && bash start.sh
 ```
 
-五步顺序，第 1~4 步失败即 `exit 1`；第 5 步部署在 CLI 不可用时默认模式只警告跳过（`--intraday` 仍 `exit 1`）：
+五步顺序，任一步失败即 `exit 1`（含第 5 步部署：CLI 缺失/失败打印原因并 `exit 1`；`--no-deploy` 跳过部署仍 `exit 0`）：
 
 ```
 1. python3 run_all.py        → 拉涨停池 → 情绪闸门 → 11策略 → 写 run_all_result.json
 2. 新鲜度闸门               → JSON['date'] 不是今天 → 拒绝部署
 3. 页面自检闸门             → 硬编码股票代码 / STRATS 顺序与 manifest 不一致 → 拒绝
 4. JSON 结构闸门            → tools/validate_result.py（manifest 派生策略键 + 候选字段类型）→ 拒绝
-5. 部署 traesite            → https://37q43okmd7zywz20dm3.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
+5. 部署 traesite            → https://37nnich32djjngil31j.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
                                CLI 解析: BANBAN_DEPLOY_CLI → 插件写死路径 → /trae/shared 副本
-                               默认模式都没有/失败则跳过 (不 exit 1); --intraday 失败 exit 1
+                               full/--intraday 部署失败 (含 CLI 缺失) 均 exit 1; --no-deploy 跳过部署
 ```
 
 **只跑不部署**（盘中快速看）：`python3 run_all.py`

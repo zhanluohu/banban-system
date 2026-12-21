@@ -7,7 +7,7 @@
   backfill_results     新浪日K回填 D+1/D+3/D+5 (--backfill / --all)
   print_signal_health  按 策略×score×phase 统计 D+1 胜率/均盈/均亏/盈亏比 (--stats / --all)
                        (持有期 D+1/D+3/D+5 的维度只在 --weight 导出时使用)
-  rule_diff            新旧规则候选集/phase 对比 (--rule-diff)
+  rule_diff            归档 phase/炸板率复核 (--rule-diff; MAX_MV 候选代理已废弃)
   export_weights       策略×phase×持有期 权重导出 (--weight)
 
 用法:
@@ -70,7 +70,8 @@ def fetch_sina_kline(code, days=90, use_cache=True):
             with open(cp) as f: cached = json.load(f)
             if (cached.get('ts', 0) + 3600) > _dt.datetime.now().timestamp():  # 1 小时有效
                 cache_hit = True
-        except: pass
+        except Exception:
+            pass
     if cache_hit:
         return cached.get('data', [])
     # --- 拉新浪 ---
@@ -97,7 +98,8 @@ def fetch_sina_kline(code, days=90, use_cache=True):
         import datetime as _dt
         with open(cp, 'w') as f:
             json.dump({'ts': int(_dt.datetime.now().timestamp()), 'data': data}, f)
-    except: pass
+    except Exception:
+        pass
     return data
 
 
@@ -449,7 +451,8 @@ def backfill_results(history_path=None):
         for fut in as_completed(futs):
             c = futs[fut]
             try: kc[c] = fut.result()
-            except: kc[c] = []
+            except Exception:
+                kc[c] = []
 
     backfills = 0
     skipped = 0
@@ -513,8 +516,8 @@ def backfill_results(history_path=None):
 # ============================================================
 def print_signal_health(history_path=None):
     """
-    按 s1~s9 × score区间(0-50,50-70,70+) × phase(冰点/分歧/震荡/回暖/主升)
-    输出: 胜率%, 平均盈利%, 样本数
+    按 s1~s11 × score区间(未评分,0-50,50-70,70+) × phase(冰点/分歧/震荡/回暖/主升)
+    输出: 胜率%, 平均盈利%, 平均亏损%, 盈亏比, 样本数
     """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
@@ -549,10 +552,12 @@ def print_signal_health(history_path=None):
             phase = 'v1-未分桶'
         for short in STRATEGY_KEYS:
             for row in data.get(short, []):
-                score = row.get('score', 0) or 0
-                if score < 50:   sb = '0-50'
-                elif score < 70: sb = '50-70'
-                else:            sb = '70+'
+                raw_score = row.get('score')
+                if not isinstance(raw_score, (int, float)) or isinstance(raw_score, bool):
+                    sb = '未评分'
+                elif raw_score < 50:   sb = '0-50'
+                elif raw_score < 70:   sb = '50-70'
+                else:                  sb = '70+'
                 key = (short, sb, phase)
                 buckets.setdefault(key, []).append(row)
 
@@ -580,7 +585,10 @@ def print_signal_health(history_path=None):
 
         total_rows = 0
         win_rows = 0
-        sum_profit = 0.0
+        total_win_n = 0
+        total_loss_n = 0
+        total_win_sum = 0.0
+        total_loss_sum = 0.0
         for key, rows in items:
             short, sb, phase = key
             filled = [r for r in rows if r.get('d1_gain') is not None]
@@ -600,17 +608,23 @@ def print_signal_health(history_path=None):
                 pf_ratio = f"{(sum(wins)/len(wins))/abs(sum(losses)/len(losses)):.2f}" if wins and losses and sum(losses)!=0 else '--'
                 total_rows += n_fill
                 win_rows += len(wins)
-                sum_profit += sum(gains)
+                total_win_n += len(wins)
+                total_loss_n += len(losses)
+                total_win_sum += sum(wins)
+                total_loss_sum += sum(losses)
             basis = T1_ENTRY_BASIS.get(short, 'none')
             print(f"{short:<4} {sb:<7} {phase:<10} {len(rows):>5} {n_fill:>6} {win_rate:>7} "
                   f"{avg_gain:>7} {avg_loss:>7} {pf_ratio:>6} {basis:<11}")
 
         if total_rows > 0:
-            print('-' * len(header))
             overall_wr = f"{win_rows/total_rows*100:.1f}%"
-            overall_pf = f"{sum_profit/total_rows:+.2f}"
+            overall_gain = f"{total_win_sum/total_win_n:+.2f}" if total_win_n else '--'
+            overall_loss = f"{total_loss_sum/total_loss_n:+.2f}" if total_loss_n else '--'
+            overall_pf = (f"{(total_win_sum/total_win_n)/abs(total_loss_sum/total_loss_n):.2f}"
+                          if total_win_n and total_loss_n and total_loss_sum != 0 else '--')
+            print('-' * len(header))
             print(f"{'📌 合计':<34} {total_rows:>5} {total_rows:>6} {overall_wr:>7} "
-                  f"{'':>7} {'':>7} {overall_pf:>6} {_gname:<11}")
+                  f"{overall_gain:>7} {overall_loss:>7} {overall_pf:>6} {_gname:<11}")
     print()
 
 
@@ -619,10 +633,10 @@ def print_signal_health(history_path=None):
 # ============================================================
 def rule_diff(history_path=None):
     """
-    对比规则变更前后的候选集差异 (lessons #50/#51):
-    旧炸板率 = 只算 ZTPool zbc>0
-    新炸板率 = (ZTPool zbc>0 + QSPool touched_high) / 主板总数
-    输出: 每日 phase 变更 + 候选集差集
+    复核归档 phase 与真实炸板率口径 (lessons #50/#51):
+    - 旧/新炸板率口径差异: 归档只存结果, 旧口径无法离线重算
+    - MAX_MV 新旧候选对比: 归档未存市值, 已下线 score≥50/≥30 的代理口径
+    输出: 每日 phase 变更提示 + 归档候选数
     """
     if history_path is None:
         history_path = os.path.join(_HERE, 'history')
@@ -644,18 +658,7 @@ def rule_diff(history_path=None):
         new_phase = sent.get('phase', '')
         ver = sent.get('phase_version') or 'v1'
 
-        # 旧规则模拟: 用归档里 ZT 池的 zbc 算 (归档没存完整 ZT, 用炸板数 / 25 估)
-        # 简化: 对比 MAX_MV 过滤
-        old_mv_pool = 0
-        new_mv_pool = 0
-        diff_codes = {'old_only': [], 'new_only': []}
-        for short in STRATEGY_KEYS:
-            for row in d.get(short, []):
-                # 归档里没存 mv, 用 score/lb 做代理
-                if (row.get('score', 0) or 0) >= 50:
-                    new_mv_pool += 1
-                if (row.get('score', 0) or 0) >= 30:
-                    old_mv_pool += 1
+        total_candidates = sum(len(d.get(short, []) or []) for short in STRATEGY_KEYS)
 
         phase_changed = ''
         ice_line = float(RULES['参数']['BLOW_UP_PAUSE'])
@@ -664,7 +667,8 @@ def rule_diff(history_path=None):
         elif new_blow >= ice_line and new_phase != '冰点/退潮':
             phase_changed = f'⚠️ 新炸板率 {new_blow:.0f}% ≥{ice_line:.0f}% 本应冰点但归档 phase={new_phase}'
 
-        print(f"  {date}: [{ver}] phase={new_phase} | 真实炸板率={new_blow:.2f}% | 旧MAX_MV候选={old_mv_pool} 新MAX_MV候选={new_mv_pool} {phase_changed}")
+        print(f"  {date}: [{ver}] phase={new_phase} | 真实炸板率={new_blow:.2f}% | "
+              f"归档候选={total_candidates} | MAX_MV候选对比=不可计算(归档无市值字段, score代理已废弃) {phase_changed}")
     print()
 
 

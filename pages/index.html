@@ -1084,8 +1084,8 @@ function renderBoards(hb){
     ${notes.length?`<div class="hb-notes">${notes.map(n=>
       `<div>⚠️ ${n.reason} · <span class="fields">影响字段：${n.fields}</span></div>`).join('')}</div>`:''}
     <div class="hb-scroll">
-      <div class="hb-title">🚀 全市场主板 Top5（60/00 开头 · 已剔除涨停票 · MA5&gt;MA10&gt;MA20 且 3 日内金叉 · 近 5 日无涨停 · 放量 ≥1.2 倍 · 总市值 15~100 亿）
-        漏斗：主板 ${asNum(f.mainboard)||0} → 非ST ${asNum(f.non_st)||0} → 未涨停 ${asNum(f.not_limit_up)||0} → 涨0~9.5% ${asNum(f.pct)||0} → 换手≥3% ${asNum(f.turnover)||0} → 成交≥1.5亿 ${asNum(f.amount)||0} → 市值 ${asNum(f.mv)||0} → 量比≥1.2 ${asNum(f.vol_ratio)||0} → 多头 ${asNum(f.ma_bull)||0} → 防追高 ${asNum(f.no_chase)||0} → 首次启动 ${asNum(f.zt5_zero)||0}</div>
+      <div class="hb-title">🚀 全市场主板 Top5（60/00 开头 · 已剔除涨停票 · MA5&gt;MA10&gt;MA20 且 3 日内金叉 · 近 5 日无涨停 · 放量 ≥1.5 倍 · 总市值 15~100 亿）
+        漏斗：主板 ${asNum(f.mainboard)||0} → 非ST ${asNum(f.non_st)||0} → 未涨停 ${asNum(f.not_limit_up)||0} → 涨0~9.5% ${asNum(f.pct)||0} → 换手≥3% ${asNum(f.turnover)||0} → 成交≥1.5亿 ${asNum(f.amount)||0} → 市值 ${asNum(f.mv)||0} → 量比≥1.5 ${asNum(f.vol_ratio)||0} → 多头 ${asNum(f.ma_bull)||0} → 防追高 ${asNum(f.no_chase)||0} → 首次启动 ${asNum(f.zt5_zero)||0}</div>
       ${hbTable(top, emptyHint)}
     </div>
   </section>`;
