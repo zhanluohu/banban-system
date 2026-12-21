@@ -142,6 +142,32 @@ def fetch_github_history(date):
     try: return json.loads(raw.decode('utf-8','ignore'))
     except Exception: return None
 
+# 健康探测缓存: 不要每次 /api/dashboard 都打 5 次 GitHub raw
+_HIST_PROBE_CACHE = {'at': 0.0, 'date': None, 'ok': False}
+
+def probe_github_history(days=5, ttl=600, today=None):
+    """探测 GitHub raw 历史归档是否可用 → (命中的日期 or None, ok: bool).
+
+    从最近的工作日往前试 days 个 (跳过周末); 命中即 ok。
+    不写死日期: 写死某一天, 过了那天就会长期误报 down (2026-12-15 那次)。
+    结果缓存 ttl 秒, 避免健康检查把 raw.githubusercontent.com 打爆。
+    """
+    now = time.time()
+    if now - _HIST_PROBE_CACHE['at'] < ttl:
+        return _HIST_PROBE_CACHE['date'], _HIST_PROBE_CACHE['ok']
+    d = today or datetime.date.today()
+    tried = 0
+    while tried < days:
+        if d.weekday() < 5:
+            tried += 1
+            ds = d.strftime('%Y-%m-%d')
+            if fetch_github_history(ds):
+                _HIST_PROBE_CACHE.update({'at': now, 'date': ds, 'ok': True})
+                return ds, True
+        d -= datetime.timedelta(days=1)
+    _HIST_PROBE_CACHE.update({'at': now, 'date': None, 'ok': False})
+    return None, False
+
 # ───────────────────────────────────────────────
 # 数据源 5: 东财龙虎榜 datacenter (s10 用, lessons #52/#53)
 # ───────────────────────────────────────────────
@@ -181,6 +207,8 @@ def check_data_sources(sina_ok=None):
     with _LOCK:
         sina_state = dict(_SINA_STATE)
     sina_ok = bool(sina_ok) and not sina_state['degraded']
+    # GitHub 历史归档探测: 从最近工作日往前试, 不写死日期 (写死的日期过期后会长期误报 down)
+    _hist_date, _hist_ok = probe_github_history()
     return {
         'eastmoney_push2ex': {
             'status': 'ok' if fetch_eastmoney_pool('zt') else 'down',
@@ -210,8 +238,8 @@ def check_data_sources(sina_ok=None):
             'last_success_at': sina_state['last_success_at'] or None,
         },
         'github_history': {
-            'status': 'ok' if fetch_github_history('2026-12-15') else 'down',
-            'note': 'GitHub raw 历史归档',
+            'status': 'ok' if _hist_ok else 'down',
+            'note': f'GitHub raw 历史归档（探测最近工作日: {_hist_date or "近 5 个工作日均无归档"}）',
             'lessons': '新接',
         },
         'eastmoney_datacenter_lhb': {
