@@ -130,13 +130,13 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 | `s4_eod_predict_next` | 尾盘未封板但弱转强 ≥5 → 次日涨停 | D-1 ZTPool + 腾讯实时 | **未回测**（尾盘预判无收盘快照） |
 | `s5_two_board_relay` | 2 板 + 炸过 1 次 + 10:30 前封 + 换手 ≥8% → 接力 | ZTPool | **观察**（胜率 48.3% / 均值 +0.08% / 中位 -0.55%，n=460；左尾重，不构成 edge） |
 | `s6_dragon_pullback` | D-1 涨停池 → 今日绿盘（pct≤0）+ 振幅≤12% 回调低吸；无缩量门槛、无 score 门槛 | D-1 ZTPool + 腾讯实时 | **观察**（胜率 39.0% / 均值 -0.78% / 盈亏比 0.64，n=3651） |
-| `s7_charge_alert` | 盘中 7~9.5% 未封 + 放量 → 5 分钟内可能冲板 | QSPool（前端 JSONP 60s） | **未回测**（实时盘中，仅有前端预警） |
+| `s7_charge_alert` | 盘中 7~9.5% 未封 + 放量 → 5 分钟内可能冲板 | QSPool（后端快照名单；P0-3 起前端无 JSONP 自算） | **未回测**（盘中实时无收盘快照，仅有后端名单预警） |
 | `s8_prev_day_setup` | 4 形态埋伏：龙回头深跌 / 堆量 2 连阳 / 炸板回封 / 温和回调缩量 | D-1/D-2 ZTPool+QSPool + 腾讯实时 | **观察**（胜率 42.6% / 均值 -0.35% / 盈亏比 0.89，n=1710） |
 | `s_weak_turn`（s9） | D-1 强 ∩ 今日 -5~+5%，真实量比+绿盘+板块共振，top5 | D-1 ZTPool+QSPool、今日 QSPool、腾讯实时 | **观察**（胜率 33.9% / 均值 -1.84% / 盈亏比 0.52，n=62，仅 15 日；D+3 31.6%；旧同日回转 51.5% 作废） |
 | `s10_dragon_tiger` | 龙虎榜上榜 + 主板 + 流通市值≤100亿（`float_mv`=f44）→ 次日竞价；净买/买占比仅加分，无 score 门槛 | 东财龙虎榜（不强制 ZT/QS） | **观察**（胜率 46.3% / 均值 -0.51% / 盈亏比 0.87，n=1239；线上/回放已统一流通市值） |
 | `s11_pre_ambush`（影子） | D 收盘 QSPool 首板前（`zttj.ct=0`）+ 涨 1~9.5% 未封板 + 流通市值≤100亿（`float_mv`=f44）+ 换手≥5%（输出 `to`）+ 成交≥1亿 + 量比 `vol_ratio`（f49）+ 板块共振 → 只出名单/分数/D+1 五档挂单价 | QSPool + 腾讯实时 `float_mv`(f44) + ZTPool hybk 归因 | **影子观察**（不占仓位/不推送/不进权重，与 s8/s9 同票让位；回测 0 可用样本，见 §8） |
 
-> **2026-12-21 P1 统一**：11 策略市值统一**流通市值**（`mv`+`mv_basis:"float"`），妖股榜例外保留总市值（`caliber.mv_basis:"total"`）；`lb` 仅作连板数，s7/s11 量比→`vol_ratio`、s8/s9 成交额比→`amount_ratio`、s9/s11 换手→`to`（来源：东财池 `hs` vs 腾讯 f38）；情绪闸门按**方案 C**：仅冰点清空全部 11 策略，其余 phase 仅展示·策略全出（待验证），不改运行逻辑、无 allowlist，启用 phase 差异化需先回测验证。详见 [docs/口径-P1统一-20261221.md](docs/口径-P1统一-20261221.md)。
+> **2026-12-21 P1 统一**：11 策略市值统一**流通市值**（`mv`+`mv_basis:"float"`），妖股榜例外保留总市值（`caliber.mv_basis:"total"`）；`lb` 仅作连板数，s7/s11 量比→`vol_ratio`、s8/s9 成交额比→`amount_ratio`、s9/s11 换手→`to`（s1/s3/s5/s7/s9/s11 来源东财池 `hs`，s2/s4/s6 输出行不含 `to`，T+1 闸门/打分兜底读腾讯 f38，s10 无换手）；情绪闸门按**方案 C**：仅冰点清空全部 11 策略，其余 phase 仅展示·策略全出（待验证），不改运行逻辑、无 allowlist，启用 phase 差异化需先回测验证。详见 [docs/口径-P1统一-20261221.md](docs/口径-P1统一-20261221.md)。
 
 **s11 D+1 五档（v4-5tier，影子只展示）**：负档 L1/L2/L3 = 0.970P/0.950P/0.930P，正档 M1/M2 = 1.035P/1.070P，每档 1.2%、满配 6%；gap<-5% 放弃 / -5~+3% 五档 / +3~+7% 只挂 M1/M2 / ≥+7% 不挂。基准 `P0` = **池数据日 D 收盘价**（写入 `plan.p0_date`），跨日/盘前回退池内 `p`；D+1 涨跌停由 `P0×1.10 / P0×0.90` 推，不用腾讯 `f47/prev` 的 D 日口径（否则 M1/M2 误跳）。止损：负档 `max(成本×0.93, 0.905P)` / 正档 `max(成本×0.95, 0.990P)`。规格：`docs/SPEC-s11-五档埋伏-v4.md`，坑位见 lessons #61。
 
@@ -243,7 +243,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 | `BANBAN_RUN_INTEGRATION` / `BANBAN_INTEGRATION_TIMEOUT` | 手动跑 `/api/dashboard` 集成用例 | 默认跳过；超时默认 240s |
 | `TUSHARE_TOKEN` | `backtest_history.py --source tushare` | 只读环境变量，不落盘、不进日志 |
 
-> **已知环境约束**：`start.sh:10` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:189-190` 的固定路径查找，缺失或部署失败一律 `exit 1`（只想出 JSON 不上线用 `--no-deploy`）。
+> **已知环境约束**：`start.sh:11` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:189-190` 的固定路径查找，缺失或部署失败一律 `exit 1`（只想出 JSON 不上线用 `--no-deploy`）。
 
 ---
 
