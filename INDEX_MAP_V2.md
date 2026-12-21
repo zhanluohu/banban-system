@@ -249,7 +249,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 
 ## 7. lessons 主题索引（编号归类，允许交叉）
 
-> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **87 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
+> 条数口径：`test_doc_index.py` 只统计 `## #N` 标题；当前 **88 条**（活跃）。`#10–#14` 是旧格式（无 `##`），不计入标题数，但内容仍有效；`#24` 作废；`#52-A/#52-B` 各计 1 条；原重号的第二条 `#57`（冰点 0 仓，2026-12-17）已改为 `#63`。
 
 | 主题 | 编号 | 典型问题 |
 |------|------|----------|
@@ -268,9 +268,9 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 | [tests/README.md](tests/README.md) | 已同步：基线改为 `pytest -q` 实跑数字（690 passed / 5 skipped / 4 subtests）、补全 58 个测试文件、去掉旧沙箱路径 | 改测试文件时同步 |
 | [run_all.py](run_all.py#L1-L8) | docstring 原写“9 策略” | 已改为 11 策略（s11 提交） |
 | [strategy_manifest.json](strategy_manifest.json) | s8 `desc` 写“3 形态”（代码 4 形态）；s9 `desc` 写“振幅<8%”（代码用真实量比） | 开发同事同步 |
-| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 87 条，已与 INDEX/PROMPT 对齐） |
-| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 87 条 | 本轮已完成 |
-| [HANDOFF.md](HANDOFF.md) | 已刷新（2026-12-21）：§0–§15 行号按现行代码重算；回测数字同步 `hb_20251208_20261218.md`；风控/可成交性/高开闸门/ATR 口径与 lessons 87 条已同步 | 已完成；后续改动仍同步维护 |
+| [memory/lessons.md](memory/lessons.md) | #10–#14 标题无 `##`，不计入标题条数 | 可选：统一格式后按 `## #N` 口径重算条数（当前 88 条，已与 INDEX/PROMPT 对齐） |
+| [INDEX.md](INDEX.md) | 已更新文件行数/大小、start.sh 双模式（`--intraday`）、s11 五档 P0 口径、冰点期清空范围（含 s11）、妖股榜 v2（全市场主板 · 多头刚启动）、T+1 风险闸门、s3 尾盘 14:45/15:05 双段、停推清单逐策略理由、妖股榜 v2 复核六修、lessons 88 条 | 本轮已完成 |
+| [HANDOFF.md](HANDOFF.md) | 已刷新（2026-12-21）：§0–§15 行号按现行代码重算；回测数字同步 `hb_20251208_20261218.md`；风控/可成交性/高开闸门/ATR 口径与 lessons 88 条已同步 | 已完成；后续改动仍同步维护 |
 
 ---
 

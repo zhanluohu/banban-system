@@ -78,7 +78,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 588 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 158 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 144K / 1872 行 | 历史教训 **87 条**（编号 #1–#92；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 148K / 1885 行 | 历史教训 **88 条**（编号 #1–#93；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 约 86K（`stat -c %s` 现算，不写死） / 1467 行 | 唯一前端产物（JSON 驱动 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染）** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
@@ -95,6 +95,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | [docs/附录-钧哥思路评估-20261221.md](docs/附录-钧哥思路评估-20261221.md) | — | **钧哥团队两思路评估（主文档配套附录）**：① 题材共振硬约束（同花顺涨停池 `reason_type` 代理，Top5 in −0.488% 仍负 → 列 P2-2，需补全量题材成分）；② 回踩价限价挂单+影子成交率（日 K 近似，2% 档成交率 62.4% / 成交后 −0.308%，列 P1-8 影子台账）；§3.4 junge S1 核查（已证伪不可引用）与「左侧深跌缩量」P2-10 小样未过验收 | 数据源盘点 + 小样数字 + 影子账户定义；复算脚本在仓库外 `strategy-retrofit/scripts/{junge_eval.py,left_side_eval.py}` |
 | [docs/借鉴与风控清单-20261221.md](docs/借鉴与风控清单-20261221.md) | — | **四来源优缺点拆分（A 可借鉴·待验证 / B 缺点→风控硬约束）**：乌江望月、Leopold、junge、2026 游资环境；逐条核对数据/合法 T+1 回测/现有 RULES·常量·函数，B 列已有与缺失待落地项 | 配套 P2-3/P2-4 与 §5.3 #7~#13；仅核对建议，不改生产代码 |
 | [docs/优点融合方案-20261221.md](docs/优点融合方案-20261221.md) | — | **优点融合方案（自成一体，可直接转给用户/钧哥团队）**：四来源优点 × 风控红线六层框架（风控/择时/选股/买点/卖出持有/复核），逐条标来源、类别（已验证有效/待验证/仅思想不可量化）、有无数据/怎么验/缺什么；含用户指定八维逐项评估、书稿《龙头股高胜率擒拿战法》完整 OCR 全六章逐条评估、junge-stock S1 核查（已证伪不可引用）与「左侧深跌缩量」P2-10 小样复测、**P2-11「便宜」× 持有 10/20/60 交易日（§3.8，价格代理仅诊断不外推）与数据可达性复算清单（§6.3，P2-2~P2-11；含 junge 接入审计）**、落地配套（AI 量化参考清单：黑名单/公告排雷/守门员/分阶段验证/信号日志/工具清单，逐项已有/缺/待补）；已验证仅少数几条、不保证赚钱 | 新增 P2-5~P2-11 为建议编号；四来源扫描原文未到；书稿数字为作者教学口径不采信「高胜率」；仅文档不改生产代码 |
+| [docs/策略设计与回测-20261221.md](docs/策略设计与回测-20261221.md) | — | **策略设计与回测（独立交付版）**：s8 Q4 / 左侧深跌缩量 P2-10 / 回踩限价 P1-8 / 选股端 8 过滤 + 组合层 1/3/5 只 × 1~15 天与 horizon_plan 网格；全部未过验收（正均值靠小样本子群，去极值/去重/日级 t 不达标）；脚本在仓库外 strategy-retrofit/scripts/strategy_design_eval.py | 仅评估文档，不接入在线/推送；回测胜率≠可成交收益 |
 | `minute_kline.py` | 170 行 | **分钟 K 线（60/30/15/5）**：新浪 `CN_MarketData.getKLineData`，不复权，`.cache/kline_min` TTL 600s，`volume_ratio()` 判放量；**只提供数据，未接进任何策略**（接之前先写 SPEC） | 与 `fetch_sina_kline`（240 日 K）两套口径不可混用 |
 | `announcements.py` | 191 行 | **公告利空扫描**：东财 `np-anotice-stock` 标题关键词分类（减持/解禁/业绩预警/监管问询/立案调查）；默认关，`BANBAN_ANN_RISK=1` 才跑；只打标记不删票，接口失败 → `news_status=unknown` | 关键词表 `RISK_TAGS` 是唯一分类口径，改前先想清楚会不会误杀 |
 | `tools/equity_stats.py` | 198 行 | **净值/最大回撤/夏普**唯一实现：日等权复利曲线 → MDD/卡玛/夏普/最长连亏/最坏单日；被 `tools/backtest_synth.py` 调用写进报告 | 口径见 lessons #76；报告 MDD 是理论曲线，不叠加仓位/情绪闸门 |
@@ -280,7 +281,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **87 条**（编号 #1–#92；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **88 条**（编号 #1–#93；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
