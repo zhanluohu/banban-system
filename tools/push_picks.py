@@ -77,6 +77,12 @@ def render(data, today=None):
             if rs.get(k):
                 out.append(f"- **{k}**: {rs[k]}")
         out.append('')
+    if dp.get('blocked'):
+        out.append('## 🚫 今日排雷剔除（不进清单）')
+        for b in dp['blocked']:
+            out.append(f"- {b.get('code')} {b.get('name') or ''} · "
+                       + (' / '.join(b.get('reasons') or []) or '高危'))
+        out.append('')
     out.append('触发才买, 不触发不买; 破止损无条件走。目标是按个股 ATR 推的"可及幅度", 不是承诺。')
     return '\n'.join(out)
 

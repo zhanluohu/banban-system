@@ -133,6 +133,11 @@ table.hb td.l,table.hb th.l{text-align:left}
 #picks .pk-r{display:flex;gap:8px;font-size:11px;line-height:1.7;padding:1px 0}
 #picks .pk-rk{flex:0 0 70px;color:#7dd3fc}
 #picks .pk-rv{color:#94a3b8;word-break:break-word}
+#picks .pk-risk{font-size:11px;padding:2px 8px;border-radius:10px;background:#450a0a;color:#fca5a5}
+#picks .pk-blocked{margin-top:10px;border:1px solid #7f1d1d;border-radius:8px;padding:8px 10px;background:#1a0b0b}
+#picks .pk-blocked h3{margin:0 0 6px;font-size:13px;color:#fca5a5}
+#picks .pk-bl{display:flex;flex-wrap:wrap;gap:6px}
+#picks .pk-bl-item{font-size:11px;color:#fecaca;background:#2a0f0f;border:1px solid #7f1d1d;border-radius:6px;padding:3px 8px}
 #picks .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
 #picks .mut{color:#64748b;font-weight:400}
 @media(max-width:600px){#picks .pk-win{flex-direction:column}}
@@ -948,7 +953,8 @@ function renderPicks(dp){
   const el = document.getElementById('picks');
   if(!el) return;
   const rows = (dp && Array.isArray(dp.rows)) ? dp.rows : [];
-  if(!rows.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const blk = (dp && Array.isArray(dp.blocked)) ? dp.blocked : [];
+  if(!rows.length && !blk.length){ el.style.display='none'; el.innerHTML=''; return; }
   const px = v => (asNum(v)===null ? '—' : asNum(v));
   const DIMS = ['题材','交易','数据','资金','公司质地','估值与安全线'];
   const card = r => {
@@ -964,6 +970,7 @@ function renderPicks(dp){
         <span class="tag">${esc(r.industry||'')}</span>
         <span class="tag tl">${(r.shorts||[]).map(esc).join('+')} · ${asNum(r.hits)||1} 命中</span>
         <span class="pk-verdict">${esc(r.verdict||'')}</span>
+        ${(r.risk&&r.risk.level==='注意')?`<span class="pk-risk">⚠️ ${esc(((r.risk.soft||[]).slice(0,2)).join(' / '))}</span>`:''}
         ${r.quality?`<span class="pk-q pk-q-${esc(r.quality)}">质地 ${r.quality==='good'?'好':(r.quality==='poor'?'差':'一般')}</span>`:''}
       </div>
       <div class="pk-line">
@@ -991,6 +998,11 @@ function renderPicks(dp){
     </h2>
     <div class="st-desc">${esc(dp.basis||'')}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走。</div>
     <div class="pk-wrap">${rows.map(card).join('')}</div>
+    ${(dp.blocked&&dp.blocked.length)?`<div class="pk-blocked">
+      <h3>🚫 今日被排雷剔除 ${dp.blocked.length} 只（不进买入清单，只在这里留档）</h3>
+      <div class="pk-bl">${dp.blocked.map(b=>`<span class="pk-bl-item"><b>${esc(b.code)} ${esc(b.name||'')}</b> · ${esc((b.reasons||[]).join(' / ')||'高危')}</span>`).join('')}</div>
+      <div class="mut" style="margin-top:6px">命中即剔除的硬雷：立案 / 行政处罚 / 风险警示(ST) / 退市 / 虚假记载 / 资金占用 / 非标审计意见 / 面值退市。公告只按标题筛（近 45 天），商誉、担保、占用金额仍要自己翻公告。</div>
+    </div>`:''}
     <div class="td-note">⚠️ ${esc(dp.note||'')}</div>
   </section>`;
 }
