@@ -54,6 +54,7 @@ const rNullScore = out.row({ code: '600001', name: '空分', score: null }, 0, '
 const rUndefScore = out.row({ code: '600001', name: '无分' }, 0, 's11');
 const rLegacyTo = out.row({ code: '600001', name: '旧换手', hs: 7.5, vol_ratio: 2.1, lb: 2, score: 80 }, 0, 's11');
 const rNewTo = out.row({ code: '600001', name: '新换手', to: 6.5, hs: 7.5, score: 80 }, 0, 's11');
+const rLegacyS11 = out.row({ code: '600001', name: '旧s11', lb: 2.4, hs: 6.1, mv: 70.7, score: 70 }, 0, 's11');
 const s3Null = out.s3({ status: 'confirmed', confirmed_count: 1, rows: [{ code: '600001', name: 'A', score: null, to: 1.2 }],
   diff: { added: [{ code: '600002', name: 'B', score: null }], removed: [], changed: [{ code: '600003', name: 'C', score_1445: null, score: null }] } });
 const checks = [
@@ -75,6 +76,7 @@ const checks = [
   ['换手 legacy hs fallback', rLegacyTo.includes('换手7.5%')],
   ['换手新字段 to 优先', rNewTo.includes('换手6.5%') && !rNewTo.includes('换手7.5%')],
   ['s11 lb 仍为连板标签', rLegacyTo.includes('2板')],
+  ['旧s11快照 lb(量比)不渲染连板', !rLegacyS11.includes('2.4板') && !rLegacyS11.includes('>2板<') && rLegacyS11.includes('换手6.1%') && rLegacyS11.includes('mv=70.7亿')],
   ['s3 预判 score=null 显示破折号', s3Null.includes('评分—') && s3Null.includes('评分 —') && !s3Null.includes('>null<')],
 ];
 let bad = 0;

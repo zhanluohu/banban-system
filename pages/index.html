@@ -581,7 +581,9 @@ function renderRow(it, i, key){
       : `<div class="meta">D+1 挂单: 基准${pl.p} · L1 ${pl.l1} · L2 ${pl.l2} · L3 ${pl.l3} · 止损${pl.stop}</div>`;
   }
   // lb 仅作连板数 (s7 量比→vol_ratio, s11 换手→to, 不再占用 lb)
-  const lbHtml = lbTag(it.lb);
+  // legacy 快照兼容: 旧 s11 行 (无 mv_basis) 的 lb 是量比(非连板), 不能渲染成「N板」
+  const legacyLbVol = it.mv_basis === undefined && it.hs !== undefined && it.lb !== undefined && it.vol_ratio === undefined;
+  const lbHtml = legacyLbVol ? '' : lbTag(it.lb);
   // === 🛡️ T+1 风险 (SPEC-T1-risk-gate-v1.md): 个股高危标红 + 策略级样本/概率 ===
   const danger = it.t1_danger === true;
   const risk = (it.risk && typeof it.risk==='object') ? it.risk : null;

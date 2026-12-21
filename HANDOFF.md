@@ -29,7 +29,7 @@
 | 创业板 300/301、科创板 688/689、北交所 8xx/4xx/920、B 股、可转债/基金 | `run_all.py:200-207` `is_mainboard()` 白名单 |
 | 实盘下单、资金托管、券商接口 | 仓库无交易执行代码；s11 只出挂单计划不执行（`run_all.py:757-787`） |
 | 数据库、消息队列、容器、前端框架、新 CI 框架 | 约定；运行期唯一第三方依赖是 Flask（`start_flask.sh:11-14` 缺依赖自动 pip 安装） |
-| 通用 Web 产品化 | 前端只有 `pages/index.html`（1465 行），JSON 驱动、无构建 |
+| 通用 Web 产品化 | 前端只有 `pages/index.html`（1467 行），JSON 驱动、无构建 |
 | 放宽主板/市值硬门槛来“补漏票” | 漏票先复核原始字段；硬过滤见 `run_all.py:200-207`、`run_all.py:291-293` |
 
 **线上与部署**：
@@ -142,7 +142,7 @@ python3 -m pytest -q
 | `server.py` | 588 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
 | `start.sh` | 267 行 | 一键运行（full/intraday 两模式，`--no-deploy` 可叠加跳过部署）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 1465 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染） + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1039`；`renderAll()` `:500`；`renderBoards()` `:731`；`renderT1Risk()` `:771`；`renderS3Preview()` `:795`；`renderEnv()` `:845`；`renderSector()` `:927`；`renderRow()` `:371` |
+| `pages/index.html` | 1467 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染） + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1377`；`renderAll()` `:687`；`renderBoards()` `:1069`；`renderT1Risk()` `:1109`；`renderS3Preview()` `:1133`；`renderEnv()` `:1183`；`renderSector()` `:1265`；`renderRow()` `:545` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1798 行 | 84 条有效教训（编号 #1–#82；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
 | `INDEX.md` | 577 行 | 事实上的 README（含过期数字，见 §12） | — |
@@ -407,7 +407,7 @@ C = 涨停池只数                      （total）
 
 ---
 
-## 8. 前端（`pages/index.html`，单文件 1465 行）
+## 8. 前端（`pages/index.html`，单文件 1467 行）
 
 ### 8.1 结构
 
@@ -571,7 +571,7 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 | `agents/PROMPT.md` | 158 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
 | `memory/lessons.md` | 1514 | 84 条有效教训（#1–#82；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
 | `docs/口径-gap与胜率归因.md` | 240 行 | **gap/胜率专题唯一来源**：公式、等价性、逐策略 n/胜率、作废数字 | 胜率或 gap 口径变化 |
-| `docs/口径-P1统一-20261221.md` | 61 行 | **P1 口径统一记录**：流通市值统一、字段命名、换手来源、`runtime_issues`、`score=null`、情绪闸门方案 C | 改字段口径/文案前先读 |
+| `docs/口径-P1统一-20261221.md` | 62 行 | **P1 口径统一记录**：流通市值统一、字段命名、换手来源、`runtime_issues`、`score=null`、情绪闸门方案 C | 改字段口径/文案前先读 |
 | `docs/文档漂移台账.md` | 61 行 | 文档/代码不一致台账（40 条，阻断 0） | 发现漂移先记账；修掉后追加「已修于 <commit>」不删行 |
 | `docs/SPEC-s11-五档埋伏-v4.md` | 474 行 | s11 五档规格 | 改 s11 档位/止损/止盈/撤单 |
 | `docs/SPEC-妖股榜合一-多头启动-v1.md` | 97 行 | **妖股榜 M5 口径唯一来源**：B3–B6 阈值 + 启动分权重 + 排序 + 每项「依据等级」（B3/排序=无依据，B4/B5/B6=部分依据） | 改榜单门槛/打分/排序前必读 |
