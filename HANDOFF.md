@@ -1,9 +1,9 @@
 # HANDOFF — banban-system 接手说明
 
-> **事实基准**：`main` @ `e91f94b`（2026-12-17 13:20，PR #16「HANDOFF 同步 start.sh --intraday 与防幻觉工具」合并后；本轮又在其上核对了 M1~M4 与三处新漂移）。
+> **事实基准**：`main` @ `513a7fc`（2026-12-21 15:06，「feat(select): add no_fill precheck flag for limit-up proximity」合并后；本轮已在其上重跑测试基线，见 §10.1）。
 > **口径（2026-12-17 起）**：合法 T+1（D+1 开盘买、D+2 收盘卖，双边 0.3% 已扣）；旧当日回转（D+1 买 D+1 卖）数字全部作废。
-> **为什么不是更早的提交**：写文档期间 main 连续前进：`4540ec2` → `aa01ac6`（PR #12）→ `1c16e32`（PR #13 `--intraday`）→ `0c8d9b7`（PR #14 本文初版）→ `ddfa6dc`（PR #15 防幻觉工具）→ `e91f94b`（PR #16 本文修订）。本文所有结论、行号、pytest 数字都以 `e91f94b` 重算，旧数字不再适用；`1c16e32` 等早期提交在本沙箱浅克隆里不可见，状态以 PR 记录为准。
-> **行号算法**：在 `e91f94b` 的干净工作区用 `grep -n` / `wc -l` 现算，不抄 `INDEX.md`（它自己就有过期数字，见 §12）。文件一改行号就漂，接手后请重新 `grep -n`。
+> **为什么不是更早的提交**：写文档期间 main 连续前进：`4540ec2` → `aa01ac6`（PR #12）→ `1c16e32`（PR #13 `--intraday`）→ `0c8d9b7`（PR #14 本文初版）→ `ddfa6dc`（PR #15 防幻觉工具）→ `e91f94b`（PR #16 本文修订）→ `bf77823` → `513a7fc`（2026-12-21）。本文所有结论、行号、pytest 数字最初以 `e91f94b` 重算，2026-12-21 已将事实基准与测试基线同步到 `513a7fc`，旧数字不再适用；`1c16e32` 等早期提交在本沙箱浅克隆里不可见，状态以 PR 记录为准。
+> **行号算法**：在 `513a7fc` 的干净工作区用 `grep -n` / `wc -l` 现算，不抄 `INDEX.md`（它自己就有过期数字，见 §12）。文件一改行号就漂，接手后请重新 `grep -n`。
 > **未验证**：标「未验证」的条目表示本次没有可复现证据，不要当结论继续推导。
 > **事实优先级**：代码 > `docs/口径-gap与胜率归因.md`（gap/胜率专题）> `INDEX.md` > `agents/PROMPT.md` > `memory/lessons.md` 旧条目（同题取编号大的；#24 作废；#42 的数字不作依据）。
 
@@ -43,7 +43,7 @@
 
 ## 2. 刚合并 / 进行中（以 `main` 为准）
 
-用户提到的四项改动全部落地，另加 PR #15 防幻觉工具；截至 `e91f94b` **没有已知未合并改动**。合并顺序与影响：
+用户提到的四项改动全部落地，另加 PR #15 防幻觉工具；截至 `513a7fc` **没有已知未合并改动**。合并顺序与影响：
 
 | 项 | 状态 | 证据 | 影响 |
 |---|---|---|---|
@@ -81,7 +81,7 @@
 | 权重 | `python3 backtest.py --weight` | 9s | 无合格回填样本时不覆盖 `strategy_weights.json`（`backtest.py:615-676`） |
 | 完整 `bash start.sh` | — | **36s**（PR #13 实测，含部署）；本沙箱分步 13+6+4+6+9≈38s | 部署 CLI 存在时会真的发布线上 |
 | 盘中发布 `bash start.sh --intraday` | — | **35s**（PR #13 实测） | 只跑引擎+闸门+部署，不碰 `history/` |
-| 回归 `pytest -q` | — | 约 **185s** | `tests/test_start_modes.py` 会跑 `start.sh` 分支，显著拉长耗时 |
+| 回归 `pytest -q` | — | 约 **9s** | 主套件离线；`tests/test_start_modes.py` 用桩跑 `start.sh` 模式分支，不触发真实部署 |
 
 一次 `run_all.py` 当前会打印：`今日主板≤100亿涨停 23 只 → 情绪 分歧期/炸板70.0%/最高板4 → 妖股榜 并集123→市值10→已封板剔除8→妖股基因2→小市值2只`。数字每天变，只作“链路通”的证据。
 
@@ -346,7 +346,7 @@ Flask server.py
 | `strategy_weights.json` 的 `win_rate` | 旧档遗留、samples 1~2，n<3 一律给权重 0.5 | `backtest.py:655` |
 | lessons #24「QSPool 不含绿盘深跌票」 | 被 #48 实测推翻：QS 已覆盖 -10.01%~+20.06% | `memory/lessons.md:336`、`:602` |
 | lessons #42 的胜率排名/分数 | 定性排序，明确“不给任何胜率/评分数字”，不作设计依据 | `memory/lessons.md:526-542` |
-| `tests/README.md`「10 个已知失败 / Ran 43 tests」 | 与当前套件规模不符（现 197 项：192 passed + 5 skipped，0 failed） | `tests/README.md:20-21`；§10 实测 |
+| `tests/README.md`「10 个已知失败 / Ran 43 tests」 | 与当前套件规模不符（现 673 项：666 passed + 7 skipped，0 failed） | `tests/README.md` 当前基线；§10 实测 |
 | INDEX「s9 冰点截断 top2」「s11 冰点不截断」 | `4540ec2` 起冰点期**所有策略（含影子）清空**；旧版 INDEX 三处说法已修（2026-12-17），此处只留作历史 | `INDEX.md:104`、`:106`、`:112`（现已改为清空） vs `run_all.py:2807-2812` |
 | 强势妖股 Top6 相关结论/字段 | 2026-12-17 下线（几乎全是当日涨停票、买不到） | `INDEX.md:117`；`tests/test_hot_boards.py:247` |
 
@@ -512,14 +512,14 @@ C = 涨停池只数                      （total）
 
 ## 10. 验证与 CI
 
-### 10.1 pytest 基线（本次现跑，2026-12-17，`e91f94b`）
+### 10.1 pytest 基线（本次现跑，2026-12-21，`513a7fc`）
 
 ```text
-$ python3 -m pytest -q
-192 passed, 5 skipped, 4 subtests passed in 216.18s
+$ BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q
+666 passed, 7 skipped, 4 subtests passed in 8.90s
 ```
 
-**main 当前是绿的**，GitHub Actions 在 `e91f94b` 上的运行结论为 `success`。pytest 从 16s 拉长到约 200s，是因为 `tests/test_start_modes.py`（6 条，PR #13）会实际跑 `start.sh` 模式分支，PR #15 又加了 JSON 契约与文档数字测试。CI 在 pytest 之前还会跑 `python3 tools/check_doc_numbers.py`（失败即红）。
+**main 当前是绿的**，GitHub Actions 在 `513a7fc` 上的运行结论为 `success`（run 50830876345）。当前套件 56 个 `test_*.py`、共 **673 项**（666 passed + 7 skipped，0 failed）+ 4 个 subtests，整套约 9 秒：主套件离线，`tests/test_start_modes.py` 用桩跑 `start.sh` 模式分支。CI 在 pytest 之前还会跑 `python3 tools/check_doc_numbers.py`（失败即红）。
 
 CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Python 3.11，`BANBAN_SKIP_FRESHNESS=1`（12-13 行）。本地不设该变量，所以 `test_result_json_date_is_today` 会真实检查根 JSON 的日期。
 
@@ -535,7 +535,7 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 | 注册表 | `python3 run_all.py --check-registry` | **14/14 一致，exit 0**（本次实测） |
 | 后端 | `bash start_flask.sh` + `curl -s localhost:5055/api/dashboard` | 返回含 `"phase"`；`phase` == JSON `sentiment.phase` |
 | 前端 | 浏览器打开并看控制台 | 无 JS 报错；冰点/空表/降级提示正确 |
-| 回归 | `python3 -m pytest -q` | 192 passed / 5 skipped / 0 failed（约 185s）|
+| 回归 | `BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q` | 666 passed / 7 skipped / 0 failed（约 9s）|
 | JSON 契约 | `python3 tools/validate_result.py` | exit 0；部署前由 `start.sh:170-174` 自动执行 |
 | 文档数字 | `python3 tools/check_doc_numbers.py` | exit 0；CI 在 pytest 前执行 |
 | CI | GitHub Actions `tests.yml` | PR 上 `pytest -q` 绿 |
@@ -614,7 +614,7 @@ lessons #55 原文是“12 环”，实际清单有 13 个落点（最后一项 
 | P1 | 冰点语义文档漂移 | 已修（2026-12-17）：INDEX 三处改为「冰点清空（0 只）/ 同样清空 / 不保留观察名单」，并指向 `run_all.py:2807-2812`；代码清空全部 11 个策略（含 s11） | `INDEX.md:104`、`:106`、`:112` vs `run_all.py:2807-2812` | 已消除；新 lessons #64 |
 | P1 | 冰点代码注释/打印自相矛盾 | 已修（2026-12-17）：注释改为「清空范围 = 11 个短码，含影子 s11」，打印改为「11 策略全部清空」；`for short, lst in mapping` 确实清 11 个 | `run_all.py:2807-2812` | 已消除；影子跳过只在权重截断段 `:2788` |
 | P2 | INDEX `run_all_result.json` 体积 | 已修（2026-12-17）：改为 `stat -c %s` 现算值（当日 91,318 字节 ≈ 89K，随每日 JSON 变化）。行数/lessons 条数/策略数由 `tools/check_doc_numbers.py` 守护，KB 不在校验范围 | `INDEX.md:79` | 已消除 |
-| P1 | `tests/README.md` 基线 | 已修（2026-12-17）：改为 192 passed / 5 skipped / 197 项、20 个 `test_*.py`；旧 43 用例表标注为历史 | `tests/README.md:20-21`、`:42`、`:59-68`、`:102-112` | 已消除 |
+| P1 | `tests/README.md` 基线 | 已修（2026-12-17）：改为 192 passed / 5 skipped / 197 项、20 个 `test_*.py`；旧 43 用例表标注为历史；2026-12-21 再同步为 56 个 `test_*.py` / 673 项（666 passed + 7 skipped） | `tests/README.md:20-21`、`:42`、`:59-68`、`:102-112` | 已消除 |
 | P1 | 漂移台账 #7 自身过期 | 已修（2026-12-17）：台账第 7 行（实际在 `:17`，不是 `:19`）改为 192 passed / 20 个文件 | `docs/文档漂移台账.md:17`（表格第 7 行） | 已消除 |
 | P2 | 启动 banner 过期 | 教训号已更新到 `#64`（2026-12-17）；仍写死 `/workspace/banban-system` | `run_all.py:134-135` | 路径在换检出目录时仍会误导 |
 | P2 | `start.sh` 回显路径 | 只有 204-206 行回显写死 `/workspace/banban-system`；文件头用法注释（第 3 行）不含路径，原条目「第 3 行写死」不成立 | `start.sh:204-206` | 换检出目录时提示错 |
@@ -670,7 +670,7 @@ lessons #55 原文是“12 环”，实际清单有 13 个落点（最后一项 
 
 ## 15. 写完后的自查（随机 5 个行号）
 
-核对方法：在 `e91f94b` 干净工作区执行 `sed -n "<行>p" <文件>`，逐条比对内容。
+核对方法（2026-12-17 初版基线 `e91f94b`）：在干净工作区执行 `sed -n "<行>p" <文件>`，逐条比对内容。
 
 | # | 锚点 | 实际内容 | 结论 |
 |---|---|---|---|
@@ -682,4 +682,4 @@ lessons #55 原文是“12 环”，实际清单有 13 个落点（最后一项 
 
 补充核对（非抽样，因直接影响结论）：`server.py:251` = `_FULL_TIME = (15, 5)`（15:05 完整刷新）；`run_all.py:2807` = 冰点期强制清空注释（确认 §6.2/§7.4/§12 的漂移判断）。
 
-> 本文只新增 `HANDOFF.md`，未改动其它文件。写完时 `python3 -m pytest -q` 为 192 passed / 5 skipped / 0 failed（§10.1），GitHub Actions 在 `e91f94b` 上为 success。
+> 以上为 2026-12-17 初版写完时自查记录；2026-12-21 已按 `513a7fc` 同步事实基准与测试基线（§10.1：666 passed / 7 skipped / 0 failed，4 subtests；GitHub Actions 在 `513a7fc` 上为 success）。
