@@ -3,7 +3,7 @@
 > **事实基准**：`main` @ `e91f94b`（2026-12-17 13:20，PR #16「HANDOFF 同步 start.sh --intraday 与防幻觉工具」合并后；本轮又在其上核对了 M1~M4 与三处新漂移）。
 > **口径（2026-12-17 起）**：合法 T+1（D+1 开盘买、D+2 收盘卖，双边 0.3% 已扣）；旧当日回转（D+1 买 D+1 卖）数字全部作废。
 > **为什么不是更早的提交**：写文档期间 main 连续前进：`4540ec2` → `aa01ac6`（PR #12）→ `1c16e32`（PR #13 `--intraday`）→ `0c8d9b7`（PR #14 本文初版）→ `ddfa6dc`（PR #15 防幻觉工具）→ `e91f94b`（PR #16 本文修订）。本文所有结论、行号、pytest 数字都以 `e91f94b` 重算，旧数字不再适用；`1c16e32` 等早期提交在本沙箱浅克隆里不可见，状态以 PR 记录为准。
-> **行号算法**：在 `e91f94b` 的干净工作区用 `grep -n` / `wc -l` 现算，不抄 `INDEX.md`（它自己就有过期数字，见 §12）。文件一改行号就漂，接手后请重新 `grep -n`。
+> **行号算法**：在 `e91f94b` 的干净工作区用 `grep -n` / `wc -l` 现算，不抄 `INDEX.md`（它自己就有过期数字，见 §12）。文件一改行号就漂，接手后请重新 `grep -n`。**2026-12-21 已按当前分支刷新 §4.2 / §4.3 / §7.3 / §7.4 锚点与 docs 文件数；其他历史段落锚点以 `grep -n` 现查为准。**
 > **未验证**：标「未验证」的条目表示本次没有可复现证据，不要当结论继续推导。
 > **事实优先级**：代码 > `docs/口径-gap与胜率归因.md`（gap/胜率专题）> `INDEX.md` > `agents/PROMPT.md` > `memory/lessons.md` 旧条目（同题取编号大的；#24 作废；#42 的数字不作依据）。
 
@@ -142,88 +142,95 @@ python3 -m pytest -q
 | `server.py` | 588 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:374`；`/api/dashboard` `:492` |
 | `start.sh` | 267 行 | 一键运行（full/intraday 两模式，`--no-deploy` 可叠加跳过部署）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 1462 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染） + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1039`；`renderAll()` `:500`；`renderBoards()` `:731`；`renderT1Risk()` `:771`；`renderS3Preview()` `:795`；`renderEnv()` `:845`；`renderSector()` `:927`；`renderRow()` `:371` |
-| `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:24-38` 读取；`--check-registry` 比对 |
+| `pages/index.html` | 1462 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染） + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1372`；`renderAll()` `:682`；`renderBoards()` `:1064`；`renderT1Risk()` `:1104`；`renderS3Preview()` `:1128`；`renderEnv()` `:1178`；`renderSector()` `:1260`；`renderRow()` `:545` |
+| `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:22-40` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1824 行 | 85 条有效教训（编号 #1–#90；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
-| `INDEX.md` | 575 行 | 事实上的 README（含过期数字，见 §12） | — |
+| `INDEX.md` | 576 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 285 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 156 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
-| `docs/` | 8 文件 | gap 与胜率归因、漂移台账、s11 五档 spec、**妖股榜 M5 合并 spec（新，口径）** + 妖股榜 v2 spec（数据源/漏斗）+ 旧妖股榜 spec（已被取代）、T+1 风险闸门方案、评审记录.jsonl | 见 §11 |
+| `docs/` | 25 文件 | gap 与胜率归因、文档漂移台账、s11 五档 spec、妖股榜 M5/v2/旧 spec、T+1 风险闸门方案、评审记录.jsonl、策略改造方案、钧哥思路评估附录、借鉴与风控清单、口径与仓位裁决、风控/系统逻辑/验证系列等 | 见 §11；主文档与新增清单见 INDEX docs 表 |
 | `tools/` | 3 脚本 | `validate_result.py`（JSON 契约闸门，184 行）、`check_doc_numbers.py`（文档数字比对，163 行）、`review_stats.py`（评审统计，172 行） | 见 §10 |
 
 ### 4.2 `run_all.py` 函数锚点
 
 | 区间 | 函数 | 作用 |
 |---|---|---|
-| 43-83 | `RULES` | 铁律、阈值、情绪仓位、shadow、单日新开上限 |
-| 95-98 | 口径常量 | `RATE_FLOOR_DEGRADED=72.0`、`PHASE_VERSION='v2-fullmarket'`、`RATE_CALIBER='full_market'` |
-| 102-135 | `print_rules_banner()` | 启动打印（133-134 写死 `/workspace/banban-system`，教训号停在 #60） |
-| 137-150 | `assert_rules_ready()` | 规则完整性硬断言（阈值必须 72/67/61/7；策略 ≥11） |
-| 155-182 | `http_get_bytes()` / `http_get()` | 统一 HTTP 入口：`max_retries=2`、指数退避、失败 warning（lessons #51） |
-| 184-235 | `seal_to_min()` / `is_mainboard()` / `is_st_or_delist()` / `limit_up_price()` / `tc()` | 字段与代码工具 |
-| 241-282 | `fetch_push2ex_pool(kind, date, sort, pagesize=500, max_pages=6)` | ZT/ZB/QS 统一入口，按 `data.tc` 翻页 + 按 code 去重 |
-| 284-310 | `scan_today_limit_up()` | ZT → 主板 + 流通市值 ≤100 亿 |
-| 314-364 | `scan_charge_watch()` | s7 后端版（前端另有 JSONP 版，见 §8） |
-| 367-501 | `scan_prev_day_setup()` | s8 四形态 |
-| 572-575 | `fetch_realtime()` | 腾讯 GBK 批量行情（3 次重试，`gap_up/amp/sealed/touched_high/total_mv`） |
-| 578-683 | `scan_dragon_tiger()` | s10 龙虎榜（16 点前自动回退 D-1） |
-| 701-719 | s11 常量 | `S11_LEVELS` 五档、每档 1.2%、gap 分派、止损/止盈 |
-| 721-771 | `s11_price()` / `s11_buy_levels()` / `s11_stop_price()` / `s11_build_plan()` | D+1 五档计划（ROUND_HALF_UP） |
-| 772-912 | `scan_pre_ambush()` / `_scan_pre_ambush()` | s11 筛选 + 让位 + 计划 |
-| 914-1557 | 妖股榜常量、`fetch_sina_market_list()`、`_hot_ma_block()`、`scan_hot_boards()` / `_scan_hot_boards()` | 一张「全市场主板 · 多头刚启动」Top5（全市场池、涨停三判剔除、MA/防追高/首次启动、量比、资金流、排序） |
-| 1562-1655 | `load_strategy_weights()` + 情绪常量 | 读 `strategy_weights.json`；`_POOL_PHASE_RANK` |
-| 1658-1889 | 情绪计算 | `classify_phase()` 1658、`analyze_sentiment()` 1706、`resolve_sentiment()` 1827 |
-| 1892-2042 | `scan_sector_board()` | push2 板块 + hybk 归因；push2 挂了自动降级 |
-| 2096-2371 | 六个策略函数 | s1/s3/s5/s2/s4/s6 |
-| 2523-2660 | 打印 + 仓位 | `print_header/print_sent/print_strategy/print_summary`、`_calc_position()` |
-| 2662-2745 | `build_data_freshness()` | `data_freshness` 报告 |
-| 3102-3365 | `run()` | 总编排（步骤见 4.4） |
-| 3367-3412 | `push_notify()` | 企业微信/飞书 Webhook（未设 `BANBAN_WEBHOOK` 静默跳过；只推 manifest `push=true` = s3/s8，并按 `t1_danger` 剔除高危） |
-| 3515-3690 | `check_registry()` | manifest 与 14 个注册点比对 |
+| 65-181 | `RULES` | 铁律、阈值、情绪仓位、shadow、单日新开上限、T1 风险、首板追高、高涨幅风险、涨停家数热度、账户回撤 |
+| 227 / 245-246 | 口径常量 | `RATE_FLOOR_DEGRADED=72.0`、`PHASE_VERSION='v2-fullmarket'`、`RATE_CALIBER='full_market'` |
+| 250-291 | `print_rules_banner()` | 启动打印（写死 `/workspace/banban-system`） |
+| 293-326 | `assert_rules_ready()` | 规则完整性硬断言（阈值必须 72/67/61/7；策略 ≥11） |
+| 331-358 | `http_get_bytes()` / `http_get()` | 统一 HTTP 入口：`max_retries=2`、指数退避、失败 warning（lessons #51） |
+| 360-412 | `seal_to_min()` / `is_mainboard()` / `is_st_or_delist()` / `limit_up_price()` / `tc()` | 字段与代码工具 |
+| 417-457 | `fetch_push2ex_pool(kind, date, sort, pagesize=500, max_pages=6)` | ZT/ZB/QS 统一入口，按 `data.tc` 翻页 + 按 code 去重 |
+| 459-510 | `scan_today_limit_up()` | ZT → 主板 + 流通市值 ≤100 亿 |
+| 515-579 | `scan_charge_watch()` | s7 后端版（前端不再 JSONP 自算） |
+| 586-729 | `scan_prev_day_setup()` | s8 四形态 |
+| 734-808 | `fetch_realtime()` | 腾讯 GBK 批量行情（3 次重试，`gap_up/amp/sealed/touched_high/total_mv`） |
+| 836-962 | `fetch_lhb_detail()` / `scan_dragon_tiger()` | s10 龙虎榜明细与扫描（16 点前自动回退 D-1） |
+| 982-1043 | s11 常量与计划 | `S11_LEVELS` 五档；`s11_price()` / `s11_buy_levels()` / `s11_stop_price()` / `s11_build_plan()` |
+| 1046-1191 | `scan_pre_ambush()` / `_scan_pre_ambush()` | s11 筛选 + 让位 + 计划 |
+| 1247-1894 | 妖股榜常量与函数 | `fetch_sina_market_list()`、`_hot_ma_block()`、`scan_hot_boards()` / `_scan_hot_boards()`：全市场主板 · 多头刚启动 Top5 |
+| 1900-1908 | `load_strategy_weights()` | 读 `strategy_weights.json` |
+| 1996-2225 | 情绪计算 | `classify_phase()` 1996、`analyze_sentiment()` 2044、`resolve_sentiment()` 2165 |
+| 2230-2417 | `scan_sector_board()` | push2 板块 + hybk 归因；push2 挂了自动降级 |
+| 2475-2783 | 六个策略函数 | s1 2475 / s3 2531 / s5 2563 / s2 2610 / s4 2683 / s6 2745 |
+| 2787-2965 | 打印 + 仓位 | 打印函数 2787-2858；`_recent_filled_gains()` 2866-2898；`_calc_position()` 2901-2965（观察模式输出 0 仓） |
+| 2980-3046 | `account_drawdown_guard()` | 自峰值回撤 ≥10% → 归零观察 5 日、期间停推（缺 `state/account.json` → unknown） |
+| 3134-3208 | `build_data_freshness()` | `data_freshness` 报告 |
+| 3218-3464 | T+1 风险闸门 | `t1_stock_flags()` / `load_archive_t1_stats()` / `compute_strategy_t1_risk()` / `apply_t1_risk()` |
+| 4353-4575 | `build_tomorrow_plan()` | 明日计划（含 `_horizon_plan` 调用） |
+| 4601-4641 | `fetch_fundamentals()` | 当日基本面快照（无历史） |
+| 4749-4780 | `_horizon_plan()` | ATR 目标/止损/持有期（stop ≤7%） |
+| 4783-5047 | `build_daily_picks()` | 5 只日清单、`position_limits`、`risk_parity_pos_pct` |
+| 5050-5567 | `run()` | 总编排（步骤见 §4.4） |
+| 5569-5634 | `push_notify()` | 企业微信/飞书 Webhook（只推 manifest `push=true`，并按 `t1_danger`/账户回撤剔除） |
+| 5726-5899 | `check_registry()` | manifest 与 14 个注册点比对 |
 
 ### 4.3 其他文件关键锚点
 
-- `weak_turn.py`：`scan_weak_turn()` 15-174；硬门槛 115-129；加分 131-160；输出 162-175。
-- `backtest.py`：注册表 33-40；归档契约 `ARCHIVE_REQUIRED_SENTIMENT` 115-117、`_archive_missing_fields()` 124-147；`load_valid_archives()` 151；`archive_daily()` 227；`backfill_results()` 346；`print_signal_health()` 465；`rule_diff()` 549；`export_weights()` 604；CLI 667-700。
-- `backtest_history.py`：`SUPPORTED` 67（s1/s3/s5/s6/s8/s9/s10）；`EXCLUDED` 68（s2/s4/s7）；`ENTRY_KIND` 80；`DataStore` 619；`run_day_strategies()` 1026；`replay_one()` 1077；`stats_for()` 1116；`write_markdown()` 1408；`write_selfcheck()` 1501；CLI 1598-1636。
-- `server.py`：`preload_result()` 254；`light_refresh()` 305；`full_refresh()` 341；`refresh_loop()` 374；路由 406-540；`__main__` 545-559。
-- `pages/index.html`：`STRATS` 121-133；`renderLadder()` 174；`renderRow()` 190；`renderAll()` 236；`hbDegradeNotes()` 402；`renderBoards()` 439；`renderSector()` 474；`renderStatusBar()` 586；`IS_LOCAL` 619；`loadStatic()` 626；`refreshSnapshot()` 697；定时器 711-713。（P0-3 起 s7 前端自算 `calcCharge()`/`fetchLive7()` 已整段删除，s7 名单只读后端 JSON `s7_charge_alert`；行号以 `grep -n` 现查为准。）
+- `weak_turn.py`：`scan_weak_turn()` 15-182。
+- `backtest.py`：注册表 34-39；归档契约 `ARCHIVE_REQUIRED_SENTIMENT` 118；`_archive_missing_fields()` 127-151；`load_valid_archives()` 154-190；`archive_daily()` 230-371；`_gain_filled()` 379-382；`backfill_results()` 385-511；`print_signal_health()` 517-628；`rule_diff()` 634-672；`export_weights()` 694-752；`main()` 758-788。
+- `backtest_history.py`：`SUPPORTED` 97（s1/s3/s5/s6/s8/s9/s10）；`EXCLUDED` 98（s2/s4/s7）；`ENTRY_KIND` 112；`GAP_GUARD_STRATEGIES` 84；`DataStore` 691；`filter_gap_guard()` 1038-1065；`run_day_strategies()` 1133-1188；`replay_one()` 1300-1405；`stats_for()` 1421-1453；`run()` 1606-1891；`write_markdown()` 1944-2198；`write_selfcheck()` 2201-2302；`main()` 2308-2351。
+- `server.py`：`preload_result()` 282-316；`light_refresh()` 333-367；`full_refresh()` 369-400；`refresh_loop()` 402-428；路由 435-569；`__main__` 570-588。
+- `pages/index.html`（当前 1462 行）：`STRATS` 292；`renderLadder()` 424；`renderRow()` 545；`renderAll()` 682；`hbDegradeNotes()` 884；`renderBoards()` 1064；`renderSector()` 1260；`renderStatusBar()` 1332；`IS_LOCAL` 1365；`loadStatic()` 1372；`refreshSnapshot()` 1443；定时器 1457-1459。（P0-3 起 s7 前端自算 `calcCharge()`/`fetchLive7()` 已删，s7 名单只读后端 JSON；行号以 `grep -n` 现查为准。）
 
 ### 4.4 调用链（脚本 → JSON → 页面 / Flask）
 
 ```text
-start.sh:38  python3 run_all.py
-  run() 2590
-    ├─ assert_rules_ready 137 + print_rules_banner 102
-    ├─ scan_today_limit_up 284            # ZT → 主板 + ltsz≤100亿
-    ├─ D-1 涨停池回溯 2604-2614          # 策略 2/4/6 的候选池
-    ├─ fetch_zt_pool 2619 → resolve_sentiment 2622   # 情绪（全市场口径）
-    ├─ s1 2627 → 竞价 gap 2~7 二次过滤 2629-2638
-    ├─ s3 2640 / s5 2641
-    ├─ fetch_realtime 2645 + 盘中炸板跳水 2649-2675 → 重算情绪 2679
-    ├─ scan_sector_board 2687
-    ├─ s2/s4/s6 2690-2692、s7 2693、s8 2694、s9 2695-2700、s10 2703、s11 2707
-    ├─ scan_hot_boards 2711                # 纯展示，不进 counts/权重/归档
-    ├─ 三层记忆权重截断/熔断 2722-2743
-    ├─ 冰点期全策略清空 2745-2750
-    ├─ 控制台打印 2752-2762（顺序 = manifest console_order）→ 汇总 2766
-    ├─ _calc_position 2765
-    ├─ build_data_freshness 2778
-    ├─ 写 run_all_result.json 2790-2816
-    └─ push_notify 2825
-start.sh:48/52/57/63  backtest.py --archive/--backfill/--stats/--weight（仅 full）
+start.sh python3 run_all.py
+  run() 5050
+    ├─ assert_rules_ready 293 + print_rules_banner 250
+    ├─ scan_today_limit_up 5060          # ZT → 主板 + ltsz≤100亿
+    ├─ D-1 涨停池回溯 5067-5089          # 策略 2/4/6 的候选池
+    ├─ resolve_sentiment 5090            # 情绪（全市场口径）
+    ├─ s1 5095 → 竞价 gap 2~7 二次过滤 5097-5106
+    ├─ s3 5117 / s5 5118
+    ├─ attach_rt_fields 5129 + 盘中炸板跳水 5131-5160 → 重算情绪 5161
+    ├─ scan_sector_board 5170
+    ├─ s2/s4/s6 5173-5175、s9、s10、s11 等影/观察策略随后
+    ├─ scan_hot_boards 5194              # 纯展示，不进 counts/权重/归档
+    ├─ 三层记忆权重截断/熔断 5221-5243
+    ├─ 冰点期全策略清空 5234-5239
+    ├─ cap_strategy_output 5243
+    ├─ attach_no_fill_precheck 5248
+    ├─ apply_t1_risk 5252
+    ├─ _calc_position 5268（观察模式 0 仓）
+    ├─ build_data_freshness 5289
+    ├─ 写 run_all_result.json 5303 附近
+    └─ push_notify 5569
+start.sh 48/52/57/63  backtest.py --archive/--backfill/--stats/--weight（仅 full）
   archive → history/YYYY-MM-DD.json；weight → strategy_weights.json
 start.sh:69-75 新鲜度闸门；128-156 页面双自检；157-161 JSON 结构闸门；181 部署（/tmp/banban-deploy/public）；--intraday 跳过 44-66
 
 浏览器
-  loadStatic() 626
-    ├─ localhost：fetch /api/dashboard（3s 超时）636
-    └─ 其他/失败：fetch ./run_all_result.json 655
-  renderAll() 236 → 情绪横幅 / 板块 / 妖股榜 / 11 卡 / 状态条
+  loadStatic() 1372
+    ├─ localhost：fetch /api/dashboard（3s 超时）1388 附近
+    └─ 其他/失败：fetch ./run_all_result.json 1406 附近
+  renderAll() 682 → 情绪横幅 / 板块 / 妖股榜 / 11 卡 / 状态条
   （s7 名单只随快照刷新：P0-3 已删前端 JSONP 自算 fetchLive7/calcCharge）
-  loadStatic 每 300s 一次 1125
-  renderStatusBar 每 30s 一次 1126
-  refreshSnapshot() 697 → 手动「刷新快照」：loadStatic(true) 重取快照（不清 live7）
+  loadStatic 每 300s 一次 1458
+  renderStatusBar 每 30s 一次 1459
+  refreshSnapshot() 1443 → 手动「刷新快照」：loadStatic(true) 重取快照
 
 Flask server.py
   __main__ 545 → preload_result 290 → refresh_loop 374
@@ -381,24 +388,23 @@ C = 涨停池只数                      （total）
 - 规则源：`RULES['情绪仓位']` / `RULES['情绪仓位影子']` / `RULES['情绪闸门']`（`run_all.py:55-77`）；启动断言强制 20/20 与 shadow 25/30（`run_all.py:146-151`）。
 - 阈值重标原因：东财池只能回溯约 15 日，无法做 60 日标定；只换口径不改阈值会让约 93% 交易日被判冰点（lessons #57）。
 
-### 7.3 仓位计算（`_calc_position()` `run_all.py:2500-2567`）
+### 7.3 仓位计算（`_calc_position()` `run_all.py:2901-2965`）
 
 | 项 | 规则 | 代码 |
 |---|---|---|
-| 总仓 | `POS_BY_PHASE[phase]`（0/15/20/20/20） | `run_all.py:2511` |
-| 单日新开 | `min(总仓, 18%)` | `run_all.py:2542` |
-| 单票 | `min(总仓/3, 6%)`（铁律 3） | `run_all.py:2562` |
-| 最多只数 | `min(候选总数, 3)` | `run_all.py:2561` |
-| 连亏熔断 | `history/` 最近 2 天所有已回填的 s1/s3/s5 `d1_gain` 全负 → 总仓 0 | `run_all.py:2514-2537` |
-| 参与策略 | 只有 s1/s3/s5；s11 影子不占仓位、不占单日新开预算 | `run_all.py:2555-2558` |
+| 观察模式 | `trading_status='observe_only'`、`executable=False`；输出仓位一律 0 | `run_all.py:2949-2960` |
+| phase 目标（仅展示） | `POS_BY_PHASE[phase]`（0/15/20/20/20）→ `pos_phase_target`；shadow 25/30 → `pos_target_shadow` | `run_all.py:189`、`:2922-2924` |
+| 口径留存 | 铁律 3 单票 ≤6% / 总仓 ≤30%；`MAX_NEW_POS_PCT=18`；仅作口径，不改变观察模式 0 仓 | `run_all.py:69`、`:191` |
+| 连亏熔断 | `history/` 最近已回填窗口 2 天、s1/s3/s5 `d1_gain`（毛收益）全负 → `fused=True`（仅展示，未接停推/降仓） | `run_all.py:2862-2945` |
+| 参与策略 | 观察模式 `active_strategies=[]`；s11 影子不占仓位、不占单日新开预算 | `run_all.py:2949-2960` |
 
-输出字段：`total_pos_pct`、`max_new_pos_pct`（同义 `daily_new_pos_pct`）、`per_stock_pct`、`max_stocks`、`active_strategies`、`fused`、`pos_shadow`、`pos_target_shadow`（`run_all.py:2540-2551`）。
+输出字段：`trading_status`、`executable`、`observe_reason`、`total_pos_pct`、`max_new_pos_pct`（同义 `daily_new_pos_pct`）、`per_stock_pct`、`max_stocks`、`active_strategies`、`fused`、`fused_basis`、`pos_phase_target`、`pos_shadow`、`pos_target_shadow`（`run_all.py:2948-2964`）。
 
 ### 7.4 三层记忆权重与冰点铁律
 
 - 权重来源：`strategy_weights.json`（`backtest.py --weight` 产出，结构 `{short: {phase: {hold: {win_rate, weight, samples}}}}`）。
-- 截断/熔断（`run_all.py:2784-2805`）：某持有期 ≥3 样本且胜率 0% → 该策略清零；`w=0` → top1；`w<0.3` → top2；shadow 跳过。
-- 冰点清空（`run_all.py:2807-2812`）：`strategies_on is False` 时对 mapping 中**全部 11 个策略** `lst.clear()`，包括 s11；注释与打印已按代码改为「11 个短码，含影子」（lessons #64）。
+- 截断/熔断（`run_all.py:5221-5243`）：某持有期 ≥`WEIGHT_MIN_SAMPLES`(30) 样本且胜率 0% → 该策略清零；`w=0` → top1；`w<0.3` → top2；shadow 跳过。
+- 冰点清空（`run_all.py:5234-5239`）：`strategies_on is False` 时对 mapping 中**全部 11 个策略** `lst.clear()`，包括 s11；注释与打印已按代码改为「11 个短码，含影子」（lessons #64）。
 - 前端再兜一层：`pages/index.html:288`。
 
 ---
@@ -562,10 +568,10 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑 `pytest -q`，Pytho
 
 | 文档 | 行数 | 作用 | 什么时候必须改 |
 |---|---|---|---|
-| `INDEX.md` | 432 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
+| `INDEX.md` | 576 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
 | `INDEX_MAP_V2.md` | 285 | 速查索引（入口/代码/数据源/策略/测试/lessons 主题） | 与 INDEX 同步；不复述细节 |
 | `agents/PROMPT.md` | 156 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
-| `memory/lessons.md` | 1514 | 85 条有效教训（#1–#90；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
+| `memory/lessons.md` | 1824 | 85 条有效教训（#1–#90；#24 作废；#52 A/B） | 每次踩坑追加；同题以编号大的为准 |
 | `docs/口径-gap与胜率归因.md` | 239 行 | **gap/胜率专题唯一来源**：公式、等价性、逐策略 n/胜率、作废数字 | 胜率或 gap 口径变化 |
 | `docs/文档漂移台账.md` | 61 行 | 文档/代码不一致台账（40 条，阻断 0） | 发现漂移先记账；修掉后追加「已修于 <commit>」不删行 |
 | `docs/SPEC-s11-五档埋伏-v4.md` | 474 行 | s11 五档规格 | 改 s11 档位/止损/止盈/撤单 |
