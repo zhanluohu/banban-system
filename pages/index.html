@@ -161,6 +161,15 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 .tp .sl{color:#ef4444}
 .tp-note{font-size:12px;color:#94a3b8;margin-top:2px}
 .tp-ref{font-size:11px;color:#64748b;margin-left:6px}
+.tp.px{border-left:3px solid #38bdf8;padding-left:8px;margin-top:4px}
+.tp .px-ref{color:#e2e8f0}
+.tp .px-buy{color:#22d3ee}
+.tp .px-stop{color:#ef4444}
+.tp .px-tg{color:#10b981}
+.tp-det{margin-top:4px}
+.tp-det summary{cursor:pointer;font-size:12px;color:#7dd3fc;outline:none}
+.tp-det .det-body{margin-top:4px;padding:6px 8px;border-radius:5px;background:#0b1220;border:1px solid #1e293b;font-size:12px;line-height:1.7;color:#cbd5e1}
+.tp-det .det-body i{color:#64748b;font-style:normal}
 @media(max-width:600px){.tp-wrap{font-size:12px}}
 </style>
 </head>
@@ -384,8 +393,26 @@ function renderLadder(pl){
 function _renderTradePlan(it){
   const br = typeof it.buy_reason==='string' && it.buy_reason.trim() ? it.buy_reason.trim() : '';
   const sp = (it.sell_plan && typeof it.sell_plan==='object') ? it.sell_plan : null;
+  const pp = (it.price_plan && typeof it.price_plan==='object') ? it.price_plan : null;
   let html = '';
   if(br) html += `<div class="tp br">📝 <b>买入理由</b>: ${esc(br)}</div>`;
+  // 💰 价位: 参考价 → 止损价/目标价 (元). 由后端 price_plan 换算, 没有就不渲染, 不用百分比猜价位
+  if(pp){
+    const ref = asNum(pp.ref_price), stopPx = asNum(pp.stop_price);
+    const tps = (pp.target_price && typeof pp.target_price==='object') ? pp.target_price : {};
+    const t1 = asNum(tps.d1), t3 = asNum(tps.d3), t5 = asNum(tps.d5);
+    const seg = [];
+    if(ref!==null) seg.push(`参考 <b class="px-ref">${ref}</b> 元`);
+    if(stopPx!==null) seg.push(`止损 <b class="px-stop">${stopPx}</b> 元`);
+    const tgs = [];
+    if(t1!==null) tgs.push(`D+1 ${t1}`);
+    if(t3!==null) tgs.push(`D+3 ${t3}`);
+    if(t5!==null) tgs.push(`D+5 ${t5}`);
+    if(tgs.length) seg.push(`目标 <b class="px-tg">${tgs.join(' / ')}</b> 元`);
+    const hd = asNum(pp.hold_days), hn = asNum(pp.hold_natural_days);
+    if(hd!==null) seg.push(`持 D+${hd}${hn!==null?` (≈${hn} 自然日)`:''}`);
+    if(seg.length) html += `<div class="tp px">💰 <b>价位</b>: ${seg.join(' · ')}<span class="tp-ref">${esc(pp.ref_basis||'')}</span></div>`;
+  }
   if(sp){
     const sd = esc(sp.sell_day||'—');
     const stop = asNum(sp.stop_loss_pct);
@@ -405,7 +432,57 @@ function _renderTradePlan(it){
       ${refs?`<span class="tp-ref">ref: ${refs}</span>`:''}
     </div>`;
   }
+  const det = _renderStockDetail(it);
+  if(det) html += det;
   return html ? `<div class="tp-wrap">${html}</div>` : '';
+}
+
+// 🔍 个股明细: 每只票自己的题材/资金/成交/概率/波动/风险 — 千股千面, 不是模板
+function _renderStockDetail(it){
+  const L = [];
+  const sr = (it.sector_resonance && typeof it.sector_resonance==='object') ? it.sector_resonance : null;
+  if(sr){
+    const n = asNum(sr.zt_in_same_sector);
+    L.push(`📡 题材: ${esc(sr.industry||'—')}${n!==null?` · 同题材今日 ${n} 只涨停`:''} · ${esc(sr.resonance_level||'—')}`);
+  }
+  const cf = (it.capital_flow && typeof it.capital_flow ==='object') ? it.capital_flow : null;
+  if(cf){
+    const amt = asNum(cf.seal_amount_wan), pct = asNum(cf.seal_pct_of_mv);
+    const to = asNum(cf.turnover_rate_pct), zbc = asNum(cf.zbc);
+    const bits = [];
+    if(amt!==null) bits.push(`封单 ${amt} 万`);
+    if(pct!==null) bits.push(`占流通市值 ${pct}%`);
+    if(to!==null) bits.push(`换手 ${to}%`);
+    if(zbc!==null) bits.push(`炸板 ${zbc} 次`);
+    L.push(`💰 资金: ${esc(cf.seal_level||'—')}${bits.length?` · ${bits.join(' · ')}`:''}`);
+  }
+  const ep = (it.entry_plan && typeof it.entry_plan==='object') ? it.entry_plan : null;
+  if(ep){
+    const px = asNum(ep.entry_price_est);
+    L.push(`🛒 可成交: ${px!==null?`D+1 估算买入 ${px} 元`:'—'}${ep.fill_prob?` · ${esc(ep.fill_prob)}`:''}`);
+  }
+  const tv = (it.trade_viability && typeof it.trade_viability==='object') ? it.trade_viability : null;
+  if(tv){
+    const bits = [];
+    if(tv.exit_d1_prob) bits.push(`D+1 ${tv.exit_d1_prob}`);
+    if(tv.exit_d3_prob) bits.push(`D+3 ${tv.exit_d3_prob}`);
+    if(tv.exit_d5_prob) bits.push(`D+5 ${tv.exit_d5_prob}`);
+    if(bits.length) L.push(`📊 历史不亏概率: ${bits.join(' / ')}`);
+  }
+  const amp = asNum(it.amp) !== null ? asNum(it.amp) : (asNum(it.price_plan && it.price_plan.amp_pct));
+  if(amp!==null) L.push(`🌊 今日振幅 ${amp}% <i>(波动参考, 不是预测)</i>`);
+  const risk = (it.risk && typeof it.risk==='object') ? it.risk : null;
+  if(risk && risk.risk_grade && risk.risk_grade!=='unknown'){
+    const lbl = risk.risk_grade==='high' ? '高危' : (risk.risk_grade==='mid' ? '偏高' : '尚可');
+    L.push(`🛡️ T+1 风险 ${lbl}${risk.d1_down7_prob!==undefined?` · P(≤-7%)=${risk.d1_down7_prob}%`:''} · n=${risk.sample_n||0}`);
+  }
+  const posPct = asNum(it.suggest_pos_pct);
+  if(posPct!==null) L.push(`📦 建议仓位 ${posPct}%`);
+  const vd = it.price_plan && typeof it.price_plan==='object' ? it.price_plan.verdict : '';
+  if(vd) L.push(`✅ 一句话结论: ${esc(vd)}`);
+  if(!L.length) return '';
+  return `<details class="tp-det"><summary>🔍 个股明细（题材 / 资金 / 成交 / 概率 / 风险）</summary>
+    <div class="det-body">${L.map(x=>`<div>${x}</div>`).join('')}</div></details>`;
 }
 
 function renderRow(it, i, key){
