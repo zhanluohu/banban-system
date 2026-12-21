@@ -151,11 +151,24 @@ def test_s5漏斗说清死在哪():
         _zt(code='600032', lb=2, zbc=1, to=5.0, seal='09:40:00'),    # 没过换手
         _zt(code='600033', lb=2, zbc=1, to=20.0, seal='09:40:00'),   # 全过, 但设成 r60 命中
     ]
-    tp = R.build_tomorrow_plan(zt, sent={'phase': '震荡期'}, r60_codes=['600033'])
+    tp = R.build_tomorrow_plan(zt, sent={'phase': '震荡期'}, r60_map={'600033': 62.0})
     f = tp['s5_funnel']
     assert f['steps'][0]['n'] == 3
     assert f['steps'][5]['n'] == 0
+    assert f['steps'][5]['r60']['600033'] == 62.0
     assert '死在「60日涨幅≤50%」' in f['verdict']
+
+
+def test_s5漏斗_r60用真实数值而不是80名单():
+    """lessons #86: r60=62% 也要被 ≤50% 门槛砍掉 (旧实现只看 >80% 名单 → 误放行)."""
+    zt = [_zt(code='600051', name='乙', lb=2, zbc=1, to=20.0, seal='09:40:00')]
+    blocked = R.build_tomorrow_plan(zt, sent={'phase': '震荡期'}, r60_map={'600051': 62.0})
+    assert blocked['s5_funnel']['steps'][5]['n'] == 0
+    passed = R.build_tomorrow_plan(zt, sent={'phase': '震荡期'}, r60_map={'600051': 18.0})
+    assert passed['s5_funnel']['steps'][5]['n'] == 1
+    unknown = R.build_tomorrow_plan(zt, sent={'phase': '震荡期'})
+    assert unknown['s5_funnel']['steps'][5]['n'] == 1
+    assert unknown['s5_funnel']['r60_unknown'] == ['600051']
 
 
 def test_s5漏斗_今日无二板():

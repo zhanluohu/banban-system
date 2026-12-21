@@ -3555,7 +3555,7 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
 
     gate = {short: {'checked': 0, 'passed': 0, 'rejected': 0,
                     'not_first_board': 0, 'unknown': 0} for short in RET20_STRATEGIES}
-    closes_cache, r60_codes, r20_risk_codes = {}, [], []
+    closes_cache, r60_codes, r20_risk_codes, r60_map = {}, [], [], {}
     for short, row in rows:
         code = str(row.get('code') or '')
         q = rt_map.get(code) or {}
@@ -3569,6 +3569,8 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
         else:
             r20 = r60 = None
         row['r20'], row['r60'] = r20, r60
+        if code:
+            r60_map[code] = r60          # 明日作战 s5 漏斗要用真实 r60, 不能只看 >80% 的名单
         flags = [f for f in row.get('risk_flags') or [] if isinstance(f, str)]
         if r60 is not None and r60 > RET60_RISK:
             flags.append(f'60日涨幅 {r60:+.2f}% (> {RET60_RISK}%)')
@@ -3649,6 +3651,7 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
     if r20_risk_codes:
         print(f"  💹 20日涨幅巨大 (>= {RET20_RISK}%): {len(r20_risk_codes)} 只 → 标记 + 建议仓位折半(同时命中不重复折)")
     return {'rt': rt_map, 'gate': gate, 'r60_codes': r60_codes,
+            'r60_map': r60_map,
             'r20_risk_codes': r20_risk_codes}
 
 
@@ -4218,7 +4221,8 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
 
 
 def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
-                        atr_map=None, top_n=6, atr_fn=None, r60_codes=None):
+                        atr_map=None, top_n=6, atr_fn=None, r60_codes=None,
+                        r60_map=None):
     """明日作战计划 (lessons #85): 竞价池 / 冲二板池 / 低波动池 / 大盘情景.
 
     ⚠️ 这不是"选股预测", 是**条件 + 触发价 + 失效条件**:
@@ -4375,13 +4379,24 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
         scenario = f'炸板率 {blow}% / 最高 {mx} 板 / 涨停 {lu} 家 → 震荡分化, 只做题材龙头首板'
     top_sectors = sorted(sector_counts.items(), key=lambda kv: -kv[1])[:3]
     # ⑤ s5「2 板接力」漏斗: 用户问"二板为什么没有" → 把每一步淘汰数摆出来, 不只给 0
+    # ⚠️ lessons #86: 最后一步必须用**真实的 r60 数值**去比 50%, 不能拿 r60_codes(>80% 折半名单) 冒充
     _r60 = set(r60_codes or [])
+    _r60m = r60_map or {}
+    _S5 = 50
+
+    def _r60_pass(z):
+        code = z.get('代码')
+        v = _r60m.get(code)
+        if v is not None:
+            return v <= _S5
+        return code not in _r60          # 有名单说明已知超 80% → 必超 50%; 完全没数据 → 与 s5 门槛一致放行, 单独计数
     f_boards = [z for z in zt if int(_num(z.get('连板数'), 1)) == 2 and is_mainboard(z.get('代码') or '')]
     f_zbc = [z for z in f_boards if 1 <= int(_num(z.get('炸板次数'))) <= 2]
     f_to = [z for z in f_zbc if _num(z.get('换手率')) >= 8]
     f_seal = [z for z in f_to if seal_to_min(z.get('首次封板时间')) < 630]
     f_mv = [z for z in f_seal if _num(z.get('流通市值')) / 1e8 <= MAX_MV]
-    f_r60 = [z for z in f_mv if z.get('代码') not in _r60]
+    f_r60 = [z for z in f_mv if _r60_pass(z)]
+    _unknown_r60 = [z.get('代码') for z in f_mv if (z.get('代码') not in _r60m and z.get('代码') not in _r60)]
     s5_funnel = {
         'steps': [
             {'name': '今日 2 板', 'n': len(f_boards), 'codes': [z.get('名称') for z in f_boards]},
@@ -4389,10 +4404,16 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
             {'name': '换手≥8%', 'n': len(f_to), 'codes': [z.get('名称') for z in f_to]},
             {'name': '10:30 前封板', 'n': len(f_seal), 'codes': [z.get('名称') for z in f_seal]},
             {'name': '流通≤100亿', 'n': len(f_mv), 'codes': [z.get('名称') for z in f_mv]},
-            {'name': '60日涨幅≤50%', 'n': len(f_r60), 'codes': [z.get('名称') for z in f_r60]},
+            {'name': '60日涨幅≤50%', 'n': len(f_r60), 'codes': [z.get('名称') for z in f_r60],
+             'r60': {z.get('代码'): _r60m.get(z.get('代码')) for z in f_mv},
+             'r60_detail': [{'name': z.get('名称'), 'code': z.get('代码'),
+                            'r60': _r60m.get(z.get('代码'))} for z in f_mv]},
         ],
         'verdict': '今日有 2 板接力标的',
+        'r60_unknown': _unknown_r60,
     }
+    if s5_funnel['r60_unknown']:
+        s5_funnel['verdict'] += f"（{len(s5_funnel['r60_unknown'])} 只 60 日K 缺失, r60 未知按放行计, 下单前需人工看一眼）"
     if not f_r60:
         if not f_boards:
             s5_funnel['verdict'] = '今日没有 2 板票 → 二板接力自然为空'
@@ -4833,11 +4854,36 @@ def run():
         print(f"\n  🔗 融合榜: 今日无候选 (各策略均空)")
 
     # 🎯 明日作战计划: 竞价池 / 冲二板池 / 低波动池 / 大盘情景 (条件清单, 不是荐股)
+    # s5 漏斗要判"60日涨幅≤50%", 但 2 板票常常不在任何策略候选里 → 这些票的 r60 必须现算,
+    # 否则漏斗最后一步拿不到数值 (lessons #86: 不能拿 >80% 名单冒充 50% 门槛)
+    _r60_map = dict((ret_ctx.get('r60_map') or {}) if isinstance(ret_ctx, dict) else {})
+
+    def _fz(v, d=0.0):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return d
+    for _z in zt:
+        _c = str(_z.get('代码') or '')
+        if not _c or _c in _r60_map:
+            continue
+        if int(_fz(_z.get('连板数'), 1)) < 2:
+            continue
+        _q = rt.get(_c) or {}
+        _px = _q.get('price') or _fz(_z.get('最新价')) or 0
+        if not _px or _px <= 0:
+            continue
+        try:
+            _closes = _hot_closes(fetch_sina_kline(_c, RET_KLINE_BARS), _px, _today_ymd)
+            _r60_map[_c] = price_return(_closes, 60)
+        except Exception:
+            _r60_map[_c] = None
     tomorrow = build_tomorrow_plan(
         zt, rt, sent, strategy_vars, atr_map=_atr_map,
         atr_fn=lambda _c, _p: atr_pct_from_bars(
             fetch_sina_kline(_c, RET_KLINE_BARS), today=_today_ymd, price=_p),
-        r60_codes=(ret_ctx.get('r60_codes') or []) if isinstance(ret_ctx, dict) else None)
+        r60_codes=(ret_ctx.get('r60_codes') or []) if isinstance(ret_ctx, dict) else None,
+        r60_map=_r60_map)
     out['tomorrow_plan'] = tomorrow
     if tomorrow['auction_pool'] or tomorrow['second_board_pool'] or tomorrow['low_vol_pool']:
         _au = ' / '.join(f"{r['code']}{r['name']}" for r in tomorrow['auction_pool'][:5])
