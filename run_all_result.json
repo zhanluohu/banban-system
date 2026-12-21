@@ -1,34 +1,34 @@
 {
   "date": "20261221",
-  "time": "2026-12-21 14:27:16",
+  "time": "2026-12-21 14:39:54",
   "status": "ok",
   "sentiment": {
     "phase": "震荡期",
-    "advice": "真实炸板64.6% (61~67%)(涨停83炸43+炸板池新增30) → 严格纪律, 炸板立即清",
+    "advice": "真实炸板64.04% (61~67%)(涨停83炸42+炸板池新增31) → 严格纪律, 炸板立即清",
     "strategies_on": true,
     "limit_up_count": 83,
-    "blow_up_count": 43,
+    "blow_up_count": 42,
     "limit_up_mainboard_count": 72,
-    "blow_up_rate": 51.81,
-    "blow_up_true_rate": 64.6,
-    "blow_up_rate_old": 51.81,
+    "blow_up_rate": 50.6,
+    "blow_up_true_rate": 64.04,
+    "blow_up_rate_old": 50.6,
     "zbd_count": 7,
-    "zb_pool_count": 30,
-    "zb_new_count": 30,
+    "zb_pool_count": 31,
+    "zb_new_count": 31,
     "blow_up_basis": "zb_pool",
     "caliber": "zb_pool_abcd_v1",
     "zb_qdate": "20261221",
     "zb_qdate_source": "zb_pool",
     "degraded": false,
     "degraded_reason": null,
-    "max_lianban": 4,
-    "lianban_count": 9,
-    "lianban3_count": 6,
-    "max_board": 4,
+    "max_lianban": 3,
+    "lianban_count": 8,
+    "lianban3_count": 5,
+    "max_board": 3,
     "max_board_ok": true,
     "rate_caliber": "full_market",
     "phase_version": "v2-fullmarket",
-    "limit_up_pool_count": 51,
+    "limit_up_pool_count": 52,
     "trading_status": "observe_only",
     "trading_status_note": "250 日合法 T+1 回测 (20251208~20261218, D+1 开盘买、D+2 收盘卖、逐笔扣 0.3%、fill_check=PASS): 合成组合 (同日同票去重 n=8099) -0.72%/笔、胜率 40.8%, 7/7 策略净均值为负 (s5 -0.78%、中位 -2.21%); 进入观察模式 → 不推送、不给仓位; 数字来源 backtest_out/hb_20251208_20261218.md (tools/backtest_synth.py 复算)",
     "executable": false,
@@ -37,12 +37,12 @@
   },
   "env": {
     "phase": "震荡期",
-    "blow_up_true_rate": 64.6,
-    "max_board": 4,
+    "blow_up_true_rate": 64.04,
+    "max_board": 3,
     "zt_count": 83,
-    "zb_count": 43,
-    "zb_pool_count": 30,
-    "zb_new_count": 30,
+    "zb_count": 42,
+    "zb_pool_count": 31,
+    "zb_new_count": 31,
     "zb_total_count": 73,
     "dt_count": null,
     "zt_heat": {
@@ -64,18 +64,18 @@
   },
   "blow_up_detail": {
     "zt_count": 83,
-    "zt_zbc_count": 43,
-    "zb_count": 30,
-    "zb_new_count": 30,
-    "rate_new": 64.6,
-    "rate_old": 51.81,
+    "zt_zbc_count": 42,
+    "zb_count": 31,
+    "zb_new_count": 31,
+    "rate_new": 64.04,
+    "rate_old": 50.6,
     "degraded": false,
     "degraded_reason": null,
     "source": "zb_pool",
     "qdate": "20261221",
     "rate_caliber": "full_market",
     "phase_version": "v2-fullmarket",
-    "max_board": 4,
+    "max_board": 3,
     "max_board_ok": true
   },
   "sector": {
@@ -91,6 +91,65 @@
       }
     ],
     "hybk_stats": [
+      {
+        "name": "IT服务Ⅱ",
+        "zt_count": 4,
+        "max_lb": 3,
+        "zbc_sum": 5,
+        "zb_count": 2,
+        "zb_rate": 50.0,
+        "board_mood": "❌分歧大",
+        "stocks": [
+          {
+            "code": "002368",
+            "name": "太极股份",
+            "lb": 3,
+            "pct": 9.98603343963623,
+            "zbc": 0
+          },
+          {
+            "code": "600797",
+            "name": "浙大网新",
+            "lb": 1,
+            "pct": 10.011641502380371,
+            "zbc": 1
+          },
+          {
+            "code": "605398",
+            "name": "新炬网络",
+            "lb": 1,
+            "pct": 9.980897903442383,
+            "zbc": 4
+          },
+          {
+            "code": "600446",
+            "name": "金证股份",
+            "lb": 1,
+            "pct": 9.967845916748047,
+            "zbc": 0
+          }
+        ],
+        "leader_stocks": [
+          {
+            "code": "002368",
+            "name": "太极股份",
+            "lb": 3,
+            "pct": 9.98603343963623,
+            "zbc": 0
+          },
+          {
+            "code": "600797",
+            "name": "浙大网新",
+            "lb": 1,
+            "pct": 10.011641502380371,
+            "zbc": 1
+          }
+        ],
+        "watch": true,
+        "zt_prev": null,
+        "zt_delta": null,
+        "declining": false
+      },
       {
         "name": "软件开发",
         "zt_count": 4,
@@ -143,58 +202,6 @@
             "lb": 1,
             "pct": 9.990706443786621,
             "zbc": 0
-          }
-        ],
-        "watch": true,
-        "zt_prev": null,
-        "zt_delta": null,
-        "declining": false
-      },
-      {
-        "name": "IT服务Ⅱ",
-        "zt_count": 3,
-        "max_lb": 3,
-        "zbc_sum": 5,
-        "zb_count": 2,
-        "zb_rate": 66.7,
-        "board_mood": "❌分歧大",
-        "stocks": [
-          {
-            "code": "002368",
-            "name": "太极股份",
-            "lb": 3,
-            "pct": 9.98603343963623,
-            "zbc": 0
-          },
-          {
-            "code": "600797",
-            "name": "浙大网新",
-            "lb": 1,
-            "pct": 10.011641502380371,
-            "zbc": 1
-          },
-          {
-            "code": "605398",
-            "name": "新炬网络",
-            "lb": 1,
-            "pct": 9.980897903442383,
-            "zbc": 4
-          }
-        ],
-        "leader_stocks": [
-          {
-            "code": "002368",
-            "name": "太极股份",
-            "lb": 3,
-            "pct": 9.98603343963623,
-            "zbc": 0
-          },
-          {
-            "code": "600797",
-            "name": "浙大网新",
-            "lb": 1,
-            "pct": 10.011641502380371,
-            "zbc": 1
           }
         ],
         "watch": true,
@@ -684,7 +691,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261221 14:27:34",
+    "generated_at": "20261221 14:40:15",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "震荡期",
@@ -692,14 +699,14 @@
       {
         "name": "策略池 (主板≤100亿)",
         "source": "东财 push2ex",
-        "count": 51,
+        "count": 52,
         "pct": "100% (今日)",
-        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 51 / 情绪口径 83"
+        "field_coverage": "炸板🔴封板时🟢换手🟢｜策略口径 52 / 情绪口径 83"
       },
       {
         "name": "东财炸板池 (ZBPool)",
         "source": "东财 push2ex",
-        "count": 30,
+        "count": 31,
         "pct": "100% (今日)",
         "field_coverage": "qdate 校验 + 全市场口径 (v2)"
       },
@@ -713,7 +720,7 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 51,
+        "count": 52,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
@@ -736,7 +743,7 @@
     "requested": "20261221",
     "qdate": "20261221",
     "fetch_ok": true,
-    "raw_count": 83,
+    "raw_count": 84,
     "status": "ok",
     "reason": "",
     "notes": [
@@ -749,7 +756,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-21 14:27:32",
+    "asof": "2026-12-21 14:40:14",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -769,24 +776,24 @@
         "rank": 1,
         "code": "002842",
         "name": "翔鹭钨业",
-        "price": 22.39,
-        "pct": 4.09,
-        "total_mv": 76.94,
-        "turnover": 10.9,
-        "amount": 6.49,
-        "vol_ratio": 2.91,
+        "price": 22.41,
+        "pct": 4.18,
+        "total_mv": 77.01,
+        "turnover": 11.2,
+        "amount": 6.7,
+        "vol_ratio": 2.82,
         "ma": {
           "status": "ok",
-          "ma5": 21.506,
-          "ma10": 21.439,
-          "ma20": 21.313,
+          "ma5": 21.51,
+          "ma10": 21.441,
+          "ma20": 21.314,
           "cross_days": 1,
           "days_above_ma20": 4,
           "ma20_up": true,
           "prev_slope": -0.478,
-          "dist_ma20": 5.05,
-          "r5": 5.96,
-          "r20": 8.85
+          "dist_ma20": 5.14,
+          "r5": 6.06,
+          "r20": 8.95
         },
         "shape": {
           "bull_align": true,
@@ -829,7 +836,7 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 53.7,
+        "score": 54.2,
         "tags": [
           "MA5金叉1日"
         ]
@@ -840,10 +847,10 @@
         "name": "银河电子",
         "price": 4.67,
         "pct": 4.01,
-        "total_mv": 52.6,
-        "turnover": 5.9,
-        "amount": 3.13,
-        "vol_ratio": 4.52,
+        "total_mv": 52.49,
+        "turnover": 6.0,
+        "amount": 3.18,
+        "vol_ratio": 4.33,
         "ma": {
           "status": "ok",
           "ma5": 4.48,
@@ -898,7 +905,7 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 49.7,
+        "score": 49.8,
         "tags": [
           "MA5金叉2日"
         ]
@@ -907,24 +914,24 @@
         "rank": 3,
         "code": "603859",
         "name": "能科科技",
-        "price": 35.75,
-        "pct": 6.88,
-        "total_mv": 95.26,
-        "turnover": 4.0,
-        "amount": 3.42,
-        "vol_ratio": 1.85,
+        "price": 35.7,
+        "pct": 6.73,
+        "total_mv": 95.16,
+        "turnover": 4.3,
+        "amount": 3.7,
+        "vol_ratio": 1.88,
         "ma": {
           "status": "ok",
-          "ma5": 34.336,
-          "ma10": 34.178,
-          "ma20": 34.021,
+          "ma5": 34.326,
+          "ma10": 34.173,
+          "ma20": 34.019,
           "cross_days": 2,
           "days_above_ma20": 1,
           "ma20_up": true,
           "prev_slope": -0.581,
-          "dist_ma20": 5.08,
-          "r5": 4.56,
-          "r20": 8.76
+          "dist_ma20": 4.94,
+          "r5": 4.42,
+          "r20": 8.61
         },
         "shape": {
           "bull_align": true,
@@ -967,7 +974,7 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 47.4,
+        "score": 47.5,
         "tags": [
           "MA5金叉2日"
         ]
@@ -976,24 +983,24 @@
         "rank": 4,
         "code": "002313",
         "name": "日海智能",
-        "price": 8.23,
-        "pct": 4.97,
-        "total_mv": 30.81,
-        "turnover": 8.8,
-        "amount": 2.68,
-        "vol_ratio": 1.61,
+        "price": 8.22,
+        "pct": 4.85,
+        "total_mv": 30.78,
+        "turnover": 9.0,
+        "amount": 2.74,
+        "vol_ratio": 1.55,
         "ma": {
           "status": "ok",
-          "ma5": 7.924,
-          "ma10": 7.81,
-          "ma20": 7.791,
+          "ma5": 7.922,
+          "ma10": 7.809,
+          "ma20": 7.79,
           "cross_days": 2,
           "days_above_ma20": 3,
           "ma20_up": true,
           "prev_slope": -1.559,
-          "dist_ma20": 5.63,
-          "r5": 6.33,
-          "r20": 6.74
+          "dist_ma20": 5.51,
+          "r5": 6.2,
+          "r20": 6.61
         },
         "shape": {
           "bull_align": true,
@@ -1036,7 +1043,7 @@
           "divergence": false,
           "today_partial": null
         },
-        "score": 40.1,
+        "score": 40.0,
         "tags": [
           "MA5金叉2日"
         ]
@@ -1049,14 +1056,14 @@
         "universe": 5582,
         "mainboard": 3193,
         "non_st": 3053,
-        "not_limit_up": 2981,
-        "pct": 2426,
-        "turnover": 427,
-        "amount": 295,
-        "mv": 183,
-        "vol_ratio": 45,
-        "ma_bull": 4,
-        "no_chase": 4,
+        "not_limit_up": 2979,
+        "pct": 2415,
+        "turnover": 441,
+        "amount": 307,
+        "mv": 193,
+        "vol_ratio": 46,
+        "ma_bull": 5,
+        "no_chase": 5,
         "zt5_zero": 4
       },
       "shortfall": 1,
@@ -1064,6 +1071,7 @@
         "600165",
         "600234",
         "600391",
+        "600446",
         "600536",
         "600571",
         "600611",
@@ -1102,6 +1110,7 @@
         "000555",
         "000573",
         "000736",
+        "000768",
         "000796",
         "000888",
         "001220",
@@ -1136,7 +1145,7 @@
       ],
       "zt_excluded_detail": {
         "p_gte_ztp": 72,
-        "sealed": 72,
+        "sealed": 74,
         "in_ztpool": 72
       },
       "mv_unknown_codes": [],
@@ -1146,7 +1155,9 @@
       "kline_failed_codes": [],
       "insufficient_bars_codes": [],
       "no_chase_rejected_codes": [],
-      "zt5_rejected_codes": [],
+      "zt5_rejected_codes": [
+        "600868"
+      ],
       "zt10_unknown": 0,
       "flow_degraded": false,
       "partial": false,
@@ -1154,7 +1165,7 @@
       "degraded_reasons": [],
       "session": "preview",
       "data_date": "2026-12-21",
-      "elapsed_ms": 6755
+      "elapsed_ms": 11095
     }
   },
   "t1_risk": {
@@ -1445,8 +1456,8 @@
       }
     },
     "stocks": {
-      "total": 12,
-      "checked": 12,
+      "total": 10,
+      "checked": 10,
       "unknown": 0,
       "danger": 0,
       "danger_codes": []
@@ -1502,18 +1513,531 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-21 14:27:34",
-    "status": "not_yet",
-    "rows": [],
+    "generated_at": "2026-12-21 14:40:15",
+    "status": "preview",
+    "rows": [
+      {
+        "rank": 1,
+        "code": "001311",
+        "name": "多利科技",
+        "seal_min": 835,
+        "zb": 0,
+        "lb": 1,
+        "to": 6.0,
+        "mv": 30.0,
+        "amt": 1.8,
+        "score": 85,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 16.7,
+        "pct": 10.01,
+        "order_low": 16.67,
+        "order_high": 16.7,
+        "limit_up": 16.7,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.54,
+        "gap_up": 0.53,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 2,
+        "code": "603293",
+        "name": "埃泰克",
+        "seal_min": 611,
+        "zb": 0,
+        "lb": 1,
+        "to": 9.7,
+        "mv": 11.0,
+        "amt": 1.0,
+        "score": 70,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 30.87,
+        "pct": 10.01,
+        "order_low": 30.81,
+        "order_high": 30.87,
+        "limit_up": 30.87,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.37,
+        "gap_up": -0.36,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 3,
+        "code": "002903",
+        "name": "宇环数控",
+        "seal_min": 611,
+        "zb": 1,
+        "lb": 1,
+        "to": 10.9,
+        "mv": 23.0,
+        "amt": 2.4,
+        "score": 70,
+        "reasons": [
+          "炸1次回封"
+        ],
+        "price": 21.26,
+        "pct": 9.98,
+        "order_low": 21.22,
+        "order_high": 21.26,
+        "limit_up": 21.26,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 9.88,
+        "gap_up": 0.78,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 4,
+        "code": "603360",
+        "name": "百傲化学",
+        "seal_min": 616,
+        "zb": 0,
+        "lb": 2,
+        "to": 7.8,
+        "mv": 93.0,
+        "amt": 7.0,
+        "score": 70,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 13.13,
+        "pct": 9.97,
+        "order_low": 13.1,
+        "order_high": 13.13,
+        "limit_up": 13.13,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 9.05,
+        "gap_up": 3.52,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 5,
+        "code": "002212",
+        "name": "天融信",
+        "seal_min": 616,
+        "zb": 0,
+        "lb": 1,
+        "to": 12.8,
+        "mv": 88.0,
+        "amt": 10.9,
+        "score": 70,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 7.55,
+        "pct": 10.06,
+        "order_low": 7.53,
+        "order_high": 7.55,
+        "limit_up": 7.55,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 8.31,
+        "gap_up": 4.66,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 6,
+        "code": "603926",
+        "name": "铁流股份",
+        "seal_min": 663,
+        "zb": 1,
+        "lb": 1,
+        "to": 7.1,
+        "mv": 63.0,
+        "amt": 4.3,
+        "score": 70,
+        "reasons": [
+          "炸1次回封"
+        ],
+        "price": 27.2,
+        "pct": 9.99,
+        "order_low": 27.15,
+        "order_high": 27.2,
+        "limit_up": 27.2,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.27,
+        "gap_up": -0.28,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 7,
+        "code": "001220",
+        "name": "世盟股份",
+        "seal_min": 788,
+        "zb": 0,
+        "lb": 1,
+        "to": 18.5,
+        "mv": 7.0,
+        "amt": 1.3,
+        "score": 70,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 30.04,
+        "pct": 10.0,
+        "order_low": 29.98,
+        "order_high": 30.04,
+        "limit_up": 30.04,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 9.85,
+        "gap_up": 1.43,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 8,
+        "code": "600165",
+        "name": "宁科生物",
+        "seal_min": 603,
+        "zb": 0,
+        "lb": 1,
+        "to": 2.9,
+        "mv": 33.0,
+        "amt": 0.9,
+        "score": 60,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 2.6,
+        "pct": 10.17,
+        "order_low": 2.59,
+        "order_high": 2.6,
+        "limit_up": 2.6,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.59,
+        "gap_up": 1.69,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 9,
+        "code": "603221",
+        "name": "爱丽家居",
+        "seal_min": 618,
+        "zb": 0,
+        "lb": 1,
+        "to": 2.2,
+        "mv": 38.0,
+        "amt": 0.8,
+        "score": 60,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 15.51,
+        "pct": 10.0,
+        "order_low": 15.48,
+        "order_high": 15.51,
+        "limit_up": 15.51,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.0,
+        "gap_up": 0.71,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 10,
+        "code": "603777",
+        "name": "来伊份",
+        "seal_min": 643,
+        "zb": 0,
+        "lb": 1,
+        "to": 5.6,
+        "mv": 44.0,
+        "amt": 2.4,
+        "score": 60,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 13.19,
+        "pct": 10.01,
+        "order_low": 13.16,
+        "order_high": 13.19,
+        "limit_up": 13.19,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 11.76,
+        "gap_up": -0.33,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 11,
+        "code": "603956",
+        "name": "威派格",
+        "seal_min": 679,
+        "zb": 0,
+        "lb": 1,
+        "to": 3.4,
+        "mv": 44.0,
+        "amt": 1.4,
+        "score": 60,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 7.66,
+        "pct": 10.06,
+        "order_low": 7.64,
+        "order_high": 7.66,
+        "limit_up": 7.66,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.92,
+        "gap_up": -0.86,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 12,
+        "code": "000736",
+        "name": "中交发展",
+        "seal_min": 780,
+        "zb": 0,
+        "lb": 1,
+        "to": 2.1,
+        "mv": 30.0,
+        "amt": 0.6,
+        "score": 60,
+        "reasons": [
+          "封板坚决"
+        ],
+        "price": 3.98,
+        "pct": 9.94,
+        "order_low": 3.97,
+        "order_high": 3.98,
+        "limit_up": 3.98,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 11.33,
+        "gap_up": -0.55,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 13,
+        "code": "003004",
+        "name": "声迅股份",
+        "seal_min": 608,
+        "zb": 2,
+        "lb": 1,
+        "to": 6.4,
+        "mv": 30.0,
+        "amt": 1.9,
+        "score": 55,
+        "reasons": [],
+        "price": 44.32,
+        "pct": 10.0,
+        "order_low": 44.23,
+        "order_high": 44.32,
+        "limit_up": 44.32,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 9.95,
+        "gap_up": 0.05,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 14,
+        "code": "002506",
+        "name": "协鑫集成",
+        "seal_min": 629,
+        "zb": 1,
+        "lb": 1,
+        "to": 9.4,
+        "mv": 95.0,
+        "amt": 8.4,
+        "score": 55,
+        "reasons": [
+          "炸1次回封"
+        ],
+        "price": 1.62,
+        "pct": 10.2,
+        "order_low": 1.62,
+        "order_high": 1.62,
+        "limit_up": 1.62,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 14.97,
+        "gap_up": -4.76,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 15,
+        "code": "605577",
+        "name": "龙版传媒",
+        "seal_min": 631,
+        "zb": 1,
+        "lb": 1,
+        "to": 6.8,
+        "mv": 77.0,
+        "amt": 5.1,
+        "score": 55,
+        "reasons": [
+          "炸1次回封"
+        ],
+        "price": 17.39,
+        "pct": 9.99,
+        "order_low": 17.36,
+        "order_high": 17.39,
+        "limit_up": 17.39,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 11.95,
+        "gap_up": -0.82,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 16,
+        "code": "002530",
+        "name": "金财互联",
+        "seal_min": 782,
+        "zb": 3,
+        "lb": 1,
+        "to": 9.5,
+        "mv": 51.0,
+        "amt": 4.7,
+        "score": 55,
+        "reasons": [],
+        "price": 7.17,
+        "pct": 9.97,
+        "order_low": 7.16,
+        "order_high": 7.17,
+        "limit_up": 7.17,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 10.28,
+        "gap_up": -0.31,
+        "sealed": true,
+        "touched_high": true
+      },
+      {
+        "rank": 17,
+        "code": "000525",
+        "name": "红太阳",
+        "seal_min": 785,
+        "zb": 2,
+        "lb": 1,
+        "to": 16.9,
+        "mv": 61.0,
+        "amt": 9.9,
+        "score": 55,
+        "reasons": [],
+        "price": 5.51,
+        "pct": 9.98,
+        "order_low": 5.5,
+        "order_high": 5.51,
+        "limit_up": 5.51,
+        "realtime_at": "2026-12-21 14:40:15",
+        "amp": 12.77,
+        "gap_up": -2.59,
+        "sealed": true,
+        "touched_high": true
+      }
+    ],
     "confirmed_count": 5,
     "diff": null,
-    "note": "未到 14:35, 今日还没出预判版 (14:45 实时价)"
+    "note": "14:45 预判版 · 实时价与参考挂单区间（仅参考, 不构成可成交指令）; 实际买入点是 D+1 开盘; 15:05 出确认版并标差异"
   },
   "s1_chase_next_day": [],
   "s2_intraday_predict": [],
   "s3_eod_buy": [
     {
       "rank": 1,
+      "code": "001311",
+      "name": "多利科技",
+      "seal_min": 835,
+      "zb": 0,
+      "lb": 1,
+      "to": 6.0,
+      "mv": 30.0,
+      "amt": 1.8,
+      "score": 85,
+      "reasons": [
+        "封板坚决"
+      ],
+      "amp": 10.54,
+      "gap_up": 0.53,
+      "sealed": true,
+      "touched_high": true,
+      "r20": 23.98,
+      "r60": 0.06,
+      "risk_flags": [],
+      "ma20": 14.05,
+      "ma20_dev": 18.9,
+      "turnover": 6.0,
+      "lhb_net": null,
+      "t1_danger": false,
+      "t1_flags": [
+        "距MA20 +18.9%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": 0.0,
+        "d1_down7_prob": 0.0,
+        "d1_limitdown_prob": 0.0,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": 2.18,
+        "risk_grade": "unknown",
+        "sample_n": 5,
+        "sample_range": "20261217-20261217",
+        "risk_basis": "d0_close",
+        "risk_src": "archive",
+        "risk_asof": "20261221",
+        "entry_basis": "d1_open",
+        "entry_basis_desc": "D+1 开盘买",
+        "return_basis": "gross",
+        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
+        "circuit_status": "disabled",
+        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
+      },
+      "suggest_pos_pct": 0.0,
+      "sector_resonance": {
+        "industry": "汽车零部",
+        "zt_in_same_sector": 3,
+        "resonance_level": "✅ 有共振"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 2249.8,
+        "seal_pct_of_mv": 0.75,
+        "seal_level": "ℹ️ 封单偏弱",
+        "turnover_rate_pct": 6.04,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": 16.78,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 汽车零部 3只涨停 ✅ 有共振 | 💰 封单2250万 (0.7%市值) ℹ️ 封单偏弱 | 封板坚决 | 情绪震荡期",
+      "sell_plan": {
+        "sell_day": "D+3",
+        "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
+        "stop_loss_pct": -7,
+        "target_gain_pct": {
+          "d1": 2,
+          "d3": 7,
+          "d5": 9
+        },
+        "lb_basis": 1,
+        "lessons_ref": "#60/#63",
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
+      }
+    },
+    {
+      "rank": 2,
       "code": "603293",
       "name": "埃泰克",
       "seal_min": 611,
@@ -1563,10 +2087,37 @@
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
       "suggest_pos_pct": 0.0,
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决 | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "汽车零部",
+        "zt_in_same_sector": 3,
+        "resonance_level": "✅ 有共振"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 5484.4,
+        "seal_pct_of_mv": 4.99,
+        "seal_level": "✅ 封单充足",
+        "turnover_rate_pct": 9.69,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": 31.02,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 汽车零部 3只涨停 ✅ 有共振 | 💰 封单5484万 (5.0%市值) ✅ 封单充足 | 封板坚决 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -1575,11 +2126,11 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     },
     {
-      "rank": 2,
+      "rank": 3,
       "code": "002903",
       "name": "宇环数控",
       "seal_min": 611,
@@ -1627,10 +2178,37 @@
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
       "suggest_pos_pct": 0.0,
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "通用设备",
+        "zt_in_same_sector": 2,
+        "resonance_level": "ℹ️ 独行"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 10711.0,
+        "seal_pct_of_mv": 4.66,
+        "seal_level": "✅ 封单充足",
+        "turnover_rate_pct": 10.94,
+        "zbc": 1
+      },
+      "entry_plan": {
+        "entry_price_est": 21.37,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 炸1次回封 | 📡 通用设备 2只涨停 ℹ️ 独行 | 💰 封单10711万 (4.7%市值) ✅ 封单充足 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -1639,11 +2217,11 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     },
     {
-      "rank": 3,
+      "rank": 4,
       "code": "603360",
       "name": "百傲化学",
       "seal_min": 616,
@@ -1693,10 +2271,37 @@
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
       "suggest_pos_pct": 0.0,
-      "buy_reason": "💪 2连板强票 | 中盘50-100亿 | 封板坚决 | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "农化制品",
+        "zt_in_same_sector": 2,
+        "resonance_level": "ℹ️ 独行"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 6917.3,
+        "seal_pct_of_mv": 0.74,
+        "seal_level": "ℹ️ 封单偏弱",
+        "turnover_rate_pct": 7.81,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": 13.26,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "68%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+2.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "💪 2连板强票 | 中盘50-100亿 | 封板坚决无炸板 | 📡 农化制品 2只涨停 ℹ️ 独行 | 💰 封单6917万 (0.7%市值) ℹ️ 封单偏弱 | 封板坚决 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #60: 强票最小持有D+3, 炸板≥3次清",
+        "why_this_day": "D+3 历史 68% 概率不亏, D+1 胜率仅 40%",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 3,
@@ -1705,17 +2310,17 @@
         },
         "lb_basis": 2,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     },
     {
-      "rank": 4,
+      "rank": 5,
       "code": "002212",
       "name": "天融信",
       "seal_min": 616,
       "zb": 0,
       "lb": 1,
-      "to": 12.7,
+      "to": 12.8,
       "mv": 88.0,
       "amt": 10.9,
       "score": 70,
@@ -1731,7 +2336,7 @@
       "risk_flags": [],
       "ma20": 6.27,
       "ma20_dev": 20.4,
-      "turnover": 12.7,
+      "turnover": 12.8,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
@@ -1759,78 +2364,37 @@
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
       "suggest_pos_pct": 0.0,
-      "buy_reason": "首板低位启动 | 中盘50-100亿 | 封板坚决 | 情绪震荡期",
-      "sell_plan": {
-        "sell_day": "D+3",
-        "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
-        "stop_loss_pct": -7,
-        "target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "lb_basis": 1,
-        "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
-      }
-    },
-    {
-      "rank": 5,
-      "code": "603926",
-      "name": "铁流股份",
-      "seal_min": 663,
-      "zb": 1,
-      "lb": 1,
-      "to": 7.0,
-      "mv": 63.0,
-      "amt": 4.2,
-      "score": 70,
-      "reasons": [
-        "炸1次回封"
-      ],
-      "amp": 10.27,
-      "gap_up": -0.28,
-      "sealed": true,
-      "touched_high": true,
-      "r20": 83.16,
-      "r60": 58.42,
-      "risk_flags": [
-        "20日涨幅 +83.16% (>= 80%)"
-      ],
-      "ma20": 21.59,
-      "ma20_dev": 26.0,
-      "turnover": 7.0,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "距MA20 +26.0%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": 0.0,
-        "d1_down7_prob": 0.0,
-        "d1_limitdown_prob": 0.0,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": 2.18,
-        "risk_grade": "unknown",
-        "sample_n": 5,
-        "sample_range": "20261217-20261217",
-        "risk_basis": "d0_close",
-        "risk_src": "archive",
-        "risk_asof": "20261221",
-        "entry_basis": "d1_open",
-        "entry_basis_desc": "D+1 开盘买",
-        "return_basis": "gross",
-        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
-        "circuit_status": "disabled",
-        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
+      "sector_resonance": {
+        "industry": "软件开发",
+        "zt_in_same_sector": 4,
+        "resonance_level": "✅ 有共振"
       },
-      "suggest_pos_pct": 0.0,
-      "buy_reason": "首板低位启动 | 中盘50-100亿 | 情绪震荡期",
+      "capital_flow": {
+        "seal_amount_wan": 16300.5,
+        "seal_pct_of_mv": 1.85,
+        "seal_level": "ℹ️ 封单偏弱",
+        "turnover_rate_pct": 12.76,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": 7.59,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 中盘50-100亿 | 封板坚决无炸板 | 📡 软件开发 4只涨停 ✅ 有共振 | 💰 封单16301万 (1.9%市值) ℹ️ 封单偏弱 | 封板坚决 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -1839,7 +2403,7 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     }
   ],
@@ -1858,7 +2422,7 @@
       "reasons": [
         "温和回调D-1跌-2.2%缩量"
       ],
-      "vol_ratio": 0.69,
+      "vol_ratio": 0.71,
       "next_day_limit_up_prob": 58,
       "next_day_limit_up_prob_n": 36,
       "amp": 9.13,
@@ -1872,7 +2436,7 @@
       "risk_flags": [],
       "ma20": 2.32,
       "ma20_dev": 9.1,
-      "turnover": 8.7,
+      "turnover": 8.9,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -1897,10 +2461,37 @@
         "circuit_status": "disabled",
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 次日冲板概率 58% / n=36 (<50%慎用) | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 8.9,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": null,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 🎯 次日冲板概率 58% / n=36 | 温和回调D-1跌-2.2%缩量 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -1909,20 +2500,20 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     },
     {
       "code": "000635",
       "name": "英 力 特",
-      "pct": -3.59,
+      "pct": -3.45,
       "mv": 26.6,
       "flag": "C",
       "score": 65,
       "reasons": [
         "D-1炸3次回封/换手12%"
       ],
-      "vol_ratio": 0.8,
+      "vol_ratio": 0.82,
       "next_day_limit_up_prob": 55,
       "next_day_limit_up_prob_n": 44,
       "amp": 3.18,
@@ -1931,12 +2522,12 @@
       "touched_high": false,
       "d1_zb": 3,
       "d1_seal_min": 850,
-      "r20": -36.55,
-      "r60": -7.3,
+      "r20": -36.45,
+      "r60": -7.17,
       "risk_flags": [],
       "ma20": 7.39,
-      "ma20_dev": -5.5,
-      "turnover": 9.5,
+      "ma20_dev": -5.4,
+      "turnover": 9.8,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -1961,10 +2552,37 @@
         "circuit_status": "disabled",
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 次日冲板概率 55% / n=44 (<50%慎用) | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 9.8,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": null,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 🎯 次日冲板概率 55% / n=44 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -1973,7 +2591,7 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     },
     {
@@ -1986,7 +2604,7 @@
       "reasons": [
         "D-1炸2次回封/换手7%"
       ],
-      "vol_ratio": 1.1,
+      "vol_ratio": 1.12,
       "next_day_limit_up_prob": 55,
       "next_day_limit_up_prob_n": 44,
       "amp": 5.98,
@@ -1995,12 +2613,12 @@
       "touched_high": false,
       "d1_zb": 2,
       "d1_seal_min": 627,
-      "r20": 15.48,
-      "r60": 4.59,
+      "r20": 15.63,
+      "r60": 4.72,
       "risk_flags": [],
       "ma20": 7.24,
-      "ma20_dev": 10.3,
-      "turnover": 7.7,
+      "ma20_dev": 10.4,
+      "turnover": 7.9,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -2025,138 +2643,37 @@
         "circuit_status": "disabled",
         "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 次日冲板概率 55% / n=44 (<50%慎用) | 情绪震荡期",
-      "sell_plan": {
-        "sell_day": "D+3",
-        "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
-        "stop_loss_pct": -7,
-        "target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "lb_basis": 1,
-        "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
-      }
-    },
-    {
-      "code": "002255",
-      "name": "海陆重工",
-      "pct": -1.55,
-      "mv": 45.2,
-      "flag": "C",
-      "score": 65,
-      "reasons": [
-        "D-1炸3次回封/换手7%"
-      ],
-      "vol_ratio": 1.16,
-      "next_day_limit_up_prob": 55,
-      "next_day_limit_up_prob_n": 44,
-      "amp": 2.97,
-      "gap_up": -0.56,
-      "sealed": false,
-      "touched_high": false,
-      "d1_zb": 3,
-      "d1_seal_min": 576,
-      "r20": 15.21,
-      "r60": -9.24,
-      "risk_flags": [],
-      "ma20": 6.28,
-      "ma20_dev": 11.0,
-      "turnover": 7.8,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": 40.0,
-        "d1_down7_prob": 0.0,
-        "d1_limitdown_prob": 0.0,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": -1.67,
-        "risk_grade": "unknown",
-        "sample_n": 5,
-        "sample_range": "20261217-20261217",
-        "risk_basis": "d0_close",
-        "risk_src": "archive",
-        "risk_asof": "20261221",
-        "entry_basis": "d1_open",
-        "entry_basis_desc": "D+1 开盘买",
-        "return_basis": "gross",
-        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
-        "circuit_status": "disabled",
-        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 次日冲板概率 55% / n=44 (<50%慎用) | 情绪震荡期",
-      "sell_plan": {
-        "sell_day": "D+3",
-        "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
-        "stop_loss_pct": -7,
-        "target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "lb_basis": 1,
-        "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
-      }
-    },
-    {
-      "code": "002693",
-      "name": "双成药业",
-      "pct": -0.74,
-      "mv": 33.2,
-      "flag": "C",
-      "score": 65,
-      "reasons": [
-        "D-1炸2次回封/换手12%"
-      ],
-      "vol_ratio": 1.19,
-      "next_day_limit_up_prob": 55,
-      "next_day_limit_up_prob_n": 44,
-      "amp": 7.91,
-      "gap_up": -1.11,
-      "sealed": false,
-      "touched_high": false,
-      "d1_zb": 2,
-      "d1_seal_min": 608,
-      "r20": 12.76,
-      "r60": -12.8,
-      "risk_flags": [],
-      "ma20": 7.35,
-      "ma20_dev": 9.4,
-      "turnover": 14.2,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": 40.0,
-        "d1_down7_prob": 0.0,
-        "d1_limitdown_prob": 0.0,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": -1.67,
-        "risk_grade": "unknown",
-        "sample_n": 5,
-        "sample_range": "20261217-20261217",
-        "risk_basis": "d0_close",
-        "risk_src": "archive",
-        "risk_asof": "20261221",
-        "entry_basis": "d1_open",
-        "entry_basis_desc": "D+1 开盘买",
-        "return_basis": "gross",
-        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
-        "circuit_status": "disabled",
-        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 7.9,
+        "zbc": 0
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 次日冲板概率 55% / n=44 (<50%慎用) | 情绪震荡期",
+      "entry_plan": {
+        "entry_price_est": null,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 🎯 次日冲板概率 55% / n=44 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -2165,7 +2682,7 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     }
   ],
@@ -2176,30 +2693,30 @@
       "code": "603091",
       "name": "众鑫股份",
       "hybk": "家居用品",
-      "pct": 2.74,
-      "hs": 5.1,
-      "amt": 1.11,
-      "mv": 70.9,
+      "pct": 2.45,
+      "hs": 5.2,
+      "amt": 1.14,
+      "mv": 70.7,
       "lb": 1.0,
       "amp": 3.92,
       "gap_up": -0.41,
       "sealed": false,
       "touched_high": false,
-      "score": 40,
+      "score": 35,
       "reasons": [
-        "低吸2.7%",
-        "换手5.1%"
+        "低吸2.5%",
+        "换手5.2%"
       ],
       "plan": {
-        "p": 49.52,
+        "p": 49.38,
         "p0_date": "20261221",
         "ladder_version": "v4-5tier",
         "levels": {
-          "L1": 48.03,
-          "L2": 47.04,
-          "L3": 46.05,
-          "M1": 51.25,
-          "M2": 52.99
+          "L1": 47.9,
+          "L2": 46.91,
+          "L3": 45.92,
+          "M1": 51.11,
+          "M2": 52.84
         },
         "size_pct": {
           "L1": 1.2,
@@ -2209,11 +2726,11 @@
           "M2": 1.2
         },
         "stops": {
-          "L1": 44.82,
-          "L2": 44.82,
-          "L3": 44.82,
-          "M1": 49.02,
-          "M2": 50.34
+          "L1": 44.69,
+          "L2": 44.69,
+          "L3": 44.69,
+          "M1": 48.89,
+          "M2": 50.2
         },
         "tp_pct": {
           "L1": 8.0,
@@ -2224,16 +2741,16 @@
         },
         "skipped": []
       },
-      "r20": 22.02,
-      "r60": 5.5,
+      "r20": 21.8,
+      "r60": 5.31,
       "risk_flags": [],
       "ma20": 41.97,
-      "ma20_dev": 17.9,
-      "turnover": 5.1,
+      "ma20_dev": 17.7,
+      "turnover": 5.2,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "距MA20 +17.9%"
+        "距MA20 +17.7%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -2256,10 +2773,37 @@
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
-      "buy_reason": "首板低位启动 | 中盘50-100亿 | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 5.2,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": null,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 中盘50-100亿 | 封板坚决无炸板 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
         "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
           "d1": 2,
@@ -2268,18 +2812,18 @@
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     },
     {
       "code": "600444",
       "name": "国机通用",
       "hybk": "专用设备",
-      "pct": 6.03,
-      "hs": 12.1,
-      "amt": 2.6,
+      "pct": 6.32,
+      "hs": 12.3,
+      "amt": 2.63,
       "mv": 21.9,
-      "lb": 2.0,
+      "lb": 1.9,
       "amp": 12.63,
       "gap_up": -1.06,
       "sealed": false,
@@ -2287,19 +2831,19 @@
       "score": 35,
       "reasons": [
         "专用设备3只涨停",
-        "量比2.0",
+        "量比1.9",
         "⚠️触板回落"
       ],
       "plan": {
-        "p": 14.94,
+        "p": 14.98,
         "p0_date": "20261221",
         "ladder_version": "v4-5tier",
         "levels": {
-          "L1": 14.49,
-          "L2": 14.19,
-          "L3": 13.89,
-          "M1": 15.46,
-          "M2": 15.99
+          "L1": 14.53,
+          "L2": 14.23,
+          "L3": 13.93,
+          "M1": 15.5,
+          "M2": 16.03
         },
         "size_pct": {
           "L1": 1.2,
@@ -2309,11 +2853,11 @@
           "M2": 1.2
         },
         "stops": {
-          "L1": 13.52,
-          "L2": 13.52,
-          "L3": 13.52,
-          "M1": 14.79,
-          "M2": 15.19
+          "L1": 13.56,
+          "L2": 13.56,
+          "L3": 13.56,
+          "M1": 14.83,
+          "M2": 15.23
         },
         "tp_pct": {
           "L1": 8.0,
@@ -2324,16 +2868,16 @@
         },
         "skipped": []
       },
-      "r20": 34.84,
-      "r60": 7.64,
+      "r20": 35.02,
+      "r60": 7.78,
       "risk_flags": [],
       "ma20": 12.01,
-      "ma20_dev": 24.4,
-      "turnover": 12.1,
+      "ma20_dev": 24.6,
+      "turnover": 12.3,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "距MA20 +24.4%"
+        "距MA20 +24.6%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -2356,31 +2900,53 @@
         "circuit_status": "disabled",
         "risk_note": "无已回填样本 (history 里没有该策略 d1_gain); 策略级熔断已停用, 拦截只看个股级"
       },
-      "buy_reason": "💪 2连板强票 | 小盘≤50亿 | 专用设备3只涨停 | 情绪震荡期",
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 12.3,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": null,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -7
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 专用设备3只涨停 | 情绪震荡期",
       "sell_plan": {
         "sell_day": "D+3",
-        "sell_rule": "lessons #60: 强票最小持有D+3, 炸板≥3次清",
+        "sell_rule": "lessons #63: 低位首板86%D+3回本, 炸板≥2次清",
+        "why_this_day": "低位启动模型 D+3 86%回本 (lessons#63 n=58), D+1 42% 胜率偏低",
         "stop_loss_pct": -7,
         "target_gain_pct": {
-          "d1": 3,
-          "d3": 10,
-          "d5": 13
+          "d1": 2,
+          "d3": 7,
+          "d5": 9
         },
-        "lb_basis": 2,
+        "lb_basis": 1,
         "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 情绪冰点期即使达标也优先减仓"
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损"
       }
     }
   ],
   "strategy_truncation": {
     "s3_eod_buy": {
       "limit": 5,
-      "before": 17,
-      "after": 5
-    },
-    "s8_prev_day_setup": {
-      "limit": 5,
-      "before": 8,
+      "before": 15,
       "after": 5
     }
   },
@@ -2392,7 +2958,7 @@
     "s5_two_board_relay": 0,
     "s6_dragon_pullback": 0,
     "s7_charge_alert": 0,
-    "s8_prev_day_setup": 5,
+    "s8_prev_day_setup": 3,
     "s_weak_turn": 0,
     "s10_dragon_tiger": 0,
     "s11_pre_ambush": 2
@@ -2537,7 +3103,7 @@
   },
   "cross_check": {
     "ok": true,
-    "checked": 12,
+    "checked": 10,
     "issues": 0,
     "items": []
   }
