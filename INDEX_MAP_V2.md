@@ -130,7 +130,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 | `s4_eod_predict_next` | 尾盘未封板但弱转强 ≥5 → 次日涨停 | D-1 ZTPool + 腾讯实时 | **未回测**（尾盘预判无收盘快照） |
 | `s5_two_board_relay` | 2 板 + 炸过 1 次 + 10:30 前封 + 换手 ≥8% → 接力 | ZTPool | **观察**（胜率 48.3% / 均值 +0.08% / 中位 -0.55%，n=460；左尾重，不构成 edge） |
 | `s6_dragon_pullback` | D-1 涨停池 → 今日绿盘（pct≤0）+ 振幅≤12% 回调低吸；无缩量门槛、无 score 门槛 | D-1 ZTPool + 腾讯实时 | **观察**（胜率 39.0% / 均值 -0.78% / 盈亏比 0.64，n=3651） |
-| `s7_charge_alert` | 盘中 7~9.5% 未封 + 放量 → 5 分钟内可能冲板 | QSPool（前端 JSONP 60s） | **未回测**（实时盘中，仅有前端预警） |
+| `s7_charge_alert` | 盘中 7~9.5% 未封 + 放量 → 5 分钟内可能冲板 | QSPool（后端快照名单；P0-3 起前端无 JSONP 自算） | **未回测**（盘中实时无收盘快照，仅有后端名单预警） |
 | `s8_prev_day_setup` | 4 形态埋伏：龙回头深跌 / 堆量 2 连阳 / 炸板回封 / 温和回调缩量 | D-1/D-2 ZTPool+QSPool + 腾讯实时 | **观察**（胜率 42.6% / 均值 -0.35% / 盈亏比 0.89，n=1710） |
 | `s_weak_turn`（s9） | D-1 强 ∩ 今日 -5~+5%，真实量比+绿盘+板块共振，top5 | D-1 ZTPool+QSPool、今日 QSPool、腾讯实时 | **观察**（胜率 33.9% / 均值 -1.84% / 盈亏比 0.52，n=62，仅 15 日；D+3 31.6%；旧同日回转 51.5% 作废） |
 | `s10_dragon_tiger` | 龙虎榜上榜 + 主板 + 总市值≤100亿 → 次日竞价；净买/买占比仅加分，无 score 门槛 | 东财龙虎榜（不强制 ZT/QS） | **观察**（胜率 46.3% / 均值 -0.51% / 盈亏比 0.87，n=1239） |
@@ -241,7 +241,7 @@ curl -s 'https://emdatah5.eastmoney.com/dc/ZJLX/getDBHistoryData?secid=1.600572&
 | `BANBAN_RUN_INTEGRATION` / `BANBAN_INTEGRATION_TIMEOUT` | 手动跑 `/api/dashboard` 集成用例 | 默认跳过；超时默认 240s |
 | `TUSHARE_TOKEN` | `backtest_history.py --source tushare` | 只读环境变量，不落盘、不进日志 |
 
-> **已知环境约束**：`start.sh:10` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:189-190` 的固定路径查找，缺失或部署失败一律 `exit 1`（只想出 JSON 不上线用 `--no-deploy`）。
+> **已知环境约束**：`start.sh:11` 已用 `cd "$(dirname "$0")"`，检出在任意目录都能跑；部署 CLI 仍按 `start.sh:189-190` 的固定路径查找，缺失或部署失败一律 `exit 1`（只想出 JSON 不上线用 `--no-deploy`）。
 
 ---
 
