@@ -35,7 +35,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 可选环境变量：`BANBAN_INTEGRATION_TIMEOUT=300`（等待服务就绪，默认 240 秒）。
 
-## 覆盖内容（56 个 `test_*.py` / 674 项）
+## 覆盖内容（58 个 `test_*.py` / 691 项）
 
 | 文件 | 验收线 | 用例数 |
 | --- | --- | --- |
@@ -58,6 +58,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_equity_from_history.py` | `equity_from_history`：归档 `d1_gain` → 组合净值/MDD/夏普，同日同票去重、扣双边 0.3%、忽略 shadow 与备份、样本不足不写报告 | 5 |
 | `test_equity_stats.py` | `equity_stats`：日等权复利净值、最大回撤（峰值→谷底）、夏普、最长连亏、空/坏值返回 None | 14 |
 | `test_fusion.py` | 融合榜 `build_fusion`：策略内归一化、共识加分、权重缺省 0.5、排除 s11/s7、不改入参、rank 连续、页面接入（node 缺失 skip） | 12 |
+| `test_holdings_risk.py` | 持仓下行风险 `tools/holdings_risk.py`：口径与 `run_all.RULES`/`disposal_dashboard` 同源、文档三只真实持仓盈亏/止损/状态、七只持仓总仓与单票超限、状态分级边界、涨跌停幅度、流动性占比与单日新开、缺/坏文件 `unknown` 不崩、CLI 退出码 0、示例配置不含真实持仓 | 9 |
 | `test_hot_boards.py` | 今日妖股榜（纯展示）：市值区间、剔除当日封板、资金流/形态降级链、区间字段契约 | 51 |
 | `test_lessons_regressions.py` | #36 D-1 候选池（功能 + run() 接线 + 产物涨幅区间）、#43 gap 字段契约、#56 reasons 一律 list + 前端 `Array.isArray` 防御 | 14 |
 | `test_mainboard_filter.py` | `is_mainboard` 只放行沪深主板：300/301/688/8xx/4xx/920/900/200 全部拦下 | 7 |
@@ -74,6 +75,7 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 | `test_remind.py` | 盘中提醒 `tools/remind.py`：窗口 A/B 判定（高开>5%/低开>2% 放弃、破 MA20/等回踩）、统计按状态、飞书/企微/Server酱报文 | 13 |
 | `test_return_gates.py` | 首板追高 20 日涨幅 ≤15%（仅 s1 首板 / s2 接力首板 / s7）、60 日涨幅 >80% 与 20 日涨幅 ≥80% 风险标记/仓位折半（只折一次）、退潮只展示不改门槛、缺日K 不按 0 猜 | 23 |
 | `test_review_stats.py` | `tools/review_stats.py` 可 `py_compile`，且文本 / `--markdown` 两种输出实跑 exit 0（锁 3.11 可执行） | 2 |
+| `test_risk_metrics.py` | 下行风险口径快照 `risk_metrics`：最新报告选择（结束日优先）、真实 250 日报告 §3 与合成段解析、未覆盖策略 `downside=None`、无报告 `unavailable` 不崩、`run_all` 接入 `attach_downside_risk` | 8 |
 | `test_risk_scan.py` | 排雷 `risk_scan`：硬雷（ST/退市/立案/处罚/虚假记载/资金占用等）/软雷分类、`撤销退市风险警示`/`解除质押` 不算雷、取数失败 `unknown`、高危踢出 `daily_picks` 进 `blocked` | 15 |
 | `test_s10_lhb_fields.py` | s10 龙虎榜字段：东财真实字段是 `BILLBOARD_*` / `SUM_*`，净买与买占比加分按实际字段计算 | 7 |
 | `test_s11_shadow.py` | s11 影子策略：只出名单，不占仓、不推送、不进权重，同票让位 s8/s9；量比取腾讯 `f[49]`（不用池 `lb`，跨日记 None） | 31 |
@@ -99,14 +101,14 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 离线保证：lessons 用例把 `run_all.fetch_realtime` 替换为「一调用就失败」的桩；
 `backtest.py --stats` 只做本地归档统计，不发网络请求；文档/清单用例只读文件与本地 git 索引。
 
-## 当前基线（2026-12-21 现跑，P1 合并后）
+## 当前基线（2026-12-21 现跑，P1 + 风控口径合并后）
 
 ```text
 $ BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q
-669 passed, 5 skipped, 4 subtests passed in 9.12s
+686 passed, 5 skipped, 4 subtests passed in 9.44s
 ```
 
-- 56 个 `test_*.py`，共 **674 项**（669 passed + 5 skipped，0 failed），另有 4 个 subtests。
+- 58 个 `test_*.py`，共 **691 项**（686 passed + 5 skipped，0 failed），另有 4 个 subtests。
 - 5 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）；旧快照缺 `daily_picks` / `tomorrow_plan` 字段的 2 条断言在 2026-12-21 刷新快照后转绿。
 - `python3 -m pytest -q` 退出码 0 即基线通过；CI 用 Python 3.11 跑同一套（见
   `.github/workflows/tests.yml`：文档数字闸门 → 评审统计实跑 → pytest）。
@@ -133,7 +135,7 @@ JSON sentiment 补 `blow_up_basis`、归档补 `blow_up_true_rate` / `zbd_count`
    隔天未跑 `bash start.sh` 时相关用例会失败，这是闸门本意，不能改断言。
    CI 检出的是历史快照，因此 workflow 设 `BANBAN_SKIP_FRESHNESS=1` 只关掉本地新鲜度语义。
 2. **start.sh 按脚本目录定位**：`start.sh:11` 是 `cd "$(dirname "$0")"`，任意检出目录都能跑；
-   `start.sh` 已无写死检出路径（完成回显用 `$(pwd)`，`start.sh:252-266`）；部署 CLI 按 ① `BANBAN_DEPLOY_CLI` ② 内置路径 `start.sh:189` ③ shared 副本 `start.sh:190` 解析，
+   `start.sh` 已无写死检出路径（完成回显用 `$(pwd)`，`start.sh:252-267`）；部署 CLI 按 ① `BANBAN_DEPLOY_CLI` ② 内置路径 `start.sh:189` ③ shared 副本 `start.sh:190` 解析，
    CLI 缺失或部署失败在默认模式与 `--intraday` 均 `exit 1`（`start.sh:240-249`）；`--no-deploy` 显式跳过部署调用（CI 用，`start.sh:186`）。
 3. **依赖**：`requirements-dev.txt` 提供 pytest 与 Flask；未装 Flask 时 `/api/dashboard` 集成用例跳过。
 4. **网络与 refresh-light 抖动**：默认套件零网络。集成用例需要东财/腾讯/新浪，且
