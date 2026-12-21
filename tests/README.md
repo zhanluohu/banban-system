@@ -6,7 +6,7 @@
 ## 怎么跑
 
 ```bash
-# 全量（离线；本机 Python 3.13 实测约 2~3 分钟，集成/数据用例自动跳过）
+# 全量（离线；本机实测约 10 秒，集成/数据用例自动跳过）
 python3 -m pytest -q
 
 # 只跑某一类
@@ -75,13 +75,11 @@ cp /tmp/run_all_result.json.bak run_all_result.json
 
 ```text
 $ BANBAN_SKIP_FRESHNESS=1 python3 -m pytest -q
-666 passed, 7 skipped, 4 subtests passed in 9.15s
+666 passed, 7 skipped, 4 subtests passed in 8.90s
 ```
 
 - 56 个 `test_*.py`，共 **673 项**（666 passed + 7 skipped，0 failed），另有 4 个 subtests。
-- 7 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条
-  `backtest.py --stats` 合计行断言（当前无已回填样本）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）
-  + 2 条旧快照缺 `daily_picks` / `tomorrow_plan` 字段断言。
+- 7 条跳过：4 条 `/api/dashboard` 集成用例（`BANBAN_RUN_INTEGRATION=1` 才跑）+ 1 条新鲜度断言（`BANBAN_SKIP_FRESHNESS=1` 时跳过）+ 2 条旧快照缺 `daily_picks` / `tomorrow_plan` 字段断言。
 - `python3 -m pytest -q` 退出码 0 即基线通过；CI 用 Python 3.11 跑同一套（见
   `.github/workflows/tests.yml`：文档数字闸门 → 评审统计实跑 → pytest）。
 
