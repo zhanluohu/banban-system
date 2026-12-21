@@ -2955,16 +2955,30 @@ def account_drawdown_guard(path=None, rules=None):
         'threshold_pct': threshold, 'lock_trading_days': lock_days,
         'action': None, 'source': os.path.relpath(src, os.path.dirname(os.path.abspath(__file__))),
     }
-    if not os.path.exists(src):
-        base['action'] = (f'未找到 {base["source"]} → 回撤规则不生效 (不猜); '
-                          '录入账户权益后自动生效')
-        return base
-    try:
-        with open(src, 'r', encoding='utf-8') as f:
-            doc = json.load(f)
-    except (OSError, ValueError) as e:
-        base['action'] = f'账户权益文件读取失败 ({type(e).__name__}) → 不生效, 不按 0 猜'
-        return base
+    # 云端(GitHub Action)没有 state/ 目录: 允许用环境变量/Secret 注入同一份 JSON,
+    # 优先级 = BANBAN_ACCOUNT_JSON > 权益文件 (Secret 只存在于 runner, 不入库)
+    raw_env = (os.environ.get('BANBAN_ACCOUNT_JSON') or '').strip()
+    if raw_env:
+        base['source'] = 'env:BANBAN_ACCOUNT_JSON'
+        try:
+            doc = json.loads(raw_env)
+        except ValueError:
+            base['action'] = 'BANBAN_ACCOUNT_JSON 不是合法 JSON → 不生效, 不按 0 猜'
+            return base
+        if not isinstance(doc, dict):
+            base['action'] = 'BANBAN_ACCOUNT_JSON 不是对象 → 不生效, 不按 0 猜'
+            return base
+    else:
+        if not os.path.exists(src):
+            base['action'] = (f'未找到 {base["source"]} → 回撤规则不生效 (不猜); '
+                              '本地用 tools/account_guard.py 录入, 云端设 BANBAN_ACCOUNT_JSON')
+            return base
+        try:
+            with open(src, 'r', encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError) as e:
+            base['action'] = f'账户权益文件读取失败 ({type(e).__name__}) → 不生效, 不按 0 猜'
+            return base
 
     def _num(key):
         v = doc.get(key)

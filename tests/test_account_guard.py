@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -56,6 +57,34 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(st["status"], "ok")
         self.assertFalse(st["breached"])
         self.assertEqual(st["drawdown_pct"], -5.0)
+
+    def test_env_json_enables_guard_in_cloud(self):
+        """云端无 state/ 文件: BANBAN_ACCOUNT_JSON 注入即生效 (Secret 方案)."""
+        doc = json.dumps({"peak_equity": 200000, "current_equity": 170000})
+        with mock.patch.dict(run_all.os.environ, {"BANBAN_ACCOUNT_JSON": doc}):
+            st = run_all.account_drawdown_guard(path=None)
+        self.assertEqual(st["status"], "breached")
+        self.assertEqual(st["source"], "env:BANBAN_ACCOUNT_JSON")
+        self.assertEqual(st["drawdown_pct"], -15.0)
+
+    def test_env_json_overrides_file(self):
+        p = self._write({"peak_equity": 100000, "current_equity": 99000})   # 文件是 -1%
+        doc = json.dumps({"peak_equity": 100000, "current_equity": 80000})  # env 是 -20%
+        with mock.patch.dict(run_all.os.environ, {"BANBAN_ACCOUNT_JSON": doc}):
+            st = run_all.account_drawdown_guard(path=None)
+        self.assertEqual(st["drawdown_pct"], -20.0)
+
+    def test_env_json_broken_is_unknown(self):
+        with mock.patch.dict(run_all.os.environ, {"BANBAN_ACCOUNT_JSON": "{not json"}):
+            st = run_all.account_drawdown_guard(path=None)
+        self.assertEqual(st["status"], "unknown")
+        self.assertFalse(st["breached"])
+
+    def test_env_empty_falls_back_to_file(self):
+        p = self._write({"peak_equity": 100000, "current_equity": 90000})
+        with mock.patch.dict(run_all.os.environ, {"BANBAN_ACCOUNT_JSON": ""}):
+            st = run_all.account_drawdown_guard(path=p)
+        self.assertEqual(st["status"], "breached")
 
     def test_thresholds_come_from_rules(self):
         self.assertEqual(run_all.RULES["账户回撤"]["峰值回撤%"], 10)
