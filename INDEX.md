@@ -69,7 +69,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 235K / 4653 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
+| `run_all.py` | 235K / 4669 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **s3 尾盘时间窗** + **每策略输出上限 5 只**；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_rt_fields` / `cap_strategy_output` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门) |
 | `weak_turn.py` | 8.0K / 182 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 34K / 782 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 109K / 2344 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
@@ -78,7 +78,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `server.py` | 28K / 588 行 | Flask 后端 port 5055（`/api/dashboard` 聚合 + 数据源健康 + 定时刷新 + 内存态 `_MEM`） | `bash start_flask.sh` 启动 |
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 156 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
-| `memory/lessons.md` | 114K / 1550 行 | 历史教训 **75 条**（编号 #1–#80；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
+| `memory/lessons.md` | 114K / 1572 行 | 历史教训 **76 条**（编号 #1–#81；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
 | `pages/index.html` | 约 64K（`stat -c %s` 现算，不写死） / 1168 行 | 唯一前端产物（JSON 驱动 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
@@ -271,7 +271,7 @@ Step 5. 部署 traesite          # cp run_all_result.json pages/ → build stati
 
 ## 🧠 教训检索
 
-`memory/lessons.md` 已 **75 条**（编号 #1–#80；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
+`memory/lessons.md` 已 **76 条**（编号 #1–#81；#24 已作废不计数，#52 拆 A/B 各计 1 条，见 #48）。改任何逻辑前 `grep -n "关键词" lessons.md`：
 
 | # | 关键词 | 检索命令 |
 |---|--------|---------|
@@ -345,6 +345,20 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 净值曲线口径：逐笔 = 归档 `d1_gain`（D0 收盘→D+1 收盘，毛收益）− 双边 0.3%；同日同票去重取 manifest 顺序第一笔；非影子策略；缺失不按 0 计；**交易日 <20 时不出年化/夏普/卡玛**（两天折年会算出 1000%，是噪声）。
 
 > ⚠️ 已知边界：净值曲线用的是归档基准（D0 收盘），s1/s3/s5 真实入场在 D+1 开盘，所以它是「同一批票的等权理论曲线」，只能横向比较，不能当实盘收益。
+
+### 2026-12-21 第三轮：s2/s4/s6/s9 长期为空的根因（lessons #81）
+
+看板上 s1/s2/s4/s5/s6/s7/s9 经常整列为空，逐条查后分出两类：
+
+| 策略 | 为什么空 | 性质 |
+|---|---|---|
+| s2 / s4 / s6 / s9 | D-1 池回查用 `scan_today_limit_up(d)`，被 `qdate != 请求日 → stale_pool` 判死；而 push2ex 的 `qdate` **恒为接口当前交易日**，历史请求也写今天 → D-1 池恒空，这四个策略的候选池恒空 | **Bug，已修** |
+| s1 | 函数直出 7 只，被竞价纪律 `gap_up 2~7%` 二次过滤全砍（当日实际 gap −4.8%~+0.8%） | 设计如此 |
+| s5 | 唯一候选被 `_S5_R60_MAX=50`（60 日涨幅 ≤50%）硬门槛砍掉 | 设计如此 |
+| s7 | 盘中冲板预警，收盘后跑必然空 | 设计如此 |
+
+修复：`scan_today_limit_up(..., allow_historical=False)` 新增开关——历史日（请求日 < 今天）判据改为「非周末 + 池非空」，`qdate` 不参与；当日 stale 闸门原样保留。`run()` 的 D-1 回查与 `weak_turn.scan_weak_turn()` 的 D-1 回溯传 `True`。修复后实测（20261221）：D-1 池 **39 只**，s2 17 / s4 13 / s6 11 / s9 5（此前全 0）。新增 `tests/test_d1_historical_pool.py`（7 例）锁住「当日必须严、历史必须宽」两条路径。
+
 
 ---
 

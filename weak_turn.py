@@ -31,7 +31,7 @@ def scan_weak_turn(d0=None, d1=None, top_n=5):
         t = time.mktime(time.strptime(d0, '%Y%m%d'))
         for i in range(1, 10):
             d = time.strftime('%Y%m%d', time.localtime(t - i*86400))
-            if scan_today_limit_up(d):
+            if scan_today_limit_up(d, allow_historical=True):
                 d1 = d; break
         if d1 is None: return []
     

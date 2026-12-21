@@ -89,7 +89,8 @@ class CandidatePoolLesson36Test(unittest.TestCase):
     def test_run_wires_s2_s4_s6_to_d1_pool(self):
         """静态接线检查：run() 必须把 d1_zt 传给 s2/s4/s6（#36 的真实出错点）。"""
         src = inspect.getsource(run_all.run)
-        self.assertRegex(src, r"scan_today_limit_up\(d\)", "缺少 D-1 涨停池扫描")
+        self.assertRegex(src, r"scan_today_limit_up\(d, allow_historical=True\)",
+                         "缺少 D-1 涨停池扫描 (历史回查必须 allow_historical=True, lessons #81)")
         self.assertRegex(src, r"strategy2_盘中预判\(\s*rt_d1\s*,\s*d1_zt", "s2 未接 D-1 池")
         self.assertRegex(src, r"strategy4_尾盘预判\(\s*rt_d1\s*,\s*d1_zt", "s4 未接 D-1 池")
         self.assertRegex(src, r"strategy6_龙回头\(\s*rt_d1\s*,\s*d1_zt\s*\)", "s6 未接 D-1 池")
