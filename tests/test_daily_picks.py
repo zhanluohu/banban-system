@@ -148,6 +148,23 @@ def test_ST不进清单():
     sv = _sv(s1=[{'code': '600005', 'name': '*ST某某', 'score': 99}])
     assert R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'})['picked'] == 0
 
+def test_无均线数据不下跌破结论():
+    zt = [_zt(code='600006', name='庚', price=10.0)]
+    sv = _sv(s1=[{'code': '600006', 'name': '庚', 'score': 60}])
+    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
+                            atr_map={'600006': 4.0})['rows'][0]
+    assert '缺均线数据' in r['verdict']
+    assert r['entry']['a']['window'] == '09:30-10:20'   # 还是给价格, 只是不判安全线
+
+def test_跌破MA20不给买点区间():
+    zt = [_zt(code='600007', name='辛', price=10.0)]
+    sv = _sv(s1=[{'code': '600007', 'name': '辛', 'score': 60}])
+    bars = [{'day': f'2026-12-{i:02d}', 'close': 20.0} for i in range(1, 21)]
+    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
+                            atr_map={'600007': 4.0}, kline_fn=lambda c: bars)['rows'][0]
+    assert '不买' in r['verdict']
+    assert not r['entry']          # 跌破 MA20 就不该给"买 X~Y"
+
 def test_打分排序与融合共识():
     zt = [_zt(code='600011', name='戊', price=10.0), _zt(code='600012', name='己', price=11.0, ind='专用设备')]
     sv = _sv(s1=[{'code': '600011', 'name': '戊', 'score': 50}],

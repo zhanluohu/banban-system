@@ -4786,6 +4786,9 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                    else 'ok')
         if not plan:
             verdict = '缺 ATR, 不给目标'
+        elif safe.get('ma20') is None:
+            # 拿不到 20 日线就不下"跌破"结论, 只给价格 + 明说安全线未知
+            verdict = '缺均线数据 (未判安全线)'
         elif not safe.get('above'):
             verdict = '不买 (已跌破 MA20)'
         elif (safe.get('dev_pct') or 0) > 8:
@@ -4796,7 +4799,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         # 「等回踩 MA20」的票不能把现价当买点 —— 区间直接给到 MA20~MA20×1.03,
         # 否则页面写"等回踩"、提醒却说"现价可买", 两种口径打架 (lessons #87)
         entry = {}
-        if ref:
+        if ref and not verdict.startswith('不买'):
             dev = safe.get('dev_pct')
             ma20 = _fnum(safe.get('ma20'))
             if verdict.startswith('等回踩') and ma20:
