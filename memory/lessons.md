@@ -1883,3 +1883,25 @@ capital_flow / sector_resonance, 前端 `_renderTradePlan` 也在渲染——**�
 3. **边界判定不能用取整后的字段**: 回踩 gap≤−2% 用取整 `gap_pct` 与 bars 原始 gap 差 2 笔；边界策略必须用未取整原值。
 
 **教训**: 看到分层正均值，先过四道检查：① 极端值与单子群贡献（drop top1/3/5、缩尾、按 flag 拆）② 同日去重后是否仍正 ③ 日级 t 与 H1/H2 双半年是否同时站住（日级 t≥2、双半年同正）④ 边界条件是否用原始未取整值。四关任一不过只能记「线索」，不得进影子台账或在线规则。
+
+---
+
+## #71 run() 入口 date_str 漏传 scan_today_limit_up — 跨日/盘中请求永远 stale
+
+**时间**: 2026-12-22 凌晨 01:27
+**触发**: `python3 run_all.py 20261221` 指定历史日期重跑，被新鲜度闸门报 `stale_pool: qdate=20261221 != 请求日 20261222`。
+
+**排查**:
+- run_all.py L5107 `date_str = sys.argv[1] if len(sys.argv) > 1 else time.strftime('%Y%m%d')` — 入口正确拿到了 `20261221`
+- 但 L5112 `scan_today_limit_up(with_meta=True)` — **没传 date=date_str**！
+- scan_today_limit_up(date=None) 内部回退到 `time.strftime('%Y%m%d')` = 20261222
+- 所以东财返回 qdate=20261221，和函数内部用的 20261222 比对 → stale
+
+**修复**: `scan_today_limit_up(date=date_str, with_meta=True)` — 只改了这一行。
+
+**教训**:
+- `date_str` 是 run() 函数的"请求日真值"，所有子函数调用必须显式传 date=date_str。不能让子函数各自取 time.strftime('%Y%m%d')。
+- 跨日/盘前重跑（指定历史日期）是正常场景，入口参数必须贯穿到底。
+- run() 里加任何 fetch 函数调用，第一检查：传了 date=date_str 吗？
+
+**锚点**: run_all.py L5112

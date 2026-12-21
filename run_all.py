@@ -5109,7 +5109,7 @@ def run():
     print_header(date_str, now)
     
     # 1. 实时涨停池 (硬闸门: 空池/滞后池/非交易日 → status=no_data, 不写「今日 0 只」)
-    zt, zt_meta = scan_today_limit_up(with_meta=True)
+    zt, zt_meta = scan_today_limit_up(date=date_str, with_meta=True)
     if zt_meta['status'] != 'ok':
         _fail_no_data(date_str, now, zt_meta)
     zt = [z for z in zt if not is_st_or_delist(z['名称'])]
