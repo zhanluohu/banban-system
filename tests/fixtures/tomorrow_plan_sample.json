@@ -1,0 +1,75 @@
+{
+  "tomorrow_plan": {
+    "basis": "D0 收盘生成; 竞价纪律 = 高开 2~7% 才追, 一字/高开>7%/低开 一律放弃",
+    "stance": "防守",
+    "pos_cap_pct": 50,
+    "scenario": "炸板率 0.0% / 最高板 4 板 / 涨停 7 只 —— 震荡分歧, 只做低位龙头",
+    "sentiment": {
+      "phase": "震荡",
+      "blow_up_rate": 0.0,
+      "limit_up_count": 7,
+      "max_lianban": 4,
+      "zbd_count": 0
+    },
+    "hot_sectors": [
+      { "industry": "机器人概念", "zt": 2 },
+      { "industry": "房地产开发", "zt": 1 }
+    ],
+    "auction_pool": [
+      {
+        "code": "600123",
+        "name": "样例股份",
+        "ref_price": 12.3,
+        "trigger_low": 12.55,
+        "trigger_high": 13.1,
+        "stop_price": 11.68,
+        "stop_pct": -5.0,
+        "atr_pct": 4.2,
+        "why": "题材共振 + 封板早 + 20日涨幅低位"
+      }
+    ],
+    "second_board_pool": [
+      {
+        "code": "600456",
+        "name": "测试股份",
+        "ref_price": 8.8,
+        "trigger_low": 8.98,
+        "trigger_high": 9.4,
+        "stop_price": 8.36,
+        "stop_pct": -5.0,
+        "atr_pct": 3.6,
+        "why": "首板 10:00 前封死, 炸板 0 次"
+      }
+    ],
+    "s5_funnel": {
+      "steps": [
+        { "name": "全主板首板", "n": 42 },
+        { "name": "炸板1~2", "n": 18 },
+        { "name": "换手5~20", "n": 9 },
+        { "name": "r60≤50%", "n": 3 }
+      ],
+      "verdict": "漏斗主要死在 r60 门槛",
+      "r60_unknown": false
+    },
+    "low_vol_pool": [
+      {
+        "code": "600789",
+        "name": "低波股份",
+        "ref_price": 10.5,
+        "stop_price": 9.9,
+        "stop_pct": -5.7,
+        "atr_pct": 2.1,
+        "hold_days": 8,
+        "target_price": 11.9,
+        "industry": "机器人概念",
+        "sector_zt": 2,
+        "exit_d3_prob": "62%"
+      }
+    ],
+    "checklist": [
+      "竞价高开复核: 若 9:25 高开(>0)家数占比 <30% → 竞价池整体放弃",
+      "开盘 15 分钟炸板率: 若 >50% → 减半或直接空仓"
+    ],
+    "note": "本清单是执行辅助, 不是荐股; “买错也能回本”无法保证 —— 低ATR/止损窄/历史D+3不亏概率高只是让亏损分布更可控。"
+  }
+}

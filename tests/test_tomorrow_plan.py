@@ -134,13 +134,16 @@ def test_node渲染冒烟():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     page = os.path.join(root, 'pages', 'index.html')
     js = os.path.join(root, 'tests', 'tomorrow_smoke.js')
-    data = os.path.join(root, 'run_all_result.json')
+    # 用固定 fixture 而非每日快照: 快照三池全空时面板按契约隐藏, 冒烟会假红
+    data = os.path.join(root, 'tests', 'fixtures', 'tomorrow_plan_sample.json')
     if not os.path.exists(data):
-        pytest.skip('run_all_result.json 不存在')
+        data = os.path.join(root, 'run_all_result.json')
+    if not os.path.exists(data):
+        pytest.skip('无 fixture 且 run_all_result.json 不存在')
     import json
     with open(data, encoding='utf-8') as f:
         if not json.load(f).get('tomorrow_plan'):
-            pytest.skip('当前 JSON 没有 tomorrow_plan')
+            pytest.skip('数据源没有 tomorrow_plan')
     r = subprocess.run([node, js, page, data], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
