@@ -27,7 +27,7 @@ def _d1_zt(codes=("600001",)):
 
 
 def _quote(**overrides):
-    """构造 fetch_realtime 风格的行情快照（单位：total_mv=亿, vol_yi=亿）。"""
+    """构造 fetch_realtime 风格的行情快照（单位：float_mv=流通市值亿, vol_yi=亿）。"""
     q = {
         "name": "测试股份",
         "code": "600001",
@@ -41,7 +41,7 @@ def _quote(**overrides):
         "gap_up": 1.0,
         "amp": 5.0,
         "vol_yi": 1.0,
-        "total_mv": 50.0,
+        "float_mv": 50.0,
         "sealed": False,
         "touched_high": True,
     }
@@ -180,3 +180,6 @@ class ReasonsTypeLesson56Test(unittest.TestCase):
         html = (ROOT / "pages" / "index.html").read_text(encoding="utf-8")
         self.assertIn("Array.isArray(it.reasons)", html, "前端缺少 reasons 类型防御")
         self.assertNotIn("(it.reasons||[]).map", html, "前端仍存在对字符串直接 .map 的旧写法")
+        self.assertIn("row.get('to', row.get('hs'))", inspect.getsource(run_all.apply_t1_risk),
+                      "apply_t1_risk 需保留新旧换手字段兼容")
+        self.assertIn("hasScore", html, "前端 score=null 需显示 —, undefined 不渲染 score 块")

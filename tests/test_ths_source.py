@@ -34,6 +34,27 @@ class ThsPoolTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    def test_ths_hhmmss_fixed_beijing_tz(self):
+        # 同花顺 first_limit_up_time 是北京时间戳: 宿主 TZ 改成 UTC 也必须解析成北京时间
+        import os
+        import time as _time
+        old_tz = os.environ.get('TZ')
+        try:
+            os.environ['TZ'] = 'UTC'
+            if hasattr(_time, 'tzset'):
+                _time.tzset()
+            self.assertEqual(H._ths_hhmmss(1797384600), '093000')
+            self.assertEqual(H._ths_hhmmss('1797404223'), '145703')
+            self.assertEqual(H._ths_hhmmss(None), '')
+            self.assertEqual(H._ths_hhmmss('bad'), '')
+        finally:
+            if old_tz is None:
+                os.environ.pop('TZ', None)
+            else:
+                os.environ['TZ'] = old_tz
+            if hasattr(_time, 'tzset'):
+                _time.tzset()
+
     def test_pagination_and_mapping(self):
         calls = []
 

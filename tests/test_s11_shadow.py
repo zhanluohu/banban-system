@@ -2,7 +2,7 @@
 
 覆盖:
   - 影子语义: 不推送 / 不进权重导出 / 不参与仓位与新开仓预算 / 冰点期不截断
-  - 池硬门槛: 主板 / 首板前(zttj.ct=0) / 总市值≤100亿 / 当日未封板 / 涨1~9.5% / 换手≥5% / 成交≥1亿 / 板块共振
+  - 池硬门槛: 主板 / 首板前(zttj.ct=0) / 流通市值≤100亿 / 当日未封板 / 涨1~9.5% / 换手≥5% / 成交≥1亿 / 板块共振
   - 异常隔离: 接口异常 / zttj 缺失 → 输出 [] + 日志, 不影响其他策略
   - 与 s8/s9 同票时让位
   - D+1 挂单档位 (gap 分派) + 止损公式
@@ -33,13 +33,13 @@ def _qs_row(code='600001', name='测试股份', zdp=3.0, hs=8.0, amount=2e8,
             'hybk': hybk, 'lb': lb, 'zttj': {'days': zttj_days, 'ct': zttj_ct}}
 
 
-def _rt_row(code='600001', pct=3.0, total_mv=50.0, sealed=False,
+def _rt_row(code='600001', pct=3.0, float_mv=50.0, sealed=False,
             touched=False, price=10.0, vol_ratio=1.8):
-    """fetch_realtime 风格快照: total_mv 单位亿元, price 单位元, vol_ratio=腾讯 f[49]."""
+    """fetch_realtime 风格快照: float_mv 单位亿元, price 单位元, vol_ratio=腾讯 f[49]."""
     return {'name': '测试股份', 'code': code, 'price': price, 'prev': 9.7,
             'open': 9.8, 'high': 10.2, 'low': 9.6, 'pct': pct,
             'buy_power': 2.0, 'gap_up': 1.0, 'amp': 6.0, 'vol_yi': 2.0,
-            'total_mv': total_mv, 'limit_up': 11.0, 'vol_ratio': vol_ratio,
+            'float_mv': float_mv, 'limit_up': 11.0, 'vol_ratio': vol_ratio,
             'sealed': sealed, 'touched_high': touched}
 
 
@@ -63,6 +63,10 @@ class ScanPreAmbushTest(unittest.TestCase):
         self.assertEqual(len(out), 1)
         row = out[0]
         self.assertEqual(row['code'], '600001')
+        self.assertEqual(row['to'], 8.0, "换手字段统一为 to (不再输出 hs)")
+        self.assertEqual(row['mv_basis'], 'float')
+        self.assertNotIn('hs', row)
+        self.assertNotIn('lb', row)
         self.assertIsInstance(row['reasons'], list, "reasons 必须是 list (lessons #56)")
         self.assertIsInstance(row['score'], int)
         # 基础10 + 板块2只涨停10 + 低吸10 + 换手10 + 成交10 + 量比10 = 60
@@ -103,10 +107,10 @@ class ScanPreAmbushTest(unittest.TestCase):
         # 实时 sealed=True 再兜一层
         self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(sealed=True)}), [])
 
-    def test_total_market_cap_floor_100yi(self):
-        self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(total_mv=100.0)}).__len__(), 1)
-        self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(total_mv=101.0)}), [])
-        self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(total_mv=0)}), [])
+    def test_float_market_cap_floor_100yi(self):
+        self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(float_mv=100.0)}).__len__(), 1)
+        self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(float_mv=101.0)}), [])
+        self.assertEqual(self._scan([_qs_row()], {'600001': _rt_row(float_mv=0)}), [])
 
     def test_sector_resonance_required(self):
         # 银行今日没有涨停 → 不共振
@@ -128,13 +132,20 @@ class ScanPreAmbushTest(unittest.TestCase):
         self.assertTrue(any('zttj' in line for line in cm.output))
 
     def test_exception_isolation_returns_empty(self):
-        """接口异常不冒泡: s11 返回 [] + 日志, 其他策略不受影响 (lessons #51 同类)."""
+        """接口异常不冒泡: s11 返回 [] + 日志 + runtime_issues, 其他策略不受影响 (lessons #51 同类)."""
+        before = len(run_all.RUNTIME_ISSUES)
         with mock.patch.object(run_all, 'fetch_push2ex_pool',
                                side_effect=RuntimeError('qspool down')):
             with self.assertLogs('banban', level='WARNING') as cm:
                 out = run_all.scan_pre_ambush('20261216')
         self.assertEqual(out, [])
         self.assertTrue(any('s11' in line for line in cm.output))
+        new = run_all.RUNTIME_ISSUES[before:]
+        self.assertTrue(any(i['scope'] == 's11' and i['category'] == 'exception' for i in new),
+                        "异常隔离必须写 record_issue, 不静默")
+        src = inspect.getsource(run_all)
+        self.assertNotRegex(src, r'(?m)^\s*except\s*:', "run_all.py 不得再有裸 except:")
+        self.assertIn('def record_issue(', src)
 
     def test_gives_way_to_s8_s9(self):
         self.assertEqual(self._scan([_qs_row()], dedupe=('600001',)), [])
@@ -159,13 +170,13 @@ class ScanPreAmbushTest(unittest.TestCase):
     def test_vol_ratio_comes_from_tencent_not_qspool_lb(self):
         """量比只认腾讯 f[49]: 池内 lb=9.9 不能当量比 (lessons #65)."""
         out = self._scan([_qs_row(lb=9.9)], {'600001': _rt_row(vol_ratio=1.1)})
-        self.assertEqual(out[0]['lb'], 1.1, "输出量比必须是 f[49]")
-        self.assertNotIn('量比', ' '.join(out[0]['reasons']), "1.1 只够 lb_mid, 不该出量比理由")
-        self.assertEqual(out[0]['score'], 55, "基础10+板块10+低吸10+换手10+成交10+lb_mid5")
+        self.assertEqual(out[0]['vol_ratio'], 1.1, "输出量比字段 vol_ratio 必须是 f[49]")
+        self.assertNotIn('量比', ' '.join(out[0]['reasons']), "1.1 只够中档, 不该出量比理由")
+        self.assertEqual(out[0]['score'], 55, "基础10+板块10+低吸10+换手10+成交10+量比中档5")
 
     def test_missing_vol_ratio_is_none_not_pool_lb(self):
         out = self._scan([_qs_row(lb=9.9)], {'600001': _rt_row(vol_ratio=None)})
-        self.assertIsNone(out[0]['lb'], "腾讯量比缺失写 None, 不拿 QSPool lb 顶替")
+        self.assertIsNone(out[0]['vol_ratio'], "腾讯量比缺失写 None, 不拿 QSPool lb 顶替")
         self.assertEqual(out[0]['score'], 50, "量比未知不加分, 也不扣分")
 
     def test_cross_day_vol_ratio_not_mixed(self):
@@ -175,7 +186,7 @@ class ScanPreAmbushTest(unittest.TestCase):
                                return_value=([_qs_row(lb=9.9)], '20261216')), \
                 mock.patch.object(run_all, 'fetch_realtime', return_value=rt):
             out = run_all.scan_pre_ambush('20261217', zt_list=ZT_LIST)
-        self.assertIsNone(out[0]['lb'], "跨日时量比口径不可比 → None")
+        self.assertIsNone(out[0]['vol_ratio'], "跨日时量比口径不可比 → None")
         self.assertEqual(out[0]['score'], 50)
 
     def test_cross_day_p0_uses_pool_close_not_next_day_realtime(self):
@@ -212,6 +223,7 @@ class FetchRealtimeMarketCapTest(unittest.TestCase):
 
         with mock.patch.object(run_all.urllib.request, 'urlopen', return_value=_Resp()):
             rt = run_all.fetch_realtime(['600001'])
+        self.assertEqual(rt['600001']['float_mv'], 228.91, "float_mv 必须取 f44 流通市值")
         self.assertEqual(rt['600001']['total_mv'], 294.54, "total_mv 必须取 f45 总市值, 不是 f44 流通市值")
 
 

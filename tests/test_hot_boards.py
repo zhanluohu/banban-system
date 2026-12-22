@@ -75,6 +75,18 @@ def _flow_rows(n=20, main=1e8, lg=6e7, xl=4e7, end=TODAY):
     return rows
 
 
+class PageCopyConsistencyTest(unittest.TestCase):
+    """页面妖股榜文案必须与后端 HOT_MIN_VOL_RATIO 一致 (P2-3)."""
+
+    def test_volume_ratio_copy_matches_backend(self):
+        html = (ROOT / "pages" / "index.html").read_text(encoding="utf-8")
+        ratio = f"{run_all.HOT_MIN_VOL_RATIO:g}"
+        self.assertIn(f"放量 ≥{ratio} 倍", html)
+        self.assertIn(f"量比≥{ratio}", html)
+        self.assertNotIn("量比≥1.2", html, "页面仍残留旧量比 1.2 文案")
+        self.assertNotIn("放量 ≥1.2", html, "页面仍残留旧放量 1.2 文案")
+
+
 class ClosesTest(unittest.TestCase):
     def test_strips_today_bar_and_appends_price(self):
         bars = _bars([10.0, 10.1, 10.2], end='2026-12-16')
@@ -457,6 +469,7 @@ class ScanHotBoardsTest(unittest.TestCase):
                     'flow_failed_codes', 'kline_failed_codes', 'insufficient_bars_codes'):
             self.assertIn(key, meta)
         self.assertEqual(set(meta['funnel']), set(run_all.HOT_FUNNEL_KEYS))
+        self.assertEqual(hb['caliber'].get('mv_basis'), 'total', "妖股榜市值口径必须为总市值")
         r = hb['bull_start_top5'][0]
         for key in ('rank', 'code', 'name', 'price', 'pct', 'total_mv', 'turnover',
                     'amount', 'vol_ratio', 'ma', 'shape', 'zt5', 'zt10', 'flow', 'score', 'tags'):

@@ -1,0 +1,19 @@
+{
+  "_comment": "复制为 state/holdings.json 后填真实持仓 (state/ 已在 .gitignore, 严禁入库). price/avg_amount_20d 需人工按同一基准日更新; 缺 price → 该只 status=unknown 不猜.",
+  "updated_at": "2026-12-18",
+  "trade_capital": 3000000,
+  "holdings": [
+    {
+      "code": "600000",
+      "name": "示例股份",
+      "qty": 10000,
+      "cost": 10.0,
+      "price": 9.4,
+      "entry_date": "2026-12-15",
+      "industry": "示例行业",
+      "avg_amount_20d": 500000000,
+      "lb_history": 1,
+      "zbs_today": 0
+    }
+  ]
+}

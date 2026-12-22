@@ -170,6 +170,9 @@ class RuleDiffTest(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("Rule-Diff 回测", out)
         self.assertIn("2026-12-16", out)
+        self.assertIn("不可计算", out)
+        self.assertIn("已废弃", out)
+        self.assertNotIn("旧MAX_MV候选=", out, "不得再用 score 阈值冒充 MAX_MV 候选")
         self.assertNotIn("Traceback", out)
 
 
@@ -341,6 +344,73 @@ class SignalHealthGroupingTest(unittest.TestCase):
         self.assertIn("0.0%", total_b, "d1_open 组合计必须独立计算")
         self.assertIn("d0_close", total_a)
         self.assertIn("d1_open/none", total_b)
+
+    def test_none_score_goes_to_unscored_bucket(self):
+        """E8: score=None 不得归入 0-50 桶 (s5 无评分)."""
+        payload = {
+            "date": "20261216",
+            "sentiment": {
+                "phase": "震荡期", "blow_up_true_rate": 63.0, "blow_up_rate": 56.25,
+                "zbd_count": 9, "degraded": False, "blow_up_basis": "zb_pool",
+                "strategies_on": True, "max_lianban": 3, "caliber": "zb_pool_abcd_v1",
+                "rate_caliber": "full_market", "phase_version": "v2-fullmarket",
+                "zb_qdate": "20261216", "zb_pool_count": 21, "zb_new_count": 21,
+            },
+            "s5": [
+                {"code": "600000", "name": "甲", "score": None, "d1_gain": 2.0},
+                {"code": "600001", "name": "乙", "score": 40, "d1_gain": -1.0},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp)
+            (hist / "2026-12-16.json").write_text(
+                json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                backtest.print_signal_health(history_path=str(hist))
+        out = buf.getvalue()
+        _head, rest = out.split("B. d1_open / none 组", 1)
+        s5_rows = [ln for ln in rest.splitlines() if ln.startswith("s5 ")]
+        unscored = [ln for ln in s5_rows if ln.split()[1] == "未评分"]
+        self.assertEqual(len(unscored), 1, f"缺少 未评分 桶: {s5_rows}")
+        parts = unscored[0].split()
+        self.assertEqual(parts[3], "1", f"未评分桶样本数异常: {unscored[0]!r}")
+        self.assertEqual(parts[5], "100.0%", f"未评分桶胜率异常: {unscored[0]!r}")
+        scored = [ln for ln in s5_rows if ln.split()[1] == "0-50"]
+        self.assertEqual(len(scored), 1, f"0-50 桶应只含 score=40 行: {s5_rows}")
+        self.assertEqual(scored[0].split()[5], "0.0%")
+
+    def test_total_row_uses_profit_factor_not_mean_return(self):
+        """合计行的盈亏比 = 总均盈 / |总均亏|, 不是平均收益."""
+        payload = {
+            "date": "20261216",
+            "sentiment": {
+                "phase": "震荡期", "blow_up_true_rate": 63.0, "blow_up_rate": 56.25,
+                "zbd_count": 9, "degraded": False, "blow_up_basis": "zb_pool",
+                "strategies_on": True, "max_lianban": 3, "caliber": "zb_pool_abcd_v1",
+                "rate_caliber": "full_market", "phase_version": "v2-fullmarket",
+                "zb_qdate": "20261216", "zb_pool_count": 21, "zb_new_count": 21,
+            },
+            "s6": [
+                {"code": "600001", "name": "甲", "score": 80, "d1_gain": 4.0},
+                {"code": "600002", "name": "乙", "score": 80, "d1_gain": -2.0},
+                {"code": "600003", "name": "丙", "score": 60, "d1_gain": 1.0},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            hist = Path(tmp)
+            (hist / "2026-12-16.json").write_text(
+                json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                backtest.print_signal_health(history_path=str(hist))
+        totals = [ln for ln in buf.getvalue().splitlines() if "合计" in ln]
+        self.assertEqual(len(totals), 1, f"应有 1 条合计行: {totals}")
+        total = totals[0]
+        self.assertIn("+2.50", total, f"合计均盈应为 +2.50: {total!r}")
+        self.assertIn("-2.00", total, f"合计均亏应为 -2.00: {total!r}")
+        self.assertIn("1.25", total, f"合计盈亏比应为 1.25: {total!r}")
+        self.assertNotIn("+1.00", total, f"不得把平均收益 +1.00 当盈亏比: {total!r}")
 
 
 class BackfillMaturityTest(unittest.TestCase):

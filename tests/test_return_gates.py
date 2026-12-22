@@ -87,7 +87,7 @@ class AttachPriceReturnsTest(unittest.TestCase):
     def test_s2_row_lb_is_relay_board_count(self):
         """s2 的 lb = 接力板数: D-1 涨停票 lbc+1, 活跃池新票 1 (首板)."""
         q = {'name': 'X', 'pct': 3.0, 'buy_power': 1.6, 'gap_up': 1.0, 'price': 11.0,
-             'open': 10.5, 'total_mv': 50.0, 'vol_yi': 0.8}
+             'open': 10.5, 'float_mv': 50.0, 'vol_yi': 0.8}
         rt = {'600001': dict(q), '600002': dict(q)}
         d1_zt = [{'代码': '600001', '连板数': 2}]
         rows = run_all.strategy2_盘中预判(rt, d1_zt)

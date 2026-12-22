@@ -253,15 +253,34 @@ class SummaryAndIndustryTest(unittest.TestCase):
 
     def test_merge_industry_from_em_degrade(self):
         uni = {'600000': {'name': 'a', 'mcap': 1, 'industry': None}}
-        with mock.patch.object(B, '_fetch_universe_em', return_value=None):
+        with mock.patch.object(B, '_fetch_universe_em', return_value=None), \
+                mock.patch.object(B, '_fetch_industry_em_f10',
+                                  return_value=(None, 'F10 不可用')):
             ok, note = B.merge_industry_from_em(uni, None)
         self.assertFalse(ok)
-        self.assertTrue(note)
+        self.assertIn('clist', note)
+        self.assertIn('F10 不可用', note)
         em = {'600000': {'name': 'a', 'mcap': 1, 'industry': None}}
-        with mock.patch.object(B, '_fetch_universe_em', return_value=em):
+        with mock.patch.object(B, '_fetch_universe_em', return_value=em), \
+                mock.patch.object(B, '_fetch_industry_em_f10',
+                                  return_value=(None, 'F10 不可用')):
             ok2, note2 = B.merge_industry_from_em(uni, None)
         self.assertFalse(ok2)
         self.assertIn('f100', note2)
+
+    def test_merge_industry_from_em_f10_fallback(self):
+        uni = {'600000': {'name': 'a', 'mcap': 1, 'industry': None},
+               '000001': {'name': 'b', 'mcap': 1, 'industry': None}}
+        f10 = {'600000': '银行-银行', '000001': '银行-银行', '999999': '其他-其他'}
+        with mock.patch.object(B, '_fetch_universe_em', return_value=None), \
+                mock.patch.object(B, '_fetch_industry_em_f10',
+                                  return_value=(f10, '东财 F10 EM2016 二级行业, 3 只')):
+            ok, note = B.merge_industry_from_em(uni, None)
+        self.assertTrue(ok)
+        self.assertIn('EM2016', note)
+        self.assertIn('2/2', note)
+        self.assertEqual(uni['600000']['industry'], '银行-银行')
+        self.assertEqual(uni['000001']['industry'], '银行-银行')
 
 
 class ReportAndCliTest(unittest.TestCase):

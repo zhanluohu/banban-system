@@ -319,29 +319,43 @@ class _PoolStore:
 class GapGuardTest(unittest.TestCase):
     DAY = date(2026, 12, 16)
 
-    def test_filter_gap_guard_threshold_and_default_off(self):
+    def test_gap_guard_strategies_cover_open_entry(self):
+        # 默认开启的闸门覆盖 D+1 开盘入场的 s3/s5/s8/s9/s10; s1 自有 2~7% 竞价纪律, s6 D 收盘入场
+        self.assertEqual(H.GAP_GUARD_STRATEGIES, ("s3", "s5", "s8", "s9", "s10"))
+        self.assertNotIn("s1", H.GAP_GUARD_STRATEGIES)
+        self.assertNotIn("s6", H.GAP_GUARD_STRATEGIES)
+
+    def test_filter_gap_guard_threshold_default_on_and_disable(self):
         signals = [{"code": c, "name": c} for c in ("600000", "600001", "600002")]
         gaps = {"600000": 7.01, "600001": 7.0, "600002": None}
         dropped = []
-        kept = H.filter_gap_guard(signals, lambda codes: gaps, "s5", True,
-                                  dropped, self.DAY)
-        self.assertEqual([r["code"] for r in kept], ["600001", "600002"])
+        # 默认 gap_guard=True: 高开 >7% 剔除, 边界 7.0 与 gap=None 保留
+        kept_default = H.filter_gap_guard(signals, lambda codes: gaps, "s5",
+                                          gap_dropped=dropped, day=self.DAY)
+        self.assertEqual([r["code"] for r in kept_default], ["600001", "600002"])
         self.assertEqual(len(dropped), 1)
         self.assertEqual(dropped[0]["strategy"], "s5")
         self.assertEqual(dropped[0]["gap"], 7.01)
         self.assertEqual(dropped[0]["date"], "2026-12-16")
         self.assertEqual(dropped[0]["sig"]["code"], "600000")
+        for strat in ("s3", "s8", "s9", "s10"):
+            kept = H.filter_gap_guard(signals, lambda codes: gaps, strat, True,
+                                      [], self.DAY)
+            self.assertEqual([r["code"] for r in kept], ["600001", "600002"], strat)
         dropped_off = []
         kept_off = H.filter_gap_guard(signals, lambda codes: gaps, "s5", False,
                                       dropped_off, self.DAY)
         self.assertEqual(len(kept_off), 3)
         self.assertEqual(dropped_off, [])
-        # s1 不适用高开闸门 (自身已有 2~7% 竞价纪律)
+        # s1 不适用高开闸门 (自身已有 2~7% 竞价纪律); s6 D 收盘入场也不适用
         kept_s1 = H.filter_gap_guard(signals, lambda codes: gaps, "s1", True,
                                      dropped_off, self.DAY)
         self.assertEqual(len(kept_s1), 3)
+        kept_s6 = H.filter_gap_guard(signals, lambda codes: gaps, "s6", True,
+                                     dropped_off, self.DAY)
+        self.assertEqual(len(kept_s6), 3)
 
-    def test_run_day_strategies_gap_guard_s5(self):
+    def _gap_fixture(self):
         codes = ["600000", "600001", "600002"]
         rows = [{"c": c, "n": "股" + c, "p": 10.0, "zdp": 9.9, "fbt": 100000,
                  "zbc": 0, "lbc": 2, "hs": 6.0, "ltsz": 30e8, "amount": 2e8,
@@ -358,20 +372,44 @@ class GapGuardTest(unittest.TestCase):
         kidx = {c: {b["day"]: i for i, b in enumerate(bars)}
                 for c, bars in klines.items()}
         gap_fn = H.make_entry_gap(self.DAY, klines, kidx)
+        return store, raw, gap_fn
+
+    def test_run_day_strategies_gap_guard_s5_default_on(self):
+        store, raw, gap_fn = self._gap_fixture()
+        codes = ["600000", "600001", "600002"]
         quotes = lambda _codes: {}
         with mock.patch.object(H.R, "strategy5_2板接力", return_value=raw):
             got_off = H.run_day_strategies(self.DAY, store, quotes, None, None,
-                                           ["s5"], gap_fn)
+                                           ["s5"], gap_fn, gap_guard=False)
             dropped = []
             got_on = H.run_day_strategies(self.DAY, store, quotes, None, None,
-                                          ["s5"], gap_fn, gap_guard=True,
-                                          gap_dropped=dropped)
+                                          ["s5"], gap_fn, gap_dropped=dropped)
+        # gap_guard=False 关闭; 不传参 = 默认开启
         self.assertEqual([r["code"] for r in got_off["s5"]], codes)
         self.assertEqual([r["code"] for r in got_on["s5"]], ["600001", "600002"])
         self.assertEqual(len(dropped), 1)
         self.assertEqual(dropped[0]["code"], "600000")
         self.assertEqual(dropped[0]["gap"], 8.0)
         self.assertEqual(dropped[0]["date"], "2026-12-16")
+
+    def test_run_day_strategies_gap_guard_s3_s9_s10_default_on(self):
+        store, raw, gap_fn = self._gap_fixture()
+        quotes = lambda _codes: {}
+        cases = (
+            ("s3", mock.patch.object(H.R, "strategy3_尾盘选票", return_value=raw)),
+            ("s9", mock.patch.object(H.W, "scan_weak_turn", return_value=raw)),
+            ("s10", mock.patch.object(H.R, "scan_dragon_tiger", return_value=raw)),
+        )
+        for strat, patcher in cases:
+            with patcher:
+                dropped = []
+                got = H.run_day_strategies(self.DAY, store, quotes, None, None,
+                                           [strat], gap_fn, gap_dropped=dropped)
+            self.assertEqual([r["code"] for r in got[strat]],
+                             ["600001", "600002"], strat)
+            self.assertEqual(len(dropped), 1, strat)
+            self.assertEqual(dropped[0]["strategy"], strat)
+            self.assertEqual(dropped[0]["gap"], 8.0)
 
 
 class ReportAndSynthTest(unittest.TestCase):

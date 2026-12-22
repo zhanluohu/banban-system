@@ -171,33 +171,95 @@ def _fetch_universe_em():
         return None
 
 
-def merge_industry_from_em(uni, cache_path=None):
-    """给已有 universe 补东财 clist f100 行业字段 (只补已有代码, 不增删股票池).
+def _fetch_industry_em_f10():
+    """东财 F10 行业分类兜底 (RPT_F10_BASIC_ORGINFO EM2016) → ({code: 一级-二级}, note).
 
+    东财 clist f100 不可用时使用 (同属东财行业口径):
+    例 600519 → '食品饮料-饮料-白酒' → 取前两级 '食品饮料-饮料'.
+    """
+    base = ('https://datacenter-web.eastmoney.com/api/data/v1/get?'
+            'reportName=RPT_F10_BASIC_ORGINFO'
+            '&columns=SECURITY_CODE,EM2016&pageNumber={pn}&pageSize=500'
+            '&sortColumns=SECURITY_CODE&sortTypes=1')
+    data, pages, pn = {}, None, 1
+    try:
+        while pn <= 60:
+            req = urllib.request.Request(base.format(pn=pn),
+                                         headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                raw = json.loads(r.read().decode('utf-8', 'ignore'))
+            res = raw.get('result') or {}
+            rows = res.get('data') or []
+            if pages is None:
+                pages = int(res.get('pages') or 0)
+            for x in rows:
+                code = str(x.get('SECURITY_CODE') or '')
+                em = str(x.get('EM2016') or '').strip()
+                if len(code) != 6 or not em:
+                    continue
+                parts = [p for p in em.split('-') if p]
+                data[code] = '-'.join(parts[:2]) if len(parts) >= 2 else parts[0]
+            if not rows or (pages and pn >= pages):
+                break
+            pn += 1
+    except Exception as e:                       # noqa: BLE001
+        return None, f'东财 F10 行业不可用 ({e})'
+    if not data:
+        return None, '东财 F10 EM2016 为空'
+    return data, f'东财 F10 EM2016 二级行业, {len(data)} 只'
+
+
+def merge_industry_from_em(uni, cache_path=None):
+    """给已有 universe 补东财行业字段 (只补已有代码, 不增删股票池).
+
+    优先东财 clist f100; 失败回退东财 F10 EM2016 二级行业 (datacenter-web).
     返回 (ok, note). 网络/字段不可用不抛异常; 成功后回写 .cache/universe_clist.json。
     """
+    notes = []
     em = _fetch_universe_em()
-    if not em:
-        return False, '东财 clist 不可用'
-    got = 0
-    for code, v in em.items():
-        ind = (v or {}).get('industry')
-        if not ind:
-            continue
-        cur = uni.get(code)
-        if cur is not None:
-            cur['industry'] = ind
-            got += 1
-    if got == 0:
-        return False, '东财 clist 无 f100 行业字段'
-    if cache_path:
-        try:
-            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-            with open(cache_path, 'w', encoding='utf-8') as f:
-                json.dump({'ts': time.time(), 'data': uni}, f, ensure_ascii=False)
-        except Exception:                        # noqa: BLE001
-            pass
-    return True, f'东财 clist f100, 覆盖 {got}/{len(uni)} 只'
+    if em:
+        got = 0
+        for code, v in em.items():
+            ind = (v or {}).get('industry')
+            if not ind:
+                continue
+            cur = uni.get(code)
+            if cur is not None:
+                cur['industry'] = ind
+                got += 1
+        if got:
+            if cache_path:
+                try:
+                    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                    with open(cache_path, 'w', encoding='utf-8') as f:
+                        json.dump({'ts': time.time(), 'data': uni}, f, ensure_ascii=False)
+                except Exception:                # noqa: BLE001
+                    pass
+            return True, f'东财 clist f100, 覆盖 {got}/{len(uni)} 只'
+        notes.append('东财 clist 无 f100 行业字段')
+    else:
+        notes.append('东财 clist 不可用')
+    f10, note10 = _fetch_industry_em_f10()
+    if f10:
+        got = 0
+        for code, ind in f10.items():
+            cur = uni.get(code)
+            if cur is not None and ind:
+                cur['industry'] = ind
+                got += 1
+        if got:
+            if cache_path:
+                try:
+                    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                    with open(cache_path, 'w', encoding='utf-8') as f:
+                        json.dump({'ts': time.time(), 'data': uni}, f, ensure_ascii=False)
+                except Exception:                # noqa: BLE001
+                    pass
+            return True, f'{note10}, 覆盖 {got}/{len(uni)} 只'
+        notes.append('东财 F10 行业无匹配代码')
+    else:
+        notes.append(note10)
+    return False, '; '.join(notes)
 
 
 # ============================================================
@@ -655,7 +717,7 @@ def run(args):
             if has_ind:
                 n_ind = sum(1 for v in uni.values() if (v or {}).get('industry'))
                 industry_available = True
-                industry_note = f'已启用 (缓存东财 f100, 覆盖 {n_ind}/{len(uni)} 只)'
+                industry_note = f'已启用 (缓存东财行业映射, 覆盖 {n_ind}/{len(uni)} 只)'
             else:
                 ok, note = merge_industry_from_em(uni, cache_path)
                 if ok:
@@ -1211,7 +1273,7 @@ def main(argv=None):
     ap.add_argument('--limit-cooldown', type=int, default=0, choices=[0, 5, 10],
                     help='B 类限流: 首次触发 + 入选后 N 个交易日内不再入选 (0=关闭)')
     ap.add_argument('--limit-industry', action='store_true',
-                    help='B 类限流: 当日同行业只保留 1 只 (东财 clist f100; 无行业数据跳过并标注)')
+                    help='B 类限流: 当日同行业只保留 1 只 (东财 clist f100, 失败回退 F10 EM2016; 无行业数据跳过并标注)')
     ap.add_argument('--limit-max-per-day', type=int, default=0,
                     help='B 类限流: 每日最多取 M 只 (按 --rank 排序; 0=不限)')
     ap.add_argument('--out', default=os.path.join(_HERE, 'backtest_out'))
