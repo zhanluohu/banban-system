@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-22",
+  "timestamp": "2026-12-22 23:07:11",
+  "sentiment": {
+    "phase": "冰点/退潮",
+    "blow_up_rate": 53.12,
+    "blow_up_true_rate": 75.0,
+    "zbd_count": 15,
+    "degraded": false,
+    "blow_up_basis": "zb_pool",
+    "strategies_on": false,
+    "max_lianban": 4,
+    "limit_up_count": 32,
+    "phase_version": "v2-fullmarket",
+    "rate_caliber": "full_market",
+    "caliber": "zb_pool_abcd_v1",
+    "zb_qdate": "20261222",
+    "zb_qdate_source": "zb_pool",
+    "zb_pool_count": 28,
+    "zb_new_count": 28
+  },
+  "s1": [],
+  "s2": [],
+  "s3": [],
+  "s4": [],
+  "s5": [],
+  "s6": [],
+  "s7": [],
+  "s8": [],
+  "s9": [],
+  "s10": [],
+  "s11": []
+}
