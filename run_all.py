@@ -5061,6 +5061,27 @@ def run():
         's6': s6, 's7': s7, 's8': s8, 's9': s_weak, 's10': s10, 's11': s11,
     }
     assert set(strategy_vars) == set(CANON_SHORTS), '策略变量与 manifest short 集合不一致'
+
+    # --- 📊 落盘数据驱动新策略榜 (席位接力/筹码集中+基本面/解禁·排雷风险) ---
+    # 复用 hot_boards/fusion 先例: 纯展示, 不进 counts/权重/回测/推送, 零破坏主链。
+    # 依赖 .cache/datasets/ 落盘数据; 缺数据/异常只影响本榜, 主流程不受牵连。
+    _cand = sorted({it['code'] for lst in strategy_vars.values()
+                    for it in (lst or []) if isinstance(it, dict) and it.get('code')})
+    try:
+        import newstrats
+        newstrat_boards = newstrats.build_boards(_cand, date_str) if _cand else {'asof': date_str, 'status': 'no_candidates'}
+    except Exception as e:
+        log.warning(f'  ⚠️ 新策略榜跳过 (落盘数据/模块不可用): {type(e).__name__}: {e}')
+        newstrat_boards = {'asof': date_str, 'status': 'unavailable'}
+    # --- 🎯 阶段自适应策略引擎 (落盘×通达信×钧哥5阶段门控): 否决/买入/观察三档 ---
+    # 影子层: 只输出, 不改 s1~s11 counts/权重/推送/回测。缺数据/异常只影响本层。
+    try:
+        from strategies import engine as _engine
+        _phase = sent.get('phase') if isinstance(sent, dict) else None
+        strategy_engine = _engine.run(_cand, date_str, phase=_phase) if _cand else {'asof': date_str, 'status': 'no_candidates'}
+    except Exception as e:
+        log.warning(f'  ⚠️ 策略引擎跳过 (落盘/通达信不可用): {type(e).__name__}: {e}')
+        strategy_engine = {'asof': date_str, 'status': 'unavailable'}
     mapping = [(short, strategy_vars[short]) for short in CANON_SHORTS]
 
     # 🎯 首板追高门槛 (20 个交易日涨幅 ≤15%) + 💹 20/60 日涨幅与高涨幅风险标记
@@ -5217,6 +5238,10 @@ def run():
            'sector': sb, 'data_freshness': freshness,
            # 今日妖股榜: 纯展示榜单, 不是策略 → 不进 counts/权重/归档
            'hot_boards': hot_boards,
+           # 📊 落盘数据驱动新策略榜: 席位接力/筹码集中+基本面/解禁·排雷风险 (纯展示, 不进主链)
+           'newstrats': newstrat_boards,
+           # 🎯 阶段自适应策略引擎: 落盘×通达信×5阶段门控 → 否决/买入/观察三档 (影子层, 不进主链)
+           'strategy_engine': strategy_engine,
            # 🛡️ T+1 风险闸门: 个股危险标记 + 策略级熔断 (不改选股, 只拦推送)
            't1_risk': t1_block,
            # 🎯 首板追高 / 💹 高涨幅风险: 门槛计数 + 口径 (审计用, 页面按条渲染 r20/r60)
