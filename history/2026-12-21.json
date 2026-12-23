@@ -238,7 +238,11 @@
       "seal_min": 616,
       "reasons": [
         "封板坚决"
-      ]
+      ],
+      "d1_gain": -9.98,
+      "d1_max_gain": -9.98,
+      "d1_day": "2026-12-23",
+      "d_max_gain_overall": -9.98
     },
     {
       "code": "002212",
