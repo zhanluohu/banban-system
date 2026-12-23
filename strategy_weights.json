@@ -66,9 +66,9 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 1.0,
-        "avg_gain": 11.82,
-        "samples": 1,
+        "win_rate": 0.5,
+        "avg_gain": 3.765,
+        "samples": 2,
         "weight": 0.5,
         "weight_source": "shrunk"
       }
@@ -82,10 +82,10 @@
         "weight_source": "shrunk"
       },
       "3": {
-        "win_rate": 0.33,
-        "avg_gain": -0.8367,
-        "samples": 3,
-        "weight": 0.46,
+        "win_rate": 0.6,
+        "avg_gain": 1.648,
+        "samples": 5,
+        "weight": 0.48,
         "weight_source": "shrunk"
       }
     },
@@ -121,6 +121,13 @@
         "samples": 2,
         "weight": 0.5,
         "weight_source": "shrunk"
+      },
+      "5": {
+        "win_rate": 0.5,
+        "avg_gain": -3.9,
+        "samples": 2,
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "分歧期": {
@@ -132,10 +139,10 @@
         "weight_source": "shrunk"
       },
       "3": {
-        "win_rate": 0.5,
-        "avg_gain": -2.58,
-        "samples": 2,
-        "weight": 0.5,
+        "win_rate": 0.2,
+        "avg_gain": -3.752,
+        "samples": 5,
+        "weight": 0.42,
         "weight_source": "shrunk"
       }
     },
@@ -228,6 +235,13 @@
         "samples": 2,
         "weight": 0.5,
         "weight_source": "shrunk"
+      },
+      "5": {
+        "win_rate": 0.5,
+        "avg_gain": -1.175,
+        "samples": 2,
+        "weight": 0.5,
+        "weight_source": "shrunk"
       }
     },
     "分歧期": {
@@ -239,10 +253,10 @@
         "weight_source": "shrunk"
       },
       "3": {
-        "win_rate": 0.5,
-        "avg_gain": 0.21,
-        "samples": 2,
-        "weight": 0.5,
+        "win_rate": 0.4,
+        "avg_gain": -0.676,
+        "samples": 5,
+        "weight": 0.44,
         "weight_source": "shrunk"
       }
     },
@@ -281,8 +295,8 @@
       },
       "5": {
         "win_rate": 0.0,
-        "avg_gain": -0.8,
-        "samples": 1,
+        "avg_gain": -15.09,
+        "samples": 2,
         "weight": 0.5,
         "weight_source": "shrunk"
       }
@@ -296,10 +310,10 @@
         "weight_source": "shrunk"
       },
       "3": {
-        "win_rate": 0.5,
-        "avg_gain": 3.495,
-        "samples": 2,
-        "weight": 0.5,
+        "win_rate": 0.4,
+        "avg_gain": 0.494,
+        "samples": 5,
+        "weight": 0.44,
         "weight_source": "shrunk"
       }
     },
@@ -353,10 +367,10 @@
         "weight_source": "shrunk"
       },
       "3": {
-        "win_rate": 1.0,
-        "avg_gain": 15.92,
-        "samples": 2,
-        "weight": 0.5,
+        "win_rate": 0.6,
+        "avg_gain": 5.464,
+        "samples": 5,
+        "weight": 0.48,
         "weight_source": "shrunk"
       }
     },
@@ -395,8 +409,8 @@
       },
       "5": {
         "win_rate": 1.0,
-        "avg_gain": 38.77,
-        "samples": 1,
+        "avg_gain": 20.12,
+        "samples": 2,
         "weight": 0.5,
         "weight_source": "shrunk"
       }

@@ -62,7 +62,10 @@
       "d1_gain": -1.4,
       "d1_max_gain": 3.33,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.33
+      "d_max_gain_overall": 3.33,
+      "d3_gain": -4.73,
+      "d3_max_gain": 3.33,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "001229",
@@ -89,7 +92,10 @@
       "d1_gain": -1.39,
       "d1_max_gain": 4.09,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 4.09
+      "d_max_gain_overall": 4.09,
+      "d3_gain": -6.64,
+      "d3_max_gain": 4.09,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "600468",
@@ -101,7 +107,10 @@
       "d1_gain": -0.69,
       "d1_max_gain": -0.51,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": -0.51
+      "d_max_gain_overall": 2.74,
+      "d3_gain": -2.23,
+      "d3_max_gain": 2.74,
+      "d3_day": "2026-12-23"
     }
   ],
   "s3": [
@@ -192,7 +201,10 @@
       "d1_gain": -0.69,
       "d1_max_gain": -0.51,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": -0.51
+      "d_max_gain_overall": 2.74,
+      "d3_gain": -2.23,
+      "d3_max_gain": 2.74,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "000678",
@@ -204,7 +216,10 @@
       "d1_gain": 0.64,
       "d1_max_gain": 2.73,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.73
+      "d_max_gain_overall": 10.71,
+      "d3_gain": 3.16,
+      "d3_max_gain": 10.71,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "603335",
@@ -231,7 +246,10 @@
       "d1_gain": -1.4,
       "d1_max_gain": 3.33,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.33
+      "d_max_gain_overall": 3.33,
+      "d3_gain": -4.73,
+      "d3_max_gain": 3.33,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "001229",
@@ -261,7 +279,10 @@
       "d1_gain": 2.07,
       "d1_max_gain": 3.39,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.39
+      "d_max_gain_overall": 3.39,
+      "d3_gain": -4.44,
+      "d3_max_gain": 3.39,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "002968",
@@ -273,7 +294,10 @@
       "d1_gain": 0.7,
       "d1_max_gain": 2.92,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.92
+      "d_max_gain_overall": 3.03,
+      "d3_gain": 0.23,
+      "d3_max_gain": 3.03,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "600654",
@@ -315,7 +339,10 @@
       "d1_gain": 2.91,
       "d1_max_gain": 3.83,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.83
+      "d_max_gain_overall": 5.83,
+      "d3_gain": -0.31,
+      "d3_max_gain": 5.83,
+      "d3_day": "2026-12-23"
     }
   ],
   "s7": [],
@@ -330,7 +357,10 @@
       "d1_gain": 0.7,
       "d1_max_gain": 2.92,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.92
+      "d_max_gain_overall": 3.03,
+      "d3_gain": 0.23,
+      "d3_max_gain": 3.03,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "002881",
@@ -342,7 +372,10 @@
       "d1_gain": 2.07,
       "d1_max_gain": 3.39,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.39
+      "d_max_gain_overall": 3.39,
+      "d3_gain": -4.44,
+      "d3_max_gain": 3.39,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "603080",
@@ -369,7 +402,10 @@
       "d1_gain": 2.91,
       "d1_max_gain": 3.83,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.83
+      "d_max_gain_overall": 5.83,
+      "d3_gain": -0.31,
+      "d3_max_gain": 5.83,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "603051",
@@ -460,7 +496,10 @@
       "d1_gain": 4.08,
       "d1_max_gain": 5.16,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 5.16
+      "d_max_gain_overall": 5.16,
+      "d3_gain": 2.04,
+      "d3_max_gain": 5.16,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "002724",
@@ -472,7 +511,10 @@
       "d1_gain": 10.01,
       "d1_max_gain": 10.01,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 10.01
+      "d_max_gain_overall": 18.46,
+      "d3_gain": 8.71,
+      "d3_max_gain": 18.46,
+      "d3_day": "2026-12-23"
     },
     {
       "code": "000721",
