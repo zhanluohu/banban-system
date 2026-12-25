@@ -278,7 +278,10 @@
       "d1_gain": -9.98,
       "d1_max_gain": -9.98,
       "d1_day": "2026-12-23",
-      "d_max_gain_overall": -9.98
+      "d_max_gain_overall": -7.24,
+      "d3_gain": -12.41,
+      "d3_max_gain": -7.24,
+      "d3_day": "2026-12-25"
     },
     {
       "code": "002212",
