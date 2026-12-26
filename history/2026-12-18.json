@@ -30,7 +30,13 @@
       "d1_gain": 3.07,
       "d1_max_gain": 7.72,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 7.72
+      "d_max_gain_overall": 8.07,
+      "d3_gain": 5.96,
+      "d3_max_gain": 8.07,
+      "d3_day": "2026-12-23",
+      "d5_gain": -9.21,
+      "d5_max_gain": 8.07,
+      "d5_day": "2026-12-25"
     }
   ],
   "s2": [
@@ -44,7 +50,13 @@
       "d1_gain": 6.81,
       "d1_max_gain": 9.87,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 9.87
+      "d_max_gain_overall": 9.87,
+      "d3_gain": 2.84,
+      "d3_max_gain": 9.87,
+      "d3_day": "2026-12-23",
+      "d5_gain": -2.48,
+      "d5_max_gain": 9.87,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600381",
@@ -56,7 +68,13 @@
       "d1_gain": -1.4,
       "d1_max_gain": 3.33,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.33
+      "d_max_gain_overall": 3.33,
+      "d3_gain": -4.73,
+      "d3_max_gain": 3.33,
+      "d3_day": "2026-12-23",
+      "d5_gain": -10.86,
+      "d5_max_gain": 3.33,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "001229",
@@ -68,7 +86,13 @@
       "d1_gain": -0.65,
       "d1_max_gain": 0.19,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 0.19
+      "d_max_gain_overall": 1.03,
+      "d3_gain": -8.0,
+      "d3_max_gain": 1.03,
+      "d3_day": "2026-12-23",
+      "d5_gain": -15.28,
+      "d5_max_gain": 1.03,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "001208",
@@ -80,7 +104,13 @@
       "d1_gain": -1.39,
       "d1_max_gain": 4.09,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 4.09
+      "d_max_gain_overall": 4.09,
+      "d3_gain": -6.64,
+      "d3_max_gain": 4.09,
+      "d3_day": "2026-12-23",
+      "d5_gain": -16.36,
+      "d5_max_gain": 4.09,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600468",
@@ -92,7 +122,13 @@
       "d1_gain": -0.69,
       "d1_max_gain": -0.51,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": -0.51
+      "d_max_gain_overall": 2.74,
+      "d3_gain": -2.23,
+      "d3_max_gain": 2.74,
+      "d3_day": "2026-12-23",
+      "d5_gain": -10.98,
+      "d5_max_gain": 2.74,
+      "d5_day": "2026-12-25"
     }
   ],
   "s3": [
@@ -106,7 +142,13 @@
       "d1_gain": 1.43,
       "d1_max_gain": 5.14,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 5.14
+      "d_max_gain_overall": 7.43,
+      "d3_gain": -8.57,
+      "d3_max_gain": 7.43,
+      "d3_day": "2026-12-23",
+      "d5_gain": -21.43,
+      "d5_max_gain": 7.43,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "001317",
@@ -118,7 +160,13 @@
       "d1_gain": 3.07,
       "d1_max_gain": 7.72,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 7.72
+      "d_max_gain_overall": 8.07,
+      "d3_gain": 5.96,
+      "d3_max_gain": 8.07,
+      "d3_day": "2026-12-23",
+      "d5_gain": -9.21,
+      "d5_max_gain": 8.07,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600868",
@@ -130,7 +178,13 @@
       "d1_gain": 0.0,
       "d1_max_gain": 5.0,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 5.0
+      "d_max_gain_overall": 5.0,
+      "d3_gain": -3.46,
+      "d3_max_gain": 5.0,
+      "d3_day": "2026-12-23",
+      "d5_gain": 1.15,
+      "d5_max_gain": 5.0,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600658",
@@ -142,7 +196,13 @@
       "d1_gain": 2.55,
       "d1_max_gain": 8.82,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 8.82
+      "d_max_gain_overall": 8.82,
+      "d3_gain": -11.6,
+      "d3_max_gain": 8.82,
+      "d3_day": "2026-12-23",
+      "d5_gain": -20.65,
+      "d5_max_gain": 8.82,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "603690",
@@ -154,7 +214,13 @@
       "d1_gain": -0.42,
       "d1_max_gain": 4.0,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 4.0
+      "d_max_gain_overall": 4.0,
+      "d3_gain": -1.46,
+      "d3_max_gain": 4.0,
+      "d3_day": "2026-12-23",
+      "d5_gain": -16.85,
+      "d5_max_gain": 4.0,
+      "d5_day": "2026-12-25"
     }
   ],
   "s4": [
@@ -168,7 +234,13 @@
       "d1_gain": -0.69,
       "d1_max_gain": -0.51,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": -0.51
+      "d_max_gain_overall": 2.74,
+      "d3_gain": -2.23,
+      "d3_max_gain": 2.74,
+      "d3_day": "2026-12-23",
+      "d5_gain": -10.98,
+      "d5_max_gain": 2.74,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "000678",
@@ -180,7 +252,13 @@
       "d1_gain": 0.64,
       "d1_max_gain": 2.73,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.73
+      "d_max_gain_overall": 10.71,
+      "d3_gain": 3.16,
+      "d3_max_gain": 10.71,
+      "d3_day": "2026-12-23",
+      "d5_gain": -5.89,
+      "d5_max_gain": 10.71,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "603335",
@@ -192,7 +270,13 @@
       "d1_gain": 1.47,
       "d1_max_gain": 3.48,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.48
+      "d_max_gain_overall": 14.84,
+      "d3_gain": 8.42,
+      "d3_max_gain": 8.42,
+      "d3_day": "2026-12-23",
+      "d5_gain": 8.61,
+      "d5_max_gain": 14.84,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600381",
@@ -204,7 +288,13 @@
       "d1_gain": -1.4,
       "d1_max_gain": 3.33,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.33
+      "d_max_gain_overall": 3.33,
+      "d3_gain": -4.73,
+      "d3_max_gain": 3.33,
+      "d3_day": "2026-12-23",
+      "d5_gain": -10.86,
+      "d5_max_gain": 3.33,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "001229",
@@ -216,7 +306,13 @@
       "d1_gain": -0.65,
       "d1_max_gain": 0.19,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 0.19
+      "d_max_gain_overall": 1.03,
+      "d3_gain": -8.0,
+      "d3_max_gain": 1.03,
+      "d3_day": "2026-12-23",
+      "d5_gain": -15.28,
+      "d5_max_gain": 1.03,
+      "d5_day": "2026-12-25"
     }
   ],
   "s5": [],
@@ -231,7 +327,13 @@
       "d1_gain": 2.07,
       "d1_max_gain": 3.39,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.39
+      "d_max_gain_overall": 3.39,
+      "d3_gain": -4.44,
+      "d3_max_gain": 3.39,
+      "d3_day": "2026-12-23",
+      "d5_gain": -8.0,
+      "d5_max_gain": 3.39,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002968",
@@ -243,7 +345,13 @@
       "d1_gain": 0.7,
       "d1_max_gain": 2.92,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.92
+      "d_max_gain_overall": 3.03,
+      "d3_gain": 0.23,
+      "d3_max_gain": 3.03,
+      "d3_day": "2026-12-23",
+      "d5_gain": -5.02,
+      "d5_max_gain": 3.03,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600654",
@@ -255,7 +363,13 @@
       "d1_gain": 5.42,
       "d1_max_gain": 6.14,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 6.14
+      "d_max_gain_overall": 6.14,
+      "d3_gain": -4.33,
+      "d3_max_gain": 6.14,
+      "d3_day": "2026-12-23",
+      "d5_gain": -0.72,
+      "d5_max_gain": 6.14,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002969",
@@ -267,7 +381,13 @@
       "d1_gain": 3.97,
       "d1_max_gain": 5.25,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 5.25
+      "d_max_gain_overall": 34.19,
+      "d3_gain": 11.32,
+      "d3_max_gain": 11.32,
+      "d3_day": "2026-12-23",
+      "d5_gain": 30.11,
+      "d5_max_gain": 34.19,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002235",
@@ -279,7 +399,13 @@
       "d1_gain": 2.91,
       "d1_max_gain": 3.83,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.83
+      "d_max_gain_overall": 11.35,
+      "d3_gain": -0.31,
+      "d3_max_gain": 5.83,
+      "d3_day": "2026-12-23",
+      "d5_gain": 11.35,
+      "d5_max_gain": 11.35,
+      "d5_day": "2026-12-25"
     }
   ],
   "s7": [],
@@ -294,7 +420,13 @@
       "d1_gain": 0.7,
       "d1_max_gain": 2.92,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.92
+      "d_max_gain_overall": 3.03,
+      "d3_gain": 0.23,
+      "d3_max_gain": 3.03,
+      "d3_day": "2026-12-23",
+      "d5_gain": -5.02,
+      "d5_max_gain": 3.03,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002881",
@@ -306,7 +438,13 @@
       "d1_gain": 2.07,
       "d1_max_gain": 3.39,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.39
+      "d_max_gain_overall": 3.39,
+      "d3_gain": -4.44,
+      "d3_max_gain": 3.39,
+      "d3_day": "2026-12-23",
+      "d5_gain": -8.0,
+      "d5_max_gain": 3.39,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "603080",
@@ -318,7 +456,13 @@
       "d1_gain": 10.0,
       "d1_max_gain": 10.0,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 10.0
+      "d_max_gain_overall": 33.09,
+      "d3_gain": 25.22,
+      "d3_max_gain": 33.09,
+      "d3_day": "2026-12-23",
+      "d5_gain": 23.29,
+      "d5_max_gain": 33.09,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002235",
@@ -330,7 +474,13 @@
       "d1_gain": 2.91,
       "d1_max_gain": 3.83,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.83
+      "d_max_gain_overall": 11.35,
+      "d3_gain": -0.31,
+      "d3_max_gain": 5.83,
+      "d3_day": "2026-12-23",
+      "d5_gain": 11.35,
+      "d5_max_gain": 11.35,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "603051",
@@ -342,7 +492,13 @@
       "d1_gain": 10.01,
       "d1_max_gain": 10.01,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 10.01
+      "d_max_gain_overall": 21.01,
+      "d3_gain": 6.62,
+      "d3_max_gain": 21.01,
+      "d3_day": "2026-12-23",
+      "d5_gain": -1.59,
+      "d5_max_gain": 21.01,
+      "d5_day": "2026-12-25"
     }
   ],
   "s9": [
@@ -356,7 +512,13 @@
       "d1_gain": 1.68,
       "d1_max_gain": 2.96,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.96
+      "d_max_gain_overall": 2.96,
+      "d3_gain": -2.96,
+      "d3_max_gain": 2.96,
+      "d3_day": "2026-12-23",
+      "d5_gain": -0.88,
+      "d5_max_gain": 2.96,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002687",
@@ -368,7 +530,13 @@
       "d1_gain": 2.78,
       "d1_max_gain": 2.78,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.78
+      "d_max_gain_overall": 6.25,
+      "d3_gain": -0.42,
+      "d3_max_gain": 4.03,
+      "d3_day": "2026-12-23",
+      "d5_gain": 5.28,
+      "d5_max_gain": 6.25,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "600335",
@@ -380,7 +548,13 @@
       "d1_gain": 1.96,
       "d1_max_gain": 2.67,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 2.67
+      "d_max_gain_overall": 5.16,
+      "d3_gain": 1.78,
+      "d3_max_gain": 4.98,
+      "d3_day": "2026-12-23",
+      "d5_gain": -0.53,
+      "d5_max_gain": 5.16,
+      "d5_day": "2026-12-25"
     }
   ],
   "s10": [
@@ -394,7 +568,13 @@
       "d1_gain": 5.95,
       "d1_max_gain": 6.4,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 6.4
+      "d_max_gain_overall": 24.26,
+      "d3_gain": 13.89,
+      "d3_max_gain": 22.9,
+      "d3_day": "2026-12-23",
+      "d5_gain": 6.58,
+      "d5_max_gain": 24.26,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002565",
@@ -406,7 +586,13 @@
       "d1_gain": 4.08,
       "d1_max_gain": 5.16,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 5.16
+      "d_max_gain_overall": 5.16,
+      "d3_gain": 2.04,
+      "d3_max_gain": 5.16,
+      "d3_day": "2026-12-23",
+      "d5_gain": -12.14,
+      "d5_max_gain": 5.16,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "002724",
@@ -418,7 +604,13 @@
       "d1_gain": 10.01,
       "d1_max_gain": 10.01,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 10.01
+      "d_max_gain_overall": 23.9,
+      "d3_gain": 8.71,
+      "d3_max_gain": 18.46,
+      "d3_day": "2026-12-23",
+      "d5_gain": 8.11,
+      "d5_max_gain": 23.9,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "000721",
@@ -430,7 +622,13 @@
       "d1_gain": 3.84,
       "d1_max_gain": 8.63,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 8.63
+      "d_max_gain_overall": 8.63,
+      "d3_gain": -2.59,
+      "d3_max_gain": 8.63,
+      "d3_day": "2026-12-23",
+      "d5_gain": -16.97,
+      "d5_max_gain": 8.63,
+      "d5_day": "2026-12-25"
     },
     {
       "code": "603316",
@@ -442,7 +640,13 @@
       "d1_gain": 0.56,
       "d1_max_gain": 3.05,
       "d1_day": "2026-12-21",
-      "d_max_gain_overall": 3.05
+      "d_max_gain_overall": 5.83,
+      "d3_gain": -13.81,
+      "d3_max_gain": 5.83,
+      "d3_day": "2026-12-23",
+      "d5_gain": -22.69,
+      "d5_max_gain": 5.83,
+      "d5_day": "2026-12-25"
     }
   ],
   "s11": []
