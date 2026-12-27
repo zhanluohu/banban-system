@@ -110,8 +110,22 @@ table.hb td.l,table.hb th.l{text-align:left}
 #tomorrow .td-checks{margin:2px 0 4px 18px;font-size:12px;color:#cbd5e1;line-height:1.7}
 #tomorrow .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
 #tomorrow .mut{color:#64748b;font-weight:400}
-#tomorrow table.hb td.why,#tomorrow table.hb th:nth-child(6){text-align:left;white-space:normal}
-@media(max-width:600px){#tomorrow table.hb{font-size:10px}}
+/* 卡片式布局 (手机优先) */
+.td-card{border:1px solid #1c2531;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#0e131a}
+.td-card .tdc-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.td-card .tdc-code{font-size:14px;font-weight:700;color:#dbe6f0}
+.td-card .tdc-name{font-size:12px;color:#a7b5c4;margin-left:6px}
+.td-card .tdc-meta{font-size:11px;color:#6b7785}
+.td-card .tdc-row{font-size:12px;line-height:1.8}
+.td-card .tdc-label{color:#6b7785;font-size:11px}
+.td-card .tdc-buy{color:#22d3ee}
+.td-card .tdc-risk{color:#ef4444}
+.td-card .tdc-hold{color:#f59e0b}
+.td-card .tdc-stop{color:#fca5a5}
+@media(max-width:600px){
+  #tomorrow table.hb{display:none}
+  .td-card{font-size:12px}
+}
 
 /* 📌 每日买入清单 (lessons #87) */
 #picks{margin:14px 0;border:1px solid #24303f;border-radius:8px;background:#0d141c;padding:10px 12px}
@@ -1098,39 +1112,41 @@ function renderTomorrow(tp){
   const px = v => (asNum(v)===null ? '—' : asNum(v));
   const range = r => (asNum(r.trigger_low)===null || asNum(r.trigger_high)===null)
       ? '—' : `${px(r.trigger_low)} ~ ${px(r.trigger_high)}`;
-  const rowHtml = (r) => {
+
+  // 卡片式渲染 (手机/桌面通用, 信息堆叠不溢出)
+  const cardHtml = (r) => {
     const br = r.buy_reason || '';
     const rf = Array.isArray(r.risk_flags) ? r.risk_flags : [];
     const hd = r.hold_days || '';
     const tg = r.target_gain_pct;
     const tb = r.target_basis || '';
-    return `<tr>
-      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}<br>
-        <span style="font-size:11px;color:#6b7785">${esc(r.industry||'')} · 流通${asNum(r.mv)||'—'}亿 · ${asNum(r.lb)||1}板 · 炸${asNum(r.zbc)||0}次</span>
-      </td>
-      <td>${px(r.ref_price)}</td>
-      <td>${range(r)}${r.buy_price?`<br><span style="font-size:11px;color:#22d3ee">买点: ${esc(r.buy_price)}</span>`:''}</td>
-      <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
-      <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
-      <td class="why">
-        ${br?`<div style="color:#22d3ee;font-size:11px;margin-bottom:3px">💡 ${esc(br)}</div>`:''}
-        ${rf.length?`<div style="color:#ef4444;font-size:11px;margin-bottom:3px">⚠️ ${rf.map(f=>esc(f)).join(' / ')}</div>`:''}
-        ${hd?`<div style="color:#f59e0b;font-size:11px">📅 ${hd} · 目标+${tg}% <span class="mut">(${esc(tb)})</span></div>`:''}
-        <div class="mut" style="margin-top:2px">${esc(r.why||'')}</div>
-      </td>
-    </tr>`;
+    return `<div class="td-card">
+      <div class="tdc-head">
+        <div><span class="tdc-code">${esc(r.code||'')}</span><span class="tdc-name">${esc(r.name||'')}</span></div>
+        <span class="tdc-meta">${esc(r.industry||'')} · 流通${asNum(r.mv)||'—'}亿 · ${asNum(r.lb)||1}板 · 炸${asNum(r.zbc)||0}次 · ATR ${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</span>
+      </div>
+      <div class="tdc-row"><span class="tdc-label">D0收盘:</span> ${px(r.ref_price)}</div>
+      <div class="tdc-row tdc-buy"><span class="tdc-label">买点:</span> ${range(r)}${r.buy_price?` <span class="mut">(${esc(r.buy_price)})</span>`:''}</div>
+      <div class="tdc-row tdc-stop"><span class="tdc-label">止损:</span> ${px(r.stop_price)}${asNum(r.stop_pct)!==null?` (${asNum(r.stop_pct)}%)`:''}</div>
+      ${br?`<div class="tdc-row tdc-buy"><span class="tdc-label">💡 买入理由:</span> ${esc(br)}</div>`:''}
+      ${rf.length?`<div class="tdc-row tdc-risk"><span class="tdc-label">⚠️ 风险:</span> ${rf.map(f=>esc(f)).join(' / ')}</div>`:''}
+      ${hd?`<div class="tdc-row tdc-hold"><span class="tdc-label">📅 持有/目标:</span> ${hd} · 目标+${tg}% <span class="mut">(${esc(tb)})</span></div>`:''}
+      <div class="tdc-row mut" style="font-size:11px">${esc(r.why||'')}</div>
+    </div>`;
   };
-  const lowRow = (r) => `<tr>
-      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
-      <td>${px(r.ref_price)}</td>
-      <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
-      <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
-      <td>D+${esc(String(r.hold_days||'—'))} / ${px(r.target_price)}</td>
-      <td class="why">${esc(r.industry||'')}${asNum(r.sector_zt)!==null?` · 同题材${asNum(r.sector_zt)}只涨停`:''}${r.exit_d3_prob?` · 历史D+3不亏${esc(String(r.exit_d3_prob))}`:''}</td>
-    </tr>`;
-  const head = (cols) => `<tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>`;
-  const tbl = (rows, cols, fn) => rows.length
-    ? `<table class="hb">${head(cols)}${rows.map(fn).join('')}</table>`
+
+  const lowCardHtml = (r) => `<div class="td-card">
+    <div class="tdc-head">
+      <div><span class="tdc-code">${esc(r.code||'')}</span><span class="tdc-name">${esc(r.name||'')}</span></div>
+      <span class="tdc-meta">${esc(r.industry||'')} · 同题材${asNum(r.sector_zt)||0}只 · ATR ${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</span>
+    </div>
+    <div class="tdc-row"><span class="tdc-label">D0收盘:</span> ${px(r.ref_price)}</div>
+    <div class="tdc-row tdc-stop"><span class="tdc-label">止损:</span> ${px(r.stop_price)}${asNum(r.stop_pct)!==null?` (${asNum(r.stop_pct)}%)`:''}</div>
+    <div class="tdc-row tdc-hold"><span class="tdc-label">📅 持有/目标:</span> D+${esc(String(r.hold_days||'—'))} / ${px(r.target_price)}</div>
+    ${r.exit_d3_prob?`<div class="tdc-row mut" style="font-size:11px">历史D+3不亏概率: ${esc(String(r.exit_d3_prob))}</div>`:''}
+  </div>`;
+
+  const tbl = (rows, fn) => rows.length ? rows.map(fn).join('')
     : `<div class="mut">（今日无符合条件标的 — 空仓也是操作）</div>`;
   const secs = (tp.hot_sectors||[]).map(s=>`${esc(s.industry)}(${s.zt})`).join(' / ');
   box.innerHTML = `
@@ -1139,12 +1155,12 @@ function renderTomorrow(tp){
     </div>
     <div class="td-scenario">${esc(tp.scenario||'')}${secs?`<div class="mut">今日涨停最集中板块: ${secs}</div>`:''}</div>
     <div class="td-block"><div class="td-sub">A · 竞价追板池 <span class="mut">高开 2~7% 才追；一字 / 高开&gt;7% / 低开 一律放弃</span></div>
-      ${tbl(tp.auction_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}</div>
+      ${tbl(tp.auction_pool||[], cardHtml)}</div>
     <div class="td-block"><div class="td-sub">B · 冲二板池 <span class="mut">今日首板里有题材共振 + 封板早 + 没炸过</span></div>
-      ${tbl(tp.second_board_pool||[], ['标的','D0收盘','明日触发区间(元)','止损价','ATR14','入选理由'], rowHtml)}
+      ${tbl(tp.second_board_pool||[], cardHtml)}
       ${tp.s5_funnel && (tp.s5_funnel.steps||[]).length ? `<div class="mut" style="margin-top:4px">s5 二板接力漏斗: ${tp.s5_funnel.steps.map(s=>`${esc(s.name)} ${s.n}`).join(' → ')}<br>${esc(tp.s5_funnel.verdict||'')}${(()=>{const st=(tp.s5_funnel.steps||[]).find(s=>s.r60_detail);const d=st&&st.r60_detail||[];return d.length?`<br>60日涨幅实测: ${d.map(x=>`${esc(x.name)} ${x.r60==null?'缺失':(x.r60>0?'+':'')+Number(x.r60).toFixed(1)+'%'}`).join(' / ')}`:''})()}</div>` : ''}</div>
     <div class="td-block"><div class="td-sub">C · 低波动池 <span class="mut">ATR 小 / 止损窄 / 有共振（"买错也能回本"无法保证，只是波动与止损更可控）</span></div>
-      ${tbl(tp.low_vol_pool||[], ['标的','D0收盘','止损价','ATR14','持有/目标','入选理由'], lowRow)}</div>
+      ${tbl(tp.low_vol_pool||[], lowCardHtml)}</div>
     ${(tp.checklist||[]).length?`<div class="td-block"><div class="td-sub">D · 明日开盘 15 分钟检查清单</div><ul class="td-checks">${tp.checklist.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
     <div class="td-note">⚠️ ${esc(tp.note||'')}<br><span class="mut">${esc(tp.basis||'')}</span></div>`;
   box.style.display = '';
