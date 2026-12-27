@@ -27,6 +27,43 @@ MIN_PRICE = 2.0        # 面值退市红线1元，取2元安全垫
 MIN_MV_YI = 20.0       # 总市值下限(亿)
 MIN_AMT_WAN = 3000.0   # 近20日日均成交额下限(万元)
 MIN_REBOUND = 1.03     # 需已从60日最低反弹≥3%（筑底≠还在自由落体）
+SECTOR_60D_FLOOR = -0.15   # 板块趋势闸：所处行业近60日跌幅超此值 → 判下跌中继，剔除
+
+_SEC_CACHE = {}
+
+
+def sector_60d_perf(root=None):
+    """按 base.dbf 行业码(HY)聚合全市场主板 60 日涨跌幅中位数。缓存一次。
+    返回 {HY: 中位数}；数据不足 → {}。"""
+    root = root or tdx.ROOT
+    key = ("sec60", root)
+    if key in _SEC_CACHE:
+        return _SEC_CACHE[key]
+    import collections
+    import statistics
+    buckets = collections.defaultdict(list)
+    for code in tdx.load_base(root):
+        if not is_mainboard(code):
+            continue
+        hy = tdx.industry_of(code, root)
+        if not hy:
+            continue
+        bars = tdx.read_day(code, root, max_records=61)
+        if not bars or len(bars) < 40:
+            continue
+        c0, c1 = bars[0]["close"], bars[-1]["close"]
+        if c0:
+            buckets[hy].append(c1 / c0 - 1)
+    out = {k: round(statistics.median(v), 4) for k, v in buckets.items() if len(v) >= 5}
+    _SEC_CACHE[key] = out
+    return out
+
+
+def is_sector_downtrend(f, sec60):
+    hy = f.get("industry")
+    if not hy or not sec60:
+        return False      # 无行业数据不武断剔除，但也不加分
+    return sec60.get(hy, 0) < SECTOR_60D_FLOOR
 
 
 def is_mainboard(code):
@@ -102,15 +139,20 @@ def _safety_ok(f):
     return True
 
 
-def screen(target=None, top_n=25, landed_codes=None):
+def screen(target=None, top_n=25, landed_codes=None, sector_gate=True):
     target = target or _dt.date.today().isoformat()
     landed = set(landed_codes or [])
+    sec60 = sector_60d_perf() if sector_gate else {}
     pool = []
+    dropped_sector = 0
     for code in iter_mainboard_codes():
         f = quick_factors(code, target)
         if not f:
             continue
         if not _safety_ok(f):               # 退市/面值/流动性/仍崩 硬过滤
+            continue
+        if sector_gate and is_sector_downtrend(f, sec60):   # 板块下跌中继闸
+            dropped_sector += 1
             continue
         # 左侧筑底条件（可量化支）
         left = (f["dist_high_250"] is not None and f["dist_high_250"] >= 40) or f["pos_pct"] <= 35
