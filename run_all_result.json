@@ -1,6 +1,6 @@
 {
   "date": "20261225",
-  "time": "2026-12-27 19:38:28",
+  "time": "2026-12-27 19:42:40",
   "status": "ok",
   "sentiment": {
     "phase": "冰点/退潮",
@@ -184,8 +184,8 @@
           }
         ],
         "watch": false,
-        "zt_prev": 0,
-        "zt_delta": 2,
+        "zt_prev": 1,
+        "zt_delta": 1,
         "declining": false
       },
       {
@@ -624,7 +624,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261225 19:38:44",
+    "generated_at": "20261225 19:42:56",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -653,7 +653,7 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 70,
+        "count": 71,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
@@ -689,7 +689,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-27 19:38:43",
+    "asof": "2026-12-27 19:42:55",
     "session": "final",
     "unit": {
       "price": "元",
@@ -770,7 +770,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-25",
-      "elapsed_ms": 7254
+      "elapsed_ms": 6984
     }
   },
   "newstrats": {
@@ -1320,7 +1320,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-27 19:38:44",
+    "generated_at": "2026-12-27 19:42:56",
     "status": "blocked",
     "rows": [],
     "confirmed_count": 0,
@@ -1444,17 +1444,17 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
+      "detail": "sh920906"
+    },
+    {
+      "scope": "fetch_realtime",
+      "category": "missing_quote",
       "detail": "sh920309"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
       "detail": "sh920097"
-    },
-    {
-      "scope": "fetch_realtime",
-      "category": "missing_quote",
-      "detail": "sh920906"
     }
   ],
   "downside_risk": {
@@ -2394,6 +2394,15 @@
         "trigger_high": 7.77,
         "stop_pct": -7.9,
         "stop_price": 6.69,
+        "buy_price": "7.41 ~ 7.77 (高开2~7%)",
+        "buy_reason": "首板启动 · 换手15.8% · 627分封板 · 同题材2只",
+        "risk_flags": [
+          "炸板1次(分歧)",
+          "换手15.8%偏高(筹码松动)"
+        ],
+        "hold_days": "D+1~D+3",
+        "target_gain_pct": 7,
+        "target_basis": "题材共振2只 → 目标+7%",
         "why": "首板 · 换手15.8% · 627分封板 · 同题材2只涨停"
       },
       {
@@ -2413,6 +2422,15 @@
         "trigger_high": 26.34,
         "stop_pct": -10.0,
         "stop_price": 22.16,
+        "buy_price": "25.11 ~ 26.34 (高开2~7%)",
+        "buy_reason": "首板启动 · 换手30.7% · 870分封板 · 同题材3只涨停(共振) · 无炸板(强)",
+        "risk_flags": [
+          "换手30.7%偏高(筹码松动)",
+          "尾盘封板(870分)"
+        ],
+        "hold_days": "D+1~D+3",
+        "target_gain_pct": 10,
+        "target_basis": "题材共振3只 → 目标+10%",
         "why": "首板 · 换手30.7% · 870分封板 · 同题材3只涨停"
       },
       {
@@ -2432,6 +2450,16 @@
         "trigger_high": 14.49,
         "stop_pct": -5.59,
         "stop_price": 12.78,
+        "buy_price": "13.81 ~ 14.49 (高开2~7%)",
+        "buy_reason": "首板启动 · 换手9.3% · 646分封板",
+        "risk_flags": [
+          "炸板1次(分歧)",
+          "封单占比0.73%(弱封)",
+          "无题材共振(孤板)"
+        ],
+        "hold_days": "D+1~D+3",
+        "target_gain_pct": 5,
+        "target_basis": "题材共振1只 → 目标+5%",
         "why": "首板 · 换手9.3% · 646分封板 · 同题材1只涨停"
       },
       {
@@ -2451,6 +2479,15 @@
         "trigger_high": 7.56,
         "stop_pct": -5.71,
         "stop_price": 6.67,
+        "buy_price": "7.21 ~ 7.56 (高开2~7%)",
+        "buy_reason": "首板启动 · 换手15.4% · 664分封板 · 同题材2只 · 无炸板(强)",
+        "risk_flags": [
+          "换手15.4%偏高(筹码松动)",
+          "封单占比0.71%(弱封)"
+        ],
+        "hold_days": "D+1~D+3",
+        "target_gain_pct": 7,
+        "target_basis": "题材共振2只 → 目标+7%",
         "why": "首板 · 换手15.4% · 664分封板 · 同题材2只涨停"
       },
       {
@@ -2470,6 +2507,15 @@
         "trigger_high": 15.95,
         "stop_pct": -5.97,
         "stop_price": 14.02,
+        "buy_price": "15.21 ~ 15.95 (高开2~7%)",
+        "buy_reason": "首板启动 · 换手8.2% · 613分封板 · 同题材2只",
+        "risk_flags": [
+          "炸板1次(分歧)",
+          "封单占比0.68%(弱封)"
+        ],
+        "hold_days": "D+1~D+3",
+        "target_gain_pct": 7,
+        "target_basis": "题材共振2只 → 目标+7%",
         "why": "首板 · 换手8.2% · 613分封板 · 同题材2只涨停"
       },
       {
@@ -2489,6 +2535,15 @@
         "trigger_high": 22.49,
         "stop_pct": -6.11,
         "stop_price": 19.74,
+        "buy_price": "21.44 ~ 22.49 (高开2~7%)",
+        "buy_reason": "首板启动 · 换手6.8% · 646分封板 · 无炸板(强)",
+        "risk_flags": [
+          "封单占比0.21%(弱封)",
+          "无题材共振(孤板)"
+        ],
+        "hold_days": "D+1~D+3",
+        "target_gain_pct": 5,
+        "target_basis": "题材共振1只 → 目标+5%",
         "why": "首板 · 换手6.8% · 646分封板 · 同题材1只涨停"
       }
     ],

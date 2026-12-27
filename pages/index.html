@@ -1098,14 +1098,28 @@ function renderTomorrow(tp){
   const px = v => (asNum(v)===null ? '—' : asNum(v));
   const range = r => (asNum(r.trigger_low)===null || asNum(r.trigger_high)===null)
       ? '—' : `${px(r.trigger_low)} ~ ${px(r.trigger_high)}`;
-  const rowHtml = (r) => `<tr>
-      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
+  const rowHtml = (r) => {
+    const br = r.buy_reason || '';
+    const rf = Array.isArray(r.risk_flags) ? r.risk_flags : [];
+    const hd = r.hold_days || '';
+    const tg = r.target_gain_pct;
+    const tb = r.target_basis || '';
+    return `<tr>
+      <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}<br>
+        <span style="font-size:11px;color:#6b7785">${esc(r.industry||'')} · 流通${asNum(r.mv)||'—'}亿 · ${asNum(r.lb)||1}板 · 炸${asNum(r.zbc)||0}次</span>
+      </td>
       <td>${px(r.ref_price)}</td>
-      <td>${range(r)}</td>
+      <td>${range(r)}${r.buy_price?`<br><span style="font-size:11px;color:#22d3ee">买点: ${esc(r.buy_price)}</span>`:''}</td>
       <td>${px(r.stop_price)}${asNum(r.stop_pct)!==null?` <span class="mut">(${asNum(r.stop_pct)}%)</span>`:''}</td>
       <td>${asNum(r.atr_pct)===null?'—':asNum(r.atr_pct)+'%'}</td>
-      <td class="why">${esc(r.why||'')}</td>
+      <td class="why">
+        ${br?`<div style="color:#22d3ee;font-size:11px;margin-bottom:3px">💡 ${esc(br)}</div>`:''}
+        ${rf.length?`<div style="color:#ef4444;font-size:11px;margin-bottom:3px">⚠️ ${rf.map(f=>esc(f)).join(' / ')}</div>`:''}
+        ${hd?`<div style="color:#f59e0b;font-size:11px">📅 ${hd} · 目标+${tg}% <span class="mut">(${esc(tb)})</span></div>`:''}
+        <div class="mut" style="margin-top:2px">${esc(r.why||'')}</div>
+      </td>
     </tr>`;
+  };
   const lowRow = (r) => `<tr>
       <td><b>${esc(r.code||'')}</b> ${esc(r.name||'')}</td>
       <td>${px(r.ref_price)}</td>

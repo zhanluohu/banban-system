@@ -4462,9 +4462,48 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
             _pp = per_stock_plan(atr, z.get('连板数')) if atr else None
             row['stop_pct'] = _pp['stop_loss_pct'] if _pp else -7
             row['stop_price'] = round(p * (1 + row['stop_pct'] / 100.0), 2)
+
+            # ---- 五件套: buy_reason / risk_flags / hold_days / target_gain / buy_price ----
+            lb = int(_num(z.get('连板数'), 1))
+            to = _num(z.get('换手率'))
+            zbc = int(_num(z.get('炸板次数')))
+            sm2 = seal_to_min(z.get('首次封板时间'))
+            seal_pct_val = row.get('seal_pct') or 0
+            sector_zt_val = sector_counts.get(z.get('行业') or '', 0)
+
+            # 买点: 明日高开 2~7% 区间
+            row['buy_price'] = f"{row['trigger_low']} ~ {row['trigger_high']} (高开2~7%)"
+
+            # 买入理由
+            br_parts = [f"首板启动", f"换手{round(to,1)}%", f"{sm2}分封板"]
+            if seal_pct_val > 3: br_parts.append(f"封单占比{seal_pct_val}%")
+            if sector_zt_val >= 3: br_parts.append(f"同题材{sector_zt_val}只涨停(共振)")
+            elif sector_zt_val >= 2: br_parts.append(f"同题材{sector_zt_val}只")
+            if zbc == 0: br_parts.append("无炸板(强)")
+            row['buy_reason'] = ' · '.join(br_parts)
+
+            # 风险标记
+            rf = []
+            if zbc > 0: rf.append(f"炸板{zbc}次(分歧)")
+            if to > 15: rf.append(f"换手{round(to,1)}%偏高(筹码松动)")
+            if seal_pct_val < 1: rf.append(f"封单占比{seal_pct_val}%(弱封)")
+            if sm2 > 800: rf.append(f"尾盘封板({sm2}分)")
+            if sector_zt_val <= 1: rf.append("无题材共振(孤板)")
+            row['risk_flags'] = rf
+
+            # 持有周期 + 目标收益
+            row['hold_days'] = "D+1~D+3"
+            row['target_gain_pct'] = 10 if sector_zt_val >= 3 else (7 if sector_zt_val >= 2 else 5)
+            row['target_basis'] = f"题材共振{sector_zt_val}只 → 目标+{row['target_gain_pct']}%"
         else:
             row['trigger_low'] = row['trigger_high'] = row['stop_price'] = None
             row['stop_pct'] = None
+            row['buy_price'] = None
+            row['buy_reason'] = ''
+            row['risk_flags'] = []
+            row['hold_days'] = None
+            row['target_gain_pct'] = None
+            row['target_basis'] = None
         if extra:
             row.update(extra)
         return row
