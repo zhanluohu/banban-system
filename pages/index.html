@@ -259,6 +259,9 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <div id="fusion" style="display:none"></div>
 
+<!-- 🎯 策略引擎: J_S1 单策略 buy/watch/veto + 五件套 -->
+<div id="engine" style="display:none"></div>
+
 <div id="picks" style="display:none"></div>
 
 <div id="tomorrow" style="display:none"></div>
@@ -742,6 +745,9 @@ function renderAll(){
   // ===== 🔗 融合榜 (多策略共识 top5; 只读视图, 不进 counts/权重/回测, lessons #82) =====
   renderFusion(d.fusion || null);
 
+  // ===== 🎯 策略引擎 (J_S1 单策略 buy/watch/veto + 五件套) =====
+  renderEngine(d.strategy_engine || null);
+
   // ===== 📌 每日买入清单 (全策略合并 1~5 只 · 六维理由 · 两档窗口 · 1~15 天目标, lessons #87) =====
   renderPicks(d.daily_picks || null);
 
@@ -957,6 +963,69 @@ function renderFusion(fu){
       <tbody>${body}</tbody>
     </table></div>
   </section>`;
+}
+
+// ===== 🎯 策略引擎: J_S1 单策略 buy/watch/veto + 五件套 (buy_reason/risk_flags/sell_plan) =====
+function renderEngine(eng){
+  const el = document.getElementById('engine');
+  if(!el) return;
+  if(!eng || eng.status==='no_candidates' || eng.status==='unavailable'){ el.style.display='none'; el.innerHTML=''; return; }
+  const buy = Array.isArray(eng.buy) ? eng.buy : [];
+  const watch = Array.isArray(eng.watch) ? eng.watch : [];
+  const veto = Array.isArray(eng.veto) ? eng.veto : [];
+  if(!buy.length && !watch.length && !veto.length){ el.style.display='none'; el.innerHTML=''; return; }
+
+  const tierColor = {buy:'#22c55e', watch:'#f59e0b', veto:'#ef4444', idle:'#6b7280', error:'#ef4444'};
+  const tierLabel = {buy:'✅ 买入', watch:'👁️ 观察', veto:'🚫 否决', idle:'⏸ 闲置', error:'❌ 错误'};
+
+  function rowHtml(it){
+    const tc = tierColor[it.tier] || '#6b7280';
+    const tl = tierLabel[it.tier] || it.tier;
+    const br = it.buy_reason || '';
+    const rf = Array.isArray(it.risk_flags) ? it.risk_flags : [];
+    const sp = it.sell_plan || {};
+    const reasons = Array.isArray(it.reasons) ? it.reasons : [];
+    const fac = it.factors || {};
+
+    return `<div class="eng-row" style="border:1px solid #1c2531;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#0e131a">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <div><b style="color:#dbe6f0;font-size:14px">${esc(it.code)}</b>
+          <span style="color:${tc};font-size:11px;margin-left:8px">${tl}</span>
+          ${it.matched&&it.matched.length?`<span class="hb-badge" style="margin-left:6px">${esc(it.matched.join('/'))}</span>`:''}
+        </div>
+        <div style="font-size:11px;color:#6b7785">
+          ${fac.close?`现价 ${fac.close} · `:''}${fac.dist_high_250_pct!=null?`距高${fac.dist_high_250_pct}% · `:''}${fac.vol_ratio_20!=null?`量比${fac.vol_ratio_20}`:''}
+        </div>
+      </div>
+      ${br?`<div style="margin-top:6px;font-size:12px;color:#a7b5c4"><b style="color:#22d3ee">买入理由:</b> ${esc(br)}</div>`:''}
+      ${reasons.length?`<div style="margin-top:4px;font-size:11px;color:#6b7785">${reasons.map(r=>`<span class="rs">${esc(r)}</span>`).join(' ')}</div>`:''}
+      ${rf.length?`<div style="margin-top:6px;font-size:12px"><b style="color:#ef4444">⚠️ 风险:</b> ${rf.map(f=>`<span class="rs rt" style="margin-left:4px">${esc(f)}</span>`).join('')}</div>`:''}
+      ${sp.sell_rule?`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #24303f;font-size:12px;color:#a7b5c4">
+        <b style="color:#f59e0b">卖出计划:</b> ${esc(sp.sell_rule)}
+        <span style="color:#6b7785;margin-left:8px">(${esc(sp.basis||'')})</span>
+      </div>`:''}
+    </div>`;
+  }
+
+  let html = `<section>
+    <h2>🎯 策略引擎 · J_S1 龙虎榜左侧
+      <span class="cnt">
+        <span style="color:#22c55e">买入 ${buy.length}</span> ·
+        <span style="color:#f59e0b">观察 ${watch.length}</span> ·
+        <span style="color:#ef4444">否决 ${veto.length}</span>
+        ${eng.phase?` <span class="hb-badge">${esc(eng.phase)}</span>`:''}
+        ${eng.position_cap_pct!=null?` <span class="hb-badge">仓位上限 ${eng.position_cap_pct}%</span>`:''}
+      </span>
+    </h2>
+    <div class="st-desc">${esc(eng.verdict||'')} <b>· ${esc(eng.note||'')}</b></div>`;
+
+  if(buy.length){ html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#22c55e;margin-bottom:6px">✅ 买入候选</div>${buy.map(rowHtml).join('')}</div>`; }
+  if(watch.length){ html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#f59e0b;margin-bottom:6px">👁️ 观察候选 (${watch.length}只, 席位/左侧条件未全满足)</div>${watch.map(rowHtml).join('')}</div>`; }
+  if(veto.length){ html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#ef4444;margin-bottom:6px">🚫 硬雷否决 (${veto.length}只)</div>${veto.map(rowHtml).join('')}</div>`; }
+
+  html += `</section>`;
+  el.style.display = 'block';
+  el.innerHTML = html;
 }
 
 // ===== 📌 每日买入清单: 全策略合并 1~5 只 · 六维理由 · 两档买入窗口 · 1~15 天目标 (lessons #87) =====
