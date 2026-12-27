@@ -5,11 +5,9 @@
   - 标题或条目前 5 行标「已作废」的条目不参与重复/条数统计
   - INDEX.md / lessons.md 头部写的 lessons 条数与非作废实际条目数一致
   - agents/PROMPT.md 的版本号与 INDEX.md 一致
-  - INDEX.md 的 OpenClaw 资产清单与 skills/ 实际目录、.metadata.json 版本吻合
 
-只读文档与目录，不改业务代码。
+只读文档，不改业务代码。
 """
-import json
 import re
 import unittest
 from pathlib import Path
@@ -18,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 LESSONS = ROOT / "memory" / "lessons.md"
 INDEX = ROOT / "INDEX.md"
 PROMPT = ROOT / "agents" / "PROMPT.md"
-SKILLS_DIR = ROOT / "skills"
 
 LESSON_HEADING_RE = re.compile(
     r"^##\s+#(?P<number>\d+)(?P<suffix>(?:[-_][A-Za-z0-9]+)*)\b(?P<title>.*)$",
@@ -27,8 +24,6 @@ LESSON_HEADING_RE = re.compile(
 LESSON_COUNT_CLAIM_RE = re.compile(r"(\d+)\s*条")
 OBSOLETE_MARKER = "已作废"
 VERSION_RE = re.compile(r"v(\d+\.\d+)")
-SKILL_COUNT_RE = re.compile(r"OpenClaw 资产（(\d+)\s*个")
-SKILL_ROW_RE = re.compile(r"^\|\s*(?:Experience|Skill)\s*\|")
 
 
 def _read(path):
@@ -168,83 +163,3 @@ class DocIndexConsistencyTest(unittest.TestCase):
             f"版本不一致: INDEX=v{index_versions[0]}, PROMPT=v{prompt_versions[0]}；"
             "待 PROMPT 抬头同步到 INDEX 版本后转绿",
         )
-
-    def test_skills_inventory_matches_directories(self):
-        index_text = _read(INDEX)
-        count_match = SKILL_COUNT_RE.search(index_text)
-        self.assertIsNotNone(count_match, "INDEX.md 未找到「OpenClaw 资产（N 个」声明")
-        declared_count = int(count_match.group(1))
-
-        rows = []
-        for line in index_text.splitlines():
-            if not SKILL_ROW_RE.match(line):
-                continue
-            cells = [c.strip().replace("*", "") for c in line.split("|")]
-            # ['', 类型, 名称, 版本, 用途, 迁移状态, '']
-            if len(cells) >= 5:
-                rows.append({"type": cells[1], "name": cells[2], "version": cells[3]})
-
-        skill_dirs = sorted(p.name for p in SKILLS_DIR.iterdir() if p.is_dir())
-        self.assertEqual(
-            declared_count,
-            len(skill_dirs),
-            f"INDEX 声明 {declared_count} 个资产，skills/ 实际 {len(skill_dirs)} 个目录: {skill_dirs}",
-        )
-        self.assertEqual(
-            len(rows),
-            len(skill_dirs),
-            f"INDEX 表格列出 {len(rows)} 个资产，skills/ 实际 {len(skill_dirs)} 个目录",
-        )
-
-        skills = {}
-        for dirname in skill_dirs:
-            meta_path = SKILLS_DIR / dirname / ".metadata.json"
-            self.assertTrue(meta_path.is_file(), f"{dirname} 缺少 .metadata.json")
-            with meta_path.open(encoding="utf-8") as f:
-                meta = json.load(f)
-            skills[dirname] = {
-                "name": str(meta.get("name", "")),
-                "display": str(meta.get("displayName", "")),
-                "version": str(meta.get("semver", "")),
-            }
-
-        used = {}
-        for row in rows:
-            resolved = self._resolve_skill(row["name"], skills)
-            self.assertIsNotNone(
-                resolved,
-                f"INDEX 列出的资产 {row['name']!r} 在 skills/ 下找不到对应目录；"
-                f"实际目录: {skill_dirs}",
-            )
-            dirname = resolved
-            self.assertNotIn(
-                dirname, used, f"{dirname} 被 INDEX 中多行重复引用: {used.get(dirname)!r} 与 {row['name']!r}"
-            )
-            used[dirname] = row["name"]
-            self.assertEqual(
-                row["version"],
-                skills[dirname]["version"],
-                f"{row['name']!r} 版本不一致: INDEX={row['version']}, "
-                f"{dirname}/.metadata.json semver={skills[dirname]['version']}",
-            )
-
-        self.assertEqual(
-            set(used),
-            set(skills),
-            f"INDEX 未覆盖的 skills 目录: {sorted(set(skills) - set(used))}；"
-            f"INDEX 多出的条目: {sorted(set(used) - set(skills))}",
-        )
-
-    @staticmethod
-    def _resolve_skill(listed_name, skills):
-        """把 INDEX 的中文别名/英文名映射到 skills/ 目录名."""
-        name = listed_name.split("（")[0].strip()
-        exact = [d for d, m in skills.items() if name in (m["name"], m["display"])]
-        if len(exact) == 1:
-            return exact[0]
-        contains = [
-            d
-            for d, m in skills.items()
-            if name and (name in m["name"] or name in m["display"] or m["name"] in name)
-        ]
-        return contains[0] if len(contains) == 1 else None

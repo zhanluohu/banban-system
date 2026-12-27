@@ -87,7 +87,6 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `requirements-dev.txt` / `pytest.ini` | — | 开发依赖（pytest、flask）与 pytest 配置；生产仍只依赖 Flask | `pytest.ini` 限定 `testpaths = tests` |
 | `history/` | 自动创建 | 每日快照归档（T+1 回填结果） | 同日重跑覆盖主档，旧版转 `_reN` 备份（备份不参与统计）；归档闸门：`sentiment.caliber` 必须 `zb_pool_abcd_v1`，且 `blow_up_true_rate`/`blow_up_basis`/`zbd_count`/`zb_pool_count`/`zb_new_count`（B 只认这个，不回退 zbd_count）/`degraded`(bool) 齐全，另需 `zb_qdate` 或 `zb_qdate_source`（池 qdate 滞后/缺失时写 `zb_qdate=null` + 来源标注，不静默跳过）才进 `--stats/--weight/--rule-diff`；`history/legacy/` 存旧口径原件（保留追溯，不参与统计） |
 | `backtest_out/` | 自动创建 | 历史回测报告 `hb_*.md` + 自检 `selfcheck_*.md`（JSON 不入库） | 只读产物，可重跑覆盖 |
-| `skills/` | 11 个资产 | OpenClaw 经验+技能（见 §🛠️ OpenClaw 资产） | 方法论参考；依赖本环境没有的 CLI（uv / mcporter / openclawmp / npx），**实际跑不通** |
 | `INDEX_MAP_V2.md` | 本文件配套 | 仓库索引地图 v2：入口/代码/数据源/策略/技能/测试部署/lessons 主题索引 | 速查入口，细节仍以 INDEX.md 为准 |
 | [docs/口径-gap与胜率归因.md](docs/口径-gap与胜率归因.md) | — | **口径唯一来源**：实盘/回测/归档的 gap 公式与等价性、7 策略胜率逐条归因（数据源/区间/筛选/n）、2026-12-16 线上一致性对照 | 引用胜率或 gap 结论前先读 |
 | [docs/口径-P1统一-20261221.md](docs/口径-P1统一-20261221.md) | — | **P1 口径统一记录**：策略统一流通市值（妖股榜总市值例外）、字段命名（`vol_ratio`/`amount_ratio`/`to`/`mv_basis`）、换手来源、`runtime_issues` 异常可观测、前端 `score=null`、情绪闸门方案 C（仅展示·策略全出·待验证） | 改字段名/市值口径/情绪闸门文案前先读 |
@@ -513,25 +512,11 @@ python3 backtest_history.py --days 60 --source tushare          # 需 TUSHARE_TO
 
 ---
 
-## 🛠️ OpenClaw 资产（11 个，方法论迁移参考）
+## 🛠️ 已移除：OpenClaw 资产目录
 
-| 类型 | 名称 | 版本 | 用途 | 处置与理由 |
-|------|------|------|------|------------|
-| Experience | 三省六部制 | 1.0.0 | 多 Agent 架构 Plan→Review→Execute→Report | **保留**：与团队 Planner/Executor/Reviewer 分工同构 |
-| Experience | 三层记忆系统 | 1.0.0 | 工作→短期→长期记忆闭环 | **保留**：`strategy_weights.json` + lessons 已落地该方法论 |
-| Experience | 水产市场贡献家 | 1.0.0 | 市场贡献方法论 | **移出**：与本仓库选股/回测无关 |
-| Experience | 多源科技新闻摘要 | 1.0.0 | 跨源信息聚合 | **移出**：新闻聚合，不是行情数据源 |
-| Skill | **stock-analysis** | **6.2.0** | Hot Scanner + Rumor Scanner（美股，架构可迁移 A 股） | **保留**：s10 龙虎榜的 Rumor Scanner 思路来源 |
-| Skill | **smart-task-planner-skill** | 1.0.0 | DAG 任务分解+依赖+重试（**空骨架，方法论可用**） | **保留**：依赖图/12 环 checklist 的方法论来源 |
-| Skill | self-improving-agent | 1.0.11 | lessons/ERRORS/FEATURE_REQUESTS 闭环 | **保留**：lessons.md 闭环的参考实现 |
-| Skill | n8n-workflow-automation | 1.0.0 | 自动化工作流 | **移出**：仓库不引入 n8n/中间件 |
-| Skill | token-optimizer | 1.0.18 | Token 优化 | **移出**：依赖缺失 CLI，日常流程不用 |
-| Skill | creative-toolkit | 1.0.13 | AI 图像生成 | **移出**：与选股/看板无关 |
-| Skill | openclawmp（水产市场） | 1.0.10 | 市场搜索/安装/发布 agent/skill | **移出**：`openclawmp` CLI 在本环境不可用 |
+原 `skills/`（11 个 OpenClaw 经验/技能包，87 个文件）已于 2026-12-27 整体删除：全部是方法论文档与第三方 CLI 依赖（openclawmp / n8n / token-optimizer 等），与本仓库选股/回测/看板**零引用**，且依赖本环境没有的 CLI，实际跑不通。需要参考时从 GitHub 历史 `584a2ff` 取回。
 
-**注**: 所有 Experience 和部分 Skill 只有 SKILL.md 方法论 + `.metadata.json`，无 scripts/ 可执行代码——是**概念性 skill**；方法论可用，代码需自己实现。
-
-**团队 Agent 实际绑定的技能**（平台运行时技能，与上面 `skills/` 目录是两套体系，互不替代）：
+**团队 Agent 实际绑定的技能**（平台运行时技能，与已删除的 `skills/` 目录无关）：
 
 | 技能 | 在本仓库的用途 |
 |------|---------------|

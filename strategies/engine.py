@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""钧哥天下无双 · 落盘数据 × 通达信量价 · 阶段自适应策略引擎
+"""钧哥天下无双 · 落盘数据 × 通达信量价 · 阶段自适应策略引擎（单策略版）
 
-把三块拼成一条决策链（全部离线数据驱动，零联网）：
-  1) event_veto   —— 硬雷/大额解禁一票否决（步骤 B）
-  2) tdx_factors  —— 左侧/缩量/位置/涨停形态（步骤 C：通达信 .day）
-  3) chip_fund / seat_factor —— 筹码集中选股 + 席位资金加分（步骤 A + 仅因子）
-再叠加 phase_strategy 的「市场阶段 × 策略」门控与仓位上限，产出 buy/watch/veto 三档。
+2026-12-27 收敛为单策略：只跑 J_S1（龙虎榜左侧）。
+  1) event_veto   —— 硬雷/大额解禁一票否决
+  2) tdx_factors  —— 左侧/缩量/位置/涨停形态（通达信 .day）
+  3) 席位资金     —— 龙虎榜净买入（S1 的入场确认条件）
+再叠加 phase_strategy 的「市场阶段 × S1」门控与仓位上限，产出 buy/watch/veto 三档。
 
-台账裁定（2026-12-02）内建：
-  - S1_龙虎榜左侧 / 融合F8 / 筑底资金 = 买入级（复苏/发酵主，亢奋/冰点/退潮停）。
-  - 席位跟单、龙头接力 = 仅因子/证据，绝不独立成买入（席位 T+1 胜率 39-44%、EV≈0）。
+台账裁定（2026-12-02）：S1_龙虎榜左侧 = 唯一买入级（复苏/发酵主，亢奋/冰点/退潮停）。
+已删除：筑底资金、融合F8（并集）、席位跟单/龙头接力（仅证据，不进买入）。
 
 纪律：缺数据不当 0；单票异常隔离；结论先行、数字具体；末尾加免责声明。
-引擎为「影子层」——不进 s1~s11 主链、不改权重/推送/回测。
 """
 import os
 import sys
@@ -24,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import dataset_store as store            # noqa: E402
 import phase_strategy as ps              # noqa: E402
 import tdx_reader as tdx                 # noqa: E402
-from strategies import tdx_factors, chip_fund, event_veto, concept  # noqa: E402
+from strategies import tdx_factors, event_veto, concept  # noqa: E402
 
 
 def _seat_net(code, target, lookback=7):
@@ -64,9 +62,6 @@ def _assess(code, target, seat):
         return {"code": code, "tier": "veto", "reasons": [f"面值退市风险(现价{fac['close']}<2元)"],
                 "hard_tags": [], "st_delist": True}
 
-    chip = chip_fund.scan([code], target, require_profit=True, min_periods=1)
-    chip = chip[0] if chip else None
-
     if ev["veto"]:
         return {"code": code, "tier": "veto", "reasons": ev["reasons"],
                 "hard_tags": ev["hard_tags"], "next_lift": ev["next_lift"]}
@@ -76,24 +71,16 @@ def _assess(code, target, seat):
         fac.get("left_side") or fac.get("below_15") or fac.get("shrink"))
     no_recent_limit = fac.get("status") == "ok" and fac.get("limit_up_5d", 9) == 0
 
-    # S1：龙虎榜净买入>0 + 左侧 + 近5日无涨停
+    # S1（唯一策略）：龙虎榜净买入>0 + 左侧 + 近5日无涨停
     if seat and seat["net_wan"] > 0:
-        reasons.append(f"席位净买+{seat['net_wan']}万(仅加分)")
+        reasons.append(f"席位净买+{seat['net_wan']}万")
         if left and no_recent_limit:
             matched.append("S1_龙虎榜左侧")
             reasons.append(f"左侧(距高{fac.get('dist_high_250_pct')}%/缩量{fac.get('vol_ratio_20')})")
+        else:
+            reasons.append("净买在，但左侧/近5日无涨停条件不满足")
     elif seat is None:
         reasons.append("席位数据缺→无法确认S1净买(不当通过)")
-
-    # 筑底资金：筹码集中 ∩ 盈利（台账最强组合，资金项由席位佐证）
-    if chip:
-        matched.append("筑底资金")
-        reasons.append(f"股东户数↓{chip['holder_chg_avg_pct']}%/EPS{chip['eps']}")
-
-    # 融合F8：左侧筑底 + 资金/筹码并集
-    if left and (seat and seat["net_wan"] > 0 or chip):
-        if "融合F8" not in matched:
-            matched.append("融合F8")
 
     tier = "buy" if matched else ("watch" if reasons else "idle")
     return {"code": code, "tier": tier, "matched": matched,
@@ -153,7 +140,7 @@ def run(codes, date, market=None, phase=None):
         "concept_resonance": resonance,
         "counts": {"buy": len(buy), "watch": len(watch), "veto": len(veto)},
         "tdx": tdx.availability(codes[0]) if codes else {},
-        "note": "影子层：仅输出，不改 s1~s11 主链/权重/推送/回测。",
+        "note": "单策略引擎：只跑 J_S1（龙虎榜左侧），其余策略已删除。",
         "disclaimer": "以上为纪律工具输出，不构成投资建议。",
     }
 
