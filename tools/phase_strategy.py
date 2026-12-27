@@ -78,7 +78,7 @@ def _verdict(phase, cap, enabled):
     if cap == 0:
         return f"{phase}期：仓位上限 0%，不开仓（空仓也是操作）。仅观察，不买入。"
     names = "、".join(n for n, _ in enabled) or "无"
-    return f"{phase}期：仓位上限 {cap}%，买入级启用【{names}】；席位/龙头接力仅作因子/证据，不独立下单。"
+    return f"{phase}期：仓位上限 {cap}%，唯一策略【{names}】可下单；席位净买只作为它的资金加分项。"
 
 
 def main():
@@ -107,9 +107,10 @@ def main():
     for name, act in r["buy_strategies"]:
         s = STRATEGIES[name]
         print(f"  [{act}] {name}\n        逻辑: {s['logic']}\n        依据: {s['ev']}")
-    print("仅因子/证据（不下单）：")
-    for name, act in r["evidence_only"]:
-        print(f"  [{act}] {name} — {STRATEGIES[name]['ev']}")
+    if r["evidence_only"]:
+        print("仅因子/证据（不下单）：")
+        for name, act in r["evidence_only"]:
+            print(f"  [{act}] {name} — {STRATEGIES[name]['ev']}")
     print("\n以上为纪律工具输出，不构成投资建议。")
 
 
