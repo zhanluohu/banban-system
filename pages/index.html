@@ -990,6 +990,7 @@ function renderEngine(eng){
     return `<div class="eng-row" style="border:1px solid #1c2531;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#0e131a">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
         <div><b style="color:#dbe6f0;font-size:14px">${esc(it.code)}</b>
+          ${it.name?`<span style="color:#a7b5c4;font-size:12px;margin-left:6px">${esc(it.name)}</span>`:''}
           <span style="color:${tc};font-size:11px;margin-left:8px">${tl}</span>
           ${it.matched&&it.matched.length?`<span class="hb-badge" style="margin-left:6px">${esc(it.matched.join('/'))}</span>`:''}
         </div>
@@ -1020,7 +1021,7 @@ function renderEngine(eng){
     <div class="st-desc">${esc(eng.verdict||'')} <b>· ${esc(eng.note||'')}</b></div>`;
 
   if(buy.length){ html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#22c55e;margin-bottom:6px">✅ 买入候选</div>${buy.map(rowHtml).join('')}</div>`; }
-  if(watch.length){ html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#f59e0b;margin-bottom:6px">👁️ 观察候选 (${watch.length}只, 席位/左侧条件未全满足)</div>${watch.map(rowHtml).join('')}</div>`; }
+  if(watch.length){ const wt = eng.watch_total || watch.length; html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#f59e0b;margin-bottom:6px">👁️ 观察候选 (${watch.length}只${eng.watch_truncated?` / 共${wt}只, 已截断`:''}, 席位/左侧条件未全满足)</div>${watch.map(rowHtml).join('')}</div>`; }
   if(veto.length){ html += `<div style="padding:10px 14px"><div style="font-size:12px;color:#ef4444;margin-bottom:6px">🚫 硬雷否决 (${veto.length}只)</div>${veto.map(rowHtml).join('')}</div>`; }
 
   html += `</section>`;

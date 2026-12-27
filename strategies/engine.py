@@ -194,15 +194,24 @@ def run(codes, date, market=None, phase=None):
             seat = _seat_net(code, date)
             r = _assess(code, date, seat)
         except Exception as e:
-            watch.append({"code": code, "tier": "error",
-                          "reasons": [f"{type(e).__name__}: {e}"]})
-            continue
+            r = {"code": code, "tier": "error", "reasons": [f"{type(e).__name__}: {e}"],
+                 "buy_reason": "", "risk_flags": [], "sell_plan": {}}
+        # 补股票名称
+        try:
+            r["name"] = tdx.name_of(code) or ""
+        except Exception:
+            r["name"] = ""
         if r["tier"] == "veto":
             veto.append(r)
         elif r["tier"] == "buy" and cap > 0:
             buy.append(r)
         else:
             watch.append(r)
+
+    # watch 截断到 5 只 (避免刷屏)
+    WATCH_MAX = 5
+    watch_truncated = len(watch) > WATCH_MAX
+    watch = watch[:WATCH_MAX]
 
     # 概念/板块共振（步骤 E）：给每只候选挂行业/地域/板块，并汇总同板块热点
     try:
@@ -219,6 +228,8 @@ def run(codes, date, market=None, phase=None):
         "buy": buy, "watch": watch, "veto": veto,
         "concept_resonance": resonance,
         "counts": {"buy": len(buy), "watch": len(watch), "veto": len(veto)},
+        "watch_total": len(watch) + (len(veto) if watch_truncated else 0),  # 截断前总数
+        "watch_truncated": watch_truncated,
         "tdx": tdx.availability(codes[0]) if codes else {},
         "note": "单策略引擎：只跑 J_S1（龙虎榜左侧），其余策略已删除。",
         "disclaimer": "以上为纪律工具输出，不构成投资建议。",

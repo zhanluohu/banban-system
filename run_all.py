@@ -5273,6 +5273,20 @@ def run():
         from strategies import engine as _engine
         _phase = sent.get('phase') if isinstance(sent, dict) else None
         strategy_engine = _engine.run(_cand, date_str, phase=_phase) if _cand else {'asof': date_str, 'status': 'no_candidates'}
+        # 补股票名称: 通达信 .day 不可用时用 _ZT_META / 腾讯实时兜底
+        if isinstance(strategy_engine, dict):
+            _name_map = {}
+            for _z in zt:
+                _name_map[str(_z.get('代码','')).strip()] = _z.get('名称','')
+            for _short in CANON_SHORTS:
+                for _c in (strategy_vars.get(_short) or []):
+                    _code = str(_c.get('code','')).strip()
+                    if _code and _c.get('name'):
+                        _name_map[_code] = _c['name']
+            for _tier_key in ('buy','watch','veto'):
+                for _item in strategy_engine.get(_tier_key, []) or []:
+                    if not _item.get('name'):
+                        _item['name'] = _name_map.get(str(_item.get('code','')).strip(), '')
     except Exception as e:
         log.warning(f'  ⚠️ 策略引擎跳过 (落盘/通达信不可用): {type(e).__name__}: {e}')
         strategy_engine = {'asof': date_str, 'status': 'unavailable'}
