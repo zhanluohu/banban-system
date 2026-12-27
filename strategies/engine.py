@@ -83,10 +83,90 @@ def _assess(code, target, seat):
         reasons.append("席位数据缺→无法确认S1净买(不当通过)")
 
     tier = "buy" if matched else ("watch" if reasons else "idle")
+
+    # ---- 五件套: buy_reason / risk_flags / sell_plan / target_gain / hold_days ----
+    buy_reason = _build_buy_reason(matched, reasons, seat, fac)
+    risk_flags = _build_risk_flags(fac, ev)
+    sell_plan = _build_sell_plan(fac, matched, tier)
+
     return {"code": code, "tier": tier, "matched": matched,
             "reasons": reasons, "factors": _slim(fac),
+            "buy_reason": buy_reason,
+            "risk_flags": risk_flags,
+            "sell_plan": sell_plan,
             "caution": ev["level"] == "caution", "lift_mv_wan": ev["lift_mv_wan"],
             "next_lift": ev["next_lift"]}
+
+
+def _build_buy_reason(matched, reasons, seat, fac):
+    """叙事体买入理由: 策略命中 + 位置 + 资金 + 形态"""
+    parts = []
+    if matched:
+        parts.append(f"命中策略: {'/'.join(matched)}")
+    else:
+        parts.append("未命中买入条件, 仅观察")
+    if seat and seat.get("net_wan"):
+        parts.append(f"龙虎榜席位净买+{seat['net_wan']}万")
+    if fac.get("status") == "ok":
+        if fac.get("left_side"):
+            parts.append(f"左侧位置(距250日高点{fac.get('dist_high_250_pct')}%)")
+        if fac.get("shrink"):
+            parts.append(f"缩量企稳(量比{fac.get('vol_ratio_20')})")
+        if fac.get("below_15"):
+            parts.append("低价股(<15元)")
+        if fac.get("limit_up_5d", 0) == 0:
+            parts.append("近5日无涨停(上方无抛压)")
+    return ' | '.join(parts)
+
+
+def _build_risk_flags(fac, ev):
+    """风险标记列表"""
+    flags = []
+    if fac.get("status") == "ok":
+        if fac.get("dist_high_250_pct") is not None and fac["dist_high_250_pct"] < 30:
+            flags.append(f"距250日高点仅{fac['dist_high_250_pct']}% (追高风险)")
+        if fac.get("pos_pct_250") is not None and fac["pos_pct_250"] >= 80:
+            flags.append(f"250日位置分位{fac['pos_pct_250']}% (高位)")
+        if fac.get("ret_20d") is not None and fac["ret_20d"] >= 15:
+            flags.append(f"20日涨幅{fac['ret_20d']}% (短线超买)")
+        if fac.get("turnover_pct") is not None and fac["turnover_pct"] >= 15:
+            flags.append(f"换手率{fac['turnover_pct']}% (筹码松动)")
+    if ev.get("veto"):
+        flags.append("硬雷否决: " + "; ".join(ev.get("reasons", [])))
+    elif ev.get("level") == "caution":
+        flags.append("谨慎标记: 接近解禁/大额减持")
+    return flags
+
+
+def _build_sell_plan(fac, matched, tier):
+    """卖出计划: 持有期 + 目标收益 + 止损"""
+    # 基于位置定持有期: 左侧深跌→短线, 高位→快进快出
+    if fac.get("status") != "ok":
+        return {"hold_days": "D+3", "target_gain_pct": 5, "stop_loss_pct": -7,
+                "sell_rule": "D+3收盘卖出, -7%无条件止损", "basis": "数据不足→默认参数"}
+
+    dist = fac.get("dist_high_250_pct") or 50
+    pos = fac.get("pos_pct_250") or 50
+
+    if tier == "buy":
+        # 买入级: 左侧深跌做反弹, 目标10%, 3~5天
+        hold = "D+3~D+5"
+        target = 10 if dist >= 60 else (7 if dist >= 30 else 5)
+        basis = f"左侧深度(距高{dist}%)→反弹目标{target}%"
+    elif tier == "watch":
+        # 观察级: 不确定, 保守
+        hold = "D+3"
+        target = 5
+        basis = "观察级→保守目标5%"
+    else:
+        hold = "D+1"
+        target = 3
+        basis = "idle→不建议持有"
+
+    stop = -7  # 铁律
+    rule = f"{hold}卖出, 目标+{target}%, 止损{stop}%"
+    return {"hold_days": hold, "target_gain_pct": target, "stop_loss_pct": stop,
+            "sell_rule": rule, "basis": basis}
 
 
 def _slim(fac):

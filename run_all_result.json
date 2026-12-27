@@ -1,6 +1,6 @@
 {
   "date": "20261225",
-  "time": "2026-12-27 19:25:15",
+  "time": "2026-12-27 19:31:55",
   "status": "ok",
   "sentiment": {
     "phase": "冰点/退潮",
@@ -139,8 +139,8 @@
           }
         ],
         "watch": true,
-        "zt_prev": 2,
-        "zt_delta": 1,
+        "zt_prev": 3,
+        "zt_delta": 0,
         "declining": false
       },
       {
@@ -260,8 +260,8 @@
           }
         ],
         "watch": true,
-        "zt_prev": 4,
-        "zt_delta": -3,
+        "zt_prev": 3,
+        "zt_delta": -2,
         "declining": true
       },
       {
@@ -520,7 +520,7 @@
         {
           "name": "汽车零部",
           "zt_today": 1,
-          "zt_prev": 4
+          "zt_prev": 3
         },
         {
           "name": "通信设备",
@@ -544,11 +544,6 @@
         },
         {
           "name": "照明设备",
-          "zt_today": 0,
-          "zt_prev": 2
-        },
-        {
-          "name": "医疗服务",
           "zt_today": 0,
           "zt_prev": 2
         },
@@ -608,6 +603,11 @@
           "zt_prev": 1
         },
         {
+          "name": "医疗服务",
+          "zt_today": 0,
+          "zt_prev": 1
+        },
+        {
           "name": "房屋建设",
           "zt_today": 0,
           "zt_prev": 1
@@ -624,7 +624,7 @@
     "note": "冰点期仅观察, 不做板块推荐"
   },
   "data_freshness": {
-    "generated_at": "20261225 19:25:31",
+    "generated_at": "20261225 19:32:12",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "冰点/退潮",
@@ -653,7 +653,7 @@
       {
         "name": "腾讯实时",
         "source": "qt.gtimg.cn (GBK)",
-        "count": 71,
+        "count": 70,
         "pct": "100% (今日)",
         "field_coverage": "gap_up/amp/sealed/touched_high 100%"
       },
@@ -689,7 +689,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-27 19:25:29",
+    "asof": "2026-12-27 19:32:12",
     "session": "final",
     "unit": {
       "price": "元",
@@ -770,7 +770,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-25",
-      "elapsed_ms": 6890
+      "elapsed_ms": 8128
     }
   },
   "newstrats": {
@@ -807,6 +807,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -830,6 +839,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -855,6 +873,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -878,6 +905,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -903,6 +939,48 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
+        "caution": false,
+        "lift_mv_wan": 0.0,
+        "next_lift": null
+      },
+      {
+        "code": "002017",
+        "tier": "watch",
+        "matched": [],
+        "reasons": [
+          "席位数据缺→无法确认S1净买(不当通过)"
+        ],
+        "factors": {
+          "status": "insufficient",
+          "concept": {
+            "code": "002017",
+            "industry": null,
+            "region": null,
+            "chain_blocks": [],
+            "float_shares_wan": null,
+            "total_shares_wan": null,
+            "has_base": false
+          },
+          "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -926,6 +1004,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -951,6 +1038,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -974,6 +1070,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -999,6 +1104,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1022,6 +1136,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1047,6 +1170,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1070,6 +1202,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1095,6 +1236,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1118,6 +1268,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1143,6 +1302,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1166,6 +1334,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1191,6 +1368,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1214,6 +1400,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1239,6 +1434,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1262,6 +1466,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1287,6 +1500,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1310,6 +1532,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1335,6 +1566,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1359,29 +1599,14 @@
           },
           "in_hot_block": false
         },
-        "caution": false,
-        "lift_mv_wan": 0.0,
-        "next_lift": null
-      },
-      {
-        "code": "600721",
-        "tier": "watch",
-        "matched": [],
-        "reasons": [
-          "席位数据缺→无法确认S1净买(不当通过)"
-        ],
-        "factors": {
-          "status": "insufficient",
-          "concept": {
-            "code": "600721",
-            "industry": null,
-            "region": null,
-            "chain_blocks": [],
-            "float_shares_wan": null,
-            "total_shares_wan": null,
-            "has_base": false
-          },
-          "in_hot_block": false
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1407,6 +1632,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1430,6 +1664,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1455,6 +1698,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1479,29 +1731,14 @@
           },
           "in_hot_block": false
         },
-        "caution": false,
-        "lift_mv_wan": 0.0,
-        "next_lift": null
-      },
-      {
-        "code": "603270",
-        "tier": "watch",
-        "matched": [],
-        "reasons": [
-          "席位数据缺→无法确认S1净买(不当通过)"
-        ],
-        "factors": {
-          "status": "insufficient",
-          "concept": {
-            "code": "603270",
-            "industry": null,
-            "region": null,
-            "chain_blocks": [],
-            "float_shares_wan": null,
-            "total_shares_wan": null,
-            "has_base": false
-          },
-          "in_hot_block": false
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1527,6 +1764,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1550,6 +1796,15 @@
             "has_base": false
           },
           "in_hot_block": false
+        },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
         },
         "caution": false,
         "lift_mv_wan": 0.0,
@@ -1575,6 +1830,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1599,6 +1863,15 @@
           },
           "in_hot_block": false
         },
+        "buy_reason": "未命中买入条件, 仅观察",
+        "risk_flags": [],
+        "sell_plan": {
+          "hold_days": "D+3",
+          "target_gain_pct": 5,
+          "stop_loss_pct": -7,
+          "sell_rule": "D+3收盘卖出, -7%无条件止损",
+          "basis": "数据不足→默认参数"
+        },
         "caution": false,
         "lift_mv_wan": 0.0,
         "next_lift": null
@@ -1608,7 +1881,7 @@
     "concept_resonance": [],
     "counts": {
       "buy": 0,
-      "watch": 34,
+      "watch": 33,
       "veto": 0
     },
     "tdx": {
@@ -1938,7 +2211,7 @@
           "checked": 0,
           "passed": 0,
           "rejected": 0,
-          "not_first_board": 5,
+          "not_first_board": 6,
           "unknown": 0
         },
         "s7": {
@@ -1958,13 +2231,15 @@
     "r20_extreme": {
       "limit_pct": 80,
       "position_divisor": 2,
-      "codes": []
+      "codes": [
+        "002017"
+      ]
     }
   },
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-27 19:25:31",
+    "generated_at": "2026-12-27 19:32:12",
     "status": "blocked",
     "rows": [],
     "confirmed_count": 0,
@@ -2088,12 +2363,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920309"
+      "detail": "sh920906"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920906"
+      "detail": "sh920309"
     },
     {
       "scope": "fetch_realtime",
