@@ -91,7 +91,7 @@ cd "$(git rev-parse --show-toplevel)" && bash start.sh
 2. 新鲜度闸门               → JSON['date'] 不是今天 → 拒绝部署
 3. 页面自检闸门             → 硬编码股票代码 / STRATS 顺序与 manifest 不一致 → 拒绝
 4. JSON 结构闸门            → tools/validate_result.py（manifest 派生策略键 + 候选字段类型）→ 拒绝
-5. 部署 traesite            → https://37nnich32djjngil31j.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
+5. 部署 traesite            → https://37sihyg4rk70doe18cu.traesite.cn/  (site id 可用 BANBAN_SITE_ID 覆盖)
                                CLI 解析: BANBAN_DEPLOY_CLI → 插件写死路径 → /trae/shared 副本
                                full/--intraday 部署失败 (含 CLI 缺失) 均 exit 1; --no-deploy 跳过部署
 ```

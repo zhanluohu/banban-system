@@ -150,14 +150,16 @@ class StartModeTest(unittest.TestCase):
         self.assertNotIn("🎉 完成!", proc.stdout, "部署失败不得继续打印完成横幅")
 
     def test_default_site_id_is_active(self):
-        """默认站点必须是 37nnich32djjngil31j, 过期的 37q43okmd7zywz20dm3 不得残留.
+        """默认站点必须是 37sihyg4rk70doe18cu, 已失效的 37nnich32djjngil31j / 37q43okmd7zywz20dm3 不得残留.
 
         沿革: 2026-12-21 a9178d3 把默认站点从 37q43... 换成 37nnich...（旧 site 已过期）,
-        用例随之更新; 两个 ID 都不许在多处写死, 只认 start.sh:177 这一处。
+        2026-12-28 平台侧 37nnich... 返回 SERVICE_993500 deploy target not found, 换成新建站点 37sihy...;
+        用例随之更新; ID 不许在多处写死, 只认 start.sh:184 这一处。
         """
         text = START_SH.read_text(encoding="utf-8")
-        self.assertIn('SITE_ID="${BANBAN_SITE_ID:-37nnich32djjngil31j}"', text)
+        self.assertIn('SITE_ID="${BANBAN_SITE_ID:-37sihyg4rk70doe18cu}"', text)
         self.assertNotIn("37q43okmd7zywz20dm3", text)
+        self.assertNotIn("37nnich32djjngil31j", text)
 
     def test_failure_branch_never_prints_deploy_success(self):
         """源码断言: 「✅ 部署成功」只允许出现在 DEPLOY_OK 分支里."""

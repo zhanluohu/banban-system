@@ -8,6 +8,9 @@ on:
   push:
     paths:
       - .github/workflows/pages-seed.yml
+  # 手动补发入口: 2026-12-28 的 daily-run 15:20 cron 未触发, 当前 token 无 actions:write (dispatch 403),
+  # 因此当天走 push 触发本 workflow 把 pages/ 产物发上线; 之后也可在 Actions 页面点 Run workflow
+  workflow_dispatch:
 
 permissions:
   contents: read
