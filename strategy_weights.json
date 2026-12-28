@@ -60,6 +60,13 @@
         "samples": 4,
         "weight": 0.47,
         "weight_source": "shrunk"
+      },
+      "5": {
+        "win_rate": 0.25,
+        "avg_gain": -6.7525,
+        "samples": 4,
+        "weight": 0.44,
+        "weight_source": "shrunk"
       }
     }
   },
@@ -126,10 +133,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.6,
-        "avg_gain": 6.358,
-        "samples": 5,
-        "weight": 0.48,
+        "win_rate": 0.4,
+        "avg_gain": -0.28,
+        "samples": 10,
+        "weight": 0.39,
         "weight_source": "shrunk"
       }
     }
@@ -197,10 +204,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.4,
-        "avg_gain": 2.91,
-        "samples": 5,
-        "weight": 0.44,
+        "win_rate": 0.2,
+        "avg_gain": -7.632,
+        "samples": 10,
+        "weight": 0.35,
         "weight_source": "shrunk"
       }
     }
@@ -268,10 +275,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.6,
-        "avg_gain": 7.684,
-        "samples": 5,
-        "weight": 0.48,
+        "win_rate": 0.56,
+        "avg_gain": 5.0433,
+        "samples": 9,
+        "weight": 0.44,
         "weight_source": "shrunk"
       }
     }
@@ -339,10 +346,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.6,
-        "avg_gain": 4.834,
-        "samples": 5,
-        "weight": 0.48,
+        "win_rate": 0.3,
+        "avg_gain": -6.557,
+        "samples": 10,
+        "weight": 0.36,
         "weight_source": "shrunk"
       }
     }
@@ -410,10 +417,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.2,
-        "avg_gain": -5.778,
-        "samples": 5,
-        "weight": 0.42,
+        "win_rate": 0.1,
+        "avg_gain": -10.024,
+        "samples": 10,
+        "weight": 0.34,
         "weight_source": "shrunk"
       }
     }
@@ -482,9 +489,9 @@
       },
       "5": {
         "win_rate": 0.0,
-        "avg_gain": -5.342,
-        "samples": 5,
-        "weight": 0.42,
+        "avg_gain": -5.7443,
+        "samples": 7,
+        "weight": 0.38,
         "weight_source": "shrunk"
       }
     }
@@ -552,10 +559,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.25,
-        "avg_gain": -3.55,
-        "samples": 4,
-        "weight": 0.44,
+        "win_rate": 0.11,
+        "avg_gain": -11.4567,
+        "samples": 9,
+        "weight": 0.35,
         "weight_source": "shrunk"
       }
     }
