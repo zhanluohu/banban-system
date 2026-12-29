@@ -5308,13 +5308,30 @@ def run():
         newstrat_boards = {'asof': date_str, 'status': 'unavailable'}
     # --- 🎯 阶段自适应策略引擎 (落盘×通达信×钧哥5阶段门控): 否决/买入/观察三档 ---
     # 影子层: 只输出, 不改 s1~s11 counts/权重/推送/回测。缺数据/异常只影响本层。
+    # 2026-12-28: J_S1 候选池优先取 T 日龙虎榜净买>0（lhb_store），无数据才回退 s1~s11 并集。
     try:
         from strategies import engine as _engine
+        import lhb_store as _lhb_store
+        _legacy_cand = _cand
+        try:
+            _lhb_codes = _lhb_store.positive_codes(date_str)
+        except Exception:
+            _lhb_codes = None
+        if _lhb_codes is not None:
+            _engine_cand, _engine_cand_source = _lhb_codes, 'lhb_net_positive'
+        else:
+            _engine_cand, _engine_cand_source = _legacy_cand, 'legacy_s1_s11_union'
         _phase = sent.get('phase') if isinstance(sent, dict) else None
-        strategy_engine = _engine.run(_cand, date_str, phase=_phase) if _cand else {'asof': date_str, 'status': 'no_candidates'}
-        # 补股票名称: 通达信 .day 不可用时用 _ZT_META / 腾讯实时兜底
+        strategy_engine = _engine.run(_engine_cand, date_str, phase=_phase,
+                                      candidate_source=_engine_cand_source) if _engine_cand else {
+            'asof': date_str, 'status': 'no_candidates', 'candidate_source': _engine_cand_source}
+        # 补股票名称: 通达信 .day 不可用时用 _ZT_META / 腾讯实时兜底 / 龙虎榜名称
         if isinstance(strategy_engine, dict):
             _name_map = {}
+            try:
+                _lhb_names = _lhb_store.names_on(date_str) or {}
+            except Exception:
+                _lhb_names = {}
             for _z in zt:
                 _name_map[str(_z.get('代码','')).strip()] = _z.get('名称','')
             for _short in CANON_SHORTS:
@@ -5325,7 +5342,8 @@ def run():
             for _tier_key in ('buy','watch','veto'):
                 for _item in strategy_engine.get(_tier_key, []) or []:
                     if not _item.get('name'):
-                        _item['name'] = _name_map.get(str(_item.get('code','')).strip(), '')
+                        _code = str(_item.get('code','')).strip()
+                        _item['name'] = _name_map.get(_code, '') or _lhb_names.get(_code, '')
     except Exception as e:
         log.warning(f'  ⚠️ 策略引擎跳过 (落盘/通达信不可用): {type(e).__name__}: {e}')
         strategy_engine = {'asof': date_str, 'status': 'unavailable'}

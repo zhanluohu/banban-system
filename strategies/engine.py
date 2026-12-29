@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""钧哥天下无双 · 落盘数据 × 通达信量价 · 阶段自适应策略引擎（单策略版）
+"""钧哥天下无双 · 落盘数据 × 通达信量价 · 阶段自适应策略引擎（单策略 v2）
 
-2026-12-27 收敛为单策略：只跑 J_S1（龙虎榜左侧）。
-  1) event_veto   —— 硬雷/大额解禁一票否决
-  2) tdx_factors  —— 左侧/缩量/位置/涨停形态（通达信 .day）
-  3) 席位资金     —— 龙虎榜净买入（S1 的入场确认条件）
-再叠加 phase_strategy 的「市场阶段 × S1」门控与仓位上限，产出 buy/watch/veto 三档。
+2026-12-28 改造（J_S1 返工）：
+  1) 口径统一到 strategies/j_s1_spec.py（v2）：
+     T 日龙虎榜净买>0 ∩ 左侧(价<15 或 距250日高>60% 或 缩量<0.8 三选一) ∩ 近5个交易日无涨停
+     ∩ 非停牌 ∩ 主板；D+1 开盘买/高开>1%放弃/停牌不买 由执行层与回测层校验；
+     持 5 个交易日（D+5 收盘）；自 D+2 起 -10% 止损（T+1 合规）。
+  2) 证据闸门：registry.REGISTRY['J_S1']['ev_verified'] 为 False 时，任何票不得进 buy。
+  3) 数据新鲜度闸门：量价因子日期必须 == 运行日，否则禁止买入（旧版 12-22 因子当 12-28 用）。
+  4) 候选池：run_all 优先用 T 日龙虎榜净买>0 的代码（tools/lhb_store.py），无数据才回退
+     s1~s11 并集，并在 gates.candidate_pool.source 里如实标注。
+  5) 龙虎榜净买改用 T 日实际净买（lhb_store），不再用近 7 天累计的席位数据。
 
-台账裁定（2026-12-02）：S1_龙虎榜左侧 = 唯一买入级（复苏/发酵主，亢奋/冰点/退潮停）。
-已删除：筑底资金、融合F8（并集）、席位跟单/龙头接力（仅证据，不进买入）。
-
-纪律：缺数据不当 0；单票异常隔离；结论先行、数字具体；末尾加免责声明。
+闸门优先级（全部通过才可能 buy）：阶段(cap>0) × 证据(ev_verified) × 数据新鲜度 × 个股规则。
+缺数据一律不当通过。影子层：只输出，不改 s1~s11 counts/权重/推送/回测。
 """
 import os
 import sys
@@ -19,42 +22,36 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))          # repo root
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
-import dataset_store as store            # noqa: E402
-import phase_strategy as ps              # noqa: E402
-import tdx_reader as tdx                 # noqa: E402
-from strategies import tdx_factors, event_veto, concept  # noqa: E402
+import lhb_store as lhb_data          # noqa: E402
+import phase_strategy as ps           # noqa: E402
+import tdx_reader as tdx              # noqa: E402
+from strategies import tdx_factors, event_veto, concept, registry  # noqa: E402
+from strategies import j_s1_spec as spec  # noqa: E402
 
 
-def _seat_net(code, target, lookback=7):
-    """近 lookback 日龙虎榜席位净买入（万元）+ 席位活跃度；无落盘 → None（缺≠0）。"""
-    rows = store.seat_recent(code, target)
-    if rows is None:
+def _iso_date(d):
+    """'20261228' / '2026-12-28' / '2026/12/28' → '2026-12-28'。"""
+    s = str(d or "").strip()
+    digits = "".join(ch for ch in s if ch.isdigit())
+    if len(digits) >= 8:
+        return f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}"
+    return s[:10]
+
+
+def _lhb_net(code, target):
+    """T 日龙虎榜净买（万元）。无数据 → None（缺 ≠ 0）。"""
+    net = lhb_data.net_on(code, target)
+    if net is None:
         return None
-    import datetime as _dt
-    try:
-        since = (_dt.date.fromisoformat(target) - _dt.timedelta(days=lookback)).isoformat()
-    except (ValueError, TypeError):
-        since = None
-    net, active = 0.0, 0
-    hit = False
-    for r in rows:
-        d = str(r.get("ONLIST_DATE") or "")[:10]
-        if since and d and d < since:
-            continue
-        hit = True
-        net += float(r.get("TOTAL_NETAMT") or 0)
-        active += int(r.get("BUYER_APPEAR_NUM") or 0)
-    if not hit and not rows:
-        return None
-    return {"net_wan": round(net / 1e4, 1), "seat_active": active}
+    return {"net_wan": round(float(net) / 1e4, 1), "source": "lhb", "date": _iso_date(target)}
 
 
-def _assess(code, target, seat):
-    """单票：算因子 → 判定命中的买入级策略 → 汇总证据。返回 dict。"""
+def _assess(code, target, lhb):
+    """单票：算因子 → 判定 J_S1 v2 → 汇总证据。返回 dict。target 为 ISO 日期。"""
     ev = event_veto.check(code, target)
     fac = tdx_factors.compute_factors(code, target)
 
-    # 退市/ST/面值硬闸（修复：绝不把退市风险票当机会推）
+    # 退市/ST/面值硬闸（绝不把退市风险票当机会推）
     if tdx.is_st_or_delist(code):
         return {"code": code, "tier": "veto", "reasons": ["ST/退市风险(名称判定)"],
                 "hard_tags": [], "st_delist": True}
@@ -67,30 +64,57 @@ def _assess(code, target, seat):
                 "hard_tags": ev["hard_tags"], "next_lift": ev["next_lift"]}
 
     reasons, matched = [], []
-    left = fac.get("status") == "ok" and (
-        fac.get("left_side") or fac.get("below_15") or fac.get("shrink"))
-    no_recent_limit = fac.get("status") == "ok" and fac.get("limit_up_5d", 9) == 0
+    mainboard = spec.is_mainboard(code)
+    fac_ok = fac.get("status") == "ok"
+    fac_date = fac.get("date") if fac_ok else None
+    fresh = bool(fac_date) and fac_date == target
 
-    # S1（唯一策略）：龙虎榜净买入>0 + 左侧 + 近5日无涨停
-    if seat and seat["net_wan"] > 0:
-        reasons.append(f"席位净买+{seat['net_wan']}万")
-        if left and no_recent_limit:
+    left = bool(fac_ok and spec.left_side_ok(
+        fac.get("below_15"), fac.get("dist_high_250_pct"), fac.get("vol_ratio_20")))
+    no_recent_limit = bool(fac_ok and fac.get("limit_up_5d", 9) == 0)
+
+    if not mainboard:
+        reasons.append("非主板（J_S1 v2 仅主板）")
+    if not fresh:
+        reasons.append(f"量价因子日期{fac_date or '缺失'}≠运行日{target}（行情未更新，禁止买入）")
+
+    lhb_ok = lhb is not None and lhb["net_wan"] > 0
+    if lhb is None:
+        reasons.append("龙虎榜净买数据缺→无法确认(不当通过)")
+    elif lhb_ok:
+        reasons.append(f"T日龙虎榜净买+{lhb['net_wan']}万")
+    else:
+        reasons.append(f"T日龙虎榜净买{lhb['net_wan']}万（≤0，不满足净买>0）")
+
+    if lhb_ok:
+        if not fac_ok:
+            reasons.append("量价因子不足→无法确认左侧/涨停")
+        elif left and no_recent_limit and fresh and mainboard:
             matched.append("S1_龙虎榜左侧")
-            reasons.append(f"左侧(距高{fac.get('dist_high_250_pct')}%/缩量{fac.get('vol_ratio_20')})")
+            reasons.append(f"左侧(距高{fac.get('dist_high_250_pct')}%/量比{fac.get('vol_ratio_20')}) + 近5日无涨停")
         else:
-            reasons.append("净买在，但左侧/近5日无涨停条件不满足")
-    elif seat is None:
-        reasons.append("席位数据缺→无法确认S1净买(不当通过)")
+            miss = []
+            if not left:
+                miss.append("左侧三选一不满足")
+            if not no_recent_limit:
+                miss.append(f"近5日涨停{fac.get('limit_up_5d')}次")
+            if not fresh:
+                miss.append("数据未更新")
+            if miss:
+                reasons.append("净买在，但" + "、".join(miss))
 
     tier = "buy" if matched else ("watch" if reasons else "idle")
 
     # ---- 五件套: buy_reason / risk_flags / sell_plan / target_gain / hold_days ----
-    buy_reason = _build_buy_reason(matched, reasons, seat, fac)
+    buy_reason = _build_buy_reason(matched, reasons, lhb, fac)
     risk_flags = _build_risk_flags(fac, ev)
     sell_plan = _build_sell_plan(fac, matched, tier)
 
     return {"code": code, "tier": tier, "matched": matched,
             "reasons": reasons, "factors": _slim(fac),
+            "factor_date": fac_date,
+            "data_stale": (not fresh) if fac_ok else None,
+            "lhb_net_wan": None if lhb is None else lhb["net_wan"],
             "buy_reason": buy_reason,
             "risk_flags": risk_flags,
             "sell_plan": sell_plan,
@@ -98,24 +122,24 @@ def _assess(code, target, seat):
             "next_lift": ev["next_lift"]}
 
 
-def _build_buy_reason(matched, reasons, seat, fac):
-    """叙事体买入理由: 策略命中 + 位置 + 资金 + 形态"""
+def _build_buy_reason(matched, reasons, lhb, fac):
+    """叙事体观察理由: 策略命中 + 位置 + 资金 + 形态"""
     parts = []
     if matched:
         parts.append(f"命中策略: {'/'.join(matched)}")
     else:
         parts.append("未命中买入条件, 仅观察")
-    if seat and seat.get("net_wan"):
-        parts.append(f"龙虎榜席位净买+{seat['net_wan']}万")
+    if lhb and lhb.get("net_wan"):
+        parts.append(f"T日龙虎榜净买{lhb['net_wan']:+}万")
     if fac.get("status") == "ok":
         if fac.get("left_side"):
-            parts.append(f"左侧位置(距250日高点{fac.get('dist_high_250_pct')}%)")
-        if fac.get("shrink"):
-            parts.append(f"缩量企稳(量比{fac.get('vol_ratio_20')})")
-        if fac.get("below_15"):
-            parts.append("低价股(<15元)")
+            parts.append(f"左侧(价<15={fac.get('below_15')}/距高{fac.get('dist_high_250_pct')}%/量比{fac.get('vol_ratio_20')})")
         if fac.get("limit_up_5d", 0) == 0:
-            parts.append("近5日无涨停(上方无抛压)")
+            parts.append("近5日无涨停")
+        else:
+            parts.append(f"近5日涨停{fac.get('limit_up_5d')}次")
+    if fac.get("date") and fac.get("date") != "":
+        parts.append(f"因子日期{fac.get('date')}")
     return ' | '.join(parts)
 
 
@@ -139,78 +163,75 @@ def _build_risk_flags(fac, ev):
 
 
 def _build_sell_plan(fac, matched, tier):
-    """卖出计划: 持有期 + 目标收益 + 止损"""
-    # 基于位置定持有期: 左侧深跌→短线, 高位→快进快出
-    if fac.get("status") != "ok":
-        return {"hold_days": "D+3", "target_gain_pct": 5, "stop_loss_pct": -7,
-                "sell_rule": "D+3收盘卖出, -7%无条件止损", "basis": "数据不足→默认参数"}
-
-    dist = fac.get("dist_high_250_pct") or 50
-    pos = fac.get("pos_pct_250") or 50
-
+    """观察计划（v2 统一口径；未回测，仅展示）。"""
     if tier == "buy":
-        # 买入级: 左侧深跌做反弹, 目标10%, 3~5天
-        hold = "D+3~D+5"
-        target = 10 if dist >= 60 else (7 if dist >= 30 else 5)
-        basis = f"左侧深度(距高{dist}%)→反弹目标{target}%"
-    elif tier == "watch":
-        # 观察级: 不确定, 保守
-        hold = "D+3"
-        target = 5
-        basis = "观察级→保守目标5%"
-    else:
-        hold = "D+1"
-        target = 3
-        basis = "idle→不建议持有"
-
-    stop = -7  # 铁律
-    rule = f"{hold}卖出, 目标+{target}%, 止损{stop}%"
-    return {"hold_days": hold, "target_gain_pct": target, "stop_loss_pct": stop,
-            "sell_rule": rule, "basis": basis}
+        return {"hold_days": "D+5", "target_gain_pct": None, "stop_loss_pct": spec.STOP_LOSS_PCT,
+                "sell_rule": "D+5收盘卖出；自D+2起收盘≤入场价×0.90止损（T+1合规）",
+                "basis": "J_S1 v2 统一口径（未回测）"}
+    if tier == "watch":
+        return {"hold_days": "D+5", "target_gain_pct": None, "stop_loss_pct": spec.STOP_LOSS_PCT,
+                "sell_rule": "仅观察，不持有；若按 v2 规则入场：D+5收盘卖出，自D+2起-10%止损",
+                "basis": "观察 · 未验证（未回测）"}
+    return {"hold_days": "—", "target_gain_pct": None, "stop_loss_pct": spec.STOP_LOSS_PCT,
+            "sell_rule": "不建议持有", "basis": "idle"}
 
 
 def _slim(fac):
     if fac.get("status") != "ok":
         return {"status": fac.get("status", "insufficient")}
     return {k: fac.get(k) for k in
-            ("close", "dist_high_250_pct", "pos_pct_250", "vol_ratio_20",
+            ("date", "close", "dist_high_250_pct", "pos_pct_250", "vol_ratio_20",
              "limit_up_5d", "left_side", "shrink", "below_15", "turnover_pct",
              "industry", "region")}
 
 
-def run(codes, date, market=None, phase=None):
-    """主入口：候选 → 引擎 → 阶段门控 → 三档结果。"""
+def run(codes, date, market=None, phase=None, candidate_source=None):
+    """主入口：候选 → 引擎 → 阶段/证据/数据闸门 → 三档结果。"""
+    asof_iso = _iso_date(date)
     if not codes:
-        return {"asof": date, "status": "no_candidates"}
+        return {"asof": date, "asof_iso": asof_iso, "status": "no_candidates",
+                "candidate_source": candidate_source or "unspecified"}
 
+    raw_phase = phase
     if phase is None:
         phase = ps.judge_phase(market or {})
     sel = ps.select(phase)
-    cap = sel["position_cap_pct"]
+    phase_cap = sel["position_cap_pct"]
+    canon = sel["phase"]
+    ev_ok = bool(registry.REGISTRY.get("J_S1", {}).get("ev_verified"))
 
-    buy, watch, veto = [], [], []
+    assessed = []
     for code in codes:
         try:
-            seat = _seat_net(code, date)
-            r = _assess(code, date, seat)
+            lhb = _lhb_net(code, asof_iso)
+            r = _assess(code, asof_iso, lhb)
         except Exception as e:
             r = {"code": code, "tier": "error", "reasons": [f"{type(e).__name__}: {e}"],
                  "buy_reason": "", "risk_flags": [], "sell_plan": {}}
-        # 补股票名称
         try:
-            r["name"] = tdx.name_of(code) or ""
+            r["name"] = r.get("name") or tdx.name_of(code) or ""
         except Exception:
-            r["name"] = ""
+            r["name"] = r.get("name") or ""
+        assessed.append(r)
+
+    fac_dates = sorted({r.get("factor_date") for r in assessed if r.get("factor_date")})
+    factor_asof = fac_dates[0] if len(fac_dates) == 1 else (fac_dates[-1] if fac_dates else None)
+    fresh = bool(fac_dates) and all(d == asof_iso for d in fac_dates)
+    eff_cap = phase_cap if (ev_ok and fresh) else 0
+
+    buy, watch, veto = [], [], []
+    for r in assessed:
         if r["tier"] == "veto":
             veto.append(r)
-        elif r["tier"] == "buy" and cap > 0:
+        elif r["tier"] == "buy" and eff_cap > 0:
             buy.append(r)
         else:
             watch.append(r)
 
     # watch 截断到 5 只 (避免刷屏)
     WATCH_MAX = 5
-    watch_truncated = len(watch) > WATCH_MAX
+    watch_total = len(watch)
+    watch_truncated = watch_total > WATCH_MAX
     watch = watch[:WATCH_MAX]
 
     # 概念/板块共振（步骤 E）：给每只候选挂行业/地域/板块，并汇总同板块热点
@@ -221,17 +242,57 @@ def run(codes, date, market=None, phase=None):
     except Exception:
         resonance = []
 
+    # ---- 闸门摘要 ----
+    phase_desc = f"{canon or '未知'}期"
+    if raw_phase and canon and raw_phase != canon:
+        phase_desc += f"（生产阶段 {raw_phase} → {canon}）"
+    elif raw_phase and not canon:
+        phase_desc += f"（生产阶段 {raw_phase} 未映射）"
+    bits = [f"阶段上限 {phase_cap}%"]
+    if not ev_ok:
+        bits.append("证据闸门未通过（J_S1 未验证）")
+    if not fresh:
+        bits.append(f"数据闸门未通过（因子 {factor_asof or '缺失'} ≠ 运行日 {asof_iso}）")
+    if ev_ok and fresh and phase_cap > 0:
+        bits.append("三道闸门通过，可进入买入级")
+    else:
+        bits.append(f"有效仓位 {eff_cap}%，仅观察，不买入")
+    verdict = phase_desc + "：" + "；".join(bits) + "。"
+
+    gates = {
+        "phase": {"input": raw_phase, "canonical": canon, "position_cap_pct": phase_cap,
+                  "pass": phase_cap > 0},
+        "evidence": {"strategy": "J_S1", "ev_verified": ev_ok, "pass": ev_ok,
+                     "reason": "已验证" if ev_ok else "8620 笔证据已证伪/不可引用；干净口径未过验收；待 v2 干净回测"},
+        "data_freshness": {"asof": asof_iso, "factor_asof": factor_asof,
+                           "factor_dates": fac_dates, "pass": fresh,
+                           "reason": ("行情因子日期与运行日一致" if fresh else
+                                      f"因子 {factor_asof or '缺失'} ≠ 运行日 {asof_iso}（行情未更新）")},
+        "candidate_pool": {"source": candidate_source or "unspecified", "count": len(codes),
+                           "pass": bool(codes)},
+    }
+
     return {
-        "asof": date, "phase": phase, "position_cap_pct": cap,
-        "verdict": sel["verdict"],
+        "asof": date, "asof_iso": asof_iso,
+        "phase": canon, "phase_input": raw_phase,
+        "phase_position_cap_pct": phase_cap,
+        "position_cap_pct": eff_cap,
+        "effective_position_cap_pct": eff_cap,
+        "verdict": verdict,
+        "phase_verdict": sel["verdict"],
         "buy_strategies_enabled": sel["buy_strategies"],
+        "unverified_strategies": sel["evidence_only"],
+        "candidate_source": candidate_source or "unspecified",
         "buy": buy, "watch": watch, "veto": veto,
         "concept_resonance": resonance,
         "counts": {"buy": len(buy), "watch": len(watch), "veto": len(veto)},
-        "watch_total": len(watch) + (len(veto) if watch_truncated else 0),  # 截断前总数
+        "watch_total": watch_total,
         "watch_truncated": watch_truncated,
+        "gates": gates,
+        "data_freshness": {"asof": asof_iso, "factor_asof": factor_asof, "pass": fresh},
         "tdx": tdx.availability(codes[0]) if codes else {},
-        "note": "单策略引擎：只跑 J_S1（龙虎榜左侧），其余策略已删除。",
+        "note": "单策略引擎 v2：J_S1 观察 · 未验证；闸门=阶段×证据×数据新鲜度；"
+                f"候选池={candidate_source or 'unspecified'}；影子层只输出，不进主链。",
         "disclaimer": "以上为纪律工具输出，不构成投资建议。",
     }
 
@@ -261,8 +322,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--codes", nargs="*")
     ap.add_argument("--date", default=None)
-    ap.add_argument("--phase", choices=ps.PHASES)
+    ap.add_argument("--phase", choices=ps.PHASES + list(ps.PHASE_ALIAS.keys()))
     ap.add_argument("--market", nargs="*")
+    ap.add_argument("--candidate-source", default="cli")
     args = ap.parse_args()
     import datetime as _dt
     date = args.date or _dt.date.today().isoformat()
@@ -271,6 +333,6 @@ if __name__ == "__main__":
     for kv in (args.market or []):
         k, v = kv.split("=", 1)
         mkt[k] = float(v)
-    res = run(codes, date, market=mkt, phase=args.phase)
+    res = run(codes, date, market=mkt, phase=args.phase, candidate_source=args.candidate_source)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     print("\n以上为纪律工具输出，不构成投资建议。")

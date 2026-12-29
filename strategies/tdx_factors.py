@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""通达信量价因子 —— 把钧哥台账 S1「左侧」条件落到原始日线。
+"""通达信量价因子 —— 把 J_S1 v2「左侧」条件落到原始日线。
 
-台账 S1 左侧口径（2026-12-02）：价<15 / 距250日高>60% / 缩量<0.8 三选一即算左侧。
-本模块从 .day 复现可量化的两支：距250日高%、缩量比，另附位置分位、涨停形态、均线趋势。
+v2 左侧口径（2026-12-28 统一，见 strategies/j_s1_spec.py）：
+  价<15 元 OR 距250日高>60% OR 缩量(量比<0.8)，三选一即算左侧。
+  `pos_pct_250` 仅作位置展示/风险标记，不再计入左侧（旧版把它算进 left_side 导致口径不一致）。
+本模块从 .day 复现可量化的三支，另附位置分位、涨停形态、均线趋势。
 
 纪律：数据不足一律返回 None / status=insufficient，绝不当 0；单位与 tdx_reader 一致。
 """
@@ -58,9 +60,12 @@ def compute_factors(code, target=None, root=None):
 
     ret_20d = round((close / closes[-21] - 1) * 100, 1) if len(closes) >= 21 else None
 
-    left_side = bool((dist_high_250 is not None and dist_high_250 >= 60)
-                     or (pos_pct_250 is not None and pos_pct_250 <= 30))
+    below_15 = bool(close < 15)
     shrink = bool(vol_ratio is not None and vol_ratio < 0.8)
+    # J_S1 v2 左侧：价<15 OR 距250日高>60% OR 缩量<0.8（三选一）
+    left_side = bool(below_15
+                     or (dist_high_250 is not None and dist_high_250 > 60)
+                     or shrink)
 
     # 换手率（用 base.dbf 流通A股，万股→股）：缺股本 → None（不当 0）
     float_wan = tdx.float_shares_wan(code)
@@ -76,7 +81,7 @@ def compute_factors(code, target=None, root=None):
         "vol_ratio_20": vol_ratio, "ret_20d": ret_20d,
         "limit_up_5d": limit_up_5d,
         "left_side": left_side, "shrink": shrink,
-        "below_15": bool(close < 15),
+        "below_15": below_15,
         "turnover_pct": turnover,
         "industry": tdx.industry_of(code), "region": tdx.region_of(code),
     }

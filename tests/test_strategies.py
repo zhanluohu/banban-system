@@ -86,13 +86,15 @@ def test_tdx_factors_insufficient(monkeypatch):
 
 # ---- engine 阶段门控 --------------------------------------------------------
 def test_engine_phase_gate_moves_buy_to_watch(monkeypatch):
-    # 固定 _assess 返回一个买入级票，验证 cap=0 阶段自动转 watch
-    monkeypatch.setattr(engine, "_seat_net", lambda c, t, lookback=7: {"net_wan": 100.0, "seat_active": 2})
+    # v2：证据闸门默认关闭 → 先临时把 J_S1 置为已验证，单独验证阶段门控
+    monkeypatch.setitem(engine.registry.REGISTRY["J_S1"], "ev_verified", True)
+    monkeypatch.setattr(engine, "_lhb_net", lambda c, t: {"net_wan": 100.0, "source": "lhb"})
     monkeypatch.setattr(engine, "_assess", lambda c, t, seat: {
         "code": c, "tier": "buy", "matched": ["S1_龙虎榜左侧"], "reasons": ["席位净买>0"],
-        "factors": {"status": "ok"}})
+        "factors": {"status": "ok"}, "factor_date": "2026-12-22"})
     r_fer = engine.run(["600000"], "2026-12-22", phase="发酵")
     assert r_fer["position_cap_pct"] == 60
+    assert r_fer["phase_position_cap_pct"] == 60
     assert [x["code"] for x in r_fer["buy"]] == ["600000"]
     r_cold = engine.run(["600000"], "2026-12-22", phase="冰点")
     assert r_cold["position_cap_pct"] == 0
@@ -100,7 +102,7 @@ def test_engine_phase_gate_moves_buy_to_watch(monkeypatch):
 
 
 def test_engine_veto_excluded(monkeypatch):
-    monkeypatch.setattr(engine, "_seat_net", lambda c, t, lookback=7: None)
+    monkeypatch.setattr(engine, "_lhb_net", lambda c, t: None)
     monkeypatch.setattr(engine, "_assess", lambda c, t, seat: {
         "code": c, "tier": "veto", "reasons": ["硬雷:立案"], "hard_tags": ["立案"]})
     r = engine.run(["000001"], "2026-12-22", phase="复苏")
