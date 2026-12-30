@@ -4491,12 +4491,11 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
             if sector_zt_val <= 1: rf.append("无题材共振(孤板)")
             row['risk_flags'] = rf
 
-            # 持有周期 + 目标收益 — 按 s8/s10 最优因子 (250日回测)
-            # 证据: D+1 持有 s8 均值-0.36% (最优), D+3/D+5 全亏
-            #       目标+10% 让盈亏比>1.5, 止损-5% 收紧
-            row['hold_days'] = "D+1"
-            row['target_gain_pct'] = 10
-            row['target_basis'] = f"s8/s10最优因子: 目标+10% / 止损-5% / 持有D+1 (题材共振{sector_zt_val}只)"
+            # 持有周期 + 目标收益 — 用户场景: D日尾盘买→D+3/D+4卖
+            # 目标+8% (3-4天波动空间), 止损-5%
+            row['hold_days'] = "D+3~D+4"
+            row['target_gain_pct'] = 8
+            row['target_basis'] = f"D日尾盘买→D+3/D+4卖: 目标+8% / 止损-5% (题材共振{sector_zt_val}只)"
         else:
             row['trigger_low'] = row['trigger_high'] = row['stop_price'] = None
             row['stop_pct'] = None

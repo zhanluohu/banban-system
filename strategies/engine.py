@@ -176,18 +176,18 @@ def _build_sell_plan(fac, matched, tier):
       · 止损 -5% (收紧, 依据 s6 跌破率仅 7.7%)
       · 持有 D+1 (不拿 3/5 天)
     """
-    _TARGET = 10.0   # 目标 +10% (原 +5~6%, 盈亏比天然差)
-    _STOP = -5.0     # 止损 -5% (原 -7%, s6 证据支持窄止损)
-    _HOLD = "D+1"    # 持有 1 天 (原 D+5, 回测全亏)
+    _TARGET = 8.0    # 目标 +8% (D+3/D+4 持有, 3-4天波动空间)
+    _STOP = -5.0     # 止损 -5%
+    _HOLD = "D+3~D+4"  # 持有 3-4 天 (用户场景: 尾盘买, 第3-4天卖)
 
     if tier == "buy":
         return {"hold_days": _HOLD, "target_gain_pct": _TARGET, "stop_loss_pct": _STOP,
-                "sell_rule": f"D+1收盘卖出；浮亏≥{_STOP}%无条件止损",
-                "basis": f"s8/s10最优因子: 目标+{_TARGET}% 止损{_STOP}% 持有{_HOLD} (250日回测)"}
+                "sell_rule": f"D+3或D+4收盘卖出；浮亏≥{_STOP}%无条件止损",
+                "basis": f"用户场景: D日尾盘14:50买→D+3/D+4卖, 目标+{_TARGET}% 止损{_STOP}%"}
     if tier == "watch":
         return {"hold_days": _HOLD, "target_gain_pct": _TARGET, "stop_loss_pct": _STOP,
-                "sell_rule": f"观察级: 若入场则 D+1 卖, 目标+{_TARGET}%, 止损{_STOP}%",
-                "basis": "观察 · 按 s8/s10 最优因子"}
+                "sell_rule": f"观察级: D日尾盘买, D+3/D+4卖, 目标+{_TARGET}%, 止损{_STOP}%",
+                "basis": "观察 · D+3/D+4 持有"}
     return {"hold_days": "—", "target_gain_pct": None, "stop_loss_pct": _STOP,
             "sell_rule": "不建议持有", "basis": "idle"}
 
