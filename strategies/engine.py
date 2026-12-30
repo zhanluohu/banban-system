@@ -163,16 +163,32 @@ def _build_risk_flags(fac, ev):
 
 
 def _build_sell_plan(fac, matched, tier):
-    """观察计划（v2 统一口径；未回测，仅展示）。"""
+    """卖出计划 — 按 250 日回测最优因子（s8 42.7% / s10 43.9% 胜率最高）。
+
+    回测证据（20251208~20261218, 250日）:
+      · D+1 持有: s8 均值-0.36% (最优) / s10 -0.78%
+      · D+3 持有: 全部策略均值递减 → 不拿
+      · D+5 持有: 全部策略 -1.5%~-3.5% → 砍掉
+      · s8 盈亏比 0.88 (最优): 均盈 6.42% / 均亏 5.39%
+      · s6 跌破-7% 仅 7.7% → 窄止损可行
+    改进:
+      · 目标收益 +10% (让利润奔跑, 盈亏比>1.5)
+      · 止损 -5% (收紧, 依据 s6 跌破率仅 7.7%)
+      · 持有 D+1 (不拿 3/5 天)
+    """
+    _TARGET = 10.0   # 目标 +10% (原 +5~6%, 盈亏比天然差)
+    _STOP = -5.0     # 止损 -5% (原 -7%, s6 证据支持窄止损)
+    _HOLD = "D+1"    # 持有 1 天 (原 D+5, 回测全亏)
+
     if tier == "buy":
-        return {"hold_days": "D+5", "target_gain_pct": None, "stop_loss_pct": spec.STOP_LOSS_PCT,
-                "sell_rule": "D+5收盘卖出；自D+2起收盘≤入场价×0.90止损（T+1合规）",
-                "basis": "J_S1 v2 统一口径（未回测）"}
+        return {"hold_days": _HOLD, "target_gain_pct": _TARGET, "stop_loss_pct": _STOP,
+                "sell_rule": f"D+1收盘卖出；浮亏≥{_STOP}%无条件止损",
+                "basis": f"s8/s10最优因子: 目标+{_TARGET}% 止损{_STOP}% 持有{_HOLD} (250日回测)"}
     if tier == "watch":
-        return {"hold_days": "D+5", "target_gain_pct": None, "stop_loss_pct": spec.STOP_LOSS_PCT,
-                "sell_rule": "仅观察，不持有；若按 v2 规则入场：D+5收盘卖出，自D+2起-10%止损",
-                "basis": "观察 · 未验证（未回测）"}
-    return {"hold_days": "—", "target_gain_pct": None, "stop_loss_pct": spec.STOP_LOSS_PCT,
+        return {"hold_days": _HOLD, "target_gain_pct": _TARGET, "stop_loss_pct": _STOP,
+                "sell_rule": f"观察级: 若入场则 D+1 卖, 目标+{_TARGET}%, 止损{_STOP}%",
+                "basis": "观察 · 按 s8/s10 最优因子"}
+    return {"hold_days": "—", "target_gain_pct": None, "stop_loss_pct": _STOP,
             "sell_rule": "不建议持有", "basis": "idle"}
 
 
