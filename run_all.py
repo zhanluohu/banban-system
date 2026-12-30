@@ -8,7 +8,7 @@
 ⚠️ 启动必须先看规则(print_rules_banner), 不满足就 exit.
    规则源 = RULES dict (本文件), PROMPT.md 从此引用.
 """
-import sys, os, json, time, re, glob, datetime, ssl, logging, math, http.client, urllib.request, urllib.error
+import sys, os, json, time, re, glob, datetime, ssl, logging, math, http.client, threading, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
@@ -341,13 +341,58 @@ def assert_rules_ready():
 # ============================================================
 # 🛠️ 工具
 # ============================================================
+# 同一进程内可复用的快照类接口 (池/板块列表): 同 URL 只取一次, 结果共享.
+# 不含 qt.gtimg 实时行情 / 新浪日K / 龙虎榜 / 公告 —— 那些按调用时刻取最新值.
+HTTP_MEMO_PATHS = ('/getTopicZTPool', '/getTopicZBPool', '/getTopicQSPool',
+                   '/api/qt/clist/get')
+_HTTP_MEMO = {}                    # key -> {'ev': Event, 'raw': bytes|None}
+_HTTP_MEMO_LOCK = threading.Lock()
+
+
+def http_memo_key(url):
+    """去重键: 去掉 push2ex 的 `_=<毫秒>` 缓存击穿参数, 其余 query 原样保留.
+    同一个池/板块接口在一次运行里被多个策略重复调用时, 归一化后是同一条 URL."""
+    return re.sub(r'[?&]_=\d{10,}', '', str(url))
+
+
 def http_get_bytes(url, headers=None, timeout=15, max_retries=2):
     """
     原始字节版 GET (带重试 + 错误日志). 腾讯/新浪是 GBK 页面, 需自行 decode.
     server.py 复用此函数, 避免再维护一套 retry 逻辑.
     教训 #51: 旧版 except: return None 静默吞异常
     → push2ex/push2 返回空 → 下游策略全部 exit 0 但无输出 → 用户以为"没有机会"
+
+    2026-12-30 提速: 快照类接口 (涨停池/炸板池/强势股池/板块 clist) 在同一进程内
+    只取一次 — 相同 URL 的并发/重复调用合并成一次请求, 结果共享 (含失败结果 None).
+    只影响「同一份快照取几次」, 不改变解析/校验/重试/降级路径; 实时行情与日K不入此表.
     """
+    if not any(p in url for p in HTTP_MEMO_PATHS):
+        return _http_get_bytes_raw(url, headers, timeout, max_retries)
+    key = http_memo_key(url)
+    with _HTTP_MEMO_LOCK:
+        slot = _HTTP_MEMO.get(key)
+        owner = slot is None
+        if owner:
+            slot = {'ev': threading.Event(), 'raw': None}
+            _HTTP_MEMO[key] = slot
+    if not owner:
+        # 同一 URL 正在取/已取过: 等它结束, 直接共享结果 (不再发一次重复请求)
+        slot['ev'].wait(timeout * (max_retries + 1) + 2)
+        return slot['raw']
+    try:
+        slot['raw'] = _http_get_bytes_raw(url, headers, timeout, max_retries)
+        return slot['raw']
+    finally:
+        slot['ev'].set()
+
+
+def reset_http_memo():
+    """清空本进程的 HTTP 快照去重表 (run() 入口调用, 保证每次运行都是新快照)."""
+    with _HTTP_MEMO_LOCK:
+        _HTTP_MEMO.clear()
+
+
+def _http_get_bytes_raw(url, headers=None, timeout=15, max_retries=2):
     h = {'User-Agent':'Mozilla/5.0','Referer':'https://quote.eastmoney.com/'}
     if headers: h.update(headers)
     for attempt in range(max_retries + 1):
@@ -1268,6 +1313,7 @@ HOT_WORKERS = 8                # 资金流/日K 并发
 HOT_QUOTE_WORKERS = 6          # 腾讯批量行情并发批数
 HOT_QUOTE_BATCH = 80           # 腾讯单批上限 (实测 ≤80 稳妥)
 HOT_LIST_PAGES = 80            # 全市场列表翻页上限 (实测 56 页, 留冗余)
+HOT_LIST_WORKERS = 8           # 全市场列表翻页并发 (页数已知时)
 HOT_HTTP_TIMEOUT = 8           # 单请求超时 (秒)
 HOT_TOTAL_BUDGET_MS = 25000    # 榜单总预算 (毫秒)
 HOT_SESSION_FINAL = '15:05'    # 收盘定稿时点
@@ -1417,8 +1463,9 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
     else:
         expected_pages = None      # 总数拿不到 → 退回「满 100 条才翻下一页」的旧判定 (只降级)
         log.warning('  ⚠️ 全市场列表总数不可用 → 按页长判定末页 (可能少票, 已在结果里标降级)')
-    for page in range(1, max_pages + 1):
-        if expected_pages is not None and page > expected_pages: break
+    def _fetch_page(page):
+        """取第 page 页: 成功 ('ok', rows)、失败 ('fail', 原始告警文案).
+        判定与串行版完全一致: 空页在「应收页内」算异常, 重试一次仍空 → 整份作废."""
         url = (_SINA_MARKET_API +
                f'getHQNodeData?page={page}&num=100&sort=symbol&asc=1&node=hs_a')
         for attempt in range(2):
@@ -1426,23 +1473,44 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
                                                'Referer': 'https://finance.sina.com.cn/'},
                                  timeout=timeout)
             if raw is None:
-                log.warning(f'  ⚠️ 全市场列表第 {page} 页失败 → 整份列表作废 (不拿半份出榜)')
-                return {}
+                return 'fail', f'  ⚠️ 全市场列表第 {page} 页失败 → 整份列表作废 (不拿半份出榜)'
             try:
                 rows = json.loads(raw.decode('gbk', 'ignore'))
             except (ValueError, UnicodeDecodeError) as e:
-                log.warning(f'  ⚠️ 全市场列表解析失败 page={page}: {type(e).__name__}: {e}')
-                return {}
+                return 'fail', f'  ⚠️ 全市场列表解析失败 page={page}: {type(e).__name__}: {e}'
             if not isinstance(rows, list):
-                log.warning(f'  ⚠️ 全市场列表返回非数组 page={page}: {type(rows).__name__}')
-                return {}
+                return 'fail', f'  ⚠️ 全市场列表返回非数组 page={page}: {type(rows).__name__}'
             # 应收页内空页 = 中途抽风; 末页/总数未知时空页按正常结束处理
-            if rows or expected_pages is None or page >= expected_pages: break
+            if rows or expected_pages is None or page >= expected_pages: return 'ok', rows
             if attempt == 0:
                 time.sleep(0.3)
                 continue
-            log.warning(f'  ⚠️ 全市场列表第 {page}/{expected_pages} 页为空 → 整份列表作废 (不拿半份出榜)')
-            return {}
+            return 'fail', (f'  ⚠️ 全市场列表第 {page}/{expected_pages} 页为空 '
+                            f'→ 整份列表作废 (不拿半份出榜)')
+        return 'fail', f'  ⚠️ 全市场列表第 {page} 页为空 → 整份列表作废 (不拿半份出榜)'
+
+    pages, page_seq = {}, []
+    if expected_pages is not None:
+        # 页数已知: 并发取 (56 页 × ~70ms 串行 ≈ 2.8s → 8 路并发)
+        # 判定顺序不变: 按页码升序检查, 任一页失败/空页 → 整份 {} 作废 (不拿半份数据)
+        with ThreadPoolExecutor(max_workers=HOT_LIST_WORKERS) as _ex:
+            _got = list(_ex.map(_fetch_page, range(1, expected_pages + 1)))
+        for page, (st, payload) in zip(range(1, expected_pages + 1), _got):
+            if st != 'ok':
+                log.warning(payload); return {}
+            pages[page] = payload
+        page_seq = list(range(1, expected_pages + 1))
+    else:
+        # 总数不可用: 保留原串行「满 100 条才翻页」判定 (降级路径)
+        for page in range(1, max_pages + 1):
+            st, payload = _fetch_page(page)
+            if st != 'ok':
+                log.warning(payload); return {}
+            pages[page] = payload
+            page_seq.append(page)
+            if not payload or len(payload) < 100: break
+    for page in page_seq:
+        rows = pages[page]
         if not rows: break
         for r in rows:
             code = str(r.get('code') or '')
@@ -1456,7 +1524,6 @@ def fetch_sina_market_list(timeout=HOT_HTTP_TIMEOUT, max_pages=HOT_LIST_PAGES):
                              'total_mv': round(float(r.get('mktcap') or 0) / 1e4, 2)}
             except (TypeError, ValueError):
                 continue
-        if expected_pages is None and len(rows) < 100: break
     if total and len(out) < total:
         log.warning(f'  ⚠️ 全市场列表 {len(out)}/{total} 只 (差额为字段异常行, 未补 0)')
     print(f'  📡 全市场列表: {len(out)} 只 (新浪 hs_a 快照, {time.time() - t0:.1f}s)')
@@ -2263,6 +2330,19 @@ def resolve_sentiment(zt_pool, date=None, zbd_count=0, prev_sent=None, history_p
 # ============================================================
 # 📊 板块热榜扫描 (东财概念+行业涨幅榜 + 涨停板块归因)
 # ============================================================
+# 接口地址提到模块级: run() 在主链开始前并发预热这几条 URL (快照接口同 URL 只取一次).
+# 改动前后 URL 完全一致, 只是把「串行等两次超时」变成「并发等一次」.
+SECTOR_BOARD_UT = 'bd1d9ddb04089700cf9c27f6f7426281'
+_SECTOR_BOARD_COMMON = ('&pn=1&pz=30&po=1&np=1&fltt=2&invt=2&fid=f3'
+                        '&fields=f2,f3,f12,f14,f62,f104,f105,f128,f140,f141')
+SECTOR_CONCEPT_URL = (f'https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:3'
+                      f'{_SECTOR_BOARD_COMMON}&ut={SECTOR_BOARD_UT}')
+SECTOR_INDUSTRY_URL = (f'https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:2'
+                       f'{_SECTOR_BOARD_COMMON}&ut={SECTOR_BOARD_UT}')
+INDUSTRY_PE_URL = ('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=200&po=1&np=1'
+                   '&fltt=2&invt=2&fid=f3&fs=m:90+t:2&fields=f12,f14,f3,f9,f104,f105')
+
+
 def scan_sector_board(zt_list, sent, prev_zt=None, prev_date=None):
     """
     拉东财概念/行业板块涨幅榜，结合今日涨停池做板块归因。
@@ -2270,13 +2350,8 @@ def scan_sector_board(zt_list, sent, prev_zt=None, prev_date=None):
     prev_zt/prev_date: 上一交易日同口径 ZT 池 (主板≤100亿非ST), 仅用于 hybk 行业「退潮」展示提示;
     缺失时 declining=None (未知), 不按 0 猜, 也不影响任何选股门槛.
     """
-    ut = 'bd1d9ddb04089700cf9c27f6f7426281'
-    common = (
-        '&pn=1&pz=30&po=1&np=1&fltt=2&invt=2&fid=f3'
-        '&fields=f2,f3,f12,f14,f62,f104,f105,f128,f140,f141'
-    )
-    concept_url = f'https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:3{common}&ut={ut}'
-    industry_url = f'https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:2{common}&ut={ut}'
+    concept_url = SECTOR_CONCEPT_URL
+    industry_url = SECTOR_INDUSTRY_URL
     headers = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://quote.eastmoney.com/'}
 
     def fetch_board(url):
@@ -2315,8 +2390,12 @@ def scan_sector_board(zt_list, sent, prev_zt=None, prev_date=None):
                 continue
         return out
 
-    concept = fetch_board(concept_url)
-    industry = fetch_board(industry_url)
+    # 概念/行业两块榜单互不依赖: 并发取 (各自独立超时/重试/降级, 结果与串行一致)
+    with ThreadPoolExecutor(max_workers=2) as _ex:
+        _f_concept = _ex.submit(fetch_board, concept_url)
+        _f_industry = _ex.submit(fetch_board, industry_url)
+        concept = _f_concept.result()
+        industry = _f_industry.result()
     
     # push2.eastmoney.com 在沙箱里可能 RemoteDisconnected → 降级用 hybk_stats 前 3 行业
     if not concept and not industry:
@@ -3623,12 +3702,22 @@ def attach_price_returns(strategy_vars, rt_map=None, kline_fetch=None, today=Non
     gate = {short: {'checked': 0, 'passed': 0, 'rejected': 0,
                     'not_first_board': 0, 'unknown': 0} for short in RET20_STRATEGIES}
     closes_cache, r60_codes, r20_risk_codes, r60_map = {}, [], [], {}
+    # 日K 逐票并发预取 (每票 1~2 次新浪请求, 串行 ~50 票 ≈ 2s → 8 路并发).
+    # 只把「取数」并发化: 每票用的现价仍是原顺序里第一次遇到该票时的现价, 计算结果与串行一致.
+    _first_price = {}
+    for _short, _row in rows:
+        _c = str(_row.get('code') or '')
+        if _c and _c not in _first_price:
+            _q = rt_map.get(_c) or {}
+            _first_price[_c] = _q.get('price') or _row.get('price') or 0
+    if _first_price:
+        with ThreadPoolExecutor(max_workers=HOT_WORKERS) as _ex:
+            for _c, _bars in zip(_first_price, _ex.map(kline_fetch, list(_first_price))):
+                closes_cache[_c] = _hot_closes(_bars, _first_price[_c], today)
     for short, row in rows:
         code = str(row.get('code') or '')
         q = rt_map.get(code) or {}
         price = q.get('price') or row.get('price') or 0
-        if code and code not in closes_cache:
-            closes_cache[code] = _hot_closes(kline_fetch(code), price, today)
         closes = closes_cache.get(code) or []
         # 无现价 (腾讯行情缺失) → 不算涨幅: 日K 可能含今日根被丢, 硬算会少一天
         if price and price > 0:
@@ -4742,8 +4831,7 @@ def fetch_industry_pe():
 
     返回 {行业名: {'code','pe','chg','up','down'}}; 板块 PB 东财不给 → 只比 PE。
     """
-    url = ('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=200&po=1&np=1&fltt=2&invt=2'
-           '&fid=f3&fs=m:90+t:2&fields=f12,f14,f3,f9,f104,f105')
+    url = INDUSTRY_PE_URL
     txt = http_get(url, timeout=15)
     out = {}
     if not txt:
@@ -5182,6 +5270,14 @@ def run():
     date_str = sys.argv[1] if len(sys.argv) > 1 else time.strftime('%Y%m%d')
     now = time.strftime('%Y-%m-%d %H:%M:%S')
     print_header(date_str, now)
+
+    # 0. 并发预热 (2026-12-30 提速): 板块榜(概念/行业) + 行业PE 三条快照 URL 在主链开始前先取,
+    #    后面 scan_sector_board / fetch_industry_pe 轮到它们时直接命中同一份快照 (同 URL 只取一次).
+    #    改动前: 主链走到那里才串行各等一次 (push2 不可达时每条各含 2 次重试退避); 改动后: 并发等一次.
+    #    只是把等待重叠, 不改请求参数/解析/降级/闸门; 结果为空时下游照旧走原来的降级分支.
+    reset_http_memo()
+    for _u in (SECTOR_CONCEPT_URL, SECTOR_INDUSTRY_URL, INDUSTRY_PE_URL):
+        threading.Thread(target=http_get, args=(_u,), daemon=True).start()
     
     # 1. 实时涨停池 (硬闸门: 空池/滞后池/非交易日 → status=no_data, 不写「今日 0 只」)
     zt, zt_meta = scan_today_limit_up(date=date_str, with_meta=True)
@@ -5720,16 +5816,21 @@ def run():
             print(f"  ⚠️ 候选补实时价失败: {type(_e).__name__}: {_e}")
             record_issue('daily_picks', 'rt_fetch', f'{type(_e).__name__}: {_e}')
     if _pick_codes:
+        # 基本面(东财 ulist) 与 行业PE(东财 clist) 互不依赖 → 并发取, 结果与串行逐字段一致
+        _dp_ex = ThreadPoolExecutor(max_workers=2)
+        _f_fund = _dp_ex.submit(fetch_fundamentals, _pick_codes)
+        _f_pe = _dp_ex.submit(fetch_industry_pe)
         try:
-            _fund_map = fetch_fundamentals(_pick_codes)
+            _fund_map = _f_fund.result()
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as _e:
             print(f"  ⚠️ 基本面取数失败, 估值/质地按无数据处理: {type(_e).__name__}: {_e}")
             record_issue('daily_picks', 'fundamentals', f'{type(_e).__name__}: {_e}')
         try:
-            _ind_pe = fetch_industry_pe()
+            _ind_pe = _f_pe.result()
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as _e:
             print(f"  ⚠️ 行业 PE 取数失败, 估值退回绝对值口径: {type(_e).__name__}: {_e}")
             record_issue('daily_picks', 'industry_pe', f'{type(_e).__name__}: {_e}')
+        _dp_ex.shutdown(wait=True)
         # 排雷: 公告标题 + 财务/交易硬指标 (百傲化学教训, lessons #89)
         try:
             _risk_map = risk_scan.scan(_pick_codes, funds=_fund_map, quotes=rt)
