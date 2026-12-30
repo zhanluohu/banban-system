@@ -1,6 +1,6 @@
 {
   "date": "20261230",
-  "time": "2026-12-30 14:18:32",
+  "time": "2026-12-30 14:24:13",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -79,270 +79,8 @@
     "max_board_ok": true
   },
   "sector": {
-    "concept_top": [
-      {
-        "code": "BK0611",
-        "name": "上证50_",
-        "pct": 1.3,
-        "flow_yi": 16.84,
-        "up": 41,
-        "down": 9,
-        "leader_code": "海光信息",
-        "leader_lb": 688041,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "海光信息"
-      },
-      {
-        "code": "BK1682",
-        "name": "2026一季报扭亏",
-        "pct": 0.83,
-        "flow_yi": 1.54,
-        "up": 4,
-        "down": 7,
-        "leader_code": "龙蟠科技",
-        "leader_lb": 603906,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "龙蟠科技"
-      },
-      {
-        "code": "BK0718",
-        "name": "证金持股",
-        "pct": 1.57,
-        "flow_yi": 13.78,
-        "up": 34,
-        "down": 1,
-        "leader_code": "中煤能源",
-        "leader_lb": 601898,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中煤能源"
-      },
-      {
-        "code": "BK1666",
-        "name": "大盘价值",
-        "pct": 2.04,
-        "flow_yi": 17.78,
-        "up": 61,
-        "down": 4,
-        "leader_code": "招商轮船",
-        "leader_lb": 601872,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "招商轮船"
-      },
-      {
-        "code": "BK1639",
-        "name": "周期股",
-        "pct": 1.1,
-        "flow_yi": 7.51,
-        "up": 71,
-        "down": 29,
-        "leader_code": "招商轮船",
-        "leader_lb": 601872,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "招商轮船"
-      },
-      {
-        "code": "BK1743",
-        "name": "券商金股",
-        "pct": 1.22,
-        "flow_yi": 7.17,
-        "up": 26,
-        "down": 8,
-        "leader_code": "招商轮船",
-        "leader_lb": 601872,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "招商轮船"
-      },
-      {
-        "code": "BK1641",
-        "name": "红利股",
-        "pct": 1.2,
-        "flow_yi": 5.21,
-        "up": 83,
-        "down": 16,
-        "leader_code": "中国外运",
-        "leader_lb": 601598,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中国外运"
-      },
-      {
-        "code": "BK0505",
-        "name": "中字头",
-        "pct": 2.29,
-        "flow_yi": 15.41,
-        "up": 88,
-        "down": 14,
-        "leader_code": "中铝国际",
-        "leader_lb": 601068,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中铝国际"
-      },
-      {
-        "code": "BK1640",
-        "name": "价值股",
-        "pct": 1.36,
-        "flow_yi": 3.72,
-        "up": 83,
-        "down": 13,
-        "leader_code": "晋控煤业",
-        "leader_lb": 601001,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "晋控煤业"
-      },
-      {
-        "code": "BK1139",
-        "name": "中特估",
-        "pct": 1.86,
-        "flow_yi": 17.83,
-        "up": 74,
-        "down": 7,
-        "leader_code": "电科数字",
-        "leader_lb": 600850,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "电科数字"
-      }
-    ],
-    "industry_top": [
-      {
-        "code": "BK1506",
-        "name": "农业综合Ⅲ",
-        "pct": 2.71,
-        "flow_yi": 0.17,
-        "up": 3,
-        "down": 0,
-        "leader_code": "润农节水",
-        "leader_lb": 920964,
-        "board_zb": 0,
-        "watch": true,
-        "leader_name": "润农节水"
-      },
-      {
-        "code": "BK1257",
-        "name": "农业综合Ⅱ",
-        "pct": 2.71,
-        "flow_yi": 0.17,
-        "up": 3,
-        "down": 0,
-        "leader_code": "润农节水",
-        "leader_lb": 920964,
-        "board_zb": 0,
-        "watch": true,
-        "leader_name": "润农节水"
-      },
-      {
-        "code": "BK1302",
-        "name": "电池化学品",
-        "pct": 3.7,
-        "flow_yi": 17.91,
-        "up": 39,
-        "down": 7,
-        "leader_code": "龙蟠科技",
-        "leader_lb": 603906,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "龙蟠科技"
-      },
-      {
-        "code": "BK1482",
-        "name": "航运",
-        "pct": 2.38,
-        "flow_yi": 0.99,
-        "up": 16,
-        "down": 2,
-        "leader_code": "海通发展",
-        "leader_lb": 603162,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "海通发展"
-      },
-      {
-        "code": "BK0450",
-        "name": "航运港口",
-        "pct": 1.81,
-        "flow_yi": 0.46,
-        "up": 32,
-        "down": 4,
-        "leader_code": "海通发展",
-        "leader_lb": 603162,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "海通发展"
-      },
-      {
-        "code": "BK1485",
-        "name": "铁路运输",
-        "pct": 1.95,
-        "flow_yi": 0.7,
-        "up": 6,
-        "down": 0,
-        "leader_code": "京沪高铁",
-        "leader_lb": 601816,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "京沪高铁"
-      },
-      {
-        "code": "BK1587",
-        "name": "电信运营商",
-        "pct": 1.91,
-        "flow_yi": 0.08,
-        "up": 3,
-        "down": 0,
-        "leader_code": "中国电信",
-        "leader_lb": 601728,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中国电信"
-      },
-      {
-        "code": "BK1470",
-        "name": "房屋建设Ⅲ",
-        "pct": 1.69,
-        "flow_yi": 1.43,
-        "up": 5,
-        "down": 3,
-        "leader_code": "中国建筑",
-        "leader_lb": 601668,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中国建筑"
-      },
-      {
-        "code": "BK1246",
-        "name": "房屋建设Ⅱ",
-        "pct": 1.69,
-        "flow_yi": 1.43,
-        "up": 5,
-        "down": 3,
-        "leader_code": "中国建筑",
-        "leader_lb": 601668,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中国建筑"
-      },
-      {
-        "code": "BK1358",
-        "name": "保险Ⅲ",
-        "pct": 1.5,
-        "flow_yi": 1.79,
-        "up": 5,
-        "down": 0,
-        "leader_code": "中国太保",
-        "leader_lb": 601601,
-        "board_zb": 1,
-        "watch": true,
-        "leader_name": "中国太保"
-      }
-    ],
+    "concept_top": [],
+    "industry_top": [],
     "leaders": [
       {
         "code": "000020",
@@ -871,7 +609,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261230 14:18:46",
+    "generated_at": "20261230 14:24:25",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -893,7 +631,7 @@
       {
         "name": "QSPool (强势股池)",
         "source": "东财 push2ex",
-        "count": 128,
+        "count": 129,
         "pct": "100% (今日)",
         "field_coverage": "换手🟢成交🟢"
       },
@@ -936,7 +674,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2026-12-30 14:18:46",
+    "asof": "2026-12-30 14:24:24",
     "session": "preview",
     "unit": {
       "price": "元",
@@ -954,84 +692,48 @@
     },
     "bull_start_top5": [],
     "meta": {
-      "universe": 5584,
-      "pool_zt": 41,
+      "universe": 0,
+      "pool_zt": 0,
       "funnel": {
-        "universe": 5584,
-        "mainboard": 3193,
-        "non_st": 3052,
-        "not_limit_up": 3014,
-        "pct": 1175,
-        "turnover": 105,
-        "amount": 79,
-        "mv": 46,
-        "vol_ratio": 29,
+        "universe": 0,
+        "mainboard": 0,
+        "non_st": 0,
+        "not_limit_up": 0,
+        "pct": 0,
+        "turnover": 0,
+        "amount": 0,
+        "mv": 0,
+        "vol_ratio": 0,
         "ma_bull": 0,
         "no_chase": 0,
         "zt5_zero": 0
       },
       "shortfall": 5,
-      "zt_excluded_codes": [
-        "600241",
-        "600654",
-        "600665",
-        "600850",
-        "600881",
-        "601068",
-        "601106",
-        "603026",
-        "603103",
-        "603162",
-        "603458",
-        "603876",
-        "603906",
-        "605318",
-        "605366",
-        "000020",
-        "000151",
-        "000402",
-        "000590",
-        "000688",
-        "000695",
-        "000839",
-        "001257",
-        "001306",
-        "002105",
-        "002116",
-        "002221",
-        "002378",
-        "002439",
-        "002474",
-        "002482",
-        "002543",
-        "002805",
-        "002812",
-        "002842",
-        "002912",
-        "002972",
-        "003029"
-      ],
-      "zt_excluded_detail": {
-        "p_gte_ztp": 38,
-        "sealed": 38,
-        "in_ztpool": 38
-      },
-      "mv_unknown_codes": [],
-      "vol_ratio_unknown_codes": [],
-      "dropped_codes": [],
       "flow_failed_codes": [],
       "kline_failed_codes": [],
       "insufficient_bars_codes": [],
+      "dropped_codes": [],
+      "zt_excluded_codes": [],
+      "zt_excluded_detail": {
+        "p_gte_ztp": 0,
+        "sealed": 0,
+        "in_ztpool": 0
+      },
       "no_chase_rejected_codes": [],
       "zt5_rejected_codes": [],
+      "mv_unknown_codes": [],
+      "vol_ratio_unknown_codes": [],
       "zt10_unknown": 0,
       "flow_degraded": false,
       "partial": false,
-      "degraded": false,
-      "degraded_reasons": [],
+      "degraded": true,
+      "degraded_reasons": [
+        "universe_unavailable"
+      ],
+      "reason": "universe_unavailable",
       "session": "preview",
-      "data_date": "2026-12-30",
-      "elapsed_ms": 6543
+      "data_date": null,
+      "elapsed_ms": 4080
     }
   },
   "newstrats": {
@@ -1593,9 +1295,8 @@
       "total": 37,
       "checked": 37,
       "unknown": 0,
-      "danger": 2,
+      "danger": 1,
       "danger_codes": [
-        "002520",
         "603232"
       ]
     }
@@ -1647,7 +1348,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2026-12-30 14:18:46",
+    "generated_at": "2026-12-30 14:24:25",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -1768,9 +1469,29 @@
   },
   "runtime_issues": [
     {
+      "scope": "http_get",
+      "category": "request",
+      "detail": "https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:3&pn=1&pz=30&po=1&np=1&fl:RemoteDisconnected: Remote end closed connection without response"
+    },
+    {
+      "scope": "sector_board",
+      "category": "http_empty",
+      "detail": "https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:3&pn=1&pz=30&po=1&np=1&fltt=2&invt=2&fid=f3&fields=f2,f3,f12,f14,f62,f104,f105,f128,f140,f141&ut=bd1d9ddb04089700cf9c27f6f7426281"
+    },
+    {
+      "scope": "http_get",
+      "category": "request",
+      "detail": "https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:2&pn=1&pz=30&po=1&np=1&fl:RemoteDisconnected: Remote end closed connection without response"
+    },
+    {
+      "scope": "sector_board",
+      "category": "http_empty",
+      "detail": "https://push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:2&pn=1&pz=30&po=1&np=1&fltt=2&invt=2&fid=f3&fields=f2,f3,f12,f14,f62,f104,f105,f128,f140,f141&ut=bd1d9ddb04089700cf9c27f6f7426281"
+    },
+    {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920171"
+      "detail": "sh123118"
     },
     {
       "scope": "fetch_realtime",
@@ -1780,7 +1501,7 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123118"
+      "detail": "sh920171"
     }
   ],
   "downside_risk": {
@@ -2086,11 +1807,11 @@
       "rank": 1,
       "code": "603496",
       "name": "恒为科技",
-      "pct": 0.47,
+      "pct": 0.52,
       "buy_power": 1.1,
       "gap_up": 0.19,
-      "vol_yi": 5.26,
-      "mv": 68.49,
+      "vol_yi": 5.31,
+      "mv": 68.52,
       "mv_basis": "float",
       "hit6": 6,
       "weak": {
@@ -2115,14 +1836,14 @@
         "站上开盘价",
         "D-1涨停"
       ],
-      "r20": -4.72,
-      "r60": -2.59,
+      "r20": -4.76,
+      "r60": -2.64,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 9.44,
+      "no_fill_dist_pct": 9.49,
       "no_fill_limit": 23.42,
-      "no_fill_close": 21.4,
+      "no_fill_close": 21.39,
       "ma20": 21.12,
       "ma20_dev": 1.3,
       "turnover": 7.7,
@@ -2163,7 +1884,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 21.61,
+        "entry_price_est": 21.6,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -2203,14 +1924,14 @@
         "atr_goal_pct": 8.0
       },
       "price_plan": {
-        "ref_price": 21.4,
+        "ref_price": 21.39,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 19.56,
+        "stop_price": 19.55,
         "target_price": {
-          "d1": 22.5,
-          "d3": 23.31,
-          "d5": 23.86
+          "d1": 22.49,
+          "d3": 23.3,
+          "d5": 23.85
         },
         "hold_days": 3,
         "hold_natural_days": 4,
@@ -2232,11 +1953,11 @@
       "rank": 2,
       "code": "002935",
       "name": "天奥电子",
-      "pct": 2.5,
+      "pct": 2.44,
       "buy_power": 0.89,
       "gap_up": 2.37,
-      "vol_yi": 5.09,
-      "mv": 66.33,
+      "vol_yi": 5.11,
+      "mv": 66.29,
       "mv_basis": "float",
       "hit6": 5,
       "weak": {
@@ -2261,16 +1982,16 @@
         "站上开盘价",
         "D-1涨停"
       ],
-      "r20": 16.57,
-      "r60": -9.11,
+      "r20": 16.64,
+      "r60": -9.05,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 7.39,
+      "no_fill_dist_pct": 7.32,
       "no_fill_limit": 17.15,
-      "no_fill_close": 15.97,
+      "no_fill_close": 15.98,
       "ma20": 14.29,
-      "ma20_dev": 11.7,
+      "ma20_dev": 11.8,
       "turnover": 7.6,
       "lhb_net": null,
       "t1_danger": false,
@@ -2309,7 +2030,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 16.13,
+        "entry_price_est": 16.14,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -2349,14 +2070,14 @@
         "atr_goal_pct": 8.0
       },
       "price_plan": {
-        "ref_price": 15.97,
+        "ref_price": 15.98,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 14.91,
+        "stop_price": 14.92,
         "target_price": {
-          "d1": 16.61,
-          "d3": 17.07,
-          "d5": 17.39
+          "d1": 16.62,
+          "d3": 17.08,
+          "d5": 17.41
         },
         "hold_days": 5,
         "hold_natural_days": 7,
@@ -2381,7 +2102,7 @@
       "pct": 0.56,
       "buy_power": 1.03,
       "gap_up": 3.07,
-      "vol_yi": 6.16,
+      "vol_yi": 6.19,
       "mv": 30.84,
       "mv_basis": "float",
       "hit6": 5,
@@ -2417,11 +2138,11 @@
       "no_fill_close": 10.83,
       "ma20": 10.08,
       "ma20_dev": 7.4,
-      "turnover": 19.5,
+      "turnover": 19.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 19.5%"
+        "换手 19.6%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -2453,7 +2174,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 19.5,
+        "turnover_rate_pct": 19.6,
         "zbc": 0
       },
       "entry_plan": {
@@ -2526,11 +2247,11 @@
       "rank": 4,
       "code": "605398",
       "name": "新炬网络",
-      "pct": 0.19,
+      "pct": 0.24,
       "buy_power": 1.1,
       "gap_up": -1.42,
-      "vol_yi": 1.84,
-      "mv": 34.37,
+      "vol_yi": 1.86,
+      "mv": 34.38,
       "mv_basis": "float",
       "hit6": 5,
       "weak": {
@@ -2553,7 +2274,7 @@
         "弱转强5/6",
         "站上开盘价",
         "D-1涨停",
-        "成交1.8亿"
+        "成交1.9亿"
       ],
       "r20": -10.77,
       "r60": -11.07,
@@ -2672,11 +2393,11 @@
       "rank": 5,
       "code": "603897",
       "name": "长城科技",
-      "pct": 1.05,
+      "pct": 1.24,
       "buy_power": 1.12,
       "gap_up": 1.69,
-      "vol_yi": 3.62,
-      "mv": 55.59,
+      "vol_yi": 3.67,
+      "mv": 55.7,
       "mv_basis": "float",
       "hit6": 5,
       "weak": {
@@ -2699,19 +2420,19 @@
         "弱转强5/6",
         "不低开",
         "D-1涨停",
-        "成交3.6亿"
+        "成交3.7亿"
       ],
-      "r20": 12.3,
-      "r60": -8.96,
+      "r20": 12.51,
+      "r60": -8.79,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 8.87,
+      "no_fill_dist_pct": 8.67,
       "no_fill_limit": 29.32,
-      "no_fill_close": 26.93,
+      "no_fill_close": 26.98,
       "ma20": 25.27,
-      "ma20_dev": 6.6,
-      "turnover": 6.5,
+      "ma20_dev": 6.8,
+      "turnover": 6.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -2745,11 +2466,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 6.5,
+        "turnover_rate_pct": 6.6,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 27.2,
+        "entry_price_est": 27.25,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -2789,14 +2510,14 @@
         "atr_goal_pct": 8.0
       },
       "price_plan": {
-        "ref_price": 26.93,
+        "ref_price": 26.98,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 25.07,
+        "stop_price": 25.12,
         "target_price": {
-          "d1": 28.04,
-          "d3": 28.86,
-          "d5": 29.42
+          "d1": 28.1,
+          "d3": 28.91,
+          "d5": 29.48
         },
         "hold_days": 4,
         "hold_natural_days": 6,
@@ -2877,10 +2598,10 @@
         "resonance_level": "✅ 有共振"
       },
       "capital_flow": {
-        "seal_amount_wan": 17695.8,
-        "seal_pct_of_mv": 4.66,
+        "seal_amount_wan": 17667.9,
+        "seal_pct_of_mv": 4.65,
         "seal_level": "✅ 封单充足",
-        "turnover_rate_pct": 9.06,
+        "turnover_rate_pct": 9.08,
         "zbc": 0
       },
       "entry_plan": {
@@ -2897,7 +2618,7 @@
         "expected_gain_d5": "+12% (龙头主升)",
         "stop_loss_pct": -7.17
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 电池 3只涨停 ✅ 有共振 | 💰 封单17696万 (4.7%市值) ✅ 封单充足 | 封板坚决 | 情绪回暖期",
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 电池 3只涨停 ✅ 有共振 | 💰 封单17668万 (4.6%市值) ✅ 封单充足 | 封板坚决 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+2",
         "sell_rule": "按个股波动: 止损 -7.17% (1.5×ATR) · 目标 D+3 约 +7.45% (0.9×ATR×√3) · 炸板立即清",
@@ -3055,7 +2776,7 @@
         "resonance_level": "ℹ️ 独行"
       },
       "capital_flow": {
-        "seal_amount_wan": 7173.8,
+        "seal_amount_wan": 7174.6,
         "seal_pct_of_mv": 1.67,
         "seal_level": "ℹ️ 封单偏弱",
         "turnover_rate_pct": 10.34,
@@ -3075,7 +2796,7 @@
         "expected_gain_d5": "+12% (龙头主升)",
         "stop_loss_pct": -9.66
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 炼化及贸 1只涨停 ℹ️ 独行 | 💰 封单7174万 (1.7%市值) ℹ️ 封单偏弱 | 封板坚决 | 情绪回暖期",
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 炼化及贸 1只涨停 ℹ️ 独行 | 💰 封单7175万 (1.7%市值) ℹ️ 封单偏弱 | 封板坚决 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+1",
         "sell_rule": "按个股波动: 止损 -9.66% (1.5×ATR) · 目标 D+3 约 +10.04% (0.9×ATR×√3) · 炸板立即清",
@@ -3179,7 +2900,7 @@
       "seal_min": 790,
       "zb": 0,
       "lb": 1,
-      "to": 15.2,
+      "to": 15.3,
       "mv": 28.0,
       "mv_basis": "float",
       "amt": 4.2,
@@ -3201,11 +2922,11 @@
       "no_fill_close": 18.93,
       "ma20": 17.07,
       "ma20_dev": 10.9,
-      "turnover": 15.2,
+      "turnover": 15.3,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 15.2%"
+        "换手 15.3%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -3235,10 +2956,10 @@
         "resonance_level": "ℹ️ 独行"
       },
       "capital_flow": {
-        "seal_amount_wan": 22626.2,
-        "seal_pct_of_mv": 8.08,
+        "seal_amount_wan": 21865.9,
+        "seal_pct_of_mv": 7.81,
         "seal_level": "💪 封单极强",
-        "turnover_rate_pct": 15.25,
+        "turnover_rate_pct": 15.32,
         "zbc": 0
       },
       "entry_plan": {
@@ -3255,7 +2976,7 @@
         "expected_gain_d5": "+12% (龙头主升)",
         "stop_loss_pct": -6.01
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 小金属 2只涨停 ℹ️ 独行 | 💰 封单22626万 (8.1%市值) 💪 封单极强 | 封板坚决 | 情绪回暖期",
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 小金属 2只涨停 ℹ️ 独行 | 💰 封单21866万 (7.8%市值) 💪 封单极强 | 封板坚决 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+2",
         "sell_rule": "按个股波动: 止损 -6.01% (1.5×ATR) · 目标 D+3 约 +6.25% (0.9×ATR×√3) · 炸板立即清",
@@ -3413,10 +3134,10 @@
         "resonance_level": "ℹ️ 独行"
       },
       "capital_flow": {
-        "seal_amount_wan": 6004.1,
-        "seal_pct_of_mv": 3.34,
+        "seal_amount_wan": 5972.5,
+        "seal_pct_of_mv": 3.32,
         "seal_level": "✅ 封单充足",
-        "turnover_rate_pct": 6.41,
+        "turnover_rate_pct": 6.42,
         "zbc": 0
       },
       "entry_plan": {
@@ -3433,7 +3154,7 @@
         "expected_gain_d5": "+12% (龙头主升)",
         "stop_loss_pct": -6.09
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 摩托车及 1只涨停 ℹ️ 独行 | 💰 封单6004万 (3.3%市值) ✅ 封单充足 | 封板坚决 | 情绪回暖期",
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 摩托车及 1只涨停 ℹ️ 独行 | 💰 封单5973万 (3.3%市值) ✅ 封单充足 | 封板坚决 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+2",
         "sell_rule": "按个股波动: 止损 -6.09% (1.5×ATR) · 目标 D+3 约 +6.33% (0.9×ATR×√3) · 炸板立即清",
@@ -3537,7 +3258,7 @@
       "seal_min": 800,
       "zb": 0,
       "lb": 1,
-      "to": 6.4,
+      "to": 6.5,
       "mv": 17.0,
       "mv_basis": "float",
       "amt": 1.1,
@@ -3559,7 +3280,7 @@
       "no_fill_close": 9.65,
       "ma20": 9.29,
       "ma20_dev": 3.8,
-      "turnover": 6.4,
+      "turnover": 6.5,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -3591,10 +3312,10 @@
         "resonance_level": "ℹ️ 独行"
       },
       "capital_flow": {
-        "seal_amount_wan": 6535.2,
-        "seal_pct_of_mv": 3.84,
+        "seal_amount_wan": 4632.2,
+        "seal_pct_of_mv": 2.72,
         "seal_level": "✅ 封单充足",
-        "turnover_rate_pct": 6.44,
+        "turnover_rate_pct": 6.52,
         "zbc": 0
       },
       "entry_plan": {
@@ -3611,7 +3332,7 @@
         "expected_gain_d5": "+12% (龙头主升)",
         "stop_loss_pct": -7.83
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 光学光电 1只涨停 ℹ️ 独行 | 💰 封单6535万 (3.8%市值) ✅ 封单充足 | 封板坚决 | 情绪回暖期",
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 光学光电 1只涨停 ℹ️ 独行 | 💰 封单4632万 (2.7%市值) ✅ 封单充足 | 封板坚决 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+2",
         "sell_rule": "按个股波动: 止损 -7.83% (1.5×ATR) · 目标 D+3 约 +8.14% (0.9×ATR×√3) · 炸板立即清",
@@ -3714,9 +3435,9 @@
       "rank": 1,
       "code": "002935",
       "name": "天奥电子",
-      "pct": 2.5,
-      "vol_yi": 5.09,
-      "mv": 66.33,
+      "pct": 2.44,
+      "vol_yi": 5.11,
+      "mv": 66.29,
       "mv_basis": "float",
       "hit": 7,
       "weak": {
@@ -3740,18 +3461,18 @@
         "弱转强7/8",
         "未封过",
         "成交5.1亿",
-        "涨2.5%"
+        "涨2.4%"
       ],
-      "r20": 16.57,
-      "r60": -9.11,
+      "r20": 16.64,
+      "r60": -9.05,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 7.39,
+      "no_fill_dist_pct": 7.32,
       "no_fill_limit": 17.15,
-      "no_fill_close": 15.97,
+      "no_fill_close": 15.98,
       "ma20": 14.29,
-      "ma20_dev": 11.7,
+      "ma20_dev": 11.8,
       "turnover": 7.6,
       "lhb_net": null,
       "t1_danger": false,
@@ -3790,7 +3511,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 16.05,
+        "entry_price_est": 16.06,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -3830,14 +3551,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 15.97,
+        "ref_price": 15.98,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 14.91,
+        "stop_price": 14.92,
         "target_price": {
-          "d1": 16.61,
-          "d3": 17.07,
-          "d5": 17.39
+          "d1": 16.62,
+          "d3": 17.08,
+          "d5": 17.41
         },
         "hold_days": 2,
         "hold_natural_days": 3,
@@ -3859,9 +3580,9 @@
       "rank": 2,
       "code": "002819",
       "name": "东方中科",
-      "pct": 1.1,
-      "vol_yi": 4.3,
-      "mv": 52.01,
+      "pct": 1.15,
+      "vol_yi": 4.32,
+      "mv": 52.03,
       "mv_basis": "float",
       "hit": 6,
       "weak": {
@@ -3887,14 +3608,14 @@
         "成交4.3亿",
         "涨1.1%"
       ],
-      "r20": 16.32,
-      "r60": -7.21,
+      "r20": 16.38,
+      "r60": -7.16,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 8.81,
+      "no_fill_dist_pct": 8.76,
       "no_fill_limit": 23.96,
-      "no_fill_close": 22.02,
+      "no_fill_close": 22.03,
       "ma20": 20.51,
       "ma20_dev": 7.4,
       "turnover": 8.1,
@@ -3935,7 +3656,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 22.13,
+        "entry_price_est": 22.14,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -3975,14 +3696,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 22.02,
+        "ref_price": 22.03,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 20.59,
+        "stop_price": 20.6,
         "target_price": {
-          "d1": 22.88,
-          "d3": 23.5,
-          "d5": 23.93
+          "d1": 22.89,
+          "d3": 23.51,
+          "d5": 23.94
         },
         "hold_days": 2,
         "hold_natural_days": 3,
@@ -4004,9 +3725,9 @@
       "rank": 3,
       "code": "603496",
       "name": "恒为科技",
-      "pct": 0.47,
-      "vol_yi": 5.26,
-      "mv": 68.49,
+      "pct": 0.52,
+      "vol_yi": 5.31,
+      "mv": 68.52,
       "mv_basis": "float",
       "hit": 6,
       "weak": {
@@ -4032,14 +3753,14 @@
         "成交5.3亿",
         "站上开盘价"
       ],
-      "r20": -4.72,
-      "r60": -2.59,
+      "r20": -4.76,
+      "r60": -2.64,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 9.44,
+      "no_fill_dist_pct": 9.49,
       "no_fill_limit": 23.42,
-      "no_fill_close": 21.4,
+      "no_fill_close": 21.39,
       "ma20": 21.12,
       "ma20_dev": 1.3,
       "turnover": 7.7,
@@ -4080,7 +3801,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 21.51,
+        "entry_price_est": 21.5,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -4120,14 +3841,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 21.4,
+        "ref_price": 21.39,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 19.56,
+        "stop_price": 19.55,
         "target_price": {
-          "d1": 22.5,
-          "d3": 23.31,
-          "d5": 23.86
+          "d1": 22.49,
+          "d3": 23.3,
+          "d5": 23.85
         },
         "hold_days": 1,
         "hold_natural_days": 1,
@@ -4149,9 +3870,9 @@
       "rank": 4,
       "code": "603897",
       "name": "长城科技",
-      "pct": 1.05,
-      "vol_yi": 3.62,
-      "mv": 55.59,
+      "pct": 1.24,
+      "vol_yi": 3.67,
+      "mv": 55.7,
       "mv_basis": "float",
       "hit": 6,
       "weak": {
@@ -4174,20 +3895,20 @@
       "reasons": [
         "弱转强6/8",
         "未封过",
-        "成交3.6亿",
-        "涨1.1%"
+        "成交3.7亿",
+        "涨1.2%"
       ],
-      "r20": 12.3,
-      "r60": -8.96,
+      "r20": 12.51,
+      "r60": -8.79,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 8.87,
+      "no_fill_dist_pct": 8.67,
       "no_fill_limit": 29.32,
-      "no_fill_close": 26.93,
+      "no_fill_close": 26.98,
       "ma20": 25.27,
-      "ma20_dev": 6.6,
-      "turnover": 6.5,
+      "ma20_dev": 6.8,
+      "turnover": 6.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -4221,11 +3942,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 6.5,
+        "turnover_rate_pct": 6.6,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 27.06,
+        "entry_price_est": 27.11,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -4265,14 +3986,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 26.93,
+        "ref_price": 26.98,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 25.07,
+        "stop_price": 25.12,
         "target_price": {
-          "d1": 28.04,
-          "d3": 28.86,
-          "d5": 29.42
+          "d1": 28.1,
+          "d3": 28.91,
+          "d5": 29.48
         },
         "hold_days": 2,
         "hold_natural_days": 3,
@@ -4294,9 +4015,9 @@
       "rank": 5,
       "code": "002593",
       "name": "日上集团",
-      "pct": 0.51,
-      "vol_yi": 3.73,
-      "mv": 22.03,
+      "pct": 0.26,
+      "vol_yi": 3.74,
+      "mv": 21.97,
       "mv_basis": "float",
       "hit": 5,
       "weak": {
@@ -4332,11 +4053,11 @@
       "no_fill_close": 3.92,
       "ma20": 3.8,
       "ma20_dev": 3.1,
-      "turnover": 16.5,
+      "turnover": 16.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 16.5%"
+        "换手 16.6%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -4368,7 +4089,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 16.5,
+        "turnover_rate_pct": 16.6,
         "zbc": 0
       },
       "entry_plan": {
@@ -4445,7 +4166,7 @@
       "code": "603370",
       "name": "华新精科",
       "pct": -9.99,
-      "vol_yi": 1.97,
+      "vol_yi": 1.98,
       "lb": 1,
       "mv": 26.0,
       "mv_basis": "float",
@@ -4470,7 +4191,7 @@
       "no_fill_close": 27.83,
       "ma20": 30.33,
       "ma20_dev": -8.2,
-      "turnover": 8.1,
+      "turnover": 8.2,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -4504,7 +4225,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 8.1,
+        "turnover_rate_pct": 8.2,
         "zbc": 0
       },
       "entry_plan": {
@@ -4623,7 +4344,7 @@
       "code": "003004",
       "name": "声迅股份",
       "pct": -9.99,
-      "vol_yi": 1.92,
+      "vol_yi": 1.94,
       "lb": 1,
       "mv": 28.0,
       "mv_basis": "float",
@@ -4648,7 +4369,7 @@
       "no_fill_close": 36.95,
       "ma20": 39.12,
       "ma20_dev": -5.6,
-      "turnover": 7.5,
+      "turnover": 7.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -4682,7 +4403,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 7.5,
+        "turnover_rate_pct": 7.6,
         "zbc": 0
       },
       "entry_plan": {
@@ -4983,7 +4704,7 @@
       "code": "002553",
       "name": "南方精工",
       "pct": -9.93,
-      "vol_yi": 6.99,
+      "vol_yi": 7.04,
       "lb": 1,
       "mv": 42.0,
       "mv_basis": "float",
@@ -4998,21 +4719,21 @@
         "回调-9.9%",
         "中小市值"
       ],
-      "r20": 5.8,
-      "r60": -12.91,
+      "r20": 5.73,
+      "r60": -12.96,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 22.12,
+      "no_fill_dist_pct": 22.21,
       "no_fill_limit": 18.05,
-      "no_fill_close": 14.78,
+      "no_fill_close": 14.77,
       "ma20": 14.35,
-      "ma20_dev": 3.0,
-      "turnover": 17.9,
+      "ma20_dev": 2.9,
+      "turnover": 18.0,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 17.9%"
+        "换手 18.0%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -5044,11 +4765,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 17.9,
+        "turnover_rate_pct": 18.0,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 14.85,
+        "entry_price_est": 14.84,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -5059,24 +4780,24 @@
         "expected_gain_d1": "+1.0% (连板溢价)",
         "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
         "expected_gain_d5": "+12% (龙头主升)",
-        "stop_loss_pct": -8.88
+        "stop_loss_pct": -8.89
       },
       "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+1",
-        "sell_rule": "按个股波动: 止损 -8.88% (1.5×ATR) · 目标 D+3 约 +9.23% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=5.92% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
-        "stop_loss_pct": -8.88,
+        "sell_rule": "按个股波动: 止损 -8.89% (1.5×ATR) · 目标 D+3 约 +9.24% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=5.93% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
+        "stop_loss_pct": -8.89,
         "target_gain_pct": {
-          "d1": 5.33,
-          "d3": 9.23,
-          "d5": 11.91
+          "d1": 5.34,
+          "d3": 9.24,
+          "d5": 11.93
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
         "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
         "target_basis": "atr14",
-        "atr_pct": 5.92,
+        "atr_pct": 5.93,
         "atr_window": 14,
         "hist_target_gain_pct": {
           "d1": 2,
@@ -5088,19 +4809,19 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 14.78,
+        "ref_price": 14.77,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 13.47,
+        "stop_price": 13.46,
         "target_price": {
-          "d1": 15.57,
-          "d3": 16.14,
-          "d5": 16.54
+          "d1": 15.56,
+          "d3": 16.13,
+          "d5": 16.53
         },
         "hold_days": 1,
         "hold_natural_days": 1,
         "amp_pct": 8.84,
-        "atr_pct": 5.92,
+        "atr_pct": 5.93,
         "basis": "atr14",
         "hist_target_gain_pct": {
           "d1": 2,
@@ -5108,7 +4829,7 @@
           "d5": 9
         },
         "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 5.33% / 止损 -8.88% · ATR14 5.92%",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 5.34% / 止损 -8.89% · ATR14 5.93%",
         "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
       },
       "downside": {
@@ -5162,8 +4883,8 @@
       "rank": 5,
       "code": "603270",
       "name": "金帝股份",
-      "pct": -9.68,
-      "vol_yi": 5.64,
+      "pct": -9.71,
+      "vol_yi": 5.7,
       "lb": 1,
       "mv": 37.0,
       "mv_basis": "float",
@@ -5178,21 +4899,21 @@
         "回调-9.7%",
         "中小市值"
       ],
-      "r20": 13.8,
-      "r60": 4.85,
+      "r20": 13.76,
+      "r60": 4.82,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 21.77,
+      "no_fill_dist_pct": 21.81,
       "no_fill_limit": 39.77,
-      "no_fill_close": 32.66,
+      "no_fill_close": 32.65,
       "ma20": 31.37,
       "ma20_dev": 4.1,
-      "turnover": 16.0,
+      "turnover": 16.2,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 16.0%"
+        "换手 16.2%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -5224,11 +4945,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 16.0,
+        "turnover_rate_pct": 16.2,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 32.82,
+        "entry_price_est": 32.81,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -5268,14 +4989,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 32.66,
+        "ref_price": 32.65,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 29.39,
+        "stop_price": 29.38,
         "target_price": {
-          "d1": 35.03,
-          "d3": 36.78,
-          "d5": 37.97
+          "d1": 35.02,
+          "d3": 36.76,
+          "d5": 37.96
         },
         "hold_days": 1,
         "hold_natural_days": 1,
@@ -5372,7 +5093,7 @@
       "no_fill_close": 27.83,
       "ma20": 30.33,
       "ma20_dev": -8.2,
-      "turnover": 8.1,
+      "turnover": 8.2,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -5406,7 +5127,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 8.1,
+        "turnover_rate_pct": 8.2,
         "zbc": 0
       },
       "entry_plan": {
@@ -5521,187 +5242,6 @@
       }
     },
     {
-      "code": "002553",
-      "name": "南方精工",
-      "pct": -9.99,
-      "mv": 42.0,
-      "mv_basis": "float",
-      "flag": "A",
-      "score": 100,
-      "reasons": [
-        "龙回头跌-10%/前日板",
-        "D-1炸2次回封/换手19%"
-      ],
-      "amount_ratio": 0.87,
-      "next_day_limit_up_prob": 62,
-      "next_day_limit_up_prob_n": 58,
-      "amp": 8.84,
-      "gap_up": -2.5,
-      "sealed": false,
-      "touched_high": false,
-      "d1_zb": 2,
-      "d1_seal_min": 613,
-      "r20": 5.8,
-      "r60": -12.91,
-      "risk_flags": [],
-      "no_fill": false,
-      "no_fill_label": null,
-      "no_fill_dist_pct": 22.12,
-      "no_fill_limit": 18.05,
-      "no_fill_close": 14.78,
-      "ma20": 14.35,
-      "ma20_dev": 3.0,
-      "turnover": 17.9,
-      "lhb_net": null,
-      "t1_danger": false,
-      "t1_flags": [
-        "换手 17.9%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": 33.3,
-        "d1_down7_prob": 0.0,
-        "d1_limitdown_prob": 0.0,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": -6.59,
-        "risk_grade": "unknown",
-        "sample_n": 3,
-        "sample_range": "20261228-20261228",
-        "risk_basis": "d0_close",
-        "risk_src": "archive",
-        "risk_asof": "20261230",
-        "entry_basis": "d1_open",
-        "entry_basis_desc": "D+1 开盘买",
-        "return_basis": "gross",
-        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
-        "circuit_status": "disabled",
-        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
-      },
-      "sector_resonance": {
-        "industry": "(未知)",
-        "zt_in_same_sector": 0,
-        "resonance_level": "—"
-      },
-      "capital_flow": {
-        "seal_amount_wan": 0.0,
-        "seal_pct_of_mv": 0.0,
-        "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 17.9,
-        "zbc": 0
-      },
-      "entry_plan": {
-        "entry_price_est": 14.85,
-        "fill_prob": "≈70% (非一字板)",
-        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
-      },
-      "trade_viability": {
-        "exit_d1_prob": "40%",
-        "exit_d3_prob": "55%",
-        "exit_d5_prob": "58%",
-        "expected_gain_d1": "+1.0% (连板溢价)",
-        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
-        "expected_gain_d5": "+12% (龙头主升)",
-        "stop_loss_pct": -8.88
-      },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 🎯 次日冲板概率 62% / n=58 | 龙回头跌-10%/前日板 | 情绪回暖期",
-      "sell_plan": {
-        "sell_day": "D+1",
-        "sell_rule": "按个股波动: 止损 -8.88% (1.5×ATR) · 目标 D+3 约 +9.23% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=5.92% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
-        "stop_loss_pct": -8.88,
-        "target_gain_pct": {
-          "d1": 5.33,
-          "d3": 9.23,
-          "d5": 11.91
-        },
-        "lb_basis": 1,
-        "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
-        "target_basis": "atr14",
-        "atr_pct": 5.92,
-        "atr_window": 14,
-        "hist_target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "hist_sell_day": "D+3",
-        "hist_stop_loss_pct": -7,
-        "atr_goal_pct": 5.0
-      },
-      "price_plan": {
-        "ref_price": 14.78,
-        "ref_basis": "D0 收盘价 (腾讯实时)",
-        "ref_source": "realtime",
-        "stop_price": 13.47,
-        "target_price": {
-          "d1": 15.57,
-          "d3": 16.14,
-          "d5": 16.54
-        },
-        "hold_days": 1,
-        "hold_natural_days": 1,
-        "amp_pct": 8.84,
-        "atr_pct": 5.92,
-        "basis": "atr14",
-        "hist_target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 5.33% / 止损 -8.88% · ATR14 5.92%",
-        "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
-      },
-      "downside": {
-        "caliber": "legal_t1_net",
-        "source": "hb_20251208_20261218.md",
-        "window": {
-          "start": "20251208",
-          "end": "20261218",
-          "trading_days": 250
-        },
-        "legal_t1": {
-          "n": 1711,
-          "win_rate": 42.7,
-          "mean": -0.36,
-          "median": -1.18,
-          "p10": -9.27,
-          "down7_pct": 16.6,
-          "limit_down_pct": 5.2,
-          "avg_win": 6.42,
-          "avg_loss": -5.39,
-          "profit_factor": 0.88
-        },
-        "d3": {
-          "n": 1703,
-          "win_rate": 42.8,
-          "mean": -0.81,
-          "median": -1.6,
-          "p10": -11.46,
-          "down7_pct": 24.1,
-          "limit_down_pct": 3.7,
-          "avg_win": 7.27,
-          "avg_loss": -6.86,
-          "profit_factor": 0.79
-        },
-        "d5": {
-          "n": 1687,
-          "win_rate": 40.3,
-          "mean": -1.55,
-          "median": -2.49,
-          "p10": -14.48,
-          "down7_pct": 30.6,
-          "limit_down_pct": 3.3,
-          "avg_win": 8.8,
-          "avg_loss": -8.54,
-          "profit_factor": 0.7
-        },
-        "note": "策略级历史统计 (合法T+1 已扣双边0.3%成本), 不是个股预测"
-      }
-    },
-    {
       "code": "003004",
       "name": "声迅股份",
       "pct": -9.99,
@@ -5713,7 +5253,7 @@
         "龙回头跌-10%/前日板",
         "D-1炸5次回封/换手8%"
       ],
-      "amount_ratio": 0.91,
+      "amount_ratio": 0.92,
       "next_day_limit_up_prob": 62,
       "next_day_limit_up_prob_n": 58,
       "amp": 9.72,
@@ -5732,7 +5272,7 @@
       "no_fill_close": 36.95,
       "ma20": 39.12,
       "ma20_dev": -5.6,
-      "turnover": 7.5,
+      "turnover": 7.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -5766,7 +5306,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 7.5,
+        "turnover_rate_pct": 7.6,
         "zbc": 0
       },
       "entry_plan": {
@@ -5881,6 +5421,187 @@
       }
     },
     {
+      "code": "002553",
+      "name": "南方精工",
+      "pct": -9.93,
+      "mv": 42.0,
+      "mv_basis": "float",
+      "flag": "A",
+      "score": 100,
+      "reasons": [
+        "龙回头跌-10%/前日板",
+        "D-1炸2次回封/换手19%"
+      ],
+      "amount_ratio": 0.88,
+      "next_day_limit_up_prob": 62,
+      "next_day_limit_up_prob_n": 58,
+      "amp": 8.84,
+      "gap_up": -2.5,
+      "sealed": false,
+      "touched_high": false,
+      "d1_zb": 2,
+      "d1_seal_min": 613,
+      "r20": 5.73,
+      "r60": -12.96,
+      "risk_flags": [],
+      "no_fill": false,
+      "no_fill_label": null,
+      "no_fill_dist_pct": 22.21,
+      "no_fill_limit": 18.05,
+      "no_fill_close": 14.77,
+      "ma20": 14.35,
+      "ma20_dev": 2.9,
+      "turnover": 18.0,
+      "lhb_net": null,
+      "t1_danger": false,
+      "t1_flags": [
+        "换手 18.0%"
+      ],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": 33.3,
+        "d1_down7_prob": 0.0,
+        "d1_limitdown_prob": 0.0,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": -6.59,
+        "risk_grade": "unknown",
+        "sample_n": 3,
+        "sample_range": "20261228-20261228",
+        "risk_basis": "d0_close",
+        "risk_src": "archive",
+        "risk_asof": "20261230",
+        "entry_basis": "d1_open",
+        "entry_basis_desc": "D+1 开盘买",
+        "return_basis": "gross",
+        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
+        "circuit_status": "disabled",
+        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
+      },
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 18.0,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": 14.84,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -8.89
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 🎯 次日冲板概率 62% / n=58 | 龙回头跌-10%/前日板 | 情绪回暖期",
+      "sell_plan": {
+        "sell_day": "D+1",
+        "sell_rule": "按个股波动: 止损 -8.89% (1.5×ATR) · 目标 D+3 约 +9.24% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=5.93% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
+        "stop_loss_pct": -8.89,
+        "target_gain_pct": {
+          "d1": 5.34,
+          "d3": 9.24,
+          "d5": 11.93
+        },
+        "lb_basis": 1,
+        "lessons_ref": "#60/#63",
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
+        "target_basis": "atr14",
+        "atr_pct": 5.93,
+        "atr_window": 14,
+        "hist_target_gain_pct": {
+          "d1": 2,
+          "d3": 7,
+          "d5": 9
+        },
+        "hist_sell_day": "D+3",
+        "hist_stop_loss_pct": -7,
+        "atr_goal_pct": 5.0
+      },
+      "price_plan": {
+        "ref_price": 14.77,
+        "ref_basis": "D0 收盘价 (腾讯实时)",
+        "ref_source": "realtime",
+        "stop_price": 13.46,
+        "target_price": {
+          "d1": 15.56,
+          "d3": 16.13,
+          "d5": 16.53
+        },
+        "hold_days": 1,
+        "hold_natural_days": 1,
+        "amp_pct": 8.84,
+        "atr_pct": 5.93,
+        "basis": "atr14",
+        "hist_target_gain_pct": {
+          "d1": 2,
+          "d3": 7,
+          "d5": 9
+        },
+        "hist_sell_day": "D+3",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 5.34% / 止损 -8.89% · ATR14 5.93%",
+        "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
+      },
+      "downside": {
+        "caliber": "legal_t1_net",
+        "source": "hb_20251208_20261218.md",
+        "window": {
+          "start": "20251208",
+          "end": "20261218",
+          "trading_days": 250
+        },
+        "legal_t1": {
+          "n": 1711,
+          "win_rate": 42.7,
+          "mean": -0.36,
+          "median": -1.18,
+          "p10": -9.27,
+          "down7_pct": 16.6,
+          "limit_down_pct": 5.2,
+          "avg_win": 6.42,
+          "avg_loss": -5.39,
+          "profit_factor": 0.88
+        },
+        "d3": {
+          "n": 1703,
+          "win_rate": 42.8,
+          "mean": -0.81,
+          "median": -1.6,
+          "p10": -11.46,
+          "down7_pct": 24.1,
+          "limit_down_pct": 3.7,
+          "avg_win": 7.27,
+          "avg_loss": -6.86,
+          "profit_factor": 0.79
+        },
+        "d5": {
+          "n": 1687,
+          "win_rate": 40.3,
+          "mean": -1.55,
+          "median": -2.49,
+          "p10": -14.48,
+          "down7_pct": 30.6,
+          "limit_down_pct": 3.3,
+          "avg_win": 8.8,
+          "avg_loss": -8.54,
+          "profit_factor": 0.7
+        },
+        "note": "策略级历史统计 (合法T+1 已扣双边0.3%成本), 不是个股预测"
+      }
+    },
+    {
       "code": "002101",
       "name": "广东鸿图",
       "pct": -10.0,
@@ -5891,7 +5612,7 @@
       "reasons": [
         "温和回调D-1跌-4.3%缩量"
       ],
-      "amount_ratio": 0.78,
+      "amount_ratio": 0.79,
       "next_day_limit_up_prob": 58,
       "next_day_limit_up_prob_n": 36,
       "amp": 9.8,
@@ -5910,7 +5631,7 @@
       "no_fill_close": 8.91,
       "ma20": 7.97,
       "ma20_dev": 11.8,
-      "turnover": 12.1,
+      "turnover": 12.3,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -5944,7 +5665,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 12.1,
+        "turnover_rate_pct": 12.3,
         "zbc": 0
       },
       "entry_plan": {
@@ -6061,7 +5782,7 @@
     {
       "code": "603270",
       "name": "金帝股份",
-      "pct": -9.68,
+      "pct": -9.71,
       "mv": 37.5,
       "mv_basis": "float",
       "flag": "A",
@@ -6078,21 +5799,21 @@
       "touched_high": false,
       "d1_zb": 1,
       "d1_seal_min": 815,
-      "r20": 13.8,
-      "r60": 4.85,
+      "r20": 13.76,
+      "r60": 4.82,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 21.77,
+      "no_fill_dist_pct": 21.81,
       "no_fill_limit": 39.77,
-      "no_fill_close": 32.66,
+      "no_fill_close": 32.65,
       "ma20": 31.37,
       "ma20_dev": 4.1,
-      "turnover": 16.0,
+      "turnover": 16.2,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 16.0%"
+        "换手 16.2%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -6124,11 +5845,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 16.0,
+        "turnover_rate_pct": 16.2,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 32.82,
+        "entry_price_est": 32.81,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -6168,14 +5889,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 32.66,
+        "ref_price": 32.65,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 29.39,
+        "stop_price": 29.38,
         "target_price": {
-          "d1": 35.03,
-          "d3": 36.78,
-          "d5": 37.97
+          "d1": 35.02,
+          "d3": 36.76,
+          "d5": 37.96
         },
         "hold_days": 1,
         "hold_natural_days": 1,
@@ -6243,36 +5964,36 @@
     {
       "code": "002255",
       "name": "海陆重工",
-      "pct": -0.79,
+      "pct": -0.39,
       "d1_pct": 5.1,
-      "to": 10.8,
-      "mv": 48.3,
+      "to": 10.9,
+      "mv": 48.5,
       "mv_basis": "float",
       "score": 55,
       "reasons": [
-        "缩量0.76",
-        "绿盘-0.8%",
-        "换手10.8%"
+        "缩量0.77",
+        "绿盘-0.4%",
+        "换手10.9%"
       ],
       "hybk": "其他电源",
-      "amount_ratio": 0.76,
+      "amount_ratio": 0.77,
       "amp": 4.72,
       "gap_up": -0.26,
       "sealed": false,
       "touched_high": false,
       "d1_zb": null,
       "d1_seal_min": null,
-      "r20": 22.53,
-      "r60": 4.13,
+      "r20": 23.18,
+      "r60": 4.68,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 10.98,
+      "no_fill_dist_pct": 10.39,
       "no_fill_limit": 8.39,
-      "no_fill_close": 7.56,
-      "ma20": 6.71,
-      "ma20_dev": 12.6,
-      "turnover": 10.8,
+      "no_fill_close": 7.6,
+      "ma20": 6.72,
+      "ma20_dev": 13.2,
+      "turnover": 10.9,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -6306,11 +6027,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 10.8,
+        "turnover_rate_pct": 10.9,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 7.6,
+        "entry_price_est": 7.64,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -6321,24 +6042,24 @@
         "expected_gain_d1": "+1.0% (连板溢价)",
         "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
         "expected_gain_d5": "+12% (龙头主升)",
-        "stop_loss_pct": -6.31
+        "stop_loss_pct": -6.23
       },
       "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+2",
-        "sell_rule": "按个股波动: 止损 -6.31% (1.5×ATR) · 目标 D+3 约 +6.56% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=4.21% → 目标 5% 约需 2 个交易日 (波动越大周期越短)",
-        "stop_loss_pct": -6.31,
+        "sell_rule": "按个股波动: 止损 -6.23% (1.5×ATR) · 目标 D+3 约 +6.47% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=4.15% → 目标 5% 约需 2 个交易日 (波动越大周期越短)",
+        "stop_loss_pct": -6.23,
         "target_gain_pct": {
-          "d1": 3.79,
-          "d3": 6.56,
-          "d5": 8.47
+          "d1": 3.74,
+          "d3": 6.47,
+          "d5": 8.35
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
         "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
         "target_basis": "atr14",
-        "atr_pct": 4.21,
+        "atr_pct": 4.15,
         "atr_window": 14,
         "hist_target_gain_pct": {
           "d1": 2,
@@ -6350,19 +6071,19 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 7.56,
+        "ref_price": 7.6,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 7.08,
+        "stop_price": 7.13,
         "target_price": {
-          "d1": 7.85,
-          "d3": 8.06,
-          "d5": 8.2
+          "d1": 7.88,
+          "d3": 8.09,
+          "d5": 8.23
         },
         "hold_days": 2,
         "hold_natural_days": 3,
         "amp_pct": 4.72,
-        "atr_pct": 4.21,
+        "atr_pct": 4.15,
         "basis": "atr14",
         "hist_target_gain_pct": {
           "d1": 2,
@@ -6370,7 +6091,187 @@
           "d5": 9
         },
         "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 3.79% / 止损 -6.31% · ATR14 4.21%",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 3.74% / 止损 -6.23% · ATR14 4.15%",
+        "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
+      },
+      "downside": {
+        "caliber": "legal_t1_net",
+        "source": "hb_20251208_20261218.md",
+        "window": {
+          "start": "20251208",
+          "end": "20261218",
+          "trading_days": 250
+        },
+        "legal_t1": {
+          "n": 60,
+          "win_rate": 40.0,
+          "mean": -1.21,
+          "median": -1.85,
+          "p10": -10.86,
+          "down7_pct": 18.3,
+          "limit_down_pct": 8.3,
+          "avg_win": 6.03,
+          "avg_loss": -6.04,
+          "profit_factor": 0.67
+        },
+        "d3": {
+          "n": 56,
+          "win_rate": 33.9,
+          "mean": -2.57,
+          "median": -2.85,
+          "p10": -12.41,
+          "down7_pct": 23.2,
+          "limit_down_pct": 5.4,
+          "avg_win": 5.97,
+          "avg_loss": -6.96,
+          "profit_factor": 0.44
+        },
+        "d5": {
+          "n": 46,
+          "win_rate": 32.6,
+          "mean": -3.5,
+          "median": -3.53,
+          "p10": -13.23,
+          "down7_pct": 39.1,
+          "limit_down_pct": 4.3,
+          "avg_win": 7.33,
+          "avg_loss": -8.74,
+          "profit_factor": 0.41
+        },
+        "note": "策略级历史统计 (合法T+1 已扣双边0.3%成本), 不是个股预测"
+      }
+    },
+    {
+      "code": "001226",
+      "name": "拓山重工",
+      "pct": -4.55,
+      "d1_pct": 7.62,
+      "to": 4.1,
+      "mv": 16.7,
+      "mv_basis": "float",
+      "score": 55,
+      "reasons": [
+        "缩量0.65",
+        "绿盘-4.5%",
+        "换手4.1%"
+      ],
+      "hybk": "工程机械",
+      "amount_ratio": 0.65,
+      "amp": 9.51,
+      "gap_up": -0.65,
+      "sealed": false,
+      "touched_high": false,
+      "d1_zb": null,
+      "d1_seal_min": null,
+      "r20": 13.51,
+      "r60": 2.78,
+      "risk_flags": [],
+      "no_fill": false,
+      "no_fill_label": null,
+      "no_fill_dist_pct": 15.71,
+      "no_fill_limit": 54.35,
+      "no_fill_close": 46.97,
+      "ma20": 43.2,
+      "ma20_dev": 8.7,
+      "turnover": 4.1,
+      "lhb_net": null,
+      "t1_danger": false,
+      "t1_flags": [],
+      "t1_status": "ok",
+      "risk": {
+        "d1_loss_prob": 33.3,
+        "d1_down7_prob": 0.0,
+        "d1_limitdown_prob": 0.0,
+        "d3_loss_prob": null,
+        "d5_loss_prob": null,
+        "worst5d": -4.35,
+        "risk_grade": "unknown",
+        "sample_n": 3,
+        "sample_range": "20261228-20261228",
+        "risk_basis": "d0_close",
+        "risk_src": "archive",
+        "risk_asof": "20261230",
+        "entry_basis": "d1_open",
+        "entry_basis_desc": "D+1 开盘买",
+        "return_basis": "gross",
+        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
+        "circuit_status": "disabled",
+        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
+      },
+      "sector_resonance": {
+        "industry": "(未知)",
+        "zt_in_same_sector": 0,
+        "resonance_level": "—"
+      },
+      "capital_flow": {
+        "seal_amount_wan": 0.0,
+        "seal_pct_of_mv": 0.0,
+        "seal_level": "— (非EOD封板)",
+        "turnover_rate_pct": 4.1,
+        "zbc": 0
+      },
+      "entry_plan": {
+        "entry_price_est": 47.2,
+        "fill_prob": "≈70% (非一字板)",
+        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
+      },
+      "trade_viability": {
+        "exit_d1_prob": "40%",
+        "exit_d3_prob": "55%",
+        "exit_d5_prob": "58%",
+        "expected_gain_d1": "+1.0% (连板溢价)",
+        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
+        "expected_gain_d5": "+12% (龙头主升)",
+        "stop_loss_pct": -6.82
+      },
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 情绪回暖期",
+      "sell_plan": {
+        "sell_day": "D+2",
+        "sell_rule": "按个股波动: 止损 -6.82% (1.5×ATR) · 目标 D+3 约 +7.09% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=4.55% → 目标 5% 约需 2 个交易日 (波动越大周期越短)",
+        "stop_loss_pct": -6.82,
+        "target_gain_pct": {
+          "d1": 4.09,
+          "d3": 7.09,
+          "d5": 9.16
+        },
+        "lb_basis": 1,
+        "lessons_ref": "#60/#63",
+        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
+        "target_basis": "atr14",
+        "atr_pct": 4.55,
+        "atr_window": 14,
+        "hist_target_gain_pct": {
+          "d1": 2,
+          "d3": 7,
+          "d5": 9
+        },
+        "hist_sell_day": "D+3",
+        "hist_stop_loss_pct": -7,
+        "atr_goal_pct": 5.0
+      },
+      "price_plan": {
+        "ref_price": 46.97,
+        "ref_basis": "D0 收盘价 (腾讯实时)",
+        "ref_source": "realtime",
+        "stop_price": 43.77,
+        "target_price": {
+          "d1": 48.89,
+          "d3": 50.3,
+          "d5": 51.27
+        },
+        "hold_days": 2,
+        "hold_natural_days": 3,
+        "amp_pct": 9.51,
+        "atr_pct": 4.55,
+        "basis": "atr14",
+        "hist_target_gain_pct": {
+          "d1": 2,
+          "d3": 7,
+          "d5": 9
+        },
+        "hist_sell_day": "D+3",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 4.09% / 止损 -6.82% · ATR14 4.55%",
         "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
       },
       "downside": {
@@ -6423,39 +6324,39 @@
     {
       "code": "603232",
       "name": "格尔软件",
-      "pct": -0.98,
+      "pct": -1.43,
       "d1_pct": 4.08,
-      "to": 28.1,
-      "mv": 60.8,
+      "to": 28.3,
+      "mv": 60.5,
       "mv_basis": "float",
       "score": 35,
       "reasons": [
-        "绿盘-1.0%"
+        "绿盘-1.4%"
       ],
       "hybk": "软件开发",
-      "amount_ratio": 0.9,
+      "amount_ratio": 0.91,
       "amp": 9.8,
       "gap_up": -1.36,
       "sealed": false,
       "touched_high": false,
       "d1_zb": null,
       "d1_seal_min": null,
-      "r20": 64.15,
-      "r60": 62.93,
+      "r20": 63.4,
+      "r60": 62.18,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 11.07,
+      "no_fill_dist_pct": 11.58,
       "no_fill_limit": 29.19,
-      "no_fill_close": 26.28,
-      "ma20": 22.14,
-      "ma20_dev": 18.7,
-      "turnover": 28.1,
+      "no_fill_close": 26.16,
+      "ma20": 22.13,
+      "ma20_dev": 18.2,
+      "turnover": 28.3,
       "lhb_net": -0.21,
       "t1_danger": true,
       "t1_flags": [
-        "距MA20 +18.7%",
-        "换手 28.1%",
+        "距MA20 +18.2%",
+        "换手 28.3%",
         "龙虎榜净卖 -0.21亿"
       ],
       "t1_status": "ok",
@@ -6488,11 +6389,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 28.1,
+        "turnover_rate_pct": 28.3,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 26.41,
+        "entry_price_est": 26.29,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -6508,19 +6409,19 @@
       "buy_reason": "首板低位启动 | 中盘50-100亿 | 封板坚决无炸板 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+1",
-        "sell_rule": "按个股波动: 止损 -10.0% (1.5×ATR) · 目标 D+3 约 +15.04% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=9.65% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
+        "sell_rule": "按个股波动: 止损 -10.0% (1.5×ATR) · 目标 D+3 约 +15.17% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=9.73% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
         "stop_loss_pct": -10.0,
         "target_gain_pct": {
-          "d1": 8.69,
-          "d3": 15.04,
-          "d5": 19.42
+          "d1": 8.76,
+          "d3": 15.17,
+          "d5": 19.58
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
         "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
         "target_basis": "atr14",
-        "atr_pct": 9.65,
+        "atr_pct": 9.73,
         "atr_window": 14,
         "hist_target_gain_pct": {
           "d1": 2,
@@ -6532,19 +6433,19 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 26.28,
+        "ref_price": 26.16,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 23.65,
+        "stop_price": 23.54,
         "target_price": {
-          "d1": 28.56,
-          "d3": 30.23,
-          "d5": 31.38
+          "d1": 28.45,
+          "d3": 30.13,
+          "d5": 31.28
         },
         "hold_days": 1,
         "hold_natural_days": 1,
         "amp_pct": 9.8,
-        "atr_pct": 9.65,
+        "atr_pct": 9.73,
         "basis": "atr14",
         "hist_target_gain_pct": {
           "d1": 2,
@@ -6552,7 +6453,7 @@
           "d5": 9
         },
         "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 8.69% / 止损 -10.0% · ATR14 9.65%",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 8.76% / 止损 -10.0% · ATR14 9.73%",
         "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
       },
       "downside": {
@@ -6615,21 +6516,21 @@
         "换手7.1%"
       ],
       "hybk": "软件开发",
-      "amount_ratio": 1.09,
+      "amount_ratio": 1.1,
       "amp": 5.25,
       "gap_up": 0.0,
       "sealed": false,
       "touched_high": false,
       "d1_zb": null,
       "d1_seal_min": null,
-      "r20": 13.09,
-      "r60": 16.36,
+      "r20": 13.02,
+      "r60": 16.29,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 8.31,
+      "no_fill_dist_pct": 8.38,
       "no_fill_limit": 16.56,
-      "no_fill_close": 15.29,
+      "no_fill_close": 15.28,
       "ma20": 14.23,
       "ma20_dev": 7.4,
       "turnover": 7.1,
@@ -6670,7 +6571,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 15.37,
+        "entry_price_est": 15.36,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -6710,14 +6611,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 15.29,
+        "ref_price": 15.28,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 14.35,
+        "stop_price": 14.34,
         "target_price": {
-          "d1": 15.85,
-          "d3": 16.27,
-          "d5": 16.55
+          "d1": 15.84,
+          "d3": 16.26,
+          "d5": 16.54
         },
         "hold_days": 2,
         "hold_natural_days": 3,
@@ -6783,18 +6684,18 @@
     {
       "code": "002735",
       "name": "王子新材",
-      "pct": 0.56,
+      "pct": 0.65,
       "d1_pct": 10.02,
-      "to": 19.5,
-      "mv": 30.8,
+      "to": 19.6,
+      "mv": 30.9,
       "mv_basis": "float",
       "score": 15,
       "reasons": [
-        "放量2.09",
+        "放量2.10",
         "D-1首板"
       ],
       "hybk": "包装印刷",
-      "amount_ratio": 2.09,
+      "amount_ratio": 2.1,
       "amp": 6.78,
       "gap_up": 3.07,
       "sealed": false,
@@ -6811,11 +6712,11 @@
       "no_fill_close": 10.83,
       "ma20": 10.08,
       "ma20_dev": 7.4,
-      "turnover": 19.5,
+      "turnover": 19.6,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [
-        "换手 19.5%"
+        "换手 19.6%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -6847,7 +6748,7 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 19.5,
+        "turnover_rate_pct": 19.6,
         "zbc": 0
       },
       "entry_plan": {
@@ -6912,189 +6813,6 @@
         },
         "hist_sell_day": "D+3",
         "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 4.21% / 止损 -7.02% · ATR14 4.68%",
-        "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
-      },
-      "downside": {
-        "caliber": "legal_t1_net",
-        "source": "hb_20251208_20261218.md",
-        "window": {
-          "start": "20251208",
-          "end": "20261218",
-          "trading_days": 250
-        },
-        "legal_t1": {
-          "n": 60,
-          "win_rate": 40.0,
-          "mean": -1.21,
-          "median": -1.85,
-          "p10": -10.86,
-          "down7_pct": 18.3,
-          "limit_down_pct": 8.3,
-          "avg_win": 6.03,
-          "avg_loss": -6.04,
-          "profit_factor": 0.67
-        },
-        "d3": {
-          "n": 56,
-          "win_rate": 33.9,
-          "mean": -2.57,
-          "median": -2.85,
-          "p10": -12.41,
-          "down7_pct": 23.2,
-          "limit_down_pct": 5.4,
-          "avg_win": 5.97,
-          "avg_loss": -6.96,
-          "profit_factor": 0.44
-        },
-        "d5": {
-          "n": 46,
-          "win_rate": 32.6,
-          "mean": -3.5,
-          "median": -3.53,
-          "p10": -13.23,
-          "down7_pct": 39.1,
-          "limit_down_pct": 4.3,
-          "avg_win": 7.33,
-          "avg_loss": -8.74,
-          "profit_factor": 0.41
-        },
-        "note": "策略级历史统计 (合法T+1 已扣双边0.3%成本), 不是个股预测"
-      }
-    },
-    {
-      "code": "002520",
-      "name": "日发精机",
-      "pct": -3.33,
-      "d1_pct": 9.96,
-      "to": 30.9,
-      "mv": 59.5,
-      "mv_basis": "float",
-      "score": 5,
-      "reasons": [
-        "放量1.61",
-        "绿盘-3.3%",
-        "D-12板"
-      ],
-      "hybk": "通用设备",
-      "amount_ratio": 1.61,
-      "amp": 13.19,
-      "gap_up": -3.44,
-      "sealed": false,
-      "touched_high": false,
-      "d1_zb": 0,
-      "d1_seal_min": 590,
-      "r20": 19.74,
-      "r60": 34.45,
-      "risk_flags": [],
-      "no_fill": false,
-      "no_fill_label": null,
-      "no_fill_dist_pct": 13.76,
-      "no_fill_limit": 9.59,
-      "no_fill_close": 8.43,
-      "ma20": 7.29,
-      "ma20_dev": 15.7,
-      "turnover": 30.9,
-      "lhb_net": 1.34,
-      "t1_danger": true,
-      "t1_flags": [
-        "距MA20 +15.7%",
-        "换手 30.9%"
-      ],
-      "t1_status": "ok",
-      "risk": {
-        "d1_loss_prob": 33.3,
-        "d1_down7_prob": 0.0,
-        "d1_limitdown_prob": 0.0,
-        "d3_loss_prob": null,
-        "d5_loss_prob": null,
-        "worst5d": -4.35,
-        "risk_grade": "unknown",
-        "sample_n": 3,
-        "sample_range": "20261228-20261228",
-        "risk_basis": "d0_close",
-        "risk_src": "archive",
-        "risk_asof": "20261230",
-        "entry_basis": "d1_open",
-        "entry_basis_desc": "D+1 开盘买",
-        "return_basis": "gross",
-        "return_basis_desc": "毛收益 (未扣手续费/印花税)",
-        "circuit_status": "disabled",
-        "risk_note": "归档基准 D0 收盘与真实入场 d1_open 不可比 → 只展示不熔断"
-      },
-      "sector_resonance": {
-        "industry": "(未知)",
-        "zt_in_same_sector": 0,
-        "resonance_level": "—"
-      },
-      "capital_flow": {
-        "seal_amount_wan": 0.0,
-        "seal_pct_of_mv": 0.0,
-        "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 30.9,
-        "zbc": 0
-      },
-      "entry_plan": {
-        "entry_price_est": 8.47,
-        "fill_prob": "≈70% (非一字板)",
-        "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
-      },
-      "trade_viability": {
-        "exit_d1_prob": "40%",
-        "exit_d3_prob": "55%",
-        "exit_d5_prob": "58%",
-        "expected_gain_d1": "+1.0% (连板溢价)",
-        "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
-        "expected_gain_d5": "+12% (龙头主升)",
-        "stop_loss_pct": -7.95
-      },
-      "buy_reason": "首板低位启动 | 中盘50-100亿 | 封板坚决无炸板 | 情绪回暖期",
-      "sell_plan": {
-        "sell_day": "D+2",
-        "sell_rule": "按个股波动: 止损 -7.95% (1.5×ATR) · 目标 D+3 约 +8.26% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=5.3% → 目标 5% 约需 2 个交易日 (波动越大周期越短)",
-        "stop_loss_pct": -7.95,
-        "target_gain_pct": {
-          "d1": 4.77,
-          "d3": 8.26,
-          "d5": 10.67
-        },
-        "lb_basis": 1,
-        "lessons_ref": "#60/#63",
-        "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
-        "target_basis": "atr14",
-        "atr_pct": 5.3,
-        "atr_window": 14,
-        "hist_target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "hist_sell_day": "D+3",
-        "hist_stop_loss_pct": -7,
-        "atr_goal_pct": 5.0
-      },
-      "price_plan": {
-        "ref_price": 8.43,
-        "ref_basis": "D0 收盘价 (腾讯实时)",
-        "ref_source": "realtime",
-        "stop_price": 7.76,
-        "target_price": {
-          "d1": 8.83,
-          "d3": 9.13,
-          "d5": 9.33
-        },
-        "hold_days": 2,
-        "hold_natural_days": 3,
-        "amp_pct": 13.19,
-        "atr_pct": 5.3,
-        "basis": "atr14",
-        "hist_target_gain_pct": {
-          "d1": 2,
-          "d3": 7,
-          "d5": 9
-        },
-        "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 4.77% / 止损 -7.95% · ATR14 5.3%",
         "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
       },
       "downside": {
@@ -7510,8 +7228,8 @@
       "code": "603169",
       "name": "兰石重装",
       "score": 95,
-      "pct": 2.32,
-      "mv": 92.35,
+      "pct": 2.89,
+      "mv": 92.88,
       "mv_basis": "float",
       "reasons": [
         "龙虎榜上榜",
@@ -7527,21 +7245,21 @@
       "gap_up": 7.09,
       "sealed": false,
       "touched_high": true,
-      "r20": 50.11,
-      "r60": 19.22,
+      "r20": 50.74,
+      "r60": 19.73,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 7.5,
+      "no_fill_dist_pct": 7.04,
       "no_fill_limit": 7.6,
-      "no_fill_close": 7.07,
+      "no_fill_close": 7.1,
       "ma20": 6.12,
-      "ma20_dev": 15.6,
-      "turnover": 12.3,
+      "ma20_dev": 16.0,
+      "turnover": 12.4,
       "lhb_net": 1.03,
       "t1_danger": false,
       "t1_flags": [
-        "距MA20 +15.6%"
+        "距MA20 +16.0%"
       ],
       "t1_status": "ok",
       "risk": {
@@ -7573,11 +7291,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 12.3,
+        "turnover_rate_pct": 12.4,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 7.11,
+        "entry_price_est": 7.14,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -7617,14 +7335,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 7.07,
+        "ref_price": 7.1,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 6.36,
+        "stop_price": 6.39,
         "target_price": {
-          "d1": 7.57,
-          "d3": 7.93,
-          "d5": 8.19
+          "d1": 7.6,
+          "d3": 7.97,
+          "d5": 8.22
         },
         "hold_days": 1,
         "hold_natural_days": 1,
@@ -7691,8 +7409,8 @@
       "code": "000610",
       "name": "*ST西旅",
       "score": 95,
-      "pct": 4.61,
-      "mv": 17.39,
+      "pct": 5.25,
+      "mv": 17.49,
       "mv_basis": "float",
       "reasons": [
         "龙虎榜上榜",
@@ -7708,17 +7426,17 @@
       "gap_up": 4.93,
       "sealed": false,
       "touched_high": true,
-      "r20": -2.81,
-      "r60": -11.93,
+      "r20": -2.07,
+      "r60": -11.26,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 5.33,
+      "no_fill_dist_pct": 4.53,
       "no_fill_limit": 6.92,
-      "no_fill_close": 6.57,
+      "no_fill_close": 6.62,
       "ma20": 6.63,
-      "ma20_dev": -0.8,
-      "turnover": 4.0,
+      "ma20_dev": -0.1,
+      "turnover": 4.1,
       "lhb_net": 0.01,
       "t1_danger": false,
       "t1_flags": [],
@@ -7752,11 +7470,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 4.0,
+        "turnover_rate_pct": 4.1,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 6.6,
+        "entry_price_est": 6.65,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -7767,24 +7485,24 @@
         "expected_gain_d1": "+1.0% (连板溢价)",
         "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
         "expected_gain_d5": "+12% (龙头主升)",
-        "stop_loss_pct": -9.12
+        "stop_loss_pct": -9.13
       },
       "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 龙虎榜上榜·净买+0.0亿 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+1",
-        "sell_rule": "按个股波动: 止损 -9.12% (1.5×ATR) · 目标 D+3 约 +9.48% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=6.08% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
-        "stop_loss_pct": -9.12,
+        "sell_rule": "按个股波动: 止损 -9.13% (1.5×ATR) · 目标 D+3 约 +9.49% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=6.09% → 目标 5% 约需 1 个交易日 (波动越大周期越短)",
+        "stop_loss_pct": -9.13,
         "target_gain_pct": {
-          "d1": 5.47,
-          "d3": 9.48,
-          "d5": 12.24
+          "d1": 5.48,
+          "d3": 9.49,
+          "d5": 12.26
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
         "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
         "target_basis": "atr14",
-        "atr_pct": 6.08,
+        "atr_pct": 6.09,
         "atr_window": 14,
         "hist_target_gain_pct": {
           "d1": 2,
@@ -7796,19 +7514,19 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 6.57,
+        "ref_price": 6.62,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 5.97,
+        "stop_price": 6.02,
         "target_price": {
-          "d1": 6.93,
-          "d3": 7.19,
-          "d5": 7.37
+          "d1": 6.98,
+          "d3": 7.25,
+          "d5": 7.43
         },
         "hold_days": 1,
         "hold_natural_days": 1,
         "amp_pct": 7.0,
-        "atr_pct": 6.08,
+        "atr_pct": 6.09,
         "basis": "atr14",
         "hist_target_gain_pct": {
           "d1": 2,
@@ -7816,7 +7534,7 @@
           "d5": 9
         },
         "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 5.47% / 止损 -9.12% · ATR14 6.08%",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+1 · 目标 5.48% / 止损 -9.13% · ATR14 6.09%",
         "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
       },
       "downside": {
@@ -7928,7 +7646,7 @@
         "resonance_level": "ℹ️ 独行"
       },
       "capital_flow": {
-        "seal_amount_wan": 4201.9,
+        "seal_amount_wan": 4208.8,
         "seal_pct_of_mv": 1.95,
         "seal_level": "ℹ️ 封单偏弱",
         "turnover_rate_pct": 3.7,
@@ -7948,7 +7666,7 @@
         "expected_gain_d5": "+12% (龙头主升)",
         "stop_loss_pct": -10.0
       },
-      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 工程咨询 1只涨停 ℹ️ 独行 | 💰 封单4202万 (1.9%市值) ℹ️ 封单偏弱 | 龙虎榜上榜·净买+0.0亿 | 情绪回暖期",
+      "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 📡 工程咨询 1只涨停 ℹ️ 独行 | 💰 封单4209万 (2.0%市值) ℹ️ 封单偏弱 | 龙虎榜上榜·净买+0.0亿 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+1",
         "sell_rule": "按个股波动: 止损 -10.0% (1.5×ATR) · 目标 D+3 约 +11.5% (0.9×ATR×√3) · 炸板立即清",
@@ -8051,10 +7769,10 @@
       "code": "603106",
       "name": "恒银科技",
       "hybk": "计算机设",
-      "pct": 4.92,
-      "to": 9.0,
-      "amt": 3.54,
-      "mv": 39.9,
+      "pct": 4.24,
+      "to": 9.1,
+      "amt": 3.57,
+      "mv": 39.7,
       "mv_basis": "float",
       "vol_ratio": 1.2,
       "amp": 9.85,
@@ -8063,19 +7781,19 @@
       "touched_high": false,
       "score": 50,
       "reasons": [
-        "低吸4.9%",
-        "换手9.0%"
+        "低吸4.2%",
+        "换手9.1%"
       ],
       "plan": {
-        "p": 7.67,
+        "p": 7.62,
         "p0_date": "20261230",
         "ladder_version": "v4-5tier",
         "levels": {
-          "L1": 7.44,
-          "L2": 7.29,
-          "L3": 7.13,
-          "M1": 7.94,
-          "M2": 8.21
+          "L1": 7.39,
+          "L2": 7.24,
+          "L3": 7.09,
+          "M1": 7.89,
+          "M2": 8.15
         },
         "size_pct": {
           "L1": 1.2,
@@ -8085,11 +7803,11 @@
           "M2": 1.2
         },
         "stops": {
-          "L1": 6.94,
-          "L2": 6.94,
-          "L3": 6.94,
-          "M1": 7.59,
-          "M2": 7.8
+          "L1": 6.9,
+          "L2": 6.9,
+          "L3": 6.9,
+          "M1": 7.54,
+          "M2": 7.74
         },
         "tp_pct": {
           "L1": 8.0,
@@ -8100,17 +7818,17 @@
         },
         "skipped": []
       },
-      "r20": 19.34,
-      "r60": 6.84,
+      "r20": 18.88,
+      "r60": 6.42,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 5.1,
+      "no_fill_dist_pct": 5.51,
       "no_fill_limit": 8.04,
-      "no_fill_close": 7.65,
+      "no_fill_close": 7.62,
       "ma20": 6.75,
-      "ma20_dev": 13.3,
-      "turnover": 9.0,
+      "ma20_dev": 12.9,
+      "turnover": 9.1,
       "lhb_net": null,
       "t1_danger": false,
       "t1_flags": [],
@@ -8144,11 +7862,11 @@
         "seal_amount_wan": 0.0,
         "seal_pct_of_mv": 0.0,
         "seal_level": "— (非EOD封板)",
-        "turnover_rate_pct": 9.0,
+        "turnover_rate_pct": 9.1,
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 7.69,
+        "entry_price_est": 7.66,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -8159,24 +7877,24 @@
         "expected_gain_d1": "+1.0% (连板溢价)",
         "expected_gain_d3": "+7% (lessons#63 86% D+3回本)",
         "expected_gain_d5": "+12% (龙头主升)",
-        "stop_loss_pct": -7.39
+        "stop_loss_pct": -7.38
       },
       "buy_reason": "首板低位启动 | 小盘≤50亿 | 封板坚决无炸板 | 情绪回暖期",
       "sell_plan": {
         "sell_day": "D+2",
-        "sell_rule": "按个股波动: 止损 -7.39% (1.5×ATR) · 目标 D+3 约 +7.69% (0.9×ATR×√3) · 炸板立即清",
-        "why_this_day": "该股 ATR14=4.93% → 目标 5% 约需 2 个交易日 (波动越大周期越短)",
-        "stop_loss_pct": -7.39,
+        "sell_rule": "按个股波动: 止损 -7.38% (1.5×ATR) · 目标 D+3 约 +7.67% (0.9×ATR×√3) · 炸板立即清",
+        "why_this_day": "该股 ATR14=4.92% → 目标 5% 约需 2 个交易日 (波动越大周期越短)",
+        "stop_loss_pct": -7.38,
         "target_gain_pct": {
-          "d1": 4.44,
-          "d3": 7.69,
-          "d5": 9.92
+          "d1": 4.43,
+          "d3": 7.67,
+          "d5": 9.9
         },
         "lb_basis": 1,
         "lessons_ref": "#60/#63",
         "note": "历史均值仅供参考, 冰点期即使达标也优先减仓. 铁律: 炸板立即清, -7% 止损",
         "target_basis": "atr14",
-        "atr_pct": 4.93,
+        "atr_pct": 4.92,
         "atr_window": 14,
         "hist_target_gain_pct": {
           "d1": 2,
@@ -8188,19 +7906,19 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 7.65,
+        "ref_price": 7.62,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 7.08,
+        "stop_price": 7.06,
         "target_price": {
-          "d1": 7.99,
-          "d3": 8.24,
-          "d5": 8.41
+          "d1": 7.96,
+          "d3": 8.2,
+          "d5": 8.37
         },
         "hold_days": 2,
         "hold_natural_days": 3,
         "amp_pct": 9.85,
-        "atr_pct": 4.93,
+        "atr_pct": 4.92,
         "basis": "atr14",
         "hist_target_gain_pct": {
           "d1": 2,
@@ -8208,7 +7926,7 @@
           "d5": 9
         },
         "hist_sell_day": "D+3",
-        "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 4.44% / 止损 -7.39% · ATR14 4.93%",
+        "verdict": "1板 · — · — (非EOD封板) · 持 D+2 · 目标 4.43% / 止损 -7.38% · ATR14 4.92%",
         "note": "价位 = 参考价 × (1 + 该股 ATR14 推出的档位); 波动大→周期短止损宽, 不是目标价预测; 实盘按竞价与盘口执行"
       },
       "downside": null
@@ -8217,9 +7935,9 @@
       "code": "002232",
       "name": "启明信息",
       "hybk": "IT服务Ⅱ",
-      "pct": 3.72,
+      "pct": 3.78,
       "to": 8.3,
-      "amt": 5.47,
+      "amt": 5.5,
       "mv": 66.1,
       "mv_basis": "float",
       "vol_ratio": 1.8,
@@ -8229,20 +7947,20 @@
       "touched_high": true,
       "score": 45,
       "reasons": [
-        "低吸3.7%",
+        "低吸3.8%",
         "换手8.3%",
         "量比1.8"
       ],
       "plan": {
-        "p": 16.18,
+        "p": 16.19,
         "p0_date": "20261230",
         "ladder_version": "v4-5tier",
         "levels": {
-          "L1": 15.69,
-          "L2": 15.37,
-          "L3": 15.05,
-          "M1": 16.75,
-          "M2": 17.31
+          "L1": 15.7,
+          "L2": 15.38,
+          "L3": 15.06,
+          "M1": 16.76,
+          "M2": 17.32
         },
         "size_pct": {
           "L1": 1.2,
@@ -8252,11 +7970,11 @@
           "M2": 1.2
         },
         "stops": {
-          "L1": 14.64,
-          "L2": 14.64,
-          "L3": 14.64,
-          "M1": 16.02,
-          "M2": 16.44
+          "L1": 14.65,
+          "L2": 14.65,
+          "L3": 14.65,
+          "M1": 16.03,
+          "M2": 16.45
         },
         "tp_pct": {
           "L1": 8.0,
@@ -8267,16 +7985,16 @@
         },
         "skipped": []
       },
-      "r20": 25.04,
-      "r60": -1.82,
+      "r20": 25.12,
+      "r60": -1.76,
       "risk_flags": [],
       "no_fill": false,
       "no_fill_label": null,
-      "no_fill_dist_pct": 6.06,
+      "no_fill_dist_pct": 5.99,
       "no_fill_limit": 17.16,
-      "no_fill_close": 16.18,
+      "no_fill_close": 16.19,
       "ma20": 14.12,
-      "ma20_dev": 14.6,
+      "ma20_dev": 14.7,
       "turnover": 8.3,
       "lhb_net": null,
       "t1_danger": false,
@@ -8315,7 +8033,7 @@
         "zbc": 0
       },
       "entry_plan": {
-        "entry_price_est": 16.26,
+        "entry_price_est": 16.27,
         "fill_prob": "≈70% (非一字板)",
         "note": "D+1 开盘价可成交, 涨停板一字无 fill (lessons #52 合法T+1)"
       },
@@ -8355,14 +8073,14 @@
         "atr_goal_pct": 5.0
       },
       "price_plan": {
-        "ref_price": 16.18,
+        "ref_price": 16.19,
         "ref_basis": "D0 收盘价 (腾讯实时)",
         "ref_source": "realtime",
-        "stop_price": 14.97,
+        "stop_price": 14.98,
         "target_price": {
-          "d1": 16.91,
-          "d3": 17.44,
-          "d5": 17.81
+          "d1": 16.92,
+          "d3": 17.45,
+          "d5": 17.82
         },
         "hold_days": 2,
         "hold_natural_days": 3,
@@ -9262,27 +8980,27 @@
         "name": "盛龙股份",
         "industry": "小金属",
         "lb": 1,
-        "to": 15.2,
+        "to": 15.3,
         "zbc": 0,
         "seal_min": 790,
         "mv": 28.0,
         "ref_price": 18.93,
         "atr_pct": 4.01,
         "sector_zt": 2,
-        "seal_pct": 7.94,
+        "seal_pct": 7.68,
         "trigger_low": 19.31,
         "trigger_high": 20.26,
         "stop_pct": -5.0,
         "stop_price": 17.98,
         "buy_price": "19.31 ~ 20.26 (高开2~7%)",
-        "buy_reason": "首板启动 · 换手15.2% · 790分封板 · 封单占比7.94% · 同题材2只 · 无炸板(强)",
+        "buy_reason": "首板启动 · 换手15.3% · 790分封板 · 封单占比7.68% · 同题材2只 · 无炸板(强)",
         "risk_flags": [
-          "换手15.2%偏高(筹码松动)"
+          "换手15.3%偏高(筹码松动)"
         ],
         "hold_days": "D+1",
         "target_gain_pct": 10,
         "target_basis": "s8/s10最优因子: 目标+10% / 止损-5% / 持有D+1 (题材共振2只)",
-        "why": "首板 · 换手15.2% · 790分封板 · 同题材2只涨停"
+        "why": "首板 · 换手15.3% · 790分封板 · 同题材2只涨停"
       },
       {
         "code": "002805",
@@ -9296,13 +9014,13 @@
         "ref_price": 13.45,
         "atr_pct": 4.78,
         "sector_zt": 3,
-        "seal_pct": 4.72,
+        "seal_pct": 4.71,
         "trigger_low": 13.72,
         "trigger_high": 14.39,
         "stop_pct": -5.0,
         "stop_price": 12.78,
         "buy_price": "13.72 ~ 14.39 (高开2~7%)",
-        "buy_reason": "首板启动 · 换手9.1% · 675分封板 · 封单占比4.72% · 同题材3只涨停(共振) · 无炸板(强)",
+        "buy_reason": "首板启动 · 换手9.1% · 675分封板 · 封单占比4.71% · 同题材3只涨停(共振) · 无炸板(强)",
         "risk_flags": [],
         "hold_days": "D+1",
         "target_gain_pct": 10,
@@ -9314,56 +9032,56 @@
         "name": "翔鹭钨业",
         "industry": "小金属",
         "lb": 1,
-        "to": 16.1,
+        "to": 16.2,
         "zbc": 1,
         "seal_min": 803,
         "mv": 60.0,
         "ref_price": 22.19,
         "atr_pct": 5.32,
         "sector_zt": 2,
-        "seal_pct": 4.05,
+        "seal_pct": 3.27,
         "trigger_low": 22.63,
         "trigger_high": 23.74,
         "stop_pct": -5.0,
         "stop_price": 21.08,
         "buy_price": "22.63 ~ 23.74 (高开2~7%)",
-        "buy_reason": "首板启动 · 换手16.1% · 803分封板 · 封单占比4.05% · 同题材2只",
+        "buy_reason": "首板启动 · 换手16.2% · 803分封板 · 封单占比3.27% · 同题材2只",
         "risk_flags": [
           "炸板1次(分歧)",
-          "换手16.1%偏高(筹码松动)",
+          "换手16.2%偏高(筹码松动)",
           "尾盘封板(803分)"
         ],
         "hold_days": "D+1",
         "target_gain_pct": 10,
         "target_basis": "s8/s10最优因子: 目标+10% / 止损-5% / 持有D+1 (题材共振2只)",
-        "why": "首板 · 换手16.1% · 803分封板 · 同题材2只涨停"
+        "why": "首板 · 换手16.2% · 803分封板 · 同题材2只涨停"
       },
       {
         "code": "000020",
         "name": "深华发Ａ",
         "industry": "光学光电",
         "lb": 1,
-        "to": 6.4,
+        "to": 6.5,
         "zbc": 0,
         "seal_min": 800,
         "mv": 17.0,
         "ref_price": 9.65,
         "atr_pct": 5.22,
         "sector_zt": 1,
-        "seal_pct": 3.74,
+        "seal_pct": 2.65,
         "trigger_low": 9.84,
         "trigger_high": 10.33,
         "stop_pct": -5.0,
         "stop_price": 9.17,
         "buy_price": "9.84 ~ 10.33 (高开2~7%)",
-        "buy_reason": "首板启动 · 换手6.4% · 800分封板 · 封单占比3.74% · 无炸板(强)",
+        "buy_reason": "首板启动 · 换手6.5% · 800分封板 · 无炸板(强)",
         "risk_flags": [
           "无题材共振(孤板)"
         ],
         "hold_days": "D+1",
         "target_gain_pct": 10,
         "target_basis": "s8/s10最优因子: 目标+10% / 止损-5% / 持有D+1 (题材共振1只)",
-        "why": "首板 · 换手6.4% · 800分封板 · 同题材1只涨停"
+        "why": "首板 · 换手6.5% · 800分封板 · 同题材1只涨停"
       },
       {
         "code": "002221",
@@ -9447,115 +9165,114 @@
   },
   "daily_picks": {
     "date": "20261230",
-    "top_n": 5,
-    "picked": 5,
-    "scored_total": 25,
+    "top_n": 3,
+    "picked": 2,
+    "scored_total": 6,
     "rows": [
       {
         "rank": 1,
-        "code": "002935",
-        "name": "天奥电子",
+        "code": "002553",
+        "name": "南方精工",
         "industry": "",
-        "score": 1.1837,
+        "score": 1.0577,
         "hits": 2,
         "shorts": [
-          "s2",
-          "s4"
+          "s8"
         ],
-        "ref_price": 15.97,
-        "atr_pct": 4.43,
+        "ref_price": 14.77,
+        "atr_pct": 5.93,
         "entry": {
           "a": {
             "window": "09:30-10:20",
-            "low": 14.29,
-            "high": 14.72,
-            "cond": "回踩到 MA20 附近 (14.29~14.72) 才买; 现价高于 14.72 不追",
-            "bad_below": 13.86
+            "low": 14.77,
+            "high": 15.21,
+            "cond": "开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃",
+            "bad_below": 14.47
           },
           "b": {
             "window": "14:35-14:53",
-            "low": 14.29,
-            "high": 14.72,
-            "cond": "尾盘回落到 14.29~14.72 且不破 MA20 才买; 涨>7% 不追",
-            "bad_below": 13.86
+            "low": 14.47,
+            "high": 15.51,
+            "cond": "当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追",
+            "bad_below": 14.33
           }
         },
         "plan": {
-          "atr_pct": 4.43,
-          "hold_days": 2,
-          "target_pct": 5.6,
-          "target_price": 16.87,
-          "stop_pct": 6.64,
-          "stop_price": 14.91,
+          "atr_pct": 5.93,
+          "hold_days": 1,
+          "target_pct": 5.3,
+          "target_price": 15.56,
+          "stop_pct": 7.0,
+          "stop_price": 13.74,
           "steps": [
             {
               "days": 1,
-              "pct": 4.0,
-              "price": 16.61
+              "pct": 5.3,
+              "price": 15.56
             },
             {
               "days": 3,
-              "pct": 6.9,
-              "price": 17.07
+              "pct": 9.2,
+              "price": 16.14
             },
             {
               "days": 5,
-              "pct": 8.9,
-              "price": 17.39
+              "pct": 11.9,
+              "price": 16.53
             },
             {
               "days": 10,
-              "pct": 12.6,
-              "price": 17.98
+              "pct": 16.9,
+              "price": 17.26
             },
             {
               "days": 15,
-              "pct": 15.4,
-              "price": 18.44
+              "pct": 20.7,
+              "price": 17.82
             }
           ],
           "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
         },
-        "stop_price": 14.91,
-        "stop_pct": 6.64,
-        "target_price": 16.87,
-        "target_pct": 5.6,
-        "hold_days": 2,
+        "stop_price": 13.74,
+        "stop_pct": 7.0,
+        "target_price": 15.56,
+        "target_pct": 5.3,
+        "hold_days": 1,
         "steps": [
           {
             "days": 1,
-            "pct": 4.0,
-            "price": 16.61
+            "pct": 5.3,
+            "price": 15.56
           },
           {
             "days": 3,
-            "pct": 6.9,
-            "price": 17.07
+            "pct": 9.2,
+            "price": 16.14
           },
           {
             "days": 5,
-            "pct": 8.9,
-            "price": 17.39
+            "pct": 11.9,
+            "price": 16.53
           },
           {
             "days": 10,
-            "pct": 12.6,
-            "price": 17.98
+            "pct": 16.9,
+            "price": 17.26
           },
           {
             "days": 15,
-            "pct": 15.4,
-            "price": 18.44
+            "pct": 20.7,
+            "price": 17.82
           }
         ],
         "risk_parity_pos_pct": 6.0,
         "reasons": {
           "题材": "未知行业 · 同题材今日涨停 0 只",
-          "交易": "连板 1 · 换手 7.58% · 炸板 0 次",
-          "数据": "ATR14 4.43% · 距 MA20 +11.73% · 流通 66.29 亿",
+          "交易": "连板 1 · 换手 18.01% · 炸板 0 次",
+          "数据": "ATR14 5.93% · 距 MA20 +2.91% · 流通 37.84 亿",
           "资金": "封单 — (不在今日涨停池) · 主力资金无数据",
           "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 偏离 MA20 偏大 (只做回踩) · 安全线 MA20=14.29"
+          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 贴近 MA20 (安全区) · 安全线 MA20=14.35"
         },
         "valuation": {
           "level": "无数据",
@@ -9567,11 +9284,11 @@
           "basis": "PE 缺失 (东财未返回), 不做低估判断"
         },
         "safe_line": {
-          "ma20": 14.29,
-          "dev_pct": 11.73,
+          "ma20": 14.35,
+          "dev_pct": 2.91,
           "above": true,
-          "verdict": "偏离 MA20 偏大 (只做回踩)",
-          "atr_pct": 4.43
+          "verdict": "贴近 MA20 (安全区)",
+          "atr_pct": 5.93
         },
         "fund": {
           "pe": null,
@@ -9582,10 +9299,10 @@
           "total_mv_yi": null,
           "list_date": null
         },
-        "verdict": "等回踩 MA20 (乖离偏大)",
+        "verdict": "可买 (按窗口价)",
         "quality": "ok",
         "risk": {
-          "code": "002935",
+          "code": "002553",
           "name": "",
           "level": "正常",
           "hard": [],
@@ -9597,109 +9314,93 @@
       },
       {
         "rank": 2,
-        "code": "603897",
-        "name": "长城科技",
+        "code": "003004",
+        "name": "声迅股份",
         "industry": "",
-        "score": 1.1487,
+        "score": 0.9377,
         "hits": 2,
         "shorts": [
-          "s2",
-          "s4"
+          "s8"
         ],
-        "ref_price": 26.93,
-        "atr_pct": 4.6,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 26.93,
-            "high": 27.74,
-            "cond": "开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃",
-            "bad_below": 26.39
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 26.39,
-            "high": 28.28,
-            "cond": "当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追",
-            "bad_below": 26.12
-          }
-        },
+        "ref_price": 36.95,
+        "atr_pct": 8.98,
+        "entry": {},
         "plan": {
-          "atr_pct": 4.6,
-          "hold_days": 2,
-          "target_pct": 5.9,
-          "target_price": 28.51,
-          "stop_pct": 6.9,
-          "stop_price": 25.07,
+          "atr_pct": 8.98,
+          "hold_days": 1,
+          "target_pct": 8.1,
+          "target_price": 39.94,
+          "stop_pct": 7.0,
+          "stop_price": 34.36,
           "steps": [
             {
               "days": 1,
-              "pct": 4.1,
-              "price": 28.04
+              "pct": 8.1,
+              "price": 39.94
             },
             {
               "days": 3,
-              "pct": 7.2,
-              "price": 28.86
+              "pct": 14.0,
+              "price": 42.12
             },
             {
               "days": 5,
-              "pct": 9.3,
-              "price": 29.42
+              "pct": 18.1,
+              "price": 43.63
             },
             {
               "days": 10,
-              "pct": 13.1,
-              "price": 30.46
+              "pct": 25.6,
+              "price": 46.39
             },
             {
               "days": 15,
-              "pct": 16.0,
-              "price": 31.25
+              "pct": 31.3,
+              "price": 48.52
             }
           ],
           "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
         },
-        "stop_price": 25.07,
-        "stop_pct": 6.9,
-        "target_price": 28.51,
-        "target_pct": 5.9,
-        "hold_days": 2,
+        "stop_price": 34.36,
+        "stop_pct": 7.0,
+        "target_price": 39.94,
+        "target_pct": 8.1,
+        "hold_days": 1,
         "steps": [
           {
             "days": 1,
-            "pct": 4.1,
-            "price": 28.04
+            "pct": 8.1,
+            "price": 39.94
           },
           {
             "days": 3,
-            "pct": 7.2,
-            "price": 28.86
+            "pct": 14.0,
+            "price": 42.12
           },
           {
             "days": 5,
-            "pct": 9.3,
-            "price": 29.42
+            "pct": 18.1,
+            "price": 43.63
           },
           {
             "days": 10,
-            "pct": 13.1,
-            "price": 30.46
+            "pct": 25.6,
+            "price": 46.39
           },
           {
             "days": 15,
-            "pct": 16.0,
-            "price": 31.25
+            "pct": 31.3,
+            "price": 48.52
           }
         ],
         "risk_parity_pos_pct": 6.0,
         "reasons": {
           "题材": "未知行业 · 同题材今日涨停 0 只",
-          "交易": "连板 1 · 换手 6.54% · 炸板 0 次",
-          "数据": "ATR14 4.6% · 距 MA20 +6.59% · 流通 55.59 亿",
+          "交易": "连板 1 · 换手 7.56% · 炸板 0 次",
+          "数据": "ATR14 8.98% · 距 MA20 -5.56% · 流通 25.01 亿",
           "资金": "封单 — (不在今日涨停池) · 主力资金无数据",
           "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 贴近 MA20 (安全区) · 安全线 MA20=25.27"
+          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 已跌破 MA20 (趋势走坏) · 安全线 MA20=39.12"
         },
         "valuation": {
           "level": "无数据",
@@ -9711,11 +9412,11 @@
           "basis": "PE 缺失 (东财未返回), 不做低估判断"
         },
         "safe_line": {
-          "ma20": 25.27,
-          "dev_pct": 6.59,
-          "above": true,
-          "verdict": "贴近 MA20 (安全区)",
-          "atr_pct": 4.6
+          "ma20": 39.12,
+          "dev_pct": -5.56,
+          "above": false,
+          "verdict": "已跌破 MA20 (趋势走坏)",
+          "atr_pct": 8.98
         },
         "fund": {
           "pe": null,
@@ -9726,451 +9427,35 @@
           "total_mv_yi": null,
           "list_date": null
         },
-        "verdict": "可买 (按窗口价)",
+        "verdict": "⚠️ 不买 (已跌破 MA20) · 风险: 延期/关联交易",
         "quality": "ok",
         "risk": {
-          "code": "603897",
-          "name": "",
-          "level": "正常",
-          "hard": [],
-          "soft": [],
-          "items": [],
-          "checked": true,
-          "note": "公告标题级筛查 (近 45 天) + 财务/交易硬指标; 商誉/违规担保/占款金额等需人工复核"
-        }
-      },
-      {
-        "rank": 3,
-        "code": "000020",
-        "name": "深华发Ａ",
-        "industry": "光学光电",
-        "score": 0.08,
-        "hits": 1,
-        "shorts": [
-          "s3"
-        ],
-        "ref_price": 9.65,
-        "atr_pct": 5.22,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 9.65,
-            "high": 9.94,
-            "cond": "开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃",
-            "bad_below": 9.46
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 9.46,
-            "high": 10.13,
-            "cond": "当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追",
-            "bad_below": 9.36
-          }
-        },
-        "plan": {
-          "atr_pct": 5.22,
-          "hold_days": 2,
-          "target_pct": 6.6,
-          "target_price": 10.29,
-          "stop_pct": 7.0,
-          "stop_price": 8.97,
-          "steps": [
-            {
-              "days": 1,
-              "pct": 4.7,
-              "price": 10.1
-            },
-            {
-              "days": 3,
-              "pct": 8.1,
-              "price": 10.44
-            },
-            {
-              "days": 5,
-              "pct": 10.5,
-              "price": 10.66
-            },
-            {
-              "days": 10,
-              "pct": 14.9,
-              "price": 11.08
-            },
-            {
-              "days": 15,
-              "pct": 18.2,
-              "price": 11.41
-            }
-          ],
-          "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
-        },
-        "stop_price": 8.97,
-        "stop_pct": 7.0,
-        "target_price": 10.29,
-        "target_pct": 6.6,
-        "hold_days": 2,
-        "steps": [
-          {
-            "days": 1,
-            "pct": 4.7,
-            "price": 10.1
-          },
-          {
-            "days": 3,
-            "pct": 8.1,
-            "price": 10.44
-          },
-          {
-            "days": 5,
-            "pct": 10.5,
-            "price": 10.66
-          },
-          {
-            "days": 10,
-            "pct": 14.9,
-            "price": 11.08
-          },
-          {
-            "days": 15,
-            "pct": 18.2,
-            "price": 11.41
-          }
-        ],
-        "risk_parity_pos_pct": 6.0,
-        "reasons": {
-          "题材": "光学光电 · 同题材今日涨停 1 只",
-          "交易": "连板 1 · 换手 6.44% · 炸板 0 次 · 13:20 封板",
-          "数据": "ATR14 5.22% · 距 MA20 +3.83% · 流通 17.5 亿",
-          "资金": "封单 6535 万 (占流通 3.74%) · 主力资金无数据",
-          "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 贴近 MA20 (安全区) · 安全线 MA20=9.29"
-        },
-        "valuation": {
-          "level": "无数据",
-          "low": false,
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "industry_pe": null,
-          "basis": "PE 缺失 (东财未返回), 不做低估判断"
-        },
-        "safe_line": {
-          "ma20": 9.29,
-          "dev_pct": 3.83,
-          "above": true,
-          "verdict": "贴近 MA20 (安全区)",
-          "atr_pct": 5.22
-        },
-        "fund": {
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "net_inflow_yi": null,
-          "net_inflow_pct": null,
-          "total_mv_yi": null,
-          "list_date": null
-        },
-        "verdict": "可买 (按窗口价)",
-        "quality": "ok",
-        "risk": {
-          "code": "000020",
-          "name": "",
-          "level": "正常",
-          "hard": [],
-          "soft": [],
-          "items": [],
-          "checked": true,
-          "note": "公告标题级筛查 (近 45 天) + 财务/交易硬指标; 商誉/违规担保/占款金额等需人工复核"
-        }
-      },
-      {
-        "rank": 4,
-        "code": "002105",
-        "name": "信隆健康",
-        "industry": "摩托车及",
-        "score": 0.08,
-        "hits": 1,
-        "shorts": [
-          "s3"
-        ],
-        "ref_price": 5.05,
-        "atr_pct": 4.06,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 5.05,
-            "high": 5.2,
-            "cond": "开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃",
-            "bad_below": 4.95
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 4.95,
-            "high": 5.3,
-            "cond": "当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追",
-            "bad_below": 4.9
-          }
-        },
-        "plan": {
-          "atr_pct": 4.06,
-          "hold_days": 2,
-          "target_pct": 5.2,
-          "target_price": 5.31,
-          "stop_pct": 6.09,
-          "stop_price": 4.74,
-          "steps": [
-            {
-              "days": 1,
-              "pct": 3.7,
-              "price": 5.23
-            },
-            {
-              "days": 3,
-              "pct": 6.3,
-              "price": 5.37
-            },
-            {
-              "days": 5,
-              "pct": 8.2,
-              "price": 5.46
-            },
-            {
-              "days": 10,
-              "pct": 11.6,
-              "price": 5.63
-            },
-            {
-              "days": 15,
-              "pct": 14.2,
-              "price": 5.76
-            }
-          ],
-          "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
-        },
-        "stop_price": 4.74,
-        "stop_pct": 6.09,
-        "target_price": 5.31,
-        "target_pct": 5.2,
-        "hold_days": 2,
-        "steps": [
-          {
-            "days": 1,
-            "pct": 3.7,
-            "price": 5.23
-          },
-          {
-            "days": 3,
-            "pct": 6.3,
-            "price": 5.37
-          },
-          {
-            "days": 5,
-            "pct": 8.2,
-            "price": 5.46
-          },
-          {
-            "days": 10,
-            "pct": 11.6,
-            "price": 5.63
-          },
-          {
-            "days": 15,
-            "pct": 14.2,
-            "price": 5.76
-          }
-        ],
-        "risk_parity_pos_pct": 6.0,
-        "reasons": {
-          "题材": "摩托车及 · 同题材今日涨停 1 只",
-          "交易": "连板 1 · 换手 6.41% · 炸板 0 次 · 09:57 封板",
-          "数据": "ATR14 4.06% · 距 MA20 +4.79% · 流通 18.4 亿",
-          "资金": "封单 6004 万 (占流通 3.26%) · 主力资金无数据",
-          "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 贴近 MA20 (安全区) · 安全线 MA20=4.82"
-        },
-        "valuation": {
-          "level": "无数据",
-          "low": false,
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "industry_pe": null,
-          "basis": "PE 缺失 (东财未返回), 不做低估判断"
-        },
-        "safe_line": {
-          "ma20": 4.82,
-          "dev_pct": 4.79,
-          "above": true,
-          "verdict": "贴近 MA20 (安全区)",
-          "atr_pct": 4.06
-        },
-        "fund": {
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "net_inflow_yi": null,
-          "net_inflow_pct": null,
-          "total_mv_yi": null,
-          "list_date": null
-        },
-        "verdict": "可买 (按窗口价)",
-        "quality": "ok",
-        "risk": {
-          "code": "002105",
-          "name": "",
-          "level": "正常",
-          "hard": [],
-          "soft": [],
-          "items": [],
-          "checked": true,
-          "note": "公告标题级筛查 (近 45 天) + 财务/交易硬指标; 商誉/违规担保/占款金额等需人工复核"
-        }
-      },
-      {
-        "rank": 5,
-        "code": "002805",
-        "name": "丰元股份",
-        "industry": "电池",
-        "score": 0.01,
-        "hits": 1,
-        "shorts": [
-          "s3"
-        ],
-        "ref_price": 13.45,
-        "atr_pct": 4.78,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 13.45,
-            "high": 13.85,
-            "cond": "开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃",
-            "bad_below": 13.18
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 13.18,
-            "high": 14.12,
-            "cond": "当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追",
-            "bad_below": 13.05
-          }
-        },
-        "plan": {
-          "atr_pct": 4.78,
-          "hold_days": 2,
-          "target_pct": 6.1,
-          "target_price": 14.27,
-          "stop_pct": 7.0,
-          "stop_price": 12.51,
-          "steps": [
-            {
-              "days": 1,
-              "pct": 4.3,
-              "price": 14.03
-            },
-            {
-              "days": 3,
-              "pct": 7.5,
-              "price": 14.45
-            },
-            {
-              "days": 5,
-              "pct": 9.6,
-              "price": 14.74
-            },
-            {
-              "days": 10,
-              "pct": 13.6,
-              "price": 15.28
-            },
-            {
-              "days": 15,
-              "pct": 16.7,
-              "price": 15.69
-            }
-          ],
-          "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
-        },
-        "stop_price": 12.51,
-        "stop_pct": 7.0,
-        "target_price": 14.27,
-        "target_pct": 6.1,
-        "hold_days": 2,
-        "steps": [
-          {
-            "days": 1,
-            "pct": 4.3,
-            "price": 14.03
-          },
-          {
-            "days": 3,
-            "pct": 7.5,
-            "price": 14.45
-          },
-          {
-            "days": 5,
-            "pct": 9.6,
-            "price": 14.74
-          },
-          {
-            "days": 10,
-            "pct": 13.6,
-            "price": 15.28
-          },
-          {
-            "days": 15,
-            "pct": 16.7,
-            "price": 15.69
-          }
-        ],
-        "risk_parity_pos_pct": 6.0,
-        "reasons": {
-          "题材": "电池 · 同题材今日涨停 3 只 · ✅有共振",
-          "交易": "连板 1 · 换手 9.06% · 炸板 0 次 · 11:15 封板",
-          "数据": "ATR14 4.78% · 距 MA20 +6.55% · 流通 37.5 亿",
-          "资金": "封单 17696 万 (占流通 4.72%) · 主力资金无数据",
-          "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 贴近 MA20 (安全区) · 安全线 MA20=12.62"
-        },
-        "valuation": {
-          "level": "无数据",
-          "low": false,
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "industry_pe": null,
-          "basis": "PE 缺失 (东财未返回), 不做低估判断"
-        },
-        "safe_line": {
-          "ma20": 12.62,
-          "dev_pct": 6.55,
-          "above": true,
-          "verdict": "贴近 MA20 (安全区)",
-          "atr_pct": 4.78
-        },
-        "fund": {
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "net_inflow_yi": null,
-          "net_inflow_pct": null,
-          "total_mv_yi": null,
-          "list_date": null
-        },
-        "verdict": "⚠️ 可买 (按窗口价) · 风险: 对外担保",
-        "quality": "ok",
-        "risk": {
-          "code": "002805",
+          "code": "003004",
           "name": "",
           "level": "注意",
           "hard": [],
           "soft": [
-            "对外担保"
+            "延期",
+            "关联交易"
           ],
           "items": [
             {
-              "date": "2026-12-12",
-              "title": "丰元股份:关于为全资子公司提供担保的进展公告",
+              "date": "2026-12-26",
+              "title": "声迅股份:中邮证券有限责任公司关于北京声迅电子股份有限公司部分可转换公司债券募集资金投资项目延期的核查意见",
               "level": "soft",
-              "label": "对外担保"
+              "label": "延期"
+            },
+            {
+              "date": "2026-12-26",
+              "title": "声迅股份:关于2027年度日常关联交易预计的公告",
+              "level": "soft",
+              "label": "关联交易"
+            },
+            {
+              "date": "2026-12-26",
+              "title": "声迅股份:关于部分可转换公司债券募集资金投资项目延期的公告",
+              "level": "soft",
+              "label": "延期"
             }
           ],
           "checked": true,
@@ -10230,11 +9515,5 @@
       "rule": "铁律3: 单票 ≤6% / 总仓 ≤30% (最多 5 只 × 6%); risk_parity_pos_pct 已按 6% 硬截断"
     },
     "note": "清单是\"条件 + 价位 + 失效价\", 不是保证收益; 5%~40% 是按该股 ATR 推的可及幅度, 不是承诺; 跌破止损价必须走。排雷是\"公告标题级 + 财务硬指标\"筛查 (近 45 天), 商誉减值金额/违规担保/资金占用金额/内控缺陷等要多读公告正文, 下单前仍须人工复核。"
-  },
-  "cross_check": {
-    "ok": true,
-    "checked": 37,
-    "issues": 0,
-    "items": []
   }
 }

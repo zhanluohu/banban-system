@@ -4669,8 +4669,14 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
 # ============================================================================
 # 每日买入清单 (1~5 只 · 六维理由 · 1~15 天目标 5%~40%) — lessons #87
 # ============================================================================
-DAILY_PICKS_TOP = 5               # 每天最多 5 只
+DAILY_PICKS_TOP = 3               # 每天最多 3 只 (250日回测: 只保留胜率最高的 s8+s10)
 DAILY_PICKS_SECTOR_MAX = 2        # 同一行业最多 2 只 (避免一把梭在一个题材)
+
+# 250 日回测筛选 (20251208~20261218):
+#   保留: s8 T-1埋伏 (胜率42.7% 均值-0.36% 盈亏比0.88) + s10 龙虎榜 (胜率43.9%)
+#   下线: s1 (37.8%/-0.98%) s3 (41.5%/-0.71%) s5 (41.5%/-0.78% 跌停10%)
+#         s6 (39.0%/-0.78% 盈亏比0.64) s9 (40.0%/-1.21%)
+PICK_ALLOWED_SHORTS = {'s8', 's10'}  # 只从这两个策略的候选里选
 DAILY_TARGET_MIN = 5.0            # 目标利润下限 (用户口径: 5%~40%)
 DAILY_TARGET_MAX = 40.0
 DAILY_HOLD_MAX = 15               # 最长持有 15 个交易日
@@ -4900,9 +4906,9 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         if ind:
             sector_counts[ind] = sector_counts.get(ind, 0) + 1
 
-    # ① 汇总全部策略候选 (不排除任何策略: 用户要"所有策略都可以")
+    # ① 只汇总胜率最高的 s8+s10 候选 (250日回测筛选, 其他策略净亏/胜率<42%)
     acc = {}
-    for short in CANON_SHORTS:
+    for short in PICK_ALLOWED_SHORTS:
         for r in (strategy_vars.get(short) or []):
             if not isinstance(r, dict):
                 continue
