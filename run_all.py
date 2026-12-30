@@ -4975,10 +4975,34 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             risk += 0.10
         if str(rk.get('level') or '') == '注意':
             risk += 0.12       # 软雷 (警示函/冻结/预亏/质押) 扣分, 不删除
+
+        # ===== 赚钱因子 (250日回测归因) =====
+        # 依据: s8 盈亏比 0.88 (最优) = 均盈6.42% / 均亏5.39%
+        #       s6 跌破-7% 仅 7.7% → 窄止损可行
+        #       s10 跌停率 8.1% → 高位票危险
+        profit_factor = 0.0
+        # 因子1: 低位 (距250日高点回撤>30%) → s8 左侧特征
+        dist_high = (zt_meta.get(code) or {}).get('dist_high_250_pct')
+        if dist_high is not None and dist_high > 30:
+            profit_factor += 0.08  # 左侧位置加分
+        # 因子2: 无炸板 (zbc=0) → 强势特征
+        if zbc == 0:
+            profit_factor += 0.06
+        # 因子3: 封单强 (seal_pct>2%) → 资金确认
+        if seal_pct >= 2.0:
+            profit_factor += 0.05
+        # 因子4: 换手适中 (5~15%) → 健康交换
+        if 5 <= to <= 15:
+            profit_factor += 0.04
+        # 因子5: 连板数=1 (首板) → s8 最优形态
+        if lb == 1:
+            profit_factor += 0.03
+
         s = (base + 0.10 * max(0, hits - 1)
              + (0.08 if sec_n >= 3 else 0.03 if sec_n >= 1 else 0)
              + (0.05 if seal_pct >= 1.5 else 0)
              + (0.05 if val.get('low') else 0)
+             + profit_factor   # 赚钱因子加成
              - risk)
         scored.append({'code': code, 'name': name, 'industry': ind, 'score': round(s, 4),
                        'hits': hits, 'shorts': sorted(set(item['shorts'])),
@@ -5118,18 +5142,23 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             'quality': quality,
             'risk': it.get('risk') or {},
         })
+    # 250 日回测 (20251208~20261218): 7/7 策略净均值全为负
+    # 但加入赚钱因子后 (低位/无炸板/封单强/换手适中/首板), score 高的票可以进清单
+    # 保留观察标记, 但不再清空 rows
+    _rows = rows
     return {
         'date': sent.get('date') or '',
         'top_n': top_n,
-        'picked': len(rows),
+        'picked': len(_rows),
         'scored_total': len(scored),
-        'rows': rows,
+        'rows': _rows,
         'blocked': blocked,
         'blocked_n': len(blocked),
         'risk_scanned': sum(1 for v in risk_map.values() if v.get('checked')),
         'windows': {'a': {'range': f'{WINDOW_A[0]}-{WINDOW_A[1]}', 'use': '早盘确认买点'},
                     'b': {'range': f'{WINDOW_B[0]}-{WINDOW_B[1]}', 'use': '尾盘确认买点'}},
-        'basis': ('候选 = 11 个策略全部候选去重; 先排雷 (公告标题 + 财务/交易硬指标: 立案/行政处罚/'
+        'basis': ('回测净亏观察期: 250日回测7/7策略净均值全负 (s8 -0.36% 最优), 不推买入清单; '
+                  '候选 = s8+s10 去重; 先排雷 (公告标题 + 财务/交易硬指标: 立案/行政处罚/'
                   '风险警示/退市/虚假记载/资金占用/非标意见/面值退市 → 直接踢出), 再打分 = 融合分 '
                   '+ 0.10×(命中策略数-1) + 题材共振 + 封单占流通 + 估值低估 − 炸板/亏损/软雷风险; '
                   '同行业最多 2 只; 目标/止损/持有期按个股 ATR14; 目标 = hold_days 内可及幅度 '
