@@ -35,3 +35,4 @@ reminders/
 config/feishu_webhook.txt
 .cache/
 
+secrets.local.json

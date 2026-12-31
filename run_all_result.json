@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 01:52:45",
+  "time": "2027-01-01 02:02:27",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -661,7 +661,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 01:53:02",
+    "generated_at": "20261231 02:02:52",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -731,36 +731,21 @@
     "scores": {
       "603496": {
         "role": "龙一",
-        "total": 79.7,
+        "total": 72.7,
         "capacity": 100.0,
-        "chip": 81.0,
+        "chip": 59.8,
         "control": 56.2,
         "theme": "计算机设",
         "zt_count": 3,
         "level": "L2",
         "target_height": "3~5板",
         "exit_rule": "第3板放量不封减半；断板清仓；同题材涨停家数腰斩即退",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
-      },
-      "002869": {
-        "role": "龙二",
-        "total": 71.3,
-        "capacity": 60.5,
-        "chip": 71.5,
-        "control": 82.8,
-        "theme": "计算机设",
-        "zt_count": 3,
-        "level": "L2",
-        "target_height": "3~5板",
-        "exit_rule": "第3板放量不封减半；断板清仓；同题材涨停家数腰斩即退",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
       },
       "002912": {
-        "role": "跟风",
+        "role": "龙二",
         "total": 70.6,
         "capacity": 70.0,
         "chip": 44.2,
@@ -770,9 +755,24 @@
         "level": "L2",
         "target_height": "3~5板",
         "exit_rule": "第3板放量不封减半；断板清仓；同题材涨停家数腰斩即退",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
+      },
+      "002869": {
+        "role": "跟风",
+        "total": 69.2,
+        "capacity": 60.5,
+        "chip": 65.2,
+        "control": 82.8,
+        "theme": "计算机设",
+        "zt_count": 3,
+        "level": "L2",
+        "target_height": "3~5板",
+        "exit_rule": "第3板放量不封减半；断板清仓；同题材涨停家数腰斩即退",
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
       },
       "000948": {
         "role": "龙一",
@@ -890,42 +890,12 @@
         "level": "L1",
         "target_height": "1~3板",
         "exit_rule": "次日冲高不封即走；不给第二次机会",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
-      },
-      "002380": {
-        "role": "龙二",
-        "total": 72.7,
-        "capacity": 100.0,
-        "chip": 64.0,
-        "control": 51.8,
-        "theme": "IT服务Ⅱ",
-        "zt_count": 4,
-        "level": "L1",
-        "target_height": "1~3板",
-        "exit_rule": "次日冲高不封即走；不给第二次机会",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
-      },
-      "605398": {
-        "role": "跟风",
-        "total": 72.0,
-        "capacity": 85.0,
-        "chip": 71.0,
-        "control": 58.8,
-        "theme": "IT服务Ⅱ",
-        "zt_count": 4,
-        "level": "L1",
-        "target_height": "1~3板",
-        "exit_rule": "次日冲高不封即走；不给第二次机会",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
       },
       "603859": {
-        "role": "中军",
+        "role": "龙二",
         "total": 69.9,
         "capacity": 81.5,
         "chip": 68.5,
@@ -935,9 +905,39 @@
         "level": "L1",
         "target_height": "1~3板",
         "exit_rule": "次日冲高不封即走；不给第二次机会",
-        "stage": "L1低位启动",
-        "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-        "sell_point": "首板后不封即走；3板不封减半"
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
+      },
+      "605398": {
+        "role": "跟风",
+        "total": 67.4,
+        "capacity": 85.0,
+        "chip": 57.2,
+        "control": 58.8,
+        "theme": "IT服务Ⅱ",
+        "zt_count": 4,
+        "level": "L1",
+        "target_height": "1~3板",
+        "exit_rule": "次日冲高不封即走；不给第二次机会",
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
+      },
+      "002380": {
+        "role": "跟风",
+        "total": 65.7,
+        "capacity": 100.0,
+        "chip": 42.8,
+        "control": 51.8,
+        "theme": "IT服务Ⅱ",
+        "zt_count": 4,
+        "level": "L1",
+        "target_height": "1~3板",
+        "exit_rule": "次日冲高不封即走；不给第二次机会",
+        "stage": "L2中位加速",
+        "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+        "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退"
       },
       "605133": {
         "role": "龙一",
@@ -954,12 +954,12 @@
         "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
         "sell_point": "首板后不封即走；3板不封减半"
       },
-      "001311": {
+      "603040": {
         "role": "龙二",
-        "total": 83.1,
-        "capacity": 100.0,
-        "chip": 71.0,
-        "control": 77.2,
+        "total": 80.0,
+        "capacity": 87.5,
+        "chip": 92.5,
+        "control": 58.8,
         "theme": "汽车零部",
         "zt_count": 4,
         "level": "L2",
@@ -969,12 +969,12 @@
         "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
         "sell_point": "首板后不封即走；3板不封减半"
       },
-      "603040": {
-        "role": "中军",
-        "total": 80.0,
-        "capacity": 87.5,
-        "chip": 92.5,
-        "control": 58.8,
+      "001311": {
+        "role": "跟风",
+        "total": 76.1,
+        "capacity": 100.0,
+        "chip": 49.8,
+        "control": 77.2,
         "theme": "汽车零部",
         "zt_count": 4,
         "level": "L2",
@@ -1230,70 +1230,6 @@
             "role": "龙一"
           },
           {
-            "code": "002380",
-            "name": "科远智慧",
-            "total": 72.7,
-            "board": 1,
-            "mv_yi": 40.3,
-            "capacity": {
-              "score": 100.0,
-              "label": "容量舒适",
-              "missing": false,
-              "detail": "流通40.3亿(100) · 成交3.4亿(100) · 换手8.5%(100)"
-            },
-            "chip": {
-              "score": 64.0,
-              "label": "浮筹尚可",
-              "missing": false,
-              "detail": "R60 +10.2%(75) · 距250日高 44.6%(100) · 天量阴线4次(10) · 60日累计换手250%(70)",
-              "r60": 10.24,
-              "dist_high": 44.56
-            },
-            "control": {
-              "score": 51.8,
-              "label": "控盘偏弱",
-              "missing": false,
-              "detail": "首封10:35:30(70) · 炸板2次(30) · 封单占流通0.16%(35) · 1板(85)",
-              "seal_pct": 0.16
-            },
-            "seal_pct": 0.16,
-            "turnover": 8.5,
-            "zbc": 2,
-            "role": "龙二"
-          },
-          {
-            "code": "605398",
-            "name": "新炬网络",
-            "total": 72.0,
-            "board": 1,
-            "mv_yi": 37.4,
-            "capacity": {
-              "score": 85.0,
-              "label": "容量舒适",
-              "missing": false,
-              "detail": "流通37.4亿(100) · 成交1.8亿(70) · 换手4.9%(70)"
-            },
-            "chip": {
-              "score": 71.0,
-              "label": "浮筹尚可",
-              "missing": false,
-              "detail": "R60 +0.5%(90) · 距250日高 37.5%(100) · 天量阴线2次(20) · 60日累计换手221%(70)",
-              "r60": 0.52,
-              "dist_high": 37.48
-            },
-            "control": {
-              "score": 58.8,
-              "label": "控盘偏弱",
-              "missing": false,
-              "detail": "首封13:18:37(35) · 炸板0次(100) · 封单占流通0.09%(35) · 1板(85)",
-              "seal_pct": 0.09
-            },
-            "seal_pct": 0.09,
-            "turnover": 4.9,
-            "zbc": 0,
-            "role": "跟风"
-          },
-          {
             "code": "603859",
             "name": "能科科技",
             "total": 69.9,
@@ -1323,25 +1259,89 @@
             "seal_pct": 0.05,
             "turnover": 4.2,
             "zbc": 0,
-            "role": "中军"
+            "role": "龙二"
+          },
+          {
+            "code": "605398",
+            "name": "新炬网络",
+            "total": 67.4,
+            "board": 1,
+            "mv_yi": 37.4,
+            "capacity": {
+              "score": 85.0,
+              "label": "容量舒适",
+              "missing": false,
+              "detail": "流通37.4亿(100) · 成交1.8亿(70) · 换手4.9%(70)"
+            },
+            "chip": {
+              "score": 57.2,
+              "label": "浮筹偏脏",
+              "missing": false,
+              "detail": "R60 +0.5%(90) · 距250日高 18.8%(45) · 天量阴线2次(20) · 60日累计换手221%(70)",
+              "r60": 0.52,
+              "dist_high": 18.85
+            },
+            "control": {
+              "score": 58.8,
+              "label": "控盘偏弱",
+              "missing": false,
+              "detail": "首封13:18:37(35) · 炸板0次(100) · 封单占流通0.09%(35) · 1板(85)",
+              "seal_pct": 0.09
+            },
+            "seal_pct": 0.09,
+            "turnover": 4.9,
+            "zbc": 0,
+            "role": "跟风"
+          },
+          {
+            "code": "002380",
+            "name": "科远智慧",
+            "total": 65.7,
+            "board": 1,
+            "mv_yi": 40.3,
+            "capacity": {
+              "score": 100.0,
+              "label": "容量舒适",
+              "missing": false,
+              "detail": "流通40.3亿(100) · 成交3.4亿(100) · 换手8.5%(100)"
+            },
+            "chip": {
+              "score": 42.8,
+              "label": "浮筹偏脏",
+              "missing": false,
+              "detail": "R60 +10.2%(75) · 距250日高 5.4%(15) · 天量阴线4次(10) · 60日累计换手250%(70)",
+              "r60": 10.24,
+              "dist_high": 5.41
+            },
+            "control": {
+              "score": 51.8,
+              "label": "控盘偏弱",
+              "missing": false,
+              "detail": "首封10:35:30(70) · 炸板2次(30) · 封单占流通0.16%(35) · 1板(85)",
+              "seal_pct": 0.16
+            },
+            "seal_pct": 0.16,
+            "turnover": 8.5,
+            "zbc": 2,
+            "role": "跟风"
           }
         ],
         "regime": {
-          "stage": "L1低位启动",
+          "stage": "L2中位加速",
           "r60_avg": 11.3,
-          "dist_avg": 38.8,
+          "dist_avg": 24.3,
           "zt_count": 4,
           "max_board": 1,
           "zbc_avg": 0.5,
           "lb_gap": 0,
           "scenarios": {
-            "爆发": 45,
+            "加速": 40,
             "震荡": 40,
-            "退潮": 15
+            "退潮": 20
           },
-          "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-          "sell_point": "首板后不封即走；3板不封减半",
-          "note": "低位 + 家数刚起来，赔率最好但需要确认，别抢跑",
+          "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+          "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退",
+          "note": "中位接龙段，赚的是\"接力\"的钱，不是\"启动\"的钱",
           "basis": "位置(R60/距250日高) × 强度(家数/板数/炸板) × 分歧(龙头与跟风落差)"
         }
       },
@@ -1386,38 +1386,6 @@
             "role": "龙一"
           },
           {
-            "code": "001311",
-            "name": "多利科技",
-            "total": 83.1,
-            "board": 1,
-            "mv_yi": 31.8,
-            "capacity": {
-              "score": 100.0,
-              "label": "容量舒适",
-              "missing": false,
-              "detail": "流通31.8亿(100) · 成交3.9亿(100) · 换手12.9%(100)"
-            },
-            "chip": {
-              "score": 71.0,
-              "label": "浮筹尚可",
-              "missing": false,
-              "detail": "R60 +7.3%(90) · 距250日高 62.8%(100) · 天量阴线2次(20) · 60日累计换手218%(70)",
-              "r60": 7.31,
-              "dist_high": 62.81
-            },
-            "control": {
-              "score": 77.2,
-              "label": "控盘尚可",
-              "missing": false,
-              "detail": "首封10:01:45(85) · 炸板1次(60) · 封单占流通1.06%(80) · 1板(85)",
-              "seal_pct": 1.06
-            },
-            "seal_pct": 1.06,
-            "turnover": 12.9,
-            "zbc": 1,
-            "role": "龙二"
-          },
-          {
             "code": "603040",
             "name": "新坐标",
             "total": 80.0,
@@ -1447,7 +1415,39 @@
             "seal_pct": 0.26,
             "turnover": 5.8,
             "zbc": 0,
-            "role": "中军"
+            "role": "龙二"
+          },
+          {
+            "code": "001311",
+            "name": "多利科技",
+            "total": 76.1,
+            "board": 1,
+            "mv_yi": 31.8,
+            "capacity": {
+              "score": 100.0,
+              "label": "容量舒适",
+              "missing": false,
+              "detail": "流通31.8亿(100) · 成交3.9亿(100) · 换手12.9%(100)"
+            },
+            "chip": {
+              "score": 49.8,
+              "label": "浮筹偏脏",
+              "missing": false,
+              "detail": "R60 +7.3%(90) · 距250日高 0.9%(15) · 天量阴线2次(20) · 60日累计换手218%(70)",
+              "r60": 7.31,
+              "dist_high": 0.91
+            },
+            "control": {
+              "score": 77.2,
+              "label": "控盘尚可",
+              "missing": false,
+              "detail": "首封10:01:45(85) · 炸板1次(60) · 封单占流通1.06%(80) · 1板(85)",
+              "seal_pct": 1.06
+            },
+            "seal_pct": 1.06,
+            "turnover": 12.9,
+            "zbc": 1,
+            "role": "跟风"
           },
           {
             "code": "605255",
@@ -1485,7 +1485,7 @@
         "regime": {
           "stage": "L1低位启动",
           "r60_avg": -4.3,
-          "dist_avg": 62.7,
+          "dist_avg": 47.2,
           "zt_count": 4,
           "max_board": 3,
           "zbc_avg": 2.2,
@@ -1512,7 +1512,7 @@
           {
             "code": "603496",
             "name": "恒为科技",
-            "total": 79.7,
+            "total": 72.7,
             "board": 1,
             "mv_yi": 75.2,
             "capacity": {
@@ -1522,12 +1522,12 @@
               "detail": "流通75.2亿(100) · 成交7.6亿(100) · 换手10.4%(100)"
             },
             "chip": {
-              "score": 81.0,
-              "label": "浮筹干净",
+              "score": 59.8,
+              "label": "浮筹偏脏",
               "missing": false,
-              "detail": "R60 +7.6%(90) · 距250日高 40.5%(100) · 天量阴线1次(60) · 60日累计换手239%(70)",
+              "detail": "R60 +7.6%(90) · 距250日高 4.9%(15) · 天量阴线1次(60) · 60日累计换手239%(70)",
               "r60": 7.6,
-              "dist_high": 40.55
+              "dist_high": 4.94
             },
             "control": {
               "score": 56.2,
@@ -1540,38 +1540,6 @@
             "turnover": 10.4,
             "zbc": 1,
             "role": "龙一"
-          },
-          {
-            "code": "002869",
-            "name": "金溢科技",
-            "total": 71.3,
-            "board": 1,
-            "mv_yi": 22.6,
-            "capacity": {
-              "score": 60.5,
-              "label": "容量可用",
-              "missing": false,
-              "detail": "流通22.6亿(75) · 成交0.9亿(30) · 换手4.3%(70)"
-            },
-            "chip": {
-              "score": 71.5,
-              "label": "浮筹尚可",
-              "missing": false,
-              "detail": "R60 -23.6%(100) · 距250日高 45.4%(100) · 天量阴线9次(10) · 60日累计换手236%(70)",
-              "r60": -23.56,
-              "dist_high": 45.39
-            },
-            "control": {
-              "score": 82.8,
-              "label": "控盘强",
-              "missing": false,
-              "detail": "首封11:03:57(70) · 炸板0次(100) · 封单占流通1.46%(80) · 1板(85)",
-              "seal_pct": 1.46
-            },
-            "seal_pct": 1.46,
-            "turnover": 4.3,
-            "zbc": 0,
-            "role": "龙二"
           },
           {
             "code": "002912",
@@ -1603,32 +1571,64 @@
             "seal_pct": 5.55,
             "turnover": 2.8,
             "zbc": 0,
+            "role": "龙二"
+          },
+          {
+            "code": "002869",
+            "name": "金溢科技",
+            "total": 69.2,
+            "board": 1,
+            "mv_yi": 22.6,
+            "capacity": {
+              "score": 60.5,
+              "label": "容量可用",
+              "missing": false,
+              "detail": "流通22.6亿(75) · 成交0.9亿(30) · 换手4.3%(70)"
+            },
+            "chip": {
+              "score": 65.2,
+              "label": "浮筹尚可",
+              "missing": false,
+              "detail": "R60 -23.6%(100) · 距250日高 34.5%(75) · 天量阴线9次(10) · 60日累计换手236%(70)",
+              "r60": -23.56,
+              "dist_high": 34.51
+            },
+            "control": {
+              "score": 82.8,
+              "label": "控盘强",
+              "missing": false,
+              "detail": "首封11:03:57(70) · 炸板0次(100) · 封单占流通1.46%(80) · 1板(85)",
+              "seal_pct": 1.46
+            },
+            "seal_pct": 1.46,
+            "turnover": 4.3,
+            "zbc": 0,
             "role": "跟风"
           }
         ],
         "regime": {
-          "stage": "L1低位启动",
+          "stage": "L2中位加速",
           "r60_avg": 1.5,
-          "dist_avg": 32.2,
+          "dist_avg": 16.7,
           "zt_count": 3,
           "max_board": 3,
           "zbc_avg": 0.3,
           "lb_gap": 2,
           "scenarios": {
-            "爆发": 45,
+            "加速": 40,
             "震荡": 40,
-            "退潮": 15
+            "退潮": 20
           },
-          "buy_point": "等首板确认后打板/次日竞价高开2~7%；不做未涨停的低吸",
-          "sell_point": "首板后不封即走；3板不封减半",
-          "note": "低位 + 家数刚起来，赔率最好但需要确认，别抢跑",
+          "buy_point": "只做龙一/龙二分歧转一致那天（回踩不破前日低点 + 缩量）",
+          "sell_point": "第3板放量不封减半；断板清仓；家数腰斩退",
+          "note": "中位接龙段，赚的是\"接力\"的钱，不是\"启动\"的钱",
           "basis": "位置(R60/距250日高) × 强度(家数/板数/炸板) × 分歧(龙头与跟风落差)"
         }
       }
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 01:53:01",
+    "asof": "2027-01-01 02:02:50",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1751,7 +1751,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 7433
+      "elapsed_ms": 8747
     }
   },
   "newstrats": {
@@ -2370,7 +2370,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 01:53:02",
+    "generated_at": "2027-01-01 02:02:52",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2519,12 +2519,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123273"
+      "detail": "sh123118"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123118"
+      "detail": "sh123273"
     },
     {
       "scope": "fetch_realtime",
@@ -9146,10 +9146,10 @@
         "target_basis": "D日尾盘买→D+3/D+4卖: 目标+8% / 止损-5% (题材共振4只)",
         "why": "首板 · 换手12.9% · 601分封板 · 同题材4只涨停",
         "dragon": {
-          "role": "龙二",
-          "total": 83.1,
+          "role": "跟风",
+          "total": 76.1,
           "capacity": 100.0,
-          "chip": 71.0,
+          "chip": 49.8,
           "control": 77.2,
           "theme": "汽车零部",
           "zt_count": 4,

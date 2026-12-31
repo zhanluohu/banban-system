@@ -5039,6 +5039,15 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         q = rt_map.get(code) or {}
         ref = (_fnum(q.get('price')) or _fnum(z.get('最新价'))
                or _fnum(fund.get('price')))   # 兜底: 东财 f2, 不再出 0 元价
+        if not ref:      # 腾讯/东财都空 → 多源兜底 (新浪→同花顺→雪球)
+            try:
+                from strategies import datasource as _ds
+                _qm, _src = _ds.quote([code])
+                if _qm.get(code, {}).get('price'):
+                    ref = _qm[code]['price']
+                    record_issue('quote_fallback', _src or 'multi', f'{code} 主源缺失, 已用 {_src} 兜底')
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                pass
         atr = atr_map.get(code) or it['row'].get('atr_pct')
         plan = _horizon_plan(atr, ref) if ref else None
         closes, _bars = [], None
@@ -5244,6 +5253,14 @@ def run():
     print_header(date_str, now)
     
     # 1. 实时涨停池 (硬闸门: 空池/滞后池/非交易日 → status=no_data, 不写「今日 0 只」)
+    # 🔌 多源探活: 每路数据源都独立, 断一路不影响主链 (详见 strategies/datasource.py)
+    try:
+        from strategies import datasource as _ds
+        _ok = [n for n, st in _ds.health() if st == 'OK']
+        print(f"  🔌 数据源: {len(_ok)} 路可用 — {' / '.join(_ok)}")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as _e:
+        print(f"  ⚠️ 数据源探活失败: {type(_e).__name__}: {_e} (继续跑)")
+
     zt, zt_meta = scan_today_limit_up(date=date_str, with_meta=True)
     if zt_meta['status'] != 'ok':
         _fail_no_data(date_str, now, zt_meta)
