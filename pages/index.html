@@ -1067,11 +1067,18 @@ function renderPicks(dp){
       <div class="mut" style="margin-top:4px">${(g.checks||[]).map(c=>`${c.hit?'⛔':'·'} ${esc(c.name)}: ${esc(c.note)}`).join(' ｜ ')}</div>
       <div class="mut">→ ${(g.reasons||[]).map(esc).join(' / ')}<br>${esc((g.mainline&&g.mainline.rule)||'')}</div>
     </div>` : '';
+  // 🕘 盘前速览 (9:15~9:25 只看三件事): 外围 / 昨日涨停溢价 / 解禁问询 / 仓位上限
+  const pre = (STATE.last && STATE.last.premarket) || null;
+  const preHtml = (pre && (pre.items||[]).length) ? `<div class="pk-line" style="margin-bottom:8px">
+      <span class="pk-k">🕘 盘前速览</span> <span class="mut">9:15~9:25 只看这三件事</span>
+      ${(pre.items||[]).map(it=>`<div class="mut" style="margin-top:2px">· <b>${esc(it.key)}</b>: ${esc(it.note)}</div>`).join('')}
+    </div>` : '';
   if(!rows.length && !blk.length){
     el.style.display='block';
     el.innerHTML = `<section>
       <h2>📌 每日买入清单 · 0 只 <span class="cnt"><span class="hb-badge">总开关 + 硬过滤 + 主线</span></span></h2>
       ${gateHtml}
+      ${preHtml}
       <div class="empty">今日无机会 → 空仓（不硬凑名单）<br><span class="mut">${esc((dp&&dp.note)||'')}</span></div>
     </section>`;
     return;
@@ -1150,7 +1157,8 @@ function renderPicks(dp){
       <span class="hb-badge">全策略合并 ${asNum(dp.scored_total)||0} 只候选</span></span>
     </h2>
     ${gateHtml}
-    <div class="st-desc">${esc(dp.basis||'')}${dp.position_limits?`<br><b>💰 仓位</b>：${esc(dp.position_limits.rule||'')}（单票 ${asNum(dp.position_limits.min_single_pct)||15}%~${asNum(dp.position_limits.max_single_pct)||38}% / 总仓 ≤${asNum(dp.position_limits.max_total_pct)||60}%）`:''}${dp.loss_guard?`<br><b>🔥 连亏熔断</b>：${esc(dp.loss_guard.action||'')}`:''}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走，到时间止损日不管盈亏强制离场。</div>
+    ${preHtml}
+    <div class="st-desc">${esc(dp.basis||'')}${dp.position_limits?`<br><b>💰 仓位</b>：${esc(dp.position_limits.rule||'')}（单票 ${asNum(dp.position_limits.min_single_pct)||20}%~${asNum(dp.position_limits.max_single_pct)||20}% / 总仓 ≤${asNum(dp.position_limits.max_total_pct)||40}%）`:''}${dp.loss_guard?`<br><b>🔥 连亏熔断</b>：${esc(dp.loss_guard.action||'')}`:''}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走，到时间止损日不管盈亏强制离场。</div>
     <div class="pk-wrap">${rows.map(card).join('')}</div>
     ${(dp.blocked&&dp.blocked.length)?`<div class="pk-blocked">
       <h3>🚫 今日被排雷剔除 ${dp.blocked.length} 只（不进买入清单，只在这里留档）</h3>
@@ -1621,7 +1629,15 @@ async function refreshSnapshot(){
 renderLegend();                                           // 先按代号占位, manifest 到达后重绘
 loadManifest();                                           // 名称/说明/定位的唯一来源
 loadStatic();
-setInterval(loadStatic, 300000);                          // 每 5 分钟拉一次后端 dashboard（含 s7 名单+大盘+数据源健康）
+// 刷新节奏 (用户体系: 交易时段"雷达60秒刷一次", 盘后不必空跑)
+function refreshInterval(){
+  const n = new Date();
+  const d = n.getDay();                                   // 0=周日 6=周六
+  const m = n.getHours()*60 + n.getMinutes();
+  const trading = d>=1 && d<=5 && m>=9*60+10 && m<=15*60+5;   // 9:10~15:05 含竞价与尾盘
+  return trading ? 60000 : 300000;
+}
+(function loop(){ setTimeout(()=>{ loadStatic().finally(loop); }, refreshInterval()); })();
 setInterval(renderStatusBar, 30000);                      // 刷新时间稳定跳动, 不被 renderAll 覆盖
 </script>
 </body>

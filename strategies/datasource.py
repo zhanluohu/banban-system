@@ -44,13 +44,18 @@ def _key(name):
 
 
 def _curl(url, headers=None, timeout=8):
-    """urllib 被指纹拦截时用 curl 兜底 (新浪 hq 在本机只认 curl)。"""
+    """urllib 被指纹拦截时用 curl 兜底 (新浪 hq 在本机只认 curl)。
+
+    ⚠️ 必须返回原始 bytes: 腾讯/新浪行情都是 GBK, 若在这里 text=True 解码,
+    GBK 汉字会让 subprocess 抛 UnicodeDecodeError, 调用方按"取不到"静默退化 (截至今日本机一直如此)。
+    调用方各自 `.decode('gbk'|'utf-8', errors='ignore')`。
+    """
     import subprocess
     cmd = ['curl', '-sk', '-m', str(timeout), url]
     for k, v in (headers or {}).items():
         cmd += ['-H', f'{k}: {v}']
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 3)
-    return (r.stdout or '').encode('utf-8', errors='ignore')
+    r = subprocess.run(cmd, capture_output=True, timeout=timeout + 3)
+    return r.stdout or b''
 
 
 def _http(url, headers=None, data=None, timeout=6):
@@ -185,6 +190,65 @@ def kline(code, days=60):
         if bars:
             return bars, fn.__name__.replace('kline_', '')
     return [], None
+
+
+# ---------------- 隔夜外围 (盘前第一件事) ----------------
+
+OVERSEAS_SYMBOLS = [
+    ('usDJI', '道琼斯'), ('usIXIC', '纳斯达克'), ('usINX', '标普500'), ('hkHSI', '恒生指数'),
+]
+
+
+def quote_overseas():
+    """隔夜外围指数涨跌幅 (腾讯 gtimg): {'道琼斯': {'price': x, 'pct': -1.2}, ...}。
+
+    取不到/字段不足 → 该指数不出现 (调用方按 unknown 处理, 不按 0 猜)。
+    """
+    out = {}
+    raw = _curl('http://qt.gtimg.cn/q=' + ','.join(s for s, _ in OVERSEAS_SYMBOLS)).decode(
+        'gbk', errors='ignore')
+    for line in raw.split(';'):
+        line = line.strip()
+        if '="' not in line:
+            continue
+        sym = line.split('=', 1)[0].replace('v_', '').strip()
+        body = line.split('="', 1)[1].rstrip('"')
+        f = body.split('~')
+        name = dict(OVERSEAS_SYMBOLS).get(sym)
+        if not name or len(f) < 6:
+            continue
+        try:
+            cur, prev = float(f[3]), float(f[4])
+        except (TypeError, ValueError):
+            continue
+        if prev <= 0:
+            continue
+        out[name] = {'price': round(cur, 2), 'pct': round((cur / prev - 1) * 100, 2),
+                     'time': f[30] if len(f) > 30 else None}
+    return out
+
+
+def overseas_bias():
+    """隔夜外围 → 风险偏好判定 (只作提示, 不进任何门槛/仓位)。
+
+    纳指/标普均跌 ≥1.5% → 利空; 均涨 ≥1% → 利多; 其余 → 中性; 无数据 → unknown。
+    """
+    q = {}
+    try:
+        q = quote_overseas()
+    except (OSError, ValueError, TypeError, KeyError):
+        q = {}
+    nas, spx = q.get('纳斯达克'), q.get('标普500')
+    if not nas or not spx:
+        return {'status': 'unknown', 'bias': '未知', 'detail': '隔夜外围取不到', 'quotes': q}
+    avg = (nas['pct'] + spx['pct']) / 2
+    if nas['pct'] <= -1.5 and spx['pct'] <= -1.5:
+        bias, detail = '利空', f"纳指 {nas['pct']:+.2f}% / 标普 {spx['pct']:+.2f}% 双跌超1.5% → 谨慎, 不追高开"
+    elif avg >= 1.0:
+        bias, detail = '利多', f"纳指 {nas['pct']:+.2f}% / 标普 {spx['pct']:+.2f}% → 外围配合"
+    else:
+        bias, detail = '中性', f"纳指 {nas['pct']:+.2f}% / 标普 {spx['pct']:+.2f}%"
+    return {'status': 'ok', 'bias': bias, 'detail': detail, 'avg_pct': round(avg, 2), 'quotes': q}
 
 
 # ---------------- 公告 ----------------

@@ -45,10 +45,15 @@ class S7SingleSourceTest(unittest.TestCase):
         self.assertNotIn('live', list_of)
 
     def test_no_60s_live_polling_timer(self):
-        """60 秒 fetchLive7 定时器已删除; 只保留 5 分钟一次的 loadStatic."""
+        """60 秒 fetchLive7 定时器已删除; 快照轮询保留, 交易时段 60s / 盘后 5 分钟.
+
+        2027-01-01 用户体系要求"雷达 60 秒刷一次", 所以改成 refreshInterval() 动态节奏:
+        9:10~15:05 每 60s, 其余每 300s; 仍然只轮询后端快照 (loadStatic), 不做 live 直连。
+        """
         self.assertNotIn('fetchLive7(), 60000', self.html)
-        timers = re.findall(r'setInterval\(([^,]+),\s*(\d+)\)', self.html)
-        self.assertIn(('loadStatic', '300000'), timers, '快照轮询必须还在')
+        self.assertIn('function refreshInterval()', self.html)
+        self.assertIn('trading ? 60000 : 300000', self.html)
+        self.assertIn('loadStatic().finally(loop)', self.html)
 
     def test_s7_card_states_backend_source(self):
         """卡片上显式写明名单来自后端 (含门槛/闸门), 避免用户以为页面自算过."""

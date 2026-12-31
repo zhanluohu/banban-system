@@ -219,6 +219,16 @@ RULES = {
     '炸板减仓%': 50,
     '尾盘清仓条件': '明天连板概率低的 (断板/尾盘走弱/板块掉队) 尾盘清掉',
   },
+  # 🕘 盘前预检 (9:15~9:25, 用户体系「盘前只看三件事」):
+  #    ① 隔夜外围 ② 昨日涨停今日溢价 ③ 解禁/问询名单里的票是否入选
+  #    公告硬雷命中 → 候选直接不入选; 外围只做提示 (利空时不追高开), 不进任何门槛
+  '盘前预检': {
+    '公告硬雷标签': ['解禁', '监管问询', '立案调查'],
+    '公告回看天数': 7,
+    '外围利空线%': -1.5,      # 纳指与标普同时 ≤ -1.5% → 利空提示
+    '外围利多点%': 1.0,
+    '状态': 'enabled',
+  },
   # 🔥 连亏熔断 (2027-01-01): 连续亏损自动降仓, 亏到笔数上限暂停开新仓
   #    数据来自 state/trades.json (最近成交, 旧→新, 每条 {date,code,pnl_pct});
   #    文件缺失 → unknown, 不生效也不按 0 猜 (与账户回撤同一哲学)
@@ -285,6 +295,9 @@ MAINLINE_MIN_ZT = int(MAINLINE_RULES['板块涨停家数下限'])
 HARD_FILTER = RULES['打板硬过滤']
 EXIT_RULES = RULES['出场规则']
 LOSS_STREAK_RULES = RULES['连亏熔断']
+# 🚫 盘前公告硬雷: 命中即不入选 ('减持'/'业绩预警' 只标记, 不拦 —— 太常见, 拦住会清空名单)
+PREMARKET_VETO_TAGS = tuple(RULES['盘前预检']['公告硬雷标签'])
+_NEWS_VETO_CACHE = {}
 # 各策略真实入场基准 (SPEC §1.3): d0_close=D0 收盘买; d1_open=D+1 开盘买; none=无可比基准.
 # 归档回填的 d1_gain 基准一律是 D0 收盘 → 只有 d0_close 的策略能用它做熔断, 其余标 unknown.
 # s3: D0 收盘=封板涨停价, 按它成交等于假设买得到涨停 (60 日 737 笔可成交 0 笔) → 真实入场按 D+1 开盘.
@@ -4494,6 +4507,52 @@ def _enrich_candidate(c, short, phase, zt_meta=None, sector_counts=None, px_map=
     return c
 
 
+def build_premarket_check(gate=None, sent=None, daily=None):
+    """盘前 9:15~9:25 速览 (用户操盘体系: 盘前只看三件事)。
+
+    ① 隔夜外围: 纳指/标普双跌≥1.5% → 利空提示 (只提示, 不改门槛)
+    ② 昨日涨停今日溢价: 总开关 C 条件的同一口径 (昨日涨停池今日涨幅均值), 盘前未开盘 → unknown
+    ③ 解禁/问询名单: 从候选漏斗留档里数 level='解禁/问询' 的只数 + 逐只列名
+    仓位上限仍取「情绪仓位」表 (情绪定仓位), 这里只读不写。
+    """
+    sent = sent or {}
+    gate = gate or {}
+    # metrics 只有本次运行的 gate 对象里有; sent['market_gate'] 是精简副本 (无 metrics) → 优先 gate
+    gm = (gate.get('metrics') or (sent.get('market_gate') or {}).get('metrics') or {})
+    try:
+        from strategies import datasource as _ds
+        ov = _ds.overseas_bias()
+    except (ImportError, OSError, ValueError, TypeError) as _e:
+        record_issue('premarket', 'overseas', f'{type(_e).__name__}: {_e}')
+        ov = {'status': 'unknown', 'bias': '未知', 'detail': '外围数据模块不可用'}
+    leak = gm or {}
+    leak_avg, leak_n = leak.get('loss_effect_avg_pct'), leak.get('loss_effect_n')
+    news = [b for b in ((daily or {}).get('blocked') or []) if b.get('level') == '解禁/问询']
+    phase = str(sent.get('phase') or '')
+    cap = POS_BY_PHASE.get(phase)
+    items = [
+        {'key': '隔夜外围', 'status': ov.get('status'),
+         'note': ov.get('detail') or '取不到 (按未知处理, 不猜)'},
+        {'key': '昨日涨停今日溢价', 'status': 'ok' if leak_avg is not None else 'unknown',
+         'note': (f'{leak_avg:+.2f}% (n={leak_n}) ' +
+                  ('→ 亏钱' if leak_avg is not None and leak_avg <= float(GATE_RULES['亏钱效应阈值%'])
+                   else '→ 未触发亏钱效应')) if leak_avg is not None else '盘前无数据 (开盘后由总开关实时判定)'},
+        {'key': '解禁/问询名单', 'status': 'ok',
+         'note': (f'候选里 {len(news)} 只命中 → 已剔除: ' +
+                  '、'.join(f"{b['code']}{b.get('name') or ''}" for b in news[:5]))
+                 if news else '候选里 0 只命中 (近 7 天公告口径)'},
+        {'key': '仓位上限', 'status': 'ok',
+         'note': f"{phase or '阶段未知'} → 账户总仓 ≤{cap if cap is not None else '?'}% "
+                 f"(单票 {RULES['单票仓位']['单票%']}% × 最多 {RULES['单票仓位']['单批最多只数']} 只)"},
+    ]
+    return {'overseas': ov, 'loss_effect_pct': leak_avg, 'loss_effect_n': leak_n,
+            'news_veto': [{'code': b['code'], 'name': b.get('name')} for b in news],
+            'gate_decision': gate.get('decision'), 'gate_label': gate.get('label'),
+            'phase': phase, 'pos_cap_pct': cap, 'items': items,
+            'basis': '外围=腾讯 gtimg 外盘指数; 溢价=昨日涨停池今日涨幅均值 (总开关 C 同口径); '
+                     '解禁/问询=东财公告标题近 7 天; 免费源有延迟, 下单前人工复核'}
+
+
 def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
                         atr_map=None, top_n=6, atr_fn=None, r60_codes=None,
                         r60_map=None):
@@ -4992,6 +5051,33 @@ def _days_since_listing(list_date, today=None):
     return (t - d).days
 
 
+def _news_veto(code, today=None):
+    """公告标题级硬雷: 解禁 / 监管问询 / 立案调查 → 不入选 (操盘手盘前第 3 件事)。
+
+    口径: 东财公告近 7 天标题, 命中 announcements.RISK_TAGS 里的高危标签;
+          '减持'、'业绩预警' 只打标记不拦 (太常见, 一律拦住会把名单清空)。
+    取不到 → ('unknown') 不拦, 不按"没利空"猜。
+    返回 (hit_tags, status)
+    """
+    code = str(code or '').strip()
+    if not code:
+        return [], 'unknown'
+    key = (code, str(today or ''))
+    if key in _NEWS_VETO_CACHE:
+        return _NEWS_VETO_CACHE[key]
+    try:
+        from announcements import scan as _ann_scan
+        res = _ann_scan(code, days=7, today=today)
+        status = res.get('status') or 'unknown'
+        tags = [t for t in (res.get('tags') or []) if t in PREMARKET_VETO_TAGS] \
+            if status == 'ok' else []
+    except (ImportError, OSError, ValueError, TypeError, KeyError) as _e:
+        record_issue('announcements', 'news_veto', f'{code}:{type(_e).__name__}: {_e}')
+        tags, status = [], 'unknown'
+    _NEWS_VETO_CACHE[key] = (tags, status)
+    return _NEWS_VETO_CACHE[key]
+
+
 def _pick_hard_filter(code, name, z, fund, q, today=None, cfg=None):
     """打板硬过滤 (RULES['打板硬过滤']): 剔 ST/退市/次新 + 市值/换手/成交额区间 + 量能形态.
 
@@ -5251,11 +5337,12 @@ def track_signals(daily, date_str, quote_fn=None):
             'pending': sum(1 for r in rows if r.get('next_pct') is None)}
 
 
-def write_journal(daily, gate, sent, date_str, track=None, hot_boards=None):
+def write_journal(daily, gate, sent, date_str, track=None, hot_boards=None, premarket=None):
     """收盘交易日志 (用户: 每天三行) → logs/journal-YYYYMMDD.md.
 
     三行固定要回答: ① 今天情绪判断对不对 ② 买点好不好 ③ 哪条过滤规则误杀/误放。
     数字全部来自本次运行的输出, 不做主观描述; 次日收益由 track_signals 回填。
+    premarket: 盘前速览 (外围/溢价/解禁问询) → 附在 ① 里, 方便对照"盘前判断 vs 收盘结果"。
     """
     base = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs')
     os.makedirs(base, exist_ok=True)
@@ -5271,8 +5358,11 @@ def write_journal(daily, gate, sent, date_str, track=None, hot_boards=None):
          f"最高板 {gm.get('max_board')} (前 {gm.get('prev_max_board')}) · 涨停 {gm.get('limit_up_count')} 家",
          f"- 总开关: {(gate or {}).get('label')} (命中 {(gate or {}).get('hits')} 条) · "
          f"情绪分 {(gate or {}).get('sentiment_score')}",
-         f"- 亏钱效应: {gm.get('loss_effect_avg_pct')}% (昨日涨停 n={gm.get('loss_effect_n')})",
-         '', '## ② 买点 (今天好不好)', '']
+         f"- 亏钱效应: {gm.get('loss_effect_avg_pct')}% (昨日涨停 n={gm.get('loss_effect_n')})"]
+    if premarket:
+        for _it in (premarket.get('items') or [])[:4]:
+            L.append(f"- 盘前·{_it['key']}: {_it['note']}")
+    L += ['', '## ② 买点 (今天好不好)', '']
     if rows:
         for r in rows:
             p = r.get('plan') or {}
@@ -5297,8 +5387,8 @@ def write_journal(daily, gate, sent, date_str, track=None, hot_boards=None):
     if tops:
         L += ['', '## ⑤ 四榜 Top5 (截图入档)', '- 妖股榜: ' +
               ' / '.join(f"{t.get('code')}{t.get('name')}" for t in tops[:5])]
-    L += ['', '## 每周日统计', '- 跑 `python3 tools/review_stats.py` 看胜率/盈亏比/最大回撤, '
-          '用数据改参数 (不靠印象)']
+    L += ['', '## 每周日统计', '- 跑 `python3 tools/trade_stats.py` 看胜率/盈亏比/最大回撤 '
+          '(读 logs/picks_track.jsonl, 按策略与淘汰原因分组; 用数据改参数, 不靠印象)']
     try:
         with open(fp, 'w', encoding='utf-8') as f:
             f.write('\n'.join(L) + '\n')
@@ -5431,6 +5521,15 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                             'reasons': [f"所属板块「{ind}」今日涨停 {_ml['zt_count']} 只 "
                                         f"<{MAINLINE_MIN_ZT} 只 (冷门/独立个股)"],
                             'items': [], 'shorts': sorted(set(item['shorts']))})
+            continue
+        # 🚫 解禁/问询名单 (操盘手盘前第 3 件事): 近 7 天公告命中解禁/监管问询/立案 → 不入选
+        #    取不到公告 → 不拦 (status=unknown 留痕), 不按"没利空"猜
+        _nv_tags, _nv_status = _news_veto(code, today=(sent.get('date') or None))
+        if _nv_tags:
+            blocked.append({'code': code, 'name': name, 'level': '解禁/问询',
+                            'reasons': [f'近 7 天公告命中: {"、".join(_nv_tags)}'],
+                            'items': [], 'news_status': _nv_status,
+                            'shorts': sorted(set(item['shorts']))})
             continue
         _pm = _peer_med.get(ind) or (None, 0)
         val = _valuation(fund, _match_industry_pe(ind, ind_pe)[0],
@@ -6482,10 +6581,17 @@ def run():
             record_issue('signal_log', 'write', f'{type(_e).__name__}: {_e}')
     out['daily_picks'] = daily
     _attach_dragon(daily.get('rows'))
+    # 🕘 盘前速览 (9:15~9:25): 隔夜外围 / 昨日涨停溢价 / 解禁问询名单 / 仓位上限
+    _pre = build_premarket_check(gate, sent, daily)
+    out['premarket'] = _pre
+    print("\n  🕘 盘前速览 (9:15~9:25, 只看这三件事)")
+    for _it in _pre['items']:
+        print(f"     · {_it['key']}: {_it['note']}")
     # 📓 收盘交易日志 (三行: 情绪/买点/误杀) + 信号跟踪 (次日收益回填), 落 logs/ 不入库
     try:
         _track = track_signals(daily, date_str, quote_fn=fetch_realtime)
-        _jp = write_journal(daily, gate, sent, date_str, track=_track, hot_boards=hot_boards)
+        _jp = write_journal(daily, gate, sent, date_str, track=_track, hot_boards=hot_boards,
+                            premarket=_pre)
         if _jp:
             print(f"  📓 交易日志: logs/{os.path.basename(_jp)} "
                   f"(回填 {_track['filled']} 条 / 新记 {_track['appended']} 条 / "

@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 02:35:43",
+  "time": "2027-01-01 02:42:38",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -667,7 +667,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 02:36:13",
+    "generated_at": "20261231 02:43:05",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -1634,7 +1634,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 02:36:13",
+    "asof": "2027-01-01 02:43:04",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1757,7 +1757,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 10987
+      "elapsed_ms": 6867
     }
   },
   "newstrats": {
@@ -2376,7 +2376,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 02:36:13",
+    "generated_at": "2027-01-01 02:43:05",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2597,12 +2597,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123273"
+      "detail": "sh920575"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920575"
+      "detail": "sh123273"
     },
     {
       "scope": "fetch_realtime",
@@ -9497,29 +9497,9 @@
     "date": "20261231",
     "top_n": 2,
     "picked": 0,
-    "scored_total": 5,
+    "scored_total": 4,
     "rows": [],
     "blocked": [
-      {
-        "code": "002474",
-        "name": "榕基软件",
-        "level": "硬过滤",
-        "reasons": [
-          "爆量(换手 40.8% >25%, 筹码散)"
-        ],
-        "items": [],
-        "metrics": {
-          "float_mv_yi": 42.1,
-          "turnover": 40.84,
-          "amount_yi": 17.0,
-          "zbc": null,
-          "lb": null,
-          "list_days": null
-        },
-        "shorts": [
-          "s9"
-        ]
-      },
       {
         "code": "000402",
         "name": "金 融 街",
@@ -9552,6 +9532,19 @@
         ]
       },
       {
+        "code": "002105",
+        "name": "信隆健康",
+        "level": "解禁/问询",
+        "reasons": [
+          "近 7 天公告命中: 解禁"
+        ],
+        "items": [],
+        "news_status": "ok",
+        "shorts": [
+          "s6"
+        ]
+      },
+      {
         "code": "002543",
         "name": "万和电气",
         "level": "硬过滤",
@@ -9569,6 +9562,26 @@
         },
         "shorts": [
           "s6"
+        ]
+      },
+      {
+        "code": "002474",
+        "name": "榕基软件",
+        "level": "硬过滤",
+        "reasons": [
+          "爆量(换手 40.8% >25%, 筹码散)"
+        ],
+        "items": [],
+        "metrics": {
+          "float_mv_yi": 42.1,
+          "turnover": 40.84,
+          "amount_yi": 17.0,
+          "zbc": null,
+          "lb": null,
+          "list_days": null
+        },
+        "shorts": [
+          "s9"
         ]
       },
       {
@@ -9591,8 +9604,8 @@
         ]
       },
       {
-        "code": "002105",
-        "name": "信隆健康",
+        "code": "002221",
+        "name": "东华能源",
         "level": "否决",
         "reasons": [
           "一票否决: 技术分析师(已跌破 MA20，趋势走坏)"
@@ -9606,11 +9619,16 @@
             "技术分析师",
             "否决",
             "已跌破 MA20，趋势走坏"
+          ],
+          [
+            "风险官",
+            "反对",
+            "交易所交易异常波动/风险提示"
           ]
         ]
       }
     ],
-    "blocked_n": 5,
+    "blocked_n": 6,
     "risk_scanned": 25,
     "windows": {
       "a": {
@@ -9659,5 +9677,70 @@
       "sentiment_score": 48.1
     },
     "note": "分级出场: 强势延续(继续涨停+板块发酵)持有 / 冲高乏力(封板不稳/板块掉队)先卖 50% / 硬止损 / 时间止损 + 次日竞价复核 (低开≤-2% 直接放弃, 高开>7% 先减半); 不再 D+2 一刀切收盘卖。清单是\"条件 + 价位 + 失效价\", 不是保证收益; 免费行情源有延迟, 下单前必须人工复核 (竞价/封单/公告)。"
+  },
+  "premarket": {
+    "overseas": {
+      "status": "ok",
+      "bias": "中性",
+      "detail": "纳指 -1.38% / 标普 -1.20%",
+      "avg_pct": -1.29,
+      "quotes": {
+        "道琼斯": {
+          "price": 49394.83,
+          "pct": -1.14,
+          "time": "2026-12-31 13:43:00"
+        },
+        "纳斯达克": {
+          "price": 24388.42,
+          "pct": -1.38,
+          "time": "2026-12-31 13:43:00"
+        },
+        "标普500": {
+          "price": 7243.59,
+          "pct": -1.2,
+          "time": "2026-12-31 13:43:00"
+        },
+        "恒生指数": {
+          "price": 22773.48,
+          "pct": 0.22,
+          "time": "2026/12/31 18:31:29"
+        }
+      }
+    },
+    "loss_effect_pct": 1.91,
+    "loss_effect_n": 25,
+    "news_veto": [
+      {
+        "code": "002105",
+        "name": "信隆健康"
+      }
+    ],
+    "gate_decision": "open",
+    "gate_label": "✅ 放开 (总开关: 可出手)",
+    "phase": "回暖期",
+    "pos_cap_pct": 50,
+    "items": [
+      {
+        "key": "隔夜外围",
+        "status": "ok",
+        "note": "纳指 -1.38% / 标普 -1.20%"
+      },
+      {
+        "key": "昨日涨停今日溢价",
+        "status": "ok",
+        "note": "+1.91% (n=25) → 未触发亏钱效应"
+      },
+      {
+        "key": "解禁/问询名单",
+        "status": "ok",
+        "note": "候选里 1 只命中 → 已剔除: 002105信隆健康"
+      },
+      {
+        "key": "仓位上限",
+        "status": "ok",
+        "note": "回暖期 → 账户总仓 ≤50% (单票 20% × 最多 2 只)"
+      }
+    ],
+    "basis": "外围=腾讯 gtimg 外盘指数; 溢价=昨日涨停池今日涨幅均值 (总开关 C 同口径); 解禁/问询=东财公告标题近 7 天; 免费源有延迟, 下单前人工复核"
   }
 }
