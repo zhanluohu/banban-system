@@ -2032,3 +2032,19 @@ capital_flow / sector_resonance, 前端 `_renderTradePlan` 也在渲染——**�
   `git checkout -- run_all_result.json` 恢复。判断"有没有被覆盖"看 `date` 字段是否变成今天。
 - 口令进 URL 方便但有泄露面 (隧道日志/浏览器历史), 只适合个人自用; 要给别人用就上表单登录 + 反向代理 HTTPS。
 - 静态托管永远只能显示快照: 打板要看的是涨停池/封单/炸板, 这些都是爬虫现抓的, 没有后端就没有实时。
+
+## #100 本机实时后端 + 免费隧道一键脚本 (2027-01-01)
+**日期**: 2027-01-01
+
+**改动** `tools/live.sh`:
+- `up/down/status/url/logs/run` 六个子命令: 后台起 Flask + Cloudflare 快速隧道, 两者崩溃各自自动重启 (3s/5s)。
+- 自动抓 `https://xxx.trycloudflare.com` 写 `.live/tunnel_url.txt`, 并打印
+  `静态站/?api=<隧道>&token=<口令>` 与 `后端/login?token=<口令>` 两条可用链接。
+- 自动下载 cloudflared (mac arm64/x64、linux arm64/x64 到 ~/.local/bin); 下载失败给出降级路径 (NO_TUNNEL=1 走局域网)。
+- `install-autostart`: macOS 写 launchd plist (KeepAlive), Linux 写 systemd --user unit (Restart=always)。
+
+**教训**:
+- 后台守护不能用 `nohup python3 server.py &` 了事: server 崩了没人拉; 用 `run` 前台循环 + launchd/systemd 双层保险。
+- `down` 必须连"循环重启的子 shell"一起杀, 否则父进程死了子 shell 还会把 python 再拉起来 (实测出现过残留进程)。
+- 隧道地址每次重启都会变: 所以地址落 `.live/tunnel_url.txt`, 由 `url` 子命令统一生成链接,
+  不要让人手动抄; 想要固定域名得上 Cloudflare 实名账户的 named tunnel。

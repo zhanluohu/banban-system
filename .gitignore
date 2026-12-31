@@ -39,3 +39,8 @@ config/feishu_webhook.txt
 .cache/
 
 secrets.local.json
+state/login.txt
+state/holdings.json
+state/trades.json
+state/account.json
+.live/
