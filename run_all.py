@@ -1319,6 +1319,20 @@ def _to_sina_symbol(code):
     s = str(code)
     return ('sh' if s.startswith(('6', '9')) else 'sz') + s
 
+def _kline_fallback(code, days):
+    """新浪日K失败 → 腾讯日K兜底 (多源接入层 strategies/datasource.py)。字段与新浪对齐。"""
+    try:
+        from strategies import datasource as _ds
+        bars = _ds.kline_tencent(code, days)
+        if bars:
+            log.warning(f'  🔌 日K兜底: {code} 新浪失败 → 腾讯')
+            return [{'day': b['date'], 'open': b['open'], 'high': b['high'],
+                     'low': b['low'], 'close': b['close'], 'volume': b['volume']} for b in bars]
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        pass
+    return []
+
+
 def fetch_sina_kline(code, days=HOT_KLINE_BARS, use_cache=True):
     """新浪日 K (唯一可用历史 K 线源; 东财 push2his / 腾讯 ifzq 在本环境不可用).
 
@@ -1338,7 +1352,8 @@ def fetch_sina_kline(code, days=HOT_KLINE_BARS, use_cache=True):
            f'CN_MarketData.getKLineData?symbol={_to_sina_symbol(code)}'
            f'&scale=240&ma=no&datalen={days}')
     raw = http_get_bytes(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=HOT_HTTP_TIMEOUT)
-    if not raw: return []
+    if not raw:
+        return _kline_fallback(code, days)
     try:
         text = raw.decode('utf-8', 'ignore').strip()
         if text.startswith('var '):
@@ -1347,7 +1362,9 @@ def fetch_sina_kline(code, days=HOT_KLINE_BARS, use_cache=True):
     except (ValueError, UnicodeDecodeError) as e:
         log.warning(f'  ⚠️ 新浪日K解析失败 {code}: {type(e).__name__}: {e}')
         return []
-    if not isinstance(data, list): return []
+    if not isinstance(data, list): return _kline_fallback(code, days)
+    if not data:
+        return _kline_fallback(code, days)
     try:
         os.makedirs(cache_dir, exist_ok=True)
         with open(cp, 'w') as f:

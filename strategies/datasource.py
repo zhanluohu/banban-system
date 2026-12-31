@@ -43,6 +43,16 @@ def _key(name):
     return os.environ.get(name) or _secrets().get(name) or ''
 
 
+def _curl(url, headers=None, timeout=8):
+    """urllib 被指纹拦截时用 curl 兜底 (新浪 hq 在本机只认 curl)。"""
+    import subprocess
+    cmd = ['curl', '-sk', '-m', str(timeout), url]
+    for k, v in (headers or {}).items():
+        cmd += ['-H', f'{k}: {v}']
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 3)
+    return (r.stdout or '').encode('utf-8', errors='ignore')
+
+
 def _http(url, headers=None, data=None, timeout=6):
     h = {'User-Agent': _UA}
     h.update(headers or {})
@@ -76,7 +86,12 @@ def quote_tencent(codes):
 
 def quote_sina(codes):
     q = ','.join(_sym(c) for c in codes)
-    raw = _http(f'https://hq.sinajs.cn/list={q}', headers={'Referer': 'https://finance.sina.com.cn/'}).decode('gbk', errors='ignore')
+    try:
+        raw = _http(f'https://hq.sinajs.cn/list={q}',
+                    headers={'Referer': 'https://finance.sina.com.cn/'}).decode('gbk', errors='ignore')
+    except OSError:      # 403 指纹拦截 → curl 兜底
+        raw = _curl(f'https://hq.sinajs.cn/list={q}',
+                    headers={'Referer': 'https://finance.sina.com.cn/'}).decode('gbk', errors='ignore')
     out = {}
     for line in raw.split(';'):
         if '="' not in line:
@@ -174,6 +189,15 @@ def kline(code, days=60):
 
 # ---------------- 公告 ----------------
 
+def announce_eastmoney(code, days=45):
+    u = ('https://np-anotice-stock.eastmoney.com/api/security/ann'
+         f'?sr=-1&page_size=30&page_index=1&ann_type=A&client_source=web&stock_list={code}')
+    raw = _http(u, headers={'Referer': 'https://data.eastmoney.com/'}, timeout=8)
+    j = json.loads(raw.decode('utf-8', errors='ignore'))
+    return [{'date': str(a.get('notice_date'))[:10], 'title': a.get('title')}
+            for a in ((j.get('data') or {}).get('list') or [])]
+
+
 def announce_cninfo(code, days=45):
     data = urllib.parse.urlencode({
         'pageNum': '1', 'pageSize': '30', 'column': 'szse', 'tabName': 'fulltext',
@@ -187,6 +211,18 @@ def announce_cninfo(code, days=45):
             for a in (j.get('announcements') or [])]
 
 
+def announce(code, days=45):
+    """公告兜底: 东财 → 巨潮。"""
+    for fn in (announce_eastmoney, announce_cninfo):
+        try:
+            rows = fn(code, days)
+        except (OSError, ValueError, TypeError, KeyError):
+            rows = []
+        if rows:
+            return rows, fn.__name__.replace('announce_', '')
+    return [], None
+
+
 # ---------------- 探活 ----------------
 
 def health():
@@ -195,11 +231,12 @@ def health():
         ('新浪行情', lambda: bool(quote_sina(['000001']))),
         ('新浪日K', lambda: bool(kline_sina('000001', 5))),
         ('腾讯日K', lambda: bool(kline_tencent('000001', 5))),
-        ('巨潮公告', lambda: bool(announce_cninfo('000001'))),
+        ('东财公告', lambda: bool(announce_eastmoney('000001'))),
+        ('巨潮公告(备)', lambda: bool(announce_cninfo('000001'))),
         ('深交所清单', lambda: 'recordcount' in _http(
             'http://www.szse.cn/api/report/ShowReport/data?SHOWTYPE=JSON&CATALOGID=1110'
         ).decode('utf-8', errors='ignore')),
-        ('同花顺(需THS_KEY)', lambda: bool(_key('THS_KEY')) and bool(quote_ths(['000001']))),
+        ('同花顺(需THS_KEY)', lambda: bool(_key('THS_KEY')) and bool(quote_ths(['000001']))),  # 端点不可达时显示未启用
         ('雪球(需XQ_TOKEN)', lambda: bool(_key('XQ_TOKEN')) and bool(quote_xueqiu(['000001']))),
     ]
     res = []
