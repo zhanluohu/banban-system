@@ -4876,6 +4876,34 @@ def _horizon_plan(atr_pct, ref_price):
                       '目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律')}
 
 
+def _plan_at_entry(plan, entry):
+    """目标/止损按真实买入区间 (entry) 重算 —— 不再按现价 ref 算.
+
+    原口径 stop = ref×(1−stop_pct) / target = ref×(1+target_pct) 用的是"现价";
+    但「等回踩 MA20」的票 entry.a 是 MA20~MA20×1.03, 现价远高于入场价,
+    于是出现"买 5.98~6.16、止损 7.01、目标 7.93"这种止损高于买点的自相矛盾单
+    (2026-12-31 盘中 002474 榕基软件 / 000020 深华发Ａ).
+    新口径: 止损 = 区间下沿×(1−stop_pct) < 买点, 目标 = 区间上沿×(1+target_pct) > 买点,
+    两条不等式由结构保证, 与现价和 MA20 的相对位置无关; stop_pct / target_pct 不变.
+    entry 为空 (不买 / 缺 ATR / 缺现价) → 原样返回, 不给半截价位.
+    """
+    a = (entry or {}).get('a') or {}
+    lo, hi = _fnum(a.get('low')), _fnum(a.get('high'))
+    if not plan or lo <= 0 or hi <= 0:
+        return plan
+    out = dict(plan)
+    out['stop_price'] = round(lo * (1 - plan['stop_pct'] / 100.0), 2)
+    out['target_price'] = round(hi * (1 + plan['target_pct'] / 100.0), 2)
+    # 分档目标同基准 (区间上沿), 否则 steps 与 target_price 又是两套价
+    out['steps'] = [{'days': s['days'], 'pct': s['pct'],
+                     'price': round(hi * (1 + s['pct'] / 100.0), 2)}
+                    for s in (plan.get('steps') or [])]
+    out['basis'] = (plan['basis'] + '; 止损/目标以 entry 买入区间为基准重算'
+                    ' (止损=下沿×(1−stop_pct), 目标=上沿×(1+target_pct)), '
+                    '不再用现价 ref 算, 避免止损高于买点')
+    return out
+
+
 def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=None,
                       atr_map=None, fund_map=None, ind_pe=None, kline_fn=None,
                       top_n=None, sector_max=None, risk_map=None):
@@ -5011,20 +5039,10 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                        'float_mv_yi': round(mv, 1) if mv else None})
     scored.sort(key=lambda x: (-x['score'], -x['hits'], x['code']))
 
-    # ③ 取前 N, 同行业最多 sector_max 只
-    picked, per_sector = [], {}
-    for it in scored:
-        ind = it['industry'] or '(未知)'
-        if per_sector.get(ind, 0) >= sector_max:
-            continue
-        per_sector[ind] = per_sector.get(ind, 0) + 1
-        picked.append(it)
-        if len(picked) >= top_n:
-            break
-
-    # ④ 每只票补齐: 六维理由 + 两档买入窗口 + 1~15 天目标 + 安全线
-    rows = []
-    for rank, it in enumerate(picked, 1):
+    # ③ 先判"能不能买", 再占坑: 被安全线否决 (verdict 含「不买」或 entry 为空) 的票
+    #    不占 top N 名额, 直接顺位补位 (2026-12-31: 002543 万和电气 判「不买」却排第 1)
+    def _prep(it):
+        """单只票的现价/目标/止损/两档买点/结论 —— 选坑、补位、成行都只认这一份结论."""
         code = it['code']
         z = it['zt'] or {}
         fund = it['fund'] or {}
@@ -5041,18 +5059,6 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                 record_issue('daily_picks', 'kline', f'{code}:{type(e).__name__}: {e}')
                 closes = []
         safe = _safe_line(ref, closes, atr)
-        it['industry'] = it['industry'] or (fund.get('industry') or '')
-        ind_row, ind_name = _match_industry_pe(it['industry'], ind_pe)
-        # 缺失字段兜底: 不在今日涨停池的票 (s2/s4/s6/s9/融合票) 没有 zt_meta,
-        # 换手率取腾讯实时, 流通市值取东财 f21 —— 不写 0.0% / None (lessons #87)
-        to = round(_fnum(it['to']) or _fnum(q.get('turnover')), 2) or None
-        float_mv = it['float_mv_yi'] or fund.get('float_mv_yi') or q.get('float_mv') or q.get('total_mv')
-        seal_wan = round(_fnum(z.get('今日封单')) / 1e4, 0) if z else None
-        # 质地分级: 亏损或 ROE<0 → poor, ROE>=8 且 PE>0 → good
-        pe_v, roe_v = fund.get('pe'), fund.get('roe')
-        quality = ('poor' if ((pe_v is not None and pe_v <= 0) or (roe_v is not None and roe_v < 0))
-                   else 'good' if ((roe_v or 0) >= 8 and pe_v and pe_v > 0)
-                   else 'ok')
         if not plan:
             verdict = '缺 ATR, 不给目标'
         elif safe.get('ma20') is None:
@@ -5088,6 +5094,53 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                               'high': round(ref * 1.050, 2),
                               'cond': '当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追',
                               'bad_below': round(ref * 0.97, 2)}
+        # 止损/目标跟着真实买入价走: 按现价 ref 算会出"买 5.98~6.16、止损 7.01"的矛盾单
+        plan = _plan_at_entry(plan, entry)
+        return {'ref': ref, 'atr': atr, 'plan': plan, 'safe': safe,
+                'verdict': verdict, 'entry': entry}
+
+    picked, per_sector, vetoed = [], {}, []
+    for it in scored:
+        pre = _prep(it)
+        # 没有失效价 (plan 缺 ATR) 的票同样不占名额: 只有买点没有止损 = 半截条件单
+        if '不买' in pre['verdict'] or not pre['entry'] or not pre['plan']:
+            vetoed.append({'code': it['code'], 'name': it['name'], 'score': it['score'],
+                           'verdict': pre['verdict'], 'ref_price': pre['ref'],
+                           'shorts': it['shorts']})
+            continue
+        ind = it['industry'] or '(未知)'
+        if per_sector.get(ind, 0) >= sector_max:
+            continue
+        per_sector[ind] = per_sector.get(ind, 0) + 1
+        it['_prep'] = pre
+        picked.append(it)
+        if len(picked) >= top_n:
+            break
+
+    # ④ 每只票补齐: 六维理由 + 两档买入窗口 + 1~15 天目标 + 安全线
+    rows = []
+    for rank, it in enumerate(picked, 1):
+        code = it['code']
+        z = it['zt'] or {}
+        fund = it['fund'] or {}
+        q = rt_map.get(code) or {}
+        pre = it['_prep']        # 买点/止损/目标/结论已在 ③ 定死, 这里只补字段, 不重算
+        ref, atr, plan = pre['ref'], pre['atr'], pre['plan']
+        safe, verdict, entry = pre['safe'], pre['verdict'], pre['entry']
+        it['industry'] = it['industry'] or (fund.get('industry') or '')
+        ind_row, ind_name = _match_industry_pe(it['industry'], ind_pe)
+        # 缺失字段兜底: 不在今日涨停池的票 (s2/s4/s6/s9/融合票) 没有 zt_meta,
+        # 换手率取腾讯实时, 流通市值取东财 f21 —— 不写 0.0% / None (lessons #87)
+        to = round(_fnum(it['to']) or _fnum(q.get('turnover')), 2) or None
+        float_mv = it['float_mv_yi'] or fund.get('float_mv_yi') or q.get('float_mv') or q.get('total_mv')
+        seal_wan = round(_fnum(z.get('今日封单')) / 1e4, 0) if z else None
+        # 质地分级: 亏损或 ROE<0 → poor, ROE>=8 且 PE>0 → good
+        pe_v, roe_v = fund.get('pe'), fund.get('roe')
+        quality = ('poor' if ((pe_v is not None and pe_v <= 0) or (roe_v is not None and roe_v < 0))
+                   else 'good' if ((roe_v or 0) >= 8 and pe_v and pe_v > 0)
+                   else 'ok')
+        # verdict / entry / plan 已在 ③ 的 _prep() 里定死 (含按 entry 重算的止损与目标),
+        # 这里不再重算: 否则两处各算一遍, 又是一套口径
         reasons = {
             '题材': f"{it['industry'] or '未知行业'} · 同题材今日涨停 {sector_counts.get(it['industry'], 0)} 只"
                     + (' · 🔥强共振' if sector_counts.get(it['industry'], 0) >= 5
@@ -5153,6 +5206,9 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         'rows': _rows,
         'blocked': blocked,
         'blocked_n': len(blocked),
+        # 走了打分但被安全线否决 (不买 / 没买入区间) 的票: 不占 top N 名额, 只在这里留档
+        'vetoed': vetoed,
+        'vetoed_n': len(vetoed),
         'risk_scanned': sum(1 for v in risk_map.values() if v.get('checked')),
         'windows': {'a': {'range': f'{WINDOW_A[0]}-{WINDOW_A[1]}', 'use': '早盘确认买点'},
                     'b': {'range': f'{WINDOW_B[0]}-{WINDOW_B[1]}', 'use': '尾盘确认买点'}},
@@ -5160,8 +5216,10 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                   '候选 = s8+s10 去重; 先排雷 (公告标题 + 财务/交易硬指标: 立案/行政处罚/'
                   '风险警示/退市/虚假记载/资金占用/非标意见/面值退市 → 直接踢出), 再打分 = 融合分 '
                   '+ 0.10×(命中策略数-1) + 题材共振 + 封单占流通 + 估值低估 − 炸板/亏损/软雷风险; '
-                  '同行业最多 2 只; 目标/止损/持有期按个股 ATR14; 目标 = hold_days 内可及幅度 '
+                  '同行业最多 2 只; 被安全线否决 (不买 / 无买入区间) 的票不占名额, 顺位补位; '
+                  '目标/止损/持有期按个股 ATR14; 目标 = hold_days 内可及幅度 '
                   '(0.9×ATR×√hold_days, 夹 5%~40%), 止损 = clamp(1.5×ATR, 4%, 7%) 服从铁律 -7%; '
+                  '止损/目标以 entry 买入区间为基准 (止损=下沿×(1−stop_pct), 目标=上沿×(1+target_pct)); '
                   '建议仓位按 1/止损 风险预算并硬截断单票 ≤6%。'),
         'position_limits': {'max_single_pct': DAILY_POS_MAX,
                             'max_total_pct': DAILY_TOTAL_POS_MAX,
@@ -5758,6 +5816,9 @@ def run():
                   f"仓位≤{_r.get('risk_parity_pos_pct')}%")
     else:
         print("\n  📌 每日买入清单: 今日无候选")
+    if daily['vetoed_n']:
+        print(f"  🚧 安全线否决 {daily['vetoed_n']} 只 (不买/无买入区间, 不占 top{daily['top_n']} 名额): "
+              + ' / '.join(f"{v['code']}{v['name']}[{v['verdict']}]" for v in daily['vetoed'][:6]))
     with open(out_file,'w',encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2, default=str)
     print(f"\n  ✅ 结果已保存: {out_file}")

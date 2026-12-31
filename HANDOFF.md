@@ -135,17 +135,17 @@ python3 -m pytest -q
 
 | 文件 | 行数 | 职责 | 关键入口 |
 |---|---|---|---|
-| `run_all.py` | 6002 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、可成交性预判（`attach_no_fill_precheck`：D 收盘距涨停价 <0.5% 标「次日高风险买不进」，只标记不删票）、s3 尾盘时间窗、每策略输出上限 5 只、候选盘口原始值补字段（`attach_rt_fields`）、下行风险快照（`risk_metrics.attach_downside_risk`：候选 `downside` / 顶层 `downside_risk`）、日清单 ATR 目标/止损与仓位上限（`_horizon_plan` 目标 clamp(0.9×ATR×√hold_days,5,40)、止损 clamp(1.5×ATR,4,7)，`position_limits` 单票 ≤6%/总仓 ≤30%）、JSON 输出、注册表自检 | 见 §4.2 函数锚点（2026-12-21 日清单/策略改造合并后整体后移，以 `grep -n "def "` 现查为准） |
+| `run_all.py` | 6170 行 | 规则、数据源、11 策略、情绪、仓位、妖股榜（全市场主板 · 多头刚启动）、T+1 风险闸门、首板追高门槛（20 日涨幅 ≤15%）+ 60 日涨幅 / 20 日涨幅风险标记、可成交性预判（`attach_no_fill_precheck`：D 收盘距涨停价 <0.5% 标「次日高风险买不进」，只标记不删票）、s3 尾盘时间窗、每策略输出上限 5 只、候选盘口原始值补字段（`attach_rt_fields`）、下行风险快照（`risk_metrics.attach_downside_risk`：候选 `downside` / 顶层 `downside_risk`）、日清单 ATR 目标/止损与仓位上限（`_horizon_plan` 目标 clamp(0.9×ATR×√hold_days,5,40)、止损 clamp(1.5×ATR,4,7)，`position_limits` 单票 ≤6%/总仓 ≤30%）、JSON 输出、注册表自检 | 见 §4.2 函数锚点（2026-12-21 日清单/策略改造合并后整体后移，以 `grep -n "def "` 现查为准） |
 | `weak_turn.py` | 184 行 | s9 弱转强（独立模块，import `run_all` 工具函数；2026-12-19 补 D0 盘口 + D-1 炸板/封板字段） | `scan_weak_turn()` `weak_turn.py:15` |
 | `backtest.py` | 792 行 | 归档、D+1/D+3/D+5 回填、信号健康度、规则差异、三层记忆权重 | `main()` `backtest.py:758` |
 | `backtest_history.py` | 2354 行 | 250 日历史 replay（ZT/ZB/QS/龙虎榜 + K 线 + 7 策略；默认合法 T+1 出场；高开 >7% 闸门默认开启、s3/s5/s8/s9/s10 适用，`--no-gap-guard` 可关；`_ths_hhmmss` 固定 UTC+8） | `main()` `backtest_history.py:2307`；`run()` `:1607` |
 | `server.py` | 588 行 | Flask 5055 聚合 API + 定时刷新 | `refresh_loop()` `server.py:402`；`/api/dashboard` `:521`（def `:523`） |
 | `start.sh` | 267 行 | 一键运行（full/intraday 两模式，`--no-deploy` 可叠加跳过部署）+ 四道闸门 + 部署 | 顺序见 §9.2 |
 | `start_flask.sh` | 34 行 | Flask 启动/重启/健康检查 | `:11` 依赖检查 |
-| `pages/index.html` | 1467 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染） + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1377`；`renderAll()` `:687`；`renderBoards()` `:1069`；`renderT1Risk()` `:1109`；`renderS3Preview()` `:1133`；`renderEnv()` `:1183`；`renderSector()` `:1265`；`renderRow()` `:545` |
+| `pages/index.html` | 1567 行 | 唯一前端产物（**顶部常驻「🧪 观察期」横幅** + **「🌡️ 今日环境」一行式区块（读 JSON `env`）** + manifest 驱动的策略卡片与速查图例 + T+1 闸门 + 20 日涨幅列/60 日+20 日涨幅风险标记 + 可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染） + 板块退潮提示 + s3 双段 + **候选盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板，空值不渲染）** + 「已截取前 5」标注 + **底部「📉 历史结论（250 日）」可折叠区块**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | `loadStatic()` `:1377`；`renderAll()` `:687`；`renderBoards()` `:1069`；`renderT1Risk()` `:1109`；`renderS3Preview()` `:1133`；`renderEnv()` `:1183`；`renderSector()` `:1265`；`renderRow()` `:545` |
 | `strategy_manifest.json` | — | 11 策略单一来源：key/tag/hold/front.order/console 列/push/shadow | `run_all.py:26-51` 读取；`--check-registry` 比对 |
 | `memory/lessons.md` | 1907 行 | 89 条有效教训（编号 #1–#94；#24 作废；#52 拆 A/B） | 改前 `grep -n` |
-| `INDEX.md` | 567 行 | 事实上的 README（含过期数字，见 §12） | — |
+| `INDEX.md` | 569 行 | 事实上的 README（含过期数字，见 §12） | — |
 | `INDEX_MAP_V2.md` | 287 行 | 速查索引（入口/代码/数据源/策略/测试） | — |
 | `agents/PROMPT.md` | 158 行 | Agent 行为手册（铁律/情绪/11 策略） | — |
 | `docs/` | 35 文件（34 md + 评审记录.jsonl） | gap 与胜率归因、漂移台账、s11 五档 spec、**妖股榜 M5 合并 spec（新，口径）** + 妖股榜 v2 spec（数据源/漏斗）+ 旧妖股榜 spec（已被取代）、T+1 风险闸门方案、口径统一记录、风险口径与现状、策略改造方案 + 附录 + 借鉴与风控清单 + 优点融合方案（含 P2-11 与 §6.3 数据可达性复算清单）、策略设计与回测、口径/验证/裁决/任务单等专题文档、评审记录.jsonl | 见 §11 |
@@ -603,7 +603,7 @@ CI 配置：`.github/workflows/tests.yml` 在 push/PR 上跑：Python 3.11（17 
 
 | 文档 | 行数 | 作用 | 什么时候必须改 |
 |---|---|---|---|
-| `INDEX.md` | 567 行 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
+| `INDEX.md` | 569 行 | 事实上的 README：闸门、策略表、数据源坑、部署、回测 | 策略数/字段/闸门/部署方式变化；但它有过期数字（§12），引用前现算 |
 | `INDEX_MAP_V2.md` | 287 行 | 速查索引（入口/代码/数据源/策略/测试/lessons 主题） | 与 INDEX 同步；不复述细节 |
 | `agents/PROMPT.md` | 158 行 | Agent 行为手册（铁律/情绪/11 策略） | 策略口径变化、启动语义变化（如部署不 exit 1） |
 | `memory/lessons.md` | 1907 行 | 89 条有效教训（编号 #1–#94；#24 作废；#52 拆 A/B） | 每次踩坑追加；同题以编号大的为准 |

@@ -69,7 +69,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 
 | 文件 | 大小 / 行数 | 作用 | 改之前先读什么 |
 |------|------------|------|---------------|
-| `run_all.py` | 311K / 6002 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **可成交性预判（D 收盘距涨停价 <0.5% 标记「次日高风险买不进」，只标记不删票）** + **s3 尾盘时间窗** + **每策略输出上限 5 只** + **下行风险快照（`risk_metrics.attach_downside_risk`：候选 `downside` / 顶层 `downside_risk`，只读挂载）**；日清单 `_horizon_plan` 目标=`clamp(0.9×ATR×√hold_days,5,40)`、止损 `clamp(1.5×ATR,4,7)`、`risk_parity_pos_pct` 单票硬截断 6% + `position_limits`；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_no_fill_precheck` / `attach_rt_fields` / `cap_strategy_output` / `risk_metrics` / `_horizon_plan` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门)、#90 (风控口径)、#92 (ATR 计划与高开闸门) |
+| `run_all.py` | 319K / 6170 行 | 策略引擎与编排（manifest 派生 11 策略 + 情绪闸门 + 数据源 + 竞价纪律 + 仓位 + data_freshness + 三层记忆熔断 + **T+1 风险闸门**（个股级拦截；策略级熔断停用）+ **首板追高门槛 20 日涨幅 ≤15%（s1 首板子集/s2/s7）+ 60 日涨幅 >80% 或 20 日涨幅 ≥80% 风险标记/仓位折半** + **可成交性预判（D 收盘距涨停价 <0.5% 标记「次日高风险买不进」，只标记不删票）** + **s3 尾盘时间窗** + **每策略输出上限 5 只** + **下行风险快照（`risk_metrics.attach_downside_risk`：候选 `downside` / 顶层 `downside_risk`，只读挂载）**；日清单 `_horizon_plan` 目标=`clamp(0.9×ATR×√hold_days,5,40)`、止损 `clamp(1.5×ATR,4,7)`、`risk_parity_pos_pct` 单票硬截断 6% + `position_limits`；s11 为影子版） | 先 grep `RULES` / `run()` / `apply_t1_risk` / `attach_price_returns` / `attach_no_fill_precheck` / `attach_rt_fields` / `cap_strategy_output` / `risk_metrics` / `_horizon_plan` + lessons #51 (http_get retry)、#66/#68/#69 (T+1 闸门)、#90 (风控口径)、#92 (ATR 计划与高开闸门) |
 | `weak_turn.py` | 7.7K / 184 行 | s9 弱转强精选独立模块（D-1 强 ∩ 今日 -5~+5%） | 量比用真实 amount，别用 amp 代理（#49） |
 | `backtest.py` | 34K / 792 行 | 回测闭环（归档/回填 D+1/D+3/D+5/统计/rule-diff/权重导出，含 s1~s11；s11 归档但不进权重；归档口径闸门 `zb_pool_abcd_v1`） | CLI: `python3 backtest.py --archive/--backfill/--stats/--rule-diff/--weight/--all` |
 | `backtest_history.py` | 108K / 2354 行 | 历史回测（ZT/ZB/QS/龙虎榜按 tc 翻页缓存 + 7 策略 replay + 自检报告，默认**合法 T+1** 出场，D+3/D+5 仅诊断；**高开闸门默认开启**：s3/s5/s8/s9/s10 剔除 D+1 开盘高开 >7%，`--no-gap-guard` 可关；`_ths_hhmmss` 固定 UTC+8） | 独立脚本，不改每日流程；CLI 见 §历史回测 |
@@ -79,7 +79,7 @@ git log --oneline --grep="关键词" -20       # Step4b GitHub 历史 commit 找
 | `strategy_manifest.json` | 9.3K | **11 策略单一来源**：key/tag/持有期/前端顺序/控制台列/前端名称 `label`/定位 `positioning`/推送 `push` 由它派生 | 新增策略先改这里（lessons #55 12 环 checklist） |
 | `agents/PROMPT.md` | 13K / 158 行 | Agent 行为准则手册（铁律+情绪+11 策略速查）；事实引用 `run_all.py → RULES` | 只读行为，不作为事实源 |
 | `memory/lessons.md` | 150K / 1907 行 | 历史教训 **89 条**（编号 #1–#94；#24 作废不计数，#52 拆 A/B 各计 1 条） | 改任何逻辑前先 `grep -n "关键词" lessons.md` |
-| `pages/index.html` | 约 86K（`stat -c %s` 现算，不写死） / 1467 行 | 唯一前端产物（JSON 驱动 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染）** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | 改完必须过页面双自检 |
+| `pages/index.html` | 约 91K（`stat -c %s` 现算，不写死） / 1567 行 | 唯一前端产物（JSON 驱动 + 11 策略卡片（名称/说明/定位标签读 `strategy_manifest.json`）+ 折叠式策略速查图例 + 妖股榜一张表（全市场主板 · 多头刚启动 Top5）+ **T+1 高危标红/口径横幅** + **候选卡「20日涨幅」列 + 60 日涨幅 >80% 风险标记/建议仓位** + **可成交性预判徽标「🚫 次日高风险买不进」（`no_fill=true` 才渲染）** + **板块「🍂退潮」提示（hybk 口径，仅展示）** + **真实炸板率 `blow_up_true_rate` 横幅** + **s3 14:45 预判 vs 15:05 确认差异** + **盘口原始值（振幅/开盘涨幅/封住/触板/D-1 炸板封板）展示** + 「刷新快照」按钮，s11 为影子·观察期卡片 + meta 破缓存 + **「已截取前 5」截断标注**；s7 只展示后端名单，前端 JSONP 自算已删（P0-3）） | 改完必须过页面双自检 |
 | `run_all_result.json` | 每日重生成，字节数以 `stat -c %s` 现算为准（不写死） | 每日 JSON 输出（start.sh 自动 cp 到 pages/）；`t1_risk.danger_stats` 带复算口径；`strategy_truncation`/`counts` 由输出上限派生 | 含 `sentiment` / `data_freshness` / `hot_boards` / `strategy_truncation` / `counts` / 11 策略 key |
 | `strategy_weights.json` | 1.1K | 三层记忆权重（`backtest.py --weight` 产出，`run_all.py` 启动时加载） | `start.sh` 已跑 `--weight`，会随闸门刷新 |
 | `tests/` | 58 个 `test_*.py` + `tests/README.md` + `tests/fixtures/` | pytest 回归基线（闸门/口径/仓位/数据源/文档一致性/结构校验/停推清单） | CI: `.github/workflows/tests.yml` |
@@ -444,6 +444,8 @@ python3 backtest.py --all       # 四连跑 = archive + backfill + stats + weigh
 - 取不到公告 → `未知`，不许当"正常"
 - 页面新增「🚫 今日被排雷剔除 N 只」（写清代码/名称/命中原因，不是悄悄消失）；卡片加风险徽章
 - `daily_picks.blocked` / `blocked_n` / `risk_scanned`；`push_picks.py` 与 `remind.py` 文案同步带上剔除名单
+- `daily_picks.vetoed` / `vetoed_n`：过了排雷与打分、但被安全线否决（verdict 含「不买」/ 无买入区间 /
+  缺 ATR 编不出止损）的票，只留档不占 top N 名额，后面的票顺位补位（2026-12-31）
 - 实测 20261221：31 只候选 → 3 只高危被踢（协鑫集成 002506 立案 + 1.62 元面值线 / 百傲化学 603360
   ST+处罚 / 埃泰克 603293 误报已修）；清单 5 只里 3 只标 ⚠️（国光连锁 对外担保、宇环数控 亏损、
   英力特 亏损 + ROE −41.9%）
