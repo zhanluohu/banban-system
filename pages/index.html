@@ -1077,6 +1077,7 @@ function renderPicks(dp){
         ${(r.risk&&r.risk.level==='注意')?`<span class="pk-risk">⚠️ ${esc(((r.risk.soft||[]).slice(0,2)).join(' / '))}</span>`:''}
         ${r.quality?`<span class="pk-q pk-q-${esc(r.quality)}">质地 ${r.quality==='good'?'好':(r.quality==='poor'?'差':'一般')}</span>`:''}
       </div>
+      ${r.committee?`<div class="pk-line" style="color:#4ade80"><span class="pk-k">🧑‍⚖️ 十人投委会</span> ${asNum(r.committee.yes)||0}/10 赞成 · ${esc(r.committee.decision||'')} · ${esc(r.committee.reason||'')}</div>`:''}
       ${r.dragon?`<div class="pk-line" style="color:#93c5fd">
         <span class="pk-k">🐉 题材角色</span> ${esc(r.dragon.role||'')} · 总分 ${asNum(r.dragon.total)||'—'}
         <span class="pk-k">容量</span> ${asNum(r.dragon.capacity)||'—'}

@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 01:18:58",
+  "time": "2027-01-01 01:26:18",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -661,7 +661,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 01:19:16",
+    "generated_at": "20261231 01:26:38",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -1486,7 +1486,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 01:19:15",
+    "asof": "2027-01-01 01:26:37",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1609,7 +1609,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 8962
+      "elapsed_ms": 10864
     }
   },
   "newstrats": {
@@ -2228,7 +2228,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 01:19:16",
+    "generated_at": "2027-01-01 01:26:38",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2382,12 +2382,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920575"
+      "detail": "sh123273"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123273"
+      "detail": "sh920575"
     }
   ],
   "downside_risk": {

@@ -5031,6 +5031,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
 
     # ④ 每只票补齐: 六维理由 + 两档买入窗口 + 1~15 天目标 + 安全线
     rows = []
+    _theme_taken = {}
     for rank, it in enumerate(picked, 1):
         code = it['code']
         z = it['zt'] or {}
@@ -5133,9 +5134,32 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         if str(_rk.get('level') or '') == '注意' and not verdict.startswith('⚠️'):
             _tags = '/'.join((_rk.get('soft') or [])[:2])
             verdict = f"⚠️ {verdict}" + (f" · 风险: {_tags}" if _tags else '')
+        # 🧑‍⚖️ 十人投委会: 每只票过 10 个独立席位, 一票否决即出局, 赞成<7 只观察
+        from strategies import committee as _cm
+        _lb = int(_fnum(z.get('连板数'), 1))
+        _zbc = int(_fnum(z.get('炸板次数')))
+        _amt = round(_fnum(z.get('成交额')) / 1e8, 2) if z.get('成交额') else None
+        _facts = _cm.build_facts(
+            {'industry': it['industry'], 'ref_price': ref, 'float_mv_yi': float_mv,
+             'amount_yi': _amt, 'turnover': to, 'atr_pct': round(_fnum(atr), 2) or None,
+             'lb': _lb, 'zbc': _zbc, 'plan': plan},
+            sent, _dg, safe, fund, it.get('risk'),
+            held_same_theme=_theme_taken.get(it['industry'] or '', 0),
+            open_count=len(rows))
+        _vote = _cm.vote(_facts)
+        if _vote['decision'] != '通过':
+            blocked.append({'code': code, 'name': it['name'], 'level': _vote['decision'],
+                            'reasons': [_vote['reason']], 'items': [],
+                            'shorts': sorted(set(it['shorts'])),
+                            'seats': [[s['seat'], s['vote'], s['note']] for s in _vote['seats']
+                                      if s['vote'] in ('否决', '反对')]})
+            continue
+        _theme_taken[it['industry'] or ''] = _theme_taken.get(it['industry'] or '', 0) + 1
         rows.append({
             'rank': rank, 'code': code, 'name': it['name'], 'industry': it['industry'],            'score': it['score'], 'hits': it['hits'], 'shorts': it['shorts'],
             'ref_price': ref, 'atr_pct': round(_fnum(atr), 2) or None,
+            'float_mv_yi': float_mv, 'amount_yi': _amt, 'lb': _lb, 'zbc': _zbc,
+            'turnover': to, 'committee': _vote,
             'entry': entry, 'plan': plan,
             'stop_price': plan['stop_price'] if plan else None,
             'stop_pct': plan['stop_pct'] if plan else None,
@@ -5816,7 +5840,8 @@ def run():
                   f"目标 +{_pl.get('target_pct')}% ({_pl.get('target_price')}) · "
                   f"止损 -{_pl.get('stop_pct')}% ({_pl.get('stop_price')}) · "
                   f"仓位≤{_r.get('risk_parity_pos_pct')}%"
-                  + (f" · 🐉{_r['dragon']['role']} {_r['dragon']['total']}" if _r.get('dragon') else ''))
+                  + (f" · 🐉{_r['dragon']['role']} {_r['dragon']['total']}" if _r.get('dragon') else '')
+                  + (f" · 🧑‍⚖️{_r['committee']['yes']}/10" if _r.get('committee') else ''))
     else:
         print("\n  📌 每日买入清单: 今日无候选")
     with open(out_file,'w',encoding='utf-8') as f:
