@@ -238,6 +238,7 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
     <div class="sub" id="sub">加载中…</div>
     <div class="sub" id="ds_status"></div>
     <div class="sub" id="refresh_msg"></div>
+    <div class="sub" id="live_hint" style="color:#fca5a5">📌 当前是<b>静态快照</b>（不是实时）。接实时：把本页网址后面加上 <b>?api=https://你的后端地址&token=口令</b>，页面会自动改为每 60 秒拉取后端实时数据。</div>
   </div>
   <button class="btn" id="refresh_btn" onclick="refreshSnapshot()"
           title="重新读取快照数据：本地 Flask 优先走 /api/dashboard，静态站读取 run_all_result.json">🔄 刷新快照</button>
@@ -1540,7 +1541,31 @@ function renderStatusBar(){
 // 「🔄 刷新快照」= 重新取数并重渲染, 不是服务端实时刷新:
 //   本地 Flask: 优先 /api/dashboard（3 秒超时, 失败回退静态 JSON）
 //   静态站 (traesite): 没有后端 → fetch ./run_all_result.json?t= 破缓存后重渲染
+//   静态站 + 自建后端: 访问时带 ?api=https://xxx&token=口令 → 存 localStorage, 之后跨域取实时数
 const IS_LOCAL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+
+// 后端地址/口令: 一次性带在 URL 上, 之后记在 localStorage（换设备就再带一次）
+// localStorage 在 node 渲染冒烟/隐私模式下可能不存在 → 统一走 _ls 兜底, 不抛错
+function _ls(k, v){
+  try{
+    if(v!==undefined) localStorage.setItem(k, v);
+    return localStorage.getItem(k) || '';
+  }catch(e){ return ''; }
+}
+function cfgApi(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('api'))  _ls('bb_api', q.get('api').replace(/\/+$/,''));
+  if(q.get('token')) _ls('bb_token', q.get('token'));
+  return {base: _ls('bb_api'), token: _ls('bb_token')};
+}
+const API = cfgApi();
+const HAS_BACKEND = IS_LOCAL || !!API.base;
+
+function apiUrl(path){
+  const u = (API.base || '') + path;
+  if(!API.token) return u;
+  return u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(API.token);
+}
 
 function setRefreshMsg(html){
   const el = document.getElementById('refresh_msg');
@@ -1552,13 +1577,16 @@ async function loadStatic(manual){
   let datasources = null, sinaIdx = null, lightAt = null, fullAt = null;
   const prevTime = (STATE.last || {}).time || null;
 
-  // 1. 只在本地才试后端 dashboard（带 3 秒超时快速回退）
-  if(IS_LOCAL){
+  // 1. 有后端（本地或 ?api= 指定的自建后端）就先取实时 dashboard（3 秒超时快速回退）
+  if(HAS_BACKEND){
     try{
       const ctrl = new AbortController();
-      const timer = setTimeout(()=>ctrl.abort(), 3000);
-      const r = await fetch('/api/dashboard?t='+Date.now(), {cache:'no-store', signal:ctrl.signal});
+      const timer = setTimeout(()=>ctrl.abort(), 4000);
+      const r = await fetch(apiUrl('/api/dashboard?t='+Date.now()), {cache:'no-store', signal:ctrl.signal});
       clearTimeout(timer);
+      if(r.status===401){
+        setRefreshMsg('🔐 后端已开启登录: 请用 <b>/login?token=口令</b> 访问后端, 或在网址后加 <b>&token=口令</b>');
+      }
       if(r.ok){
         const j = await r.json();
         if(j.result){
@@ -1612,9 +1640,12 @@ async function loadStatic(manual){
     const t = d.time || '—';
     const unchanged = prevTime && prevTime === d.time ? ' · 快照未变化（等下一次部署/刷新）' : '';
     setRefreshMsg(source==='backend'
-      ? `✅ 已从本地后端 /api/dashboard 取数 · 数据生成于 ${t}${unchanged}`
-      : `✅ 已重新读取静态快照 · 数据生成于 ${t}（静态站无后端，非服务端实时刷新）${unchanged}`);
+      ? `✅ 已从后端 ${API.base || '本机'} 实时取数 · 数据生成于 ${t}${unchanged}`
+      : `✅ 已重新读取静态快照 · 数据生成于 ${t}（静态站无后端，加 <b>?api=后端地址&token=口令</b> 即切实时）${unchanged}`);
   }
+  // 静态站首次进入: 常驻一行提示怎么切到实时（有后端时自动消失）
+  const _hint = document.getElementById('live_hint');
+  if(_hint) _hint.style.display = HAS_BACKEND && source==='backend' ? 'none' : '';
   return true;
 }
 

@@ -543,7 +543,8 @@ class FrontendContractTest(unittest.TestCase):
         self.assertIn('MA状态', self.html)
 
     def test_refresh_button_backend_then_static(self):
-        self.assertIn("fetch('/api/dashboard?t='+Date.now()", self.html)
+        # 2027-01-01: 后端地址改由 apiUrl() 拼 (支持静态站 ?api= 指向自建后端), 路径本身不变
+        self.assertIn("apiUrl('/api/dashboard?t='+Date.now())", self.html)
         self.assertIn("fetch('./run_all_result.json?t='+Date.now()", self.html)
         self.assertIn("cache:'no-store'", self.html)
         self.assertIn('数据生成于', self.html)

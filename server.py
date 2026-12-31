@@ -17,9 +17,157 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
 # Flask 是唯一第三方依赖 (start_flask.sh 负责安装), 缺依赖直接 ImportError 退出
-from flask import Flask, jsonify, request, send_from_directory, abort
+from flask import (Flask, jsonify, request, send_from_directory, abort,
+                   redirect, url_for, make_response)
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'pages'), static_url_path='/static')
+
+# ═══════════════════════════════════════════════
+# 🔐 快速登录 (单口令 + HMAC 签名 Cookie)
+#   · 本机直连 (127.0.0.1 / ::1) 免登录 → CLI、健康检查、集成测试照旧
+#   · 公网访问必须登录; 手机存一条 /login?token=<口令> 的书签 = 一键进
+#   · 口令来源优先级: 环境变量 BANBAN_PASSWORD → state/login.txt → 自动生成并落盘
+#   · Cookie 30 天有效, 值 = ts.HMAC(secret, ts), secret 由口令派生; 改口令 = 全体强制重登
+# ═══════════════════════════════════════════════
+import hmac as _hmac
+import hashlib as _hl
+import secrets as _secrets
+
+COOKIE_NAME = 'bb_auth'
+COOKIE_DAYS = 30
+OPEN_PATHS = ('/login', '/health', '/favicon.ico')
+LOGIN_FILE = os.path.join(ROOT, 'state', 'login.txt')
+
+
+def _load_password():
+    pwd = (os.environ.get('BANBAN_PASSWORD') or '').strip()
+    if pwd:
+        return pwd, 'env:BANBAN_PASSWORD'
+    try:
+        with open(LOGIN_FILE, encoding='utf-8') as f:
+            pwd = f.read().strip()
+        if pwd:
+            return pwd, 'state/login.txt'
+    except OSError:
+        pass
+    pwd = _secrets.token_urlsafe(9)
+    try:
+        os.makedirs(os.path.dirname(LOGIN_FILE), exist_ok=True)
+        with open(LOGIN_FILE, 'w', encoding='utf-8') as f:
+            f.write(pwd + '\n')
+        os.chmod(LOGIN_FILE, 0o600)
+    except OSError:
+        log.warning('口令无法落盘 (state/login.txt), 仅本次进程有效')
+    return pwd, 'generated'
+
+
+AUTH_PASSWORD, AUTH_SOURCE = _load_password()
+AUTH_SECRET = _hl.sha256(('banban:' + AUTH_PASSWORD).encode()).digest()
+
+
+def _sign(ts):
+    return _hmac.new(AUTH_SECRET, str(ts).encode(), _hl.sha256).hexdigest()[:40]
+
+
+def _cookie_value():
+    ts = int(time.time())
+    return f'{ts}.{_sign(ts)}'
+
+
+def _cookie_ok(v):
+    try:
+        ts_s, sig = str(v or '').split('.', 1)
+        ts = int(ts_s)
+    except (TypeError, ValueError):
+        return False
+    if time.time() - ts > COOKIE_DAYS * 86400:
+        return False
+    return _hmac.compare_digest(sig, _sign(ts))
+
+
+def _is_local():
+    return (request.remote_addr or '') in ('127.0.0.1', '::1', 'localhost')
+
+
+def _authed():
+    if _is_local() or _cookie_ok(request.cookies.get(COOKIE_NAME)):
+        return True
+    # 静态站（Trae 托管）跨域取数时带不了同站 Cookie → 允许 ?token= / X-BB-Token 直连
+    tok = (request.args.get('token') or request.headers.get('X-BB-Token') or '').strip()
+    return bool(tok) and _hmac.compare_digest(tok, AUTH_PASSWORD)
+
+
+LOGIN_HTML = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>打板系统 · 登录</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0b1220;color:#e2e8f0;font:15px/1.6 -apple-system,"PingFang SC",sans-serif}
+.box{width:min(92vw,360px);padding:26px;border-radius:14px;background:#111c31;
+border:1px solid #1e293b;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+h1{margin:0 0 4px;font-size:17px}p.sub{margin:0 0 18px;color:#94a3b8;font-size:12px}
+input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:9px;
+border:1px solid #334155;background:#0b1220;color:#e2e8f0;font-size:15px}
+button{width:100%;margin-top:12px;padding:11px;border:0;border-radius:9px;
+background:#dc2626;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+button:active{transform:scale(.99)}.err{margin-top:10px;color:#fca5a5;font-size:12px}
+.tip{margin-top:14px;color:#64748b;font-size:11px}
+</style></head><body>
+<form class="box" method="post" action="/login">
+  <h1>🔴 打板系统</h1>
+  <p class="sub">输入口令进入 · 登录后 30 天免输</p>
+  <input type="password" name="password" placeholder="口令" autofocus autocomplete="current-password">
+  <button type="submit">进入</button>
+  {ERR}
+  <div class="tip">手机可存快速登录链接：/login?token=口令</div>
+</form></body></html>"""
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login_page():
+    """一键登录: GET ?token=<口令> 直接进; 否则给表单。"""
+    token = (request.args.get('token') or request.form.get('password') or '').strip()
+    if token and _hmac.compare_digest(token, AUTH_PASSWORD):
+        resp = make_response(redirect('/'))
+        resp.set_cookie(COOKIE_NAME, _cookie_value(), max_age=COOKIE_DAYS * 86400,
+                        httponly=True, samesite='Lax', secure=request.is_secure)
+        return resp
+    err = '<div class="err">口令不对</div>' if token else ''
+    return LOGIN_HTML.replace('{ERR}', err), (401 if token else 200)
+
+
+@app.get('/health')
+def health_page():
+    """免登录健康检查: 只回状态, 不泄露数据。"""
+    with _LOCK:
+        return jsonify({'ok': True, 'served_at': time.strftime('%Y-%m-%d %H:%M:%S'),
+                        'phase': (_MEM.get('result') or {}).get('sentiment', {}).get('phase'),
+                        'auth': 'on' if AUTH_PASSWORD else 'off'})
+
+
+@app.before_request
+def _require_login():
+    p = request.path or '/'
+    if _authed() or p in OPEN_PATHS or p.startswith('/static/'):
+        return None
+    if p.startswith('/api/'):
+        return jsonify({'ok': False, 'error': 'unauthorized',
+                        'login': '/login?token=<口令>'}), 401
+    return redirect(url_for('login_page'))
+
+
+@app.after_request
+def _cors(resp):
+    """允许"静态站 + 自建后端"跨域取数 (静态站域名无法白名单, 用 token 做鉴权).
+    只对 /api/* 放开, 并要求带 token 参数/头; 不放开任意来源读页面。"""
+    if (request.path or '').startswith('/api/'):
+        origin = request.headers.get('Origin') or '*'
+        resp.headers['Access-Control-Allow-Origin'] = origin
+        resp.headers['Access-Control-Allow-Headers'] = 'X-BB-Token, Content-Type'
+        resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        resp.headers['Vary'] = 'Origin'
+    return resp
+
 
 # ───────────────────────────────────────────────
 # 统一 HTTP 工具 — 重试/日志复用 run_all.http_get_bytes, server 只保留
@@ -583,6 +731,9 @@ if __name__ == '__main__':
     log.info(f'   /api/history    ← ?date=2026-12-15')
     log.info(f'   /api/datasources← 数据源健康度')
     log.info(f'   定时刷新: 启动完整刷新 + 盘中每5min轻量 + 15:05收盘完整')
+    log.info(f'🔐 登录已启用 (口令来源: {AUTH_SOURCE})')
+    log.info(f'   快速登录: http://<本机IP>:{port}/login?token={AUTH_PASSWORD}')
+    log.info(f'   换口令: 改环境变量 BANBAN_PASSWORD 或 state/login.txt 后重启')
     # 启动刷新线程（daemon=True 随 Flask 退出）
     threading.Thread(target=refresh_loop, daemon=True).start()
     app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
