@@ -68,15 +68,15 @@ MAX_PER_STRATEGY = 5
 
 # ============================================================
 # 🛡️ 规则 (单一权威源, PROMPT.md 从此引用, 改这里=改所有地方)
-# 📌 仓位口径 (2027-01-01 用户裁决): 单票 15%~38% / 总仓 ≤60% (买入清单层)
-#    龙一 38% / 龙二 20% / 其它 15%; 情绪仓位表 (0~20%) 是"账户总持仓目标", 观察期只读展示.
+# 📌 仓位口径 (2027-01-01 用户操盘体系): 情绪定仓位 (上升100% / 均衡50% / 退潮0%),
+#    个股定输赢: 单票 20%, 一次最多 2 只 (单批 ≤40%), 涨幅 >7.5% 未封不追.
 #    两道熔断: 账户回撤 ≥12% 停开新仓 (只处理持仓); 连亏 3 笔降半仓 / 5 笔暂停.
 # ============================================================
 RULES = {
   '铁律': [
     (1,'炸板立即清','封板打开第二次, 无条件卖出'),
     (2,'-7% 无条件止损','到价就砍, 别等反弹'),
-    (3,'单票15%~38% 总仓≤60%','按信号强度分档: 龙一38% / 龙二20% / 其它15%; 不重仓单只'),
+    (3,'情绪定仓位 · 单票20% 一次≤2只','账户总仓上限看情绪: 上升期100% / 均衡期50% / 退潮期0%; 个股定输赢, 不重仓单只'),
     (4,'只做主板','创业板300/301(20%)/科创板688(20%)/北交所8/4(30%) 硬过滤'),
     (5,'竞价高开+2~5%挂涨停','承接最好区间'),
     (6,'竞价高开>7%放弃','太一致=诱多'),
@@ -94,16 +94,24 @@ RULES = {
     'MAIN_UP_BOARD': 7,     # 炸板率<61% 时, 最高连板 ≥7 → 主升, 否则回暖
     '单日新开上限': 18,      # 单日新开仓 = min(总仓, 18)
   },
+  # 💰 情绪定仓位 (2027-01-01 用户操盘体系第 1 条): 账户总仓上限只看情绪, 不看个股
+  #    上升期 → 100% / 均衡期 → 50% / 退潮期 → 0%; 单票固定 20%, 一次最多 2 只 (=单批 40%)
   '情绪仓位': {
-    '冰点/退潮': 0,         # 账户总持仓目标 (%)
-    '分歧期': 15,
-    '震荡期': 20,
-    '回暖期': 20,           # shadow: 量化要求先按 20 封顶观察 20 个交易日
-    '主升期': 20,           # shadow: 原目标 30, 同上
+    '冰点/退潮': 0,         # 退潮期: 空仓过夜是纪律
+    '分歧期': 25,           # 退化到均衡偏防守
+    '震荡期': 50,           # 均衡期
+    '回暖期': 50,           # 均衡期 (上升初期, 还没确认主线)
+    '主升期': 100,          # 上升期
   },
   '情绪仓位影子': {
-    '回暖期': 25,           # 观察期结束后人工放开
-    '主升期': 30,
+    '回暖期': 80,           # 观察期结束后人工放开 (回暖后期可加)
+    '主升期': 100,
+  },
+  # 🎯 单票与批次上限 (2027-01-01 用户操盘体系): 单票 20%, 一次最多 2 只, 单批 ≤40%
+  '单票仓位': {
+    '单票%': 20,
+    '单批最多只数': 2,
+    '追高上限%': 7.5,       # 涨幅 >7.5% 还没封板 → 不追 (给打板客接盘的钱不赚)
   },
   # 🛡️ T+1 风险闸门 v2 (docs/SPEC-T1-risk-gate-v1.md §10)
   #    2026-12-17 起: 策略级熔断 n=0 不可达 → 停用, T+1 拦截只由个股级闸门承担
@@ -174,27 +182,30 @@ RULES = {
     '亏钱效应阈值%': -3.0,    # C: 昨日涨停今日涨幅均值 ≤ -3%
     '冰点命中数': 2,          # 命中几条判冰点
     '震荡候选上限': 1,        # 降级时最多出几只
-    '放开候选上限': 3,        # 放开时最多出几只
+    '放开候选上限': 2,        # 放开时最多出几只 (用户: 一次最多 2 只)
   },
-  # 🎯 主线校验 (2027-01-01): 个股所属板块当日涨停家数 ≥4 才算主线, 独立冷门个股直接剔除
+  # 🎯 题材共振校验 (2027-01-01 用户过滤链第 1 条):
+  #    "同题材当天有 ≥2 只涨停？没有，删" —— 硬门槛 2 只; ≥4 只标主线强共振 (加分不拦)
   '主线验证': {
-    '板块涨停家数下限': 4,
+    '板块涨停家数下限': 2,
+    '强共振家数': 4,
     '动作': 'kick',           # kick=直接剔除 (不是标记)
   },
-  # 🧱 打板硬过滤 (2027-01-01): 在 S6/S8/S9 之上再加一道, 剔除做不了的票
-  #    区间依据: 容量/换手/成交额区间取自 strategies/dragon_select.py 的容量分档 +
-  #    250 日回测里亏损最集中的区间 (流通<15亿出不来 / >200亿拉不动 / 换手>25%筹码散 /
-  #    成交额<1.5亿流动性差 / >25亿筹码太散)。
+  # 🧱 打板硬过滤 (2027-01-01 用户过滤链): 换手 5%~25% / 位置不能太高 / 流动性区间
+  #    "换手不到 5% 不够强，超 25% 是出货，删"
+  #    "距 52 周低点涨幅 >60% → 位置太高，删" (52 周低点用近 250 个交易日最低价代理)
   '打板硬过滤': {
     '次新交易日': 60,          # 上市 < 60 个交易日 (≈90 自然日) = 次新, 剔除
     '次新自然日': 90,
     '流通市值下限亿': 15,
     '流通市值上限亿': 200,
-    '换手率下限%': 3,
+    '换手率下限%': 5,
     '换手率上限%': 25,
     '成交额下限亿': 1.5,
     '成交额上限亿': 25,
     '炸板次数上限': 2,        # 炸≥3 次=烂板 (铁律 8)
+    '距低点涨幅上限%': 60,     # 距 52 周 (250 交易日) 低点涨幅 >60% → 位置太高
+    '位置窗口交易日': 250,
   },
   # 🎬 分级出场 (2027-01-01, 取消"D+2 一刀切收盘卖")
   '出场规则': {
@@ -204,6 +215,9 @@ RULES = {
     '低开放弃%': -2,          # 次日竞价低开 ≤ -2% → 直接放弃持有
     '高开减半%': 7,           # 次日竞价高开 > 7% → 太一致, 先减半
     '冲高乏力减仓%': 50,      # 冲高乏力 / 封板不稳 / 板块掉队 → 先卖 50%
+    # 盘中持仓管理 (用户体系): 涨停封死不动 / 炸板卖一半 / 回封不了清仓 / 龙头断板且板块无梯队全走
+    '炸板减仓%': 50,
+    '尾盘清仓条件': '明天连板概率低的 (断板/尾盘走弱/板块掉队) 尾盘清掉',
   },
   # 🔥 连亏熔断 (2027-01-01): 连续亏损自动降仓, 亏到笔数上限暂停开新仓
   #    数据来自 state/trades.json (最近成交, 旧→新, 每条 {date,code,pnl_pct});
@@ -237,10 +251,10 @@ RULES = {
   # 其余 phase 策略全出, 下方 action 仅为展示文案; 以后启用 phase 差异化需先回测验证
   '情绪闸门': [
     ('❄️ 冰点/退潮','≥72% 或 最高板≤1','全部空仓 (清空 11 策略)','0%'),
-    ('⚡ 分歧期','67~72%','仅展示 · 策略全出 (待验证)','≤15%'),
-    ('📊 震荡期','61~67%','仅展示 · 策略全出 (待验证)','≤20%'),
-    ('🌱 回暖期','<61% 且 最高板<7','仅展示 · 策略全出 (待验证)','≤20% (目标25%)'),
-    ('🔥 主升期','<61% 且 最高板≥7','仅展示 · 策略全出 (待验证)','≤20% (目标30%)'),
+    ('⚡ 分歧期','67~72%','仅展示 · 策略全出 (待验证)','≤25%'),
+    ('📊 震荡期','61~67%','仅展示 · 策略全出 (待验证)','≤50%'),
+    ('🌱 回暖期','<61% 且 最高板<7','仅展示 · 策略全出 (待验证)','≤50%'),
+    ('🔥 主升期','<61% 且 最高板≥7','仅展示 · 策略全出 (待验证)','≤100%'),
   ],
   '策略': [(s['tag'], s['key'], s['name'], s['desc']) for s in STRATS],
 }
@@ -372,9 +386,14 @@ def assert_rules_ready():
     assert RULES['参数']['BLOW_UP_MID'] == 61, '震荡线必须是 61'
     assert RULES['参数']['MAIN_UP_BOARD'] == 7, '主升连板线必须是 7'
     assert len(RULES['情绪仓位']) == 5, '情绪仓位表不完整 (需 5 档 phase)'
-    assert RULES['情绪仓位']['回暖期'] == 20 and RULES['情绪仓位']['主升期'] == 20, \
-        '回暖/主升必须 20% 封顶 (shadow 观察 20 个交易日)'
-    assert POS_SHADOW.get('回暖期') == 25 and POS_SHADOW.get('主升期') == 30, 'shadow 目标 25/30 必须保留'
+    # 2027-01-01 用户操盘体系第 1 条: 情绪定仓位 —— 上升期 100% / 均衡期 50% / 退潮期 0%
+    assert RULES['情绪仓位']['主升期'] == 100, '上升期(主升) 账户上限必须是 100%'
+    assert RULES['情绪仓位']['回暖期'] == 50, '均衡期(回暖) 账户上限必须是 50%'
+    assert RULES['情绪仓位']['冰点/退潮'] == 0, '退潮期必须空仓 (0%)'
+    assert RULES['单票仓位']['单票%'] == 20 and RULES['单票仓位']['单批最多只数'] == 2, \
+        '单票 20% / 一次最多 2 只 (用户操盘体系)'
+    assert RULES['单票仓位']['追高上限%'] == 7.5, '涨幅 >7.5% 未封不追'
+    assert POS_SHADOW.get('回暖期') == 80 and POS_SHADOW.get('主升期') == 100, 'shadow 目标 80/100 必须保留'
     assert RATE_FLOOR_DEGRADED == 72.0, '降级兜底下限必须是 72'
     assert T1_RULES['个股距MA20%'] == 15 and T1_RULES['个股换手%'] == 15, \
         'T+1 个股闸门阈值必须是 15%/15%'
@@ -4664,14 +4683,16 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
     blow = _f(sent.get('blow_up_true_rate', sent.get('blow_up_rate')))
     lu = sent.get('limit_up_count')
     mx = sent.get('max_lianban')
-    if blow >= 60 or phase in ('冰点期', '退潮期'):
-        stance, pos_cap = '防守', 30
+    # 情绪定仓位 (用户体系第 1 条): 明日作战的总仓上限直接查情绪仓位表, 不另设一套
+    _pos_phase = POS_BY_PHASE.get(phase if phase in POS_BY_PHASE else '震荡期', 50)
+    if blow >= 60 or phase in ('冰点期', '退潮期', '冰点/退潮'):
+        stance, pos_cap = '防守', _pos_phase
         scenario = f'炸板率 {blow}% 偏高 / 情绪 {phase} → 明日只做最强首板, 不接力'
     elif _f(mx) >= 5 and blow < 45:
-        stance, pos_cap = '进攻', 70
+        stance, pos_cap = '进攻', _pos_phase
         scenario = f'最高 {mx} 板 且 炸板率 {blow}% 偏低 → 主升段, 可接力但要打板确认'
     else:
-        stance, pos_cap = '均衡', 50
+        stance, pos_cap = '均衡', _pos_phase
         scenario = f'炸板率 {blow}% / 最高 {mx} 板 / 涨停 {lu} 家 → 震荡分化, 只做题材龙头首板'
     top_sectors = sorted(sector_counts.items(), key=lambda kv: -kv[1])[:3]
     # ⑤ s5「2 板接力」漏斗: 用户问"二板为什么没有" → 把每一步淘汰数摆出来, 不只给 0
@@ -4744,7 +4765,7 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
 # ============================================================================
 # 每日买入清单 (1~5 只 · 六维理由 · 1~15 天目标 5%~40%) — lessons #87
 # ============================================================================
-DAILY_PICKS_TOP = 3               # 总开关 open 时最多 3 只 (reduce 时由总开关压到 1 只)
+DAILY_PICKS_TOP = 2               # 一次最多 2 只 (用户操盘体系); reduce 时由总开关压到 1 只
 DAILY_PICKS_SECTOR_MAX = 2        # 同一行业最多 2 只 (避免一把梭在一个题材)
 
 # 250 日回测筛选 (20251208~20261218) + 2027-01-01 用户裁决的取舍:
@@ -4756,13 +4777,16 @@ DAILY_TARGET_MAX = 40.0
 DAILY_HOLD_MAX = 15               # 最长持有 15 个交易日
 DAILY_STOP_MIN = 4.0              # 止损下限 (太窄噪声打掉概率高)
 DAILY_STOP_MAX = 7.0              # 止损上限 = 铁律 -7% (原 10% 与铁律冲突, 任务 B V5 口径)
-DAILY_POS_MAX = 38.0              # 单票仓位上限 = 铁律 3 单票 15%~38% 的上沿
-DAILY_POS_MIN = 15.0              # 单票仓位下限 = 铁律 3 的下沿 (弱信号也给 15%, 不给 0 碎仓)
-DAILY_TOTAL_POS_MAX = 60.0        # 总仓上限 = 铁律 3 总仓 ≤60%
-# 角色 → 单票仓位 (2027-01-01 用户裁决: 15%~38%, 不重仓单只)
-POS_BY_ROLE = {'龙一': 38.0, '龙二': 20.0}
-POS_OTHER = 15.0
-WINDOW_A = ('09:30', '10:20')     # 早盘买入窗口
+# 💰 单票固定 20% (用户: 单票 20%, 一次最多 2 只 → 单批 ≤40%); 账户总仓上限看情绪 (100/50/0)
+DAILY_POS_FIXED = 20.0            # 单票仓位
+DAILY_POS_MAX = 20.0              # 单票上限 (= 固定值, 不按角色加码)
+DAILY_POS_MIN = 20.0              # 单票下限
+DAILY_BATCH_MAX = 40.0            # 单批上限 = 2 只 × 20%
+DAILY_TOTAL_POS_MAX = 40.0        # 兼容旧字段: 单批总仓上限
+POS_BY_ROLE = {'龙一': DAILY_POS_FIXED, '龙二': DAILY_POS_FIXED}
+POS_OTHER = DAILY_POS_FIXED
+CHASE_MAX_PCT = float(RULES['单票仓位']['追高上限%'])   # 涨幅 >7.5% 未封不追
+WINDOW_A = ('09:30', '10:20')     # 早盘买入窗口 (妖股 70% 机会在这半小时)
 WINDOW_B = ('14:35', '14:53')     # 尾盘买入窗口
 
 
@@ -5039,6 +5063,23 @@ def _pick_hard_filter(code, name, z, fund, q, today=None, cfg=None):
                         'zbc': zbc, 'lb': lb, 'list_days': days}}
 
 
+def position_from_low(bars, price, window=None):
+    """距 52 周低点涨幅 % (用户过滤链第 3 条: >60% = 位置太高, 删).
+
+    口径: price ÷ 近 window(默认 250) 个交易日最低价 − 1; 数据不足 → None (不猜)。
+    """
+    w = int(window or HARD_FILTER['位置窗口交易日'])
+    lows = []
+    for b in (bars or [])[-w:]:
+        lo = _fnum(b.get('low') or b.get('close'))
+        if lo > 0:
+            lows.append(lo)
+    if not lows or not price:
+        return None
+    lo = min(lows)
+    return round((price / lo - 1) * 100, 1)
+
+
 def build_exit_plan(plan, phase=None, role=None, ref_price=None):
     """分级出场 (RULES['出场规则']): 取消"D+2 一刀切收盘卖".
 
@@ -5077,8 +5118,16 @@ def build_exit_plan(plan, phase=None, role=None, ref_price=None):
                      f'高开 >{cfg["高开减半%"]}% → 太一致, 先减半; '
                      f'高开 {abs(float(cfg["低开放弃%"])):.0f}~{cfg["高开减半%"]}% 且分时不破均价 → 正常执行'),
         },
+        # 盘中持仓管理 (用户体系): 只看封单和板块梯队, 不看心情
+        'hold_manage': [
+            {'state': '涨停封死', 'action': '不动'},
+            {'state': '炸板', 'action': f"先卖 {cfg['炸板减仓%']}%"},
+            {'state': '回封不了', 'action': '清仓, 不等回封'},
+            {'state': '龙头断板 且 板块没梯队', 'action': '持仓全走 (含还没跌的)'},
+        ],
+        'tail_decision': cfg['尾盘清仓条件'],
         'basis': ('分级出场 (2027-01-01): 强势延续持有 / 冲高乏力分批止盈 / '
-                  '硬止损 / 时间止损 + 次日竞价复核; 不再 D+2 一刀切收盘卖'),
+                  '硬止损 / 时间止损 + 次日竞价复核 + 盘中封单/梯队管理; 不再 D+2 一刀切收盘卖'),
     }
 
 
@@ -5140,6 +5189,120 @@ def consecutive_loss_guard(path=None, rules=None):
     return base
 
 
+def track_signals(daily, date_str, quote_fn=None):
+    """信号跟踪 (用户体系: 收盘记录次日收益) —— logs/picks_track.jsonl.
+
+    每条 = {date, code, name, kind(pick|blocked), level, ref_price, next_pct}
+      · 每次运行先把"上一交易日还没回填 next_pct"的行补齐 (用当日实时涨幅 = D+1 收益)
+      · 再追加当日信号 (picked + blocked 里的硬过滤/位置过高/非主线/排雷, 用于复盘"误杀")
+    缺行情 → next_pct 留 None (不猜), 下次再补。
+    返回 {'filled': n, 'appended': m, 'pending': k}
+    """
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs')
+    os.makedirs(base, exist_ok=True)
+    fp = os.path.join(base, 'picks_track.jsonl')
+    rows = []
+    if os.path.exists(fp):
+        for line in open(fp, encoding='utf-8'):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    pending = [r for r in rows if r.get('next_pct') is None and r.get('date') != date_str]
+    filled = 0
+    if pending and quote_fn:
+        codes = sorted({str(r.get('code')) for r in pending if r.get('code')})
+        try:
+            qm = quote_fn(codes) or {}
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+            record_issue('journal', 'quote', f'{type(e).__name__}: {e}')
+            qm = {}
+        for r in pending:
+            q = qm.get(str(r.get('code'))) or {}
+            if q.get('pct') is not None:
+                r['next_pct'] = round(float(q['pct']), 2)
+                filled += 1
+    appended = 0
+    for r in (daily or {}).get('rows') or []:
+        rows.append({'date': date_str, 'code': r['code'], 'name': r.get('name'),
+                     'kind': 'pick', 'level': '通过', 'ref_price': r.get('ref_price'),
+                     'next_pct': None})
+        appended += 1
+    for b in (daily or {}).get('blocked') or []:
+        rows.append({'date': date_str, 'code': b['code'], 'name': b.get('name'),
+                     'kind': 'blocked', 'level': b.get('level'),
+                     'ref_price': None, 'next_pct': None})
+        appended += 1
+    try:
+        with open(fp, 'w', encoding='utf-8') as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + '\n')
+    except OSError as e:
+        record_issue('journal', 'write', f'{type(e).__name__}: {e}')
+    return {'filled': filled, 'appended': appended,
+            'pending': sum(1 for r in rows if r.get('next_pct') is None)}
+
+
+def write_journal(daily, gate, sent, date_str, track=None, hot_boards=None):
+    """收盘交易日志 (用户: 每天三行) → logs/journal-YYYYMMDD.md.
+
+    三行固定要回答: ① 今天情绪判断对不对 ② 买点好不好 ③ 哪条过滤规则误杀/误放。
+    数字全部来自本次运行的输出, 不做主观描述; 次日收益由 track_signals 回填。
+    """
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs')
+    os.makedirs(base, exist_ok=True)
+    fp = os.path.join(base, f'journal-{date_str}.md')
+    gm = (gate or {}).get('metrics') or {}
+    rows = (daily or {}).get('rows') or []
+    blocked = (daily or {}).get('blocked') or []
+    from collections import Counter as _C
+    lv = _C(b.get('level') for b in blocked)
+    L = [f'# 交易日志 {date_str}', '',
+         '## ① 情绪判断 (今天对不对)',
+         f"- 情绪阶段: {sent.get('phase')} · 真实炸板率 {gm.get('blow_up_true_rate')}% · "
+         f"最高板 {gm.get('max_board')} (前 {gm.get('prev_max_board')}) · 涨停 {gm.get('limit_up_count')} 家",
+         f"- 总开关: {(gate or {}).get('label')} (命中 {(gate or {}).get('hits')} 条) · "
+         f"情绪分 {(gate or {}).get('sentiment_score')}",
+         f"- 亏钱效应: {gm.get('loss_effect_avg_pct')}% (昨日涨停 n={gm.get('loss_effect_n')})",
+         '', '## ② 买点 (今天好不好)', '']
+    if rows:
+        for r in rows:
+            p = r.get('plan') or {}
+            L.append(f"- {r['code']} {r.get('name')} {r.get('industry')} · 现价 {r.get('ref_price')} · "
+                     f"仓位 {r.get('risk_parity_pos_pct')}% · 止损 {r.get('stop_pct')}% · "
+                     f"距52周低点 +{r.get('gain_from_low')}% · 信号 {r.get('signal', {}).get('strategies')}")
+    else:
+        L.append('- 今日 0 只 (空仓也是操作): ' + str((daily or {}).get('note')))
+    L += ['', '## ③ 过滤规则是否误杀/误放 (次日用数据验证)', '',
+          f"- 候选漏斗: 打分 {len(blocked) + len(rows)} 只 → 淘汰 {len(blocked)} 只 "
+          f"(" + ' / '.join(f'{k} {v}' for k, v in lv.items()) + ')',
+          '- 被淘汰明细 (次日看涨幅, 大涨 = 误杀, 大面 = 规则立功):']
+    for b in blocked[:12]:
+        L.append(f"  - {b['code']} {b.get('name')} [{b.get('level')}] "
+                 f"{(b.get('reasons') or [''])[0][:60]}")
+    if track:
+        L += ['', '## ④ 跟踪回填', f"- 本次回填上一日收益 {track.get('filled')} 条, "
+              f"新记 {track.get('appended')} 条, 待回填 {track.get('pending')} 条 "
+              f"(logs/picks_track.jsonl)"]
+    hb = (hot_boards or {})
+    tops = hb.get('bull_start_top5') or []
+    if tops:
+        L += ['', '## ⑤ 四榜 Top5 (截图入档)', '- 妖股榜: ' +
+              ' / '.join(f"{t.get('code')}{t.get('name')}" for t in tops[:5])]
+    L += ['', '## 每周日统计', '- 跑 `python3 tools/review_stats.py` 看胜率/盈亏比/最大回撤, '
+          '用数据改参数 (不靠印象)']
+    try:
+        with open(fp, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(L) + '\n')
+        return fp
+    except OSError as e:
+        record_issue('journal', 'write', f'{type(e).__name__}: {e}')
+        return None
+
+
 def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=None,
                       atr_map=None, fund_map=None, ind_pe=None, kline_fn=None,
                       top_n=None, sector_max=None, risk_map=None, dragon_map=None,
@@ -5186,6 +5349,18 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
     except (ImportError, OSError) as _e:      # 模块缺失不阻断主链, 但主线校验降级为策略池口径
         _mg = None
         record_issue('daily_picks', 'market_gate_import', f'{type(_e).__name__}: {_e}')
+
+    # 日K 记忆化: 位置过滤(③) 与打分补字段(④) 用同一份, 一只票只取一次
+    _kl_cache = {}
+
+    def _kline(code):
+        if code not in _kl_cache:
+            try:
+                _kl_cache[code] = kline_fn(code) if kline_fn else None
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
+                record_issue('daily_picks', 'kline', f'{code}:{type(e).__name__}: {e}')
+                _kl_cache[code] = None
+        return _kl_cache[code]
 
     # ① 只汇总用户裁决保留的 S6 龙回头 / S8 埋伏 / S9 弱转强 三策略候选
     acc = {}
@@ -5298,6 +5473,9 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                        'risk': rk,
                        'seal_pct': round(seal_pct, 2), 'to': to, 'zbc': zbc, 'lb': lb,
                        'float_mv_yi': round(mv, 1) if mv else None,
+                       'ref_price_hint': (_fnum((rt_map.get(code) or {}).get('price'))
+                                          or _fnum(z.get('最新价'))
+                                          or _fnum(fund.get('price')) or None),
                        'mainline': _ml, 'hard_filter': _hf})
     scored.sort(key=lambda x: (-x['score'], -x['hits'], x['code']))
 
@@ -5315,9 +5493,22 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
     else:
         gate_blocked, gate_note = False, ''
         picked, per_sector = [], {}
+        _low_cache = {}
         for it in scored:
             ind = it['industry'] or '(未知)'
             if per_sector.get(ind, 0) >= sector_max:
+                continue
+            # 🧭 位置过滤 (用户过滤链第 3 条): 距 52 周低点涨幅 >60% → 位置太高, 删
+            _code = str(it['code'])
+            if _code not in _low_cache:
+                _bars_low = _kline(_code) if kline_fn else None
+                _low_cache[_code] = position_from_low(_bars_low, it.get('ref_price_hint'))
+            _lg = _low_cache[_code]
+            if _lg is not None and _lg > float(HARD_FILTER['距低点涨幅上限%']):
+                blocked.append({'code': _code, 'name': it['name'], 'level': '位置过高',
+                                'reasons': [f"距 52 周低点 +{_lg}% "
+                                            f"(>{HARD_FILTER['距低点涨幅上限%']}%, 位置太高)"],
+                                'items': [], 'shorts': sorted(set(it['shorts']))})
                 continue
             per_sector[ind] = per_sector.get(ind, 0) + 1
             picked.append(it)
@@ -5347,9 +5538,9 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         atr = atr_map.get(code) or it['row'].get('atr_pct')
         plan = _horizon_plan(atr, ref) if ref else None
         closes, _bars = [], None
-        if kline_fn and ref:
+        if ref:
             try:
-                _bars = kline_fn(code)
+                _bars = _kline(code)
                 closes = _hot_closes(_bars, ref, sent.get('date') or '')
             except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
                 record_issue('daily_picks', 'kline', f'{code}:{type(e).__name__}: {e}')
@@ -5383,7 +5574,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         quality = ('poor' if ((pe_v is not None and pe_v <= 0) or (roe_v is not None and roe_v < 0))
                    else 'good' if ((roe_v or 0) >= 8 and pe_v and pe_v > 0)
                    else 'ok')
-        # 🐉 角色仓位: 龙一 38% / 龙二 20% / 其它 15% (2027-01-01 用户裁决 15%~38%)
+        # 💰 单票固定 20% (用户: 单票 20%, 一次最多 2 只); 龙一/龙二只影响目标与出场, 不加码
         _dg = dragon_map.get(str(code)) or {}
         _role = _dg.get('role')
         if plan and _role in ('龙一', '龙二'):
@@ -5423,11 +5614,13 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             else:
                 entry['a'] = {'window': '09:30-10:20', 'low': round(ref * 1.000, 2),
                               'high': round(ref * 1.030, 2),
-                              'cond': '开盘涨幅 0~3% 且 9:45 前不破均价线才买; 高开>5% 或低开>2% 放弃',
+                              'cond': (f'开盘涨幅 0~3% 且 9:45 前不破分时均价线才买; '
+                                       f'高开>{CHASE_MAX_PCT:g}% 或 低开>2% 放弃'),
                               'bad_below': round(ref * 0.98, 2)}
                 entry['b'] = {'window': '14:35-14:53', 'low': round(ref * 0.98, 2),
                               'high': round(ref * 1.050, 2),
-                              'cond': '当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; 涨>7% 不追',
+                              'cond': (f'当日涨幅 ≤5% 且 站上 MA20 且 尾盘不跳水才买; '
+                                       f'涨幅>{CHASE_MAX_PCT:g}% 还没封板 → 不追 (那是给打板客接盘)'),
                               'bad_below': round(ref * 0.97, 2)}
         reasons = {
             '题材': f"{it['industry'] or '未知行业'} · 同题材今日涨停 {sector_counts.get(it['industry'], 0)} 只"
@@ -5506,6 +5699,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             'float_mv_yi': float_mv, 'amount_yi': _amt, 'lb': _lb, 'zbc': _zbc,
             'turnover': to, 'committee': _vote,
             'r60': _r60, 'dist_high': _dist, 'seal_pct': it.get('seal_pct'),
+            'gain_from_low': _low_cache.get(str(code)),
             'net_inflow_yi': fund.get('net_inflow_yi'), 'data_sources': data_sources,
             'entry': entry, 'plan': plan,
             'stop_price': plan['stop_price'] if plan else None,
@@ -5549,16 +5743,18 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         'windows': {'a': {'range': f'{WINDOW_A[0]}-{WINDOW_A[1]}', 'use': '早盘确认买点'},
                     'b': {'range': f'{WINDOW_B[0]}-{WINDOW_B[1]}', 'use': '尾盘确认买点'}},
         'basis': ('候选 = 用户裁决保留的 S6 龙回头 + S8 埋伏 + S9 弱转强 (S1/S5 已按回测关掉); '
-                  '过三道闸: ① 总开关 (炸板率/连板/亏钱效应, 冰点直接空仓) '
-                  '② 打板硬过滤 (剔 ST/退市/次新 + 流通市值 15~200亿 + 换手 3~25% + '
-                  '成交额 1.5~25亿 + 炸板≤2) ③ 主线校验 (所属板块当日涨停≥4只, 冷门独立股剔除); '
-                  '之后排雷 (公告硬雷) → 打分 (融合分 + 命中策略数 + 题材共振 + 封单 + 估值) → '
-                  '十人投委会 (一票否决/赞成<7 只观察); 只输出前 2~3 只, 不堆名单。'),
+                  '过滤链 = ① 总开关 (炸板率/连板/亏钱效应, 冰点直接空仓) '
+                  '② 同题材当天涨停 ≥2 只 (≥4 标主线强共振) ③ 换手 5%~25% '
+                  '④ 距 52 周低点涨幅 ≤60% ⑤ 流通 15~200 亿 / 成交额 1.5~25 亿 / 炸板≤2 / 非次新 '
+                  '⑥ 排雷 (公告硬雷) → 打分 (融合分 + 命中策略数 + 题材共振 + 封单 + 估值) → '
+                  '十人投委会 (一票否决/赞成<7 只观察); 只输出前 2 只, 不堆名单。'),
         'position_limits': {'max_single_pct': DAILY_POS_MAX, 'min_single_pct': DAILY_POS_MIN,
-                            'max_total_pct': DAILY_TOTAL_POS_MAX,
-                            'rule': '龙一 38% / 龙二 20% / 其它 15%; 单票 ≤38% 且 ≥15%; '
-                                    '总仓 ≤60%; 连亏 3 笔起仓位 ×0.5, 连亏 5 笔暂停开新仓; '
-                                    '账户回撤 ≥12% 停止开新仓 (只处理持仓)'},
+                            'max_total_pct': DAILY_BATCH_MAX,
+                            'max_batch_picks': DAILY_PICKS_TOP,
+                            'account_cap_by_phase': POS_BY_PHASE,
+                            'rule': ('情绪定仓位 (账户上限): 上升期100% / 均衡期50% / 退潮期0%; '
+                                     '个股定输赢: 单票固定 20%, 一次最多 2 只 (单批 ≤40%); '
+                                     '连亏 3 笔仓位×0.5、5 笔暂停; 账户回撤 ≥12% 停止开新仓')},
         'loss_guard': loss_guard or None,
         'gate': {'decision': gate.get('decision'), 'top_n': top_n,
                  'label': gate.get('label'), 'reasons': gate.get('reasons'),
@@ -6281,6 +6477,17 @@ def run():
             record_issue('signal_log', 'write', f'{type(_e).__name__}: {_e}')
     out['daily_picks'] = daily
     _attach_dragon(daily.get('rows'))
+    # 📓 收盘交易日志 (三行: 情绪/买点/误杀) + 信号跟踪 (次日收益回填), 落 logs/ 不入库
+    try:
+        _track = track_signals(daily, date_str, quote_fn=fetch_realtime)
+        _jp = write_journal(daily, gate, sent, date_str, track=_track, hot_boards=hot_boards)
+        if _jp:
+            print(f"  📓 交易日志: logs/{os.path.basename(_jp)} "
+                  f"(回填 {_track['filled']} 条 / 新记 {_track['appended']} 条 / "
+                  f"待回填 {_track['pending']} 条)")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as _e:
+        print(f"  ⚠️ 交易日志生成失败: {type(_e).__name__}: {_e}")
+        record_issue('journal', 'build', f'{type(_e).__name__}: {_e}')
     if daily['rows']:
         print(f"\n  📌 每日买入清单 {daily['picked']}/{daily['scored_total']} 只 "
               f"(早盘 {WINDOW_A[0]}-{WINDOW_A[1]} / 尾盘 {WINDOW_B[0]}-{WINDOW_B[1]})")

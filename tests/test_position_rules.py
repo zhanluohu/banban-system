@@ -38,14 +38,15 @@ if str(ROOT) not in sys.path:
 import run_all  # noqa: E402
 import backtest  # noqa: E402
 
+# 2027-01-01 用户操盘体系第 1 条: 情绪定仓位 —— 上升期 100% / 均衡期 50% / 退潮期 0%
 EXPECTED_POSITIONS = {
-    "冰点/退潮": 0,
-    "分歧期": 15,
-    "震荡期": 20,
-    "回暖期": 20,   # v2: 量化要求先按 20 封顶 (shadow 原目标 25), 观察 20 个交易日
-    "主升期": 20,   # v2: 同上 (shadow 原目标 30)
+    "冰点/退潮": 0,     # 退潮期: 空仓过夜是纪律
+    "分歧期": 25,       # 均衡偏防守
+    "震荡期": 50,       # 均衡期
+    "回暖期": 50,       # 均衡期 (上升初期)
+    "主升期": 100,      # 上升期
 }
-EXPECTED_SHADOW = {"回暖期": 25, "主升期": 30}
+EXPECTED_SHADOW = {"回暖期": 80, "主升期": 100}
 
 
 def _canonical_phase(text):

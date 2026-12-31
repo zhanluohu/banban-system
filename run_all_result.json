@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 02:23:08",
+  "time": "2027-01-01 02:33:09",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -32,14 +32,14 @@
     "market_gate": {
       "decision": "open",
       "hits": 0,
-      "top_n": 3,
+      "top_n": 2,
       "label": "✅ 放开 (总开关: 可出手)"
     },
     "trading_status": "observe_only",
     "trading_status_note": "250 日合法 T+1 回测 (20251208~20261218, D+1 开盘买、D+2 收盘卖、逐笔扣 0.3%、fill_check=PASS): 合成组合 (同日同票去重 n=8099) -0.72%/笔、胜率 40.8%, 7/7 策略净均值为负 (s5 -0.78%、中位 -2.21%); 进入观察模式 → 不推送、不给仓位; 数字来源 backtest_out/hb_20251208_20261218.md (tools/backtest_synth.py 复算)",
     "executable": false,
     "position_pct": 0.0,
-    "position_phase_target": 20.0
+    "position_phase_target": 50.0
   },
   "env": {
     "phase": "回暖期",
@@ -667,7 +667,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 02:23:38",
+    "generated_at": "20261231 02:33:46",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -1634,7 +1634,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 02:23:37",
+    "asof": "2027-01-01 02:33:46",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1757,7 +1757,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 9922
+      "elapsed_ms": 18158
     }
   },
   "newstrats": {
@@ -2376,7 +2376,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 02:23:38",
+    "generated_at": "2027-01-01 02:33:46",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2399,7 +2399,7 @@
     "decision": "open",
     "level": "open",
     "label": "✅ 放开 (总开关: 可出手)",
-    "top_n": 3,
+    "top_n": 2,
     "hits": 0,
     "thresholds": {
       "炸板率高位%": 67,
@@ -2409,7 +2409,7 @@
       "亏钱效应阈值%": -3.0,
       "冰点命中数": 2,
       "震荡候选上限": 1,
-      "放开候选上限": 3
+      "放开候选上限": 2
     },
     "metrics": {
       "max_board": 3,
@@ -2602,12 +2602,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920575"
+      "detail": "sh123118"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123118"
+      "detail": "sh920575"
     }
   ],
   "downside_risk": {
@@ -9495,9 +9495,9 @@
   },
   "daily_picks": {
     "date": "20261231",
-    "top_n": 3,
+    "top_n": 2,
     "picked": 0,
-    "scored_total": 6,
+    "scored_total": 5,
     "rows": [],
     "blocked": [
       {
@@ -9527,6 +9527,26 @@
             "label": "对外担保"
           }
         ],
+        "shorts": [
+          "s6"
+        ]
+      },
+      {
+        "code": "002543",
+        "name": "万和电气",
+        "level": "硬过滤",
+        "reasons": [
+          "换手 3.9% <5% (流动性差)"
+        ],
+        "items": [],
+        "metrics": {
+          "float_mv_yi": 41.1,
+          "turnover": 3.9,
+          "amount_yi": 1.59,
+          "zbc": null,
+          "lb": null,
+          "list_days": null
+        },
         "shorts": [
           "s6"
         ]
@@ -9590,7 +9610,7 @@
         ]
       }
     ],
-    "blocked_n": 4,
+    "blocked_n": 5,
     "risk_scanned": 25,
     "windows": {
       "a": {
@@ -9602,12 +9622,20 @@
         "use": "尾盘确认买点"
       }
     },
-    "basis": "候选 = 用户裁决保留的 S6 龙回头 + S8 埋伏 + S9 弱转强 (S1/S5 已按回测关掉); 过三道闸: ① 总开关 (炸板率/连板/亏钱效应, 冰点直接空仓) ② 打板硬过滤 (剔 ST/退市/次新 + 流通市值 15~200亿 + 换手 3~25% + 成交额 1.5~25亿 + 炸板≤2) ③ 主线校验 (所属板块当日涨停≥4只, 冷门独立股剔除); 之后排雷 (公告硬雷) → 打分 (融合分 + 命中策略数 + 题材共振 + 封单 + 估值) → 十人投委会 (一票否决/赞成<7 只观察); 只输出前 2~3 只, 不堆名单。",
+    "basis": "候选 = 用户裁决保留的 S6 龙回头 + S8 埋伏 + S9 弱转强 (S1/S5 已按回测关掉); 过滤链 = ① 总开关 (炸板率/连板/亏钱效应, 冰点直接空仓) ② 同题材当天涨停 ≥2 只 (≥4 标主线强共振) ③ 换手 5%~25% ④ 距 52 周低点涨幅 ≤60% ⑤ 流通 15~200 亿 / 成交额 1.5~25 亿 / 炸板≤2 / 非次新 ⑥ 排雷 (公告硬雷) → 打分 (融合分 + 命中策略数 + 题材共振 + 封单 + 估值) → 十人投委会 (一票否决/赞成<7 只观察); 只输出前 2 只, 不堆名单。",
     "position_limits": {
-      "max_single_pct": 38.0,
-      "min_single_pct": 15.0,
-      "max_total_pct": 60.0,
-      "rule": "龙一 38% / 龙二 20% / 其它 15%; 单票 ≤38% 且 ≥15%; 总仓 ≤60%; 连亏 3 笔起仓位 ×0.5, 连亏 5 笔暂停开新仓; 账户回撤 ≥12% 停止开新仓 (只处理持仓)"
+      "max_single_pct": 20.0,
+      "min_single_pct": 20.0,
+      "max_total_pct": 40.0,
+      "max_batch_picks": 2,
+      "account_cap_by_phase": {
+        "冰点/退潮": 0,
+        "分歧期": 25,
+        "震荡期": 50,
+        "回暖期": 50,
+        "主升期": 100
+      },
+      "rule": "情绪定仓位 (账户上限): 上升期100% / 均衡期50% / 退潮期0%; 个股定输赢: 单票固定 20%, 一次最多 2 只 (单批 ≤40%); 连亏 3 笔仓位×0.5、5 笔暂停; 账户回撤 ≥12% 停止开新仓"
     },
     "loss_guard": {
       "status": "unknown",
@@ -9623,7 +9651,7 @@
     },
     "gate": {
       "decision": "open",
-      "top_n": 3,
+      "top_n": 2,
       "label": "✅ 放开 (总开关: 可出手)",
       "reasons": [
         "真实炸板率 57.9% <61% 且 3 条冰点条件均未命中 → 放开"

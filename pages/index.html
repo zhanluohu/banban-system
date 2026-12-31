@@ -1122,10 +1122,13 @@ function renderPicks(dp){
         <div class="mut" style="margin-top:2px">${(r.exit_plan.take_profit||[]).map(t=>`【${esc(t.branch)}】${esc(t.trigger)} → ${esc(t.action)}`).join('；')}</div>
         <div class="mut">${(r.exit_plan.stop_loss||[]).map(t=>`【${esc(t.branch)}】${esc(t.trigger)} → ${esc(t.action)}`).join('；')}</div>
         <div class="mut">📣 ${esc((r.exit_plan.auction_check||{}).rule||'')}</div>
+        ${(r.exit_plan.hold_manage||[]).length?`<div class="mut">🧭 盘中: ${(r.exit_plan.hold_manage||[]).map(h=>`${esc(h.state)}→${esc(h.action)}`).join('；')}</div>`:''}
+        ${r.exit_plan.tail_decision?`<div class="mut">🌆 尾盘: ${esc(r.exit_plan.tail_decision)}</div>`:''}
       </div>`:''}
       <div class="pk-line" style="font-size:11px;color:#94a3b8"><span class="pk-k">📊 数据</span>
         ${r.r60==null?'R60 —':('R60 '+(r.r60>0?'+':'')+r.r60+'%')} ·
         ${r.dist_high==null?'距前高 —':('距前高 '+r.dist_high+'%')} ·
+        ${r.gain_from_low==null?'距52周低点 —':('距52周低点 +'+r.gain_from_low+'%')} ·
         ${r.seal_pct==null?'封单 —':('封单 '+r.seal_pct+'%')} ·
         ${r.net_inflow_yi==null?'主力 —':('主力 '+r.net_inflow_yi+'亿')}
         <span class="mut">｜${(r.data_sources||[]).map(esc).join(' ')}</span>

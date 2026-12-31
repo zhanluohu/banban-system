@@ -137,14 +137,28 @@ def test_安全线():
     assert R._safe_line(10.0, [], 3.0)['verdict'] == '无均线数据'
 
 
-def test_最多3只且同行业最多2只():
+def test_一次最多2只且同行业最多2只():
     zt = [_zt(code=f'60000{i}', name=f'票{i}', ind='软件开发', price=10.0 + i) for i in range(6)]
     d = _pick(zt, [z['代码'] for z in zt],
               sv={'s8': [{'code': z['代码'], 'name': z['名称'], 'score': 90 - i}
                          for i, z in enumerate(zt)]})
-    assert d['top_n'] == 3            # 总开关 open 上限 3 只
-    assert d['picked'] <= 3
+    assert R.DAILY_PICKS_TOP == 2      # 用户: 一次最多 2 只
+    assert d['picked'] <= 2
     assert [r['industry'] for r in d['rows']].count('软件开发') <= 2
+
+def test_同题材只有1只涨停被剔除():
+    zt = [_zt(code='600001', name='孤板', ind='珠宝首饰')]
+    d = _pick(zt, ['600001'], sector_counts_wide={'珠宝首饰': 1})
+    assert d['picked'] == 0
+    assert any(b['level'] == '非主线' for b in d['blocked'])
+
+def test_距52周低点涨幅超60被剔除():
+    zt = [_zt(code='600001', name='高位', price=20.0, mv_yi=40.0)]
+    # 现价 20, 近 250 日最低 10 → +100% (>60%) → 位置太高
+    bars = [{'day': '20261201', 'low': 10.0, 'close': 12.0}] * 240
+    d = _pick(zt, ['600001'], kline_fn=lambda c: bars)
+    assert d['picked'] == 0
+    assert any(b['level'] == '位置过高' for b in d['blocked'])
 
 def test_跨策略合并去重():
     zt = [_zt(code='600001', name='甲')]
@@ -199,10 +213,13 @@ def test_六维理由与出场计划齐全():
     assert [b['branch'] for b in ep['take_profit']] == ['强势延续', '冲高乏力']
     assert {b['branch'] for b in ep['stop_loss']} == {'硬止损', '时间止损'}
     assert '低开' in ep['auction_check']['rule']
-    # 仓位: 单票 15%~38%, 总仓 ≤60%
-    assert R.DAILY_POS_MIN <= r['risk_parity_pos_pct'] <= R.DAILY_POS_MAX == 38.0
-    assert d['position_limits']['max_single_pct'] == 38.0
-    assert d['position_limits']['max_total_pct'] == 60.0
+    # 仓位: 单票固定 20%, 一次最多 2 只 (单批 ≤40%)
+    assert r['risk_parity_pos_pct'] == R.DAILY_POS_FIXED == 20.0
+    assert d['position_limits']['max_single_pct'] == 20.0
+    assert d['position_limits']['max_total_pct'] == 40.0
+    # 盘中持仓管理: 涨停不动 / 炸板卖一半 / 回封不了清仓 / 龙头断板全走
+    assert {x['state'] for x in ep['hold_manage']} == {'涨停封死', '炸板', '回封不了',
+                                                       '龙头断板 且 板块没梯队'}
     # 信号日志字段: 策略 / 情绪分 / 主线分
     assert r['signal']['strategies'] == ['s8']
     assert r['signal']['sentiment_score'] is not None

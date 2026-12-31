@@ -46,9 +46,11 @@ class PhaseV2Test(unittest.TestCase):
         p = run_all.RULES['参数']
         self.assertEqual((p['BLOW_UP_PAUSE'], p['BLOW_UP_REDUCE'], p['BLOW_UP_MID'],
                           p['MAIN_UP_BOARD']), (72, 67, 61, 7))
-        self.assertEqual(run_all.POS_BY_PHASE['回暖期'], 20, "回暖先按 20 封顶")
-        self.assertEqual(run_all.POS_BY_PHASE['主升期'], 20, "主升先按 20 封顶")
-        self.assertEqual(run_all.POS_SHADOW, {'回暖期': 25, '主升期': 30})
+        # 2027-01-01 用户操盘体系: 情绪定仓位 (上升100 / 均衡50 / 退潮0)
+        self.assertEqual(run_all.POS_BY_PHASE['回暖期'], 50, "均衡期 50%")
+        self.assertEqual(run_all.POS_BY_PHASE['主升期'], 100, "上升期 100%")
+        self.assertEqual(run_all.POS_BY_PHASE['冰点/退潮'], 0, "退潮期 0%")
+        self.assertEqual(run_all.POS_SHADOW, {'回暖期': 80, '主升期': 100})
         self.assertEqual(run_all.RATE_FLOOR_DEGRADED, 72.0)
 
     def test_classify_phase_boundaries(self):
