@@ -5824,6 +5824,21 @@ def run():
             record_issue('daily_picks', 'risk_scan', f'{type(_e).__name__}: {_e}')
     _sent_with_date = dict(sent)
     _sent_with_date['date'] = date_str
+    # 📡 妖股雷达: 涨停池/实时/日K/资金/公告/择龙/题材周期 全部接口汇总成一个排序 (纯展示)
+    try:
+        from strategies import yaogu_radar as _yr
+        out['yaogu_radar'] = _yr.build(
+            zt, kline_fn=lambda _c: fetch_sina_kline(_c, 250), dragon_map=_dragon_map,
+            risk_map=_risk_map, fund_map=_fund_map, rt_map=rt, sent=_sent_with_date)
+        _yr_rows = out['yaogu_radar']['rows']
+        if _yr_rows:
+            _t0 = _yr_rows[0]
+            print(f"  📡 妖股雷达: 扫 {out['yaogu_radar']['total_scanned']} 只 · 首推 "
+                  f"{_t0['code']}{_t0['name']} 妖气 {_t0['score']} ({_t0['action']})")
+    except (OSError, ValueError, TypeError, KeyError, IndexError, RuntimeError, AttributeError) as _e:
+        record_issue('yaogu_radar', 'build', f'{type(_e).__name__}: {_e}')
+        print(f'  ⚠️ 妖股雷达失败: {type(_e).__name__}: {_e} (不影响主链)')
+
     daily = build_daily_picks(
         zt, rt, _sent_with_date, strategy_vars, fusion=fusion, atr_map=_atr_map,
         fund_map=_fund_map, ind_pe=_ind_pe, risk_map=_risk_map,

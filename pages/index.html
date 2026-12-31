@@ -278,6 +278,9 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 
 <div id="picks" style="display:none"></div>
 
+<!-- 📡 妖股雷达: 所有接口汇总排序 (纯展示) -->
+<div id="radar" style="display:none"></div>
+
 <div id="tomorrow" style="display:none"></div>
 
 
@@ -766,6 +769,9 @@ function renderAll(){
   // ===== 📌 每日买入清单 (全策略合并 1~5 只 · 六维理由 · 两档窗口 · 1~15 天目标, lessons #87) =====
   renderPicks(d.daily_picks || null);
 
+  // 📡 妖股雷达
+  renderRadar(d.yaogu_radar || null);
+
   // ===== 🎯 明日作战计划 (竞价池/冲二板池/低波动池/大盘情景; 条件清单, 不是荐股, lessons #85) =====
   renderTomorrow(d.tomorrow_plan || null);
 
@@ -1046,6 +1052,38 @@ function renderEngine(eng){
 
 // ===== 📌 每日买入清单: 全策略合并 1~5 只 · 六维理由 · 两档买入窗口 · 1~15 天目标 (lessons #87) =====
 // 后端 run_all.build_daily_picks 输出: {date, top_n, picked, scored_total, rows[], windows, basis, note}
+
+// 📡 妖股雷达: 涨停池/实时/日K/资金/公告/择龙/题材周期 汇总成一个妖气排序
+function renderRadar(rd){
+  const box = document.getElementById('radar');
+  if(!box) return;
+  const rows = (rd && Array.isArray(rd.rows)) ? rd.rows : [];
+  if(!rows.length){ box.style.display='none'; box.innerHTML=''; return; }
+  const badge = a => a==='可打' ? '#4ade80' : (a||'').indexOf('观察')>=0 ? '#fbbf24' : '#f87171';
+  const cards = rows.map(r=>`<div style="border:1px solid #1c2531;border-radius:8px;padding:8px 10px;margin:6px 0;background:#0e131a">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px">
+        <b style="color:#e2e8f0;font-family:ui-monospace,monospace">${esc(r.code||'')}</b>
+        <span style="color:#cbd5e1">${esc(r.name||'')}</span>
+        <span style="font-size:11px;color:#94a3b8">${esc(r.industry||'')}</span>
+        <span style="margin-left:auto;font-weight:700;color:#4ade80">妖气 ${asNum(r.score)||0}</span>
+        <span style="font-size:11px;color:${badge(r.action)}">${esc(r.action||'')}</span>
+      </div>
+      <div style="font-size:11px;color:#cbd5e1;line-height:1.8;margin-top:3px">
+        ${asNum(r.lb)||1}板 · 炸${asNum(r.zbc)||0}次 · 换手${asNum(r.turnover)||'—'}% ·
+        封单${r.seal_pct==null?'—':asNum(r.seal_pct)+'%'} · R60 ${r.r60==null?'—':asNum(r.r60)+'%'} ·
+        距高${r.dist_high==null?'—':asNum(r.dist_high)+'%'} ${r.stage?('· '+esc(r.stage)):''}
+        ${r.role?(' · 🐉'+esc(r.role)):''}
+      </div>
+      <div style="font-size:10px;color:#64748b;margin-top:2px">接口: ${(r.sources||[]).map(esc).join(' / ')}</div>
+    </div>`).join('');
+  box.innerHTML = `<section><h2>📡 妖股雷达 · 扫 ${asNum(rd.total_scanned)||rows.length} 只
+      <span class="cnt"><span class="hb-badge">炸板率 ${rd.blow_up_true_rate==null?'—':asNum(rd.blow_up_true_rate)+'%'}</span>
+      <span class="hb-badge">妖气值 = 连板+封板+换手+低位+共振+资金+阶段</span></span></h2>
+    ${cards}
+    <div class="mut" style="font-size:10px;line-height:1.6;margin-top:6px">${esc(rd.basis||'')}</div></section>`;
+  box.style.display='block';
+}
+
 function renderPicks(dp){
   const el = document.getElementById('picks');
   if(!el) return;
