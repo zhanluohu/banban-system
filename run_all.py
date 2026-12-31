@@ -5041,13 +5041,30 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                or _fnum(fund.get('price')))   # 兜底: 东财 f2, 不再出 0 元价
         atr = atr_map.get(code) or it['row'].get('atr_pct')
         plan = _horizon_plan(atr, ref) if ref else None
-        closes = []
+        closes, _bars = [], None
         if kline_fn and ref:
             try:
-                closes = _hot_closes(kline_fn(code), ref, sent.get('date') or '')
+                _bars = kline_fn(code)
+                closes = _hot_closes(_bars, ref, sent.get('date') or '')
             except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
                 record_issue('daily_picks', 'kline', f'{code}:{type(e).__name__}: {e}')
                 closes = []
+        # 📊 数据接入: 六个接口各自独立取, 缺哪个就标哪个 (不再另起"雷达", 直接进卡片)
+        _r60 = price_return(closes, 60) if closes else None
+        _dist = None
+        if _bars and ref:
+            _hi = max([_fnum(b.get('high') or b.get('close')) for b in _bars[-250:]] or [0])
+            if _hi > 0:
+                _dist = round((_hi - ref) / _hi * 100, 1)
+        _risk_lv = str((it.get('risk') or {}).get('level') or '')
+        data_sources = [
+            '涨停池✓' if z else '涨停池✗(非涨停)',
+            f"实时{ref}" if ref else '实时✗',
+            f'日K{RET_KLINE_BARS}根' if closes else '日K✗',
+            ('资金✓' if fund.get('net_inflow_yi') is not None else '资金✗'),
+            '公告高危' if _risk_lv == '高危' else ('公告注意' if _risk_lv == '注意' else '公告正常'),
+            '择龙✓' if (it.get('code') in (dragon_map or {})) else '择龙✗(孤板)',
+        ]
         safe = _safe_line(ref, closes, atr)
         it['industry'] = it['industry'] or (fund.get('industry') or '')
         ind_row, ind_name = _match_industry_pe(it['industry'], ind_pe)
@@ -5160,6 +5177,8 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             'ref_price': ref, 'atr_pct': round(_fnum(atr), 2) or None,
             'float_mv_yi': float_mv, 'amount_yi': _amt, 'lb': _lb, 'zbc': _zbc,
             'turnover': to, 'committee': _vote,
+            'r60': _r60, 'dist_high': _dist, 'seal_pct': it.get('seal_pct'),
+            'net_inflow_yi': fund.get('net_inflow_yi'), 'data_sources': data_sources,
             'entry': entry, 'plan': plan,
             'stop_price': plan['stop_price'] if plan else None,
             'stop_pct': plan['stop_pct'] if plan else None,
@@ -5824,21 +5843,6 @@ def run():
             record_issue('daily_picks', 'risk_scan', f'{type(_e).__name__}: {_e}')
     _sent_with_date = dict(sent)
     _sent_with_date['date'] = date_str
-    # 📡 妖股雷达: 涨停池/实时/日K/资金/公告/择龙/题材周期 全部接口汇总成一个排序 (纯展示)
-    try:
-        from strategies import yaogu_radar as _yr
-        out['yaogu_radar'] = _yr.build(
-            zt, kline_fn=lambda _c: fetch_sina_kline(_c, 250), dragon_map=_dragon_map,
-            risk_map=_risk_map, fund_map=_fund_map, rt_map=rt, sent=_sent_with_date)
-        _yr_rows = out['yaogu_radar']['rows']
-        if _yr_rows:
-            _t0 = _yr_rows[0]
-            print(f"  📡 妖股雷达: 扫 {out['yaogu_radar']['total_scanned']} 只 · 首推 "
-                  f"{_t0['code']}{_t0['name']} 妖气 {_t0['score']} ({_t0['action']})")
-    except (OSError, ValueError, TypeError, KeyError, IndexError, RuntimeError, AttributeError) as _e:
-        record_issue('yaogu_radar', 'build', f'{type(_e).__name__}: {_e}')
-        print(f'  ⚠️ 妖股雷达失败: {type(_e).__name__}: {_e} (不影响主链)')
-
     daily = build_daily_picks(
         zt, rt, _sent_with_date, strategy_vars, fusion=fusion, atr_map=_atr_map,
         fund_map=_fund_map, ind_pe=_ind_pe, risk_map=_risk_map,
