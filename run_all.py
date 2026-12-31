@@ -5689,6 +5689,15 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             plan['trail_rule'] = '跌破前一日最低价 / 放量断板 / 封单较前一日腰斩 → 清仓; 不设固定目标'
         # 🎬 分级出场 (取消 D+2 一刀切收盘卖): 强势延续持有 / 冲高乏力分批 / 硬止损 / 时间止损 + 次日竞价复核
         _exit_plan = build_exit_plan(plan, phase=sent.get('phase'), role=_role, ref_price=ref)
+        # 🧭 分时确认 (用户: "放量直线拉升 + 回踩不破分时均线 → 买入"): 只给结论, 不改门槛与仓位
+        _mc = None
+        try:
+            from strategies import minute_confirm as _mcf
+            _mc = _mcf.confirm(code)
+        except (ImportError, OSError, ValueError, TypeError, KeyError) as _e:
+            record_issue('minute_confirm', 'confirm', f'{code}:{type(_e).__name__}: {_e}')
+            _mc = {'code': str(code), 'status': '未知', 'checks': [], 'metrics': {},
+                   'detail': f'分时模块不可用: {type(_e).__name__}'}
         if not plan:
             verdict = '缺 ATR, 不给目标'
         elif safe.get('ma20') is None:
@@ -5700,6 +5709,9 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             verdict = '等回踩 MA20 (乖离偏大)'
         else:
             verdict = '可买 (按窗口价)'
+        # 分时是扣扳机的最后一步: 分时不配合 → 不写"可买", 改成等回踩 (只改结论文案, 不删票不改仓位)
+        if verdict.startswith('可买') and (_mc or {}).get('status') == '不合格':
+            verdict = '分时不配合 (等回踩不破再买)'
         # 两档买入窗口: A 早盘不追高开, B 尾盘不接尖顶
         # 「等回踩 MA20」的票不能把现价当买点 —— 区间直接给到 MA20~MA20×1.03,
         # 否则页面写"等回踩"、提醒却说"现价可买", 两种口径打架 (lessons #87)
@@ -5813,6 +5825,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             'hold_days': plan['hold_days'] if plan else None,
             'steps': plan['steps'] if plan else None,
             'exit_plan': _exit_plan,
+            'minute_check': _mc,
             'mainline': it.get('mainline'),
             'signal': _sig,
             'risk_parity_pos_pct': _pos,

@@ -1132,6 +1132,10 @@ function renderPicks(dp){
         ${(r.exit_plan.hold_manage||[]).length?`<div class="mut">🧭 盘中: ${(r.exit_plan.hold_manage||[]).map(h=>`${esc(h.state)}→${esc(h.action)}`).join('；')}</div>`:''}
         ${r.exit_plan.tail_decision?`<div class="mut">🌆 尾盘: ${esc(r.exit_plan.tail_decision)}</div>`:''}
       </div>`:''}
+      ${r.minute_check?`<div class="pk-line" style="color:${r.minute_check.status==='通过'?'#86efac':(r.minute_check.status==='不合格'?'#fca5a5':'#fcd34d')}">
+        <span class="pk-k">🧭 分时确认</span> <b>${esc(r.minute_check.status)}</b> · ${esc(r.minute_check.detail||'')}
+        ${(r.minute_check.checks||[]).map(c=>`<div class="mut">${c.pass===true?'✅':(c.pass===false?'❌':'·')} ${esc(c.key)}: ${esc(c.note)}</div>`).join('')}
+      </div>`:''}
       <div class="pk-line" style="font-size:11px;color:#94a3b8"><span class="pk-k">📊 数据</span>
         ${r.r60==null?'R60 —':('R60 '+(r.r60>0?'+':'')+r.r60+'%')} ·
         ${r.dist_high==null?'距前高 —':('距前高 '+r.dist_high+'%')} ·
