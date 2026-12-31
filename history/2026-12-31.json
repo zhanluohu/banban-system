@@ -1,11 +1,11 @@
 {
   "date": "2026-12-31",
-  "timestamp": "2026-12-31 23:26:10",
+  "timestamp": "2026-12-31 23:51:09",
   "sentiment": {
     "phase": "回暖期",
     "blow_up_rate": 48.05,
     "blow_up_true_rate": 57.89,
-    "zbd_count": 13,
+    "zbd_count": 12,
     "degraded": false,
     "blow_up_basis": "zb_pool",
     "strategies_on": true,
@@ -78,34 +78,6 @@
       ]
     },
     {
-      "code": "600654",
-      "name": "中安科",
-      "score": 93,
-      "lb": 2,
-      "zb": 0,
-      "seal_min": 9999,
-      "reasons": [
-        "弱转强6/6",
-        "不低开",
-        "站上开盘价",
-        "D-1涨停"
-      ]
-    },
-    {
-      "code": "000151",
-      "name": "中成股份",
-      "score": 85,
-      "lb": 2,
-      "zb": 0,
-      "seal_min": 9999,
-      "reasons": [
-        "弱转强5/6",
-        "站上开盘价",
-        "D-1涨停",
-        "成交2.9亿"
-      ]
-    },
-    {
       "code": "001306",
       "name": "夏厦精密",
       "score": 85,
@@ -131,6 +103,20 @@
         "不低开",
         "站上开盘价",
         "D-1涨停"
+      ]
+    },
+    {
+      "code": "002972",
+      "name": "科安达",
+      "score": 57,
+      "lb": 2,
+      "zb": 0,
+      "seal_min": 9999,
+      "reasons": [
+        "弱转强4/6",
+        "不低开",
+        "D-1涨停",
+        "成交2.8亿"
       ]
     }
   ],
@@ -218,20 +204,6 @@
         "未封过",
         "成交17.0亿",
         "涨3.2%"
-      ]
-    },
-    {
-      "code": "000151",
-      "name": "中成股份",
-      "score": 93,
-      "lb": 1,
-      "zb": 0,
-      "seal_min": 9999,
-      "reasons": [
-        "弱转强6/8",
-        "未封过",
-        "成交2.9亿",
-        "涨3.3%"
       ]
     }
   ],
@@ -523,7 +495,7 @@
       {
         "code": "603803",
         "name": "瑞斯康达",
-        "score": 1.7118,
+        "score": 1.5824,
         "hits": 3,
         "sources": [
           {
@@ -539,9 +511,9 @@
           },
           {
             "short": "s10",
-            "weight": 0.5,
+            "weight": 0.42,
             "norm": 1.0,
-            "contrib": 0.5,
+            "contrib": 0.42,
             "score": 105,
             "reasons": [
               "龙虎榜上榜",
@@ -550,9 +522,9 @@
           },
           {
             "short": "s3",
-            "weight": 0.5,
+            "weight": 0.44,
             "norm": 0.8235,
-            "contrib": 0.4118,
+            "contrib": 0.3624,
             "score": 70,
             "reasons": [
               "炸1次回封"
@@ -564,14 +536,14 @@
       {
         "code": "002474",
         "name": "榕基软件",
-        "score": 1.2156,
+        "score": 1.2232,
         "hits": 3,
         "sources": [
           {
             "short": "s4",
-            "weight": 0.5,
+            "weight": 0.51,
             "norm": 0.88,
-            "contrib": 0.44,
+            "contrib": 0.4488,
             "score": 88,
             "reasons": [
               "弱转强6/8",
@@ -591,9 +563,9 @@
           },
           {
             "short": "s9",
-            "weight": 0.5,
+            "weight": 0.49,
             "norm": 0.1111,
-            "contrib": 0.0556,
+            "contrib": 0.0544,
             "score": 5,
             "reasons": [
               "放量1.66",
@@ -606,7 +578,7 @@
       {
         "code": "000402",
         "name": "金 融 街",
-        "score": 1.0875,
+        "score": 1.0437,
         "hits": 2,
         "sources": [
           {
@@ -622,9 +594,9 @@
           },
           {
             "short": "s8",
-            "weight": 0.5,
+            "weight": 0.45,
             "norm": 0.875,
-            "contrib": 0.4375,
+            "contrib": 0.3937,
             "score": 70,
             "reasons": [
               "龙回头跌-9%/前日板"
@@ -634,21 +606,42 @@
         "rank": 3
       },
       {
-        "code": "002543",
-        "name": "万和电气",
-        "score": 1.0106,
+        "code": "002805",
+        "name": "丰元股份",
+        "score": 0.9987,
         "hits": 2,
         "sources": [
           {
-            "short": "s8",
-            "weight": 0.5,
-            "norm": 0.875,
-            "contrib": 0.4375,
-            "score": 70,
+            "short": "s4",
+            "weight": 0.51,
+            "norm": 1.0,
+            "contrib": 0.51,
+            "score": 100,
             "reasons": [
-              "龙回头跌-5%/前日板"
+              "弱转强7/8",
+              "未封过"
             ]
           },
+          {
+            "short": "s2",
+            "weight": 0.42,
+            "norm": 0.8065,
+            "contrib": 0.3387,
+            "score": 75,
+            "reasons": [
+              "弱转强5/6",
+              "不低开"
+            ]
+          }
+        ],
+        "rank": 4
+      },
+      {
+        "code": "002543",
+        "name": "万和电气",
+        "score": 0.9668,
+        "hits": 2,
+        "sources": [
           {
             "short": "s6",
             "weight": 0.5,
@@ -659,36 +652,15 @@
               "回调-5.5%",
               "振幅3.6%"
             ]
-          }
-        ],
-        "rank": 4
-      },
-      {
-        "code": "000151",
-        "name": "中成股份",
-        "score": 0.9989,
-        "hits": 2,
-        "sources": [
-          {
-            "short": "s4",
-            "weight": 0.5,
-            "norm": 0.93,
-            "contrib": 0.465,
-            "score": 93,
-            "reasons": [
-              "弱转强6/8",
-              "未封过"
-            ]
           },
           {
-            "short": "s2",
-            "weight": 0.42,
-            "norm": 0.914,
-            "contrib": 0.3839,
-            "score": 85,
+            "short": "s8",
+            "weight": 0.45,
+            "norm": 0.875,
+            "contrib": 0.3937,
+            "score": 70,
             "reasons": [
-              "弱转强5/6",
-              "站上开盘价"
+              "龙回头跌-5%/前日板"
             ]
           }
         ],
@@ -701,9 +673,9 @@
     ],
     "source_counts": {
       "s1": 3,
-      "s2": 5,
+      "s2": 4,
       "s3": 5,
-      "s4": 3,
+      "s4": 2,
       "s6": 5,
       "s8": 5,
       "s9": 4,

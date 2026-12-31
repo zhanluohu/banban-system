@@ -492,10 +492,10 @@
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.43,
-        "avg_gain": -0.5621,
-        "samples": 14,
-        "weight": 0.35,
+        "win_rate": 0.4,
+        "avg_gain": -1.188,
+        "samples": 15,
+        "weight": 0.33,
         "weight_source": "shrunk"
       },
       "3": {
@@ -579,10 +579,10 @@
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.45,
-        "avg_gain": 1.4064,
-        "samples": 11,
-        "weight": 0.39,
+        "win_rate": 0.42,
+        "avg_gain": 0.46,
+        "samples": 12,
+        "weight": 0.37,
         "weight_source": "shrunk"
       },
       "3": {
