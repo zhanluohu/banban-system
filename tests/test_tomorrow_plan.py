@@ -96,12 +96,21 @@ def test_低波动池筛选与排序():
 
 
 def test_情景三档():
+    # 总仓上限统一查「情绪仓位」表 (2027-01-01 用户第 1 条: 情绪定仓位),
+    # stance 只描述进攻/防守语气, 不再自造 30/70 的绝对数
     assert R.build_tomorrow_plan([], sent={'blow_up_true_rate': 62})['stance'] == '防守'
-    assert R.build_tomorrow_plan([], sent={'blow_up_true_rate': 62})['pos_cap_pct'] == 30
     atk = R.build_tomorrow_plan([], sent={'blow_up_true_rate': 40, 'max_lianban': 6})
-    assert atk['stance'] == '进攻' and atk['pos_cap_pct'] == 70
+    assert atk['stance'] == '进攻'
     bal = R.build_tomorrow_plan([], sent={'blow_up_true_rate': 50, 'max_lianban': 3})
-    assert bal['stance'] == '均衡' and bal['pos_cap_pct'] == 50
+    assert bal['stance'] == '均衡'
+    for tp in (atk, bal):
+        assert tp['pos_cap_pct'] in R.RULES['情绪仓位'].values()
+    # 主升期 → 100%, 震荡期 → 50%
+    assert R.build_tomorrow_plan([], sent={'phase': '主升期',
+                                           'blow_up_true_rate': 40,
+                                           'max_lianban': 6})['pos_cap_pct'] == 100
+    assert R.build_tomorrow_plan([], sent={'phase': '震荡期',
+                                           'blow_up_true_rate': 50})['pos_cap_pct'] == 50
 
 
 def test_必须带免责与检查清单():

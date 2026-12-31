@@ -5226,12 +5226,17 @@ def track_signals(daily, date_str, quote_fn=None):
                 r['next_pct'] = round(float(q['pct']), 2)
                 filled += 1
     appended = 0
+    seen = {(r.get('date'), r.get('code'), r.get('kind')) for r in rows}
     for r in (daily or {}).get('rows') or []:
+        if (date_str, r['code'], 'pick') in seen:
+            continue
         rows.append({'date': date_str, 'code': r['code'], 'name': r.get('name'),
                      'kind': 'pick', 'level': '通过', 'ref_price': r.get('ref_price'),
                      'next_pct': None})
         appended += 1
     for b in (daily or {}).get('blocked') or []:
+        if (date_str, b['code'], 'blocked') in seen:
+            continue
         rows.append({'date': date_str, 'code': b['code'], 'name': b.get('name'),
                      'kind': 'blocked', 'level': b.get('level'),
                      'ref_price': None, 'next_pct': None})
@@ -5277,8 +5282,8 @@ def write_journal(daily, gate, sent, date_str, track=None, hot_boards=None):
     else:
         L.append('- 今日 0 只 (空仓也是操作): ' + str((daily or {}).get('note')))
     L += ['', '## ③ 过滤规则是否误杀/误放 (次日用数据验证)', '',
-          f"- 候选漏斗: 打分 {len(blocked) + len(rows)} 只 → 淘汰 {len(blocked)} 只 "
-          f"(" + ' / '.join(f'{k} {v}' for k, v in lv.items()) + ')',
+          f"- 候选漏斗: 打分池 {(daily or {}).get('scored_total')} 只 · 出票 {(daily or {}).get('picked')} 只 · "
+          f"留档淘汰 {len(blocked)} 只 (" + ' / '.join(f'{k} {v}' for k, v in lv.items()) + ')',
           '- 被淘汰明细 (次日看涨幅, 大涨 = 误杀, 大面 = 规则立功):']
     for b in blocked[:12]:
         L.append(f"  - {b['code']} {b.get('name')} [{b.get('level')}] "

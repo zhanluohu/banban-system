@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 02:33:09",
+  "time": "2027-01-01 02:35:43",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -667,7 +667,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 02:33:46",
+    "generated_at": "20261231 02:36:13",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -1634,7 +1634,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 02:33:46",
+    "asof": "2027-01-01 02:36:13",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1757,7 +1757,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 18158
+      "elapsed_ms": 10987
     }
   },
   "newstrats": {
@@ -2376,7 +2376,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 02:33:46",
+    "generated_at": "2027-01-01 02:36:13",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2602,12 +2602,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123118"
+      "detail": "sh920575"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920575"
+      "detail": "sh123118"
     }
   ],
   "downside_risk": {
@@ -9501,6 +9501,26 @@
     "rows": [],
     "blocked": [
       {
+        "code": "002474",
+        "name": "榕基软件",
+        "level": "硬过滤",
+        "reasons": [
+          "爆量(换手 40.8% >25%, 筹码散)"
+        ],
+        "items": [],
+        "metrics": {
+          "float_mv_yi": 42.1,
+          "turnover": 40.84,
+          "amount_yi": 17.0,
+          "zbc": null,
+          "lb": null,
+          "list_days": null
+        },
+        "shorts": [
+          "s9"
+        ]
+      },
+      {
         "code": "000402",
         "name": "金 融 街",
         "level": "高危",
@@ -9549,26 +9569,6 @@
         },
         "shorts": [
           "s6"
-        ]
-      },
-      {
-        "code": "002474",
-        "name": "榕基软件",
-        "level": "硬过滤",
-        "reasons": [
-          "爆量(换手 40.8% >25%, 筹码散)"
-        ],
-        "items": [],
-        "metrics": {
-          "float_mv_yi": 42.1,
-          "turnover": 40.84,
-          "amount_yi": 17.0,
-          "zbc": null,
-          "lb": null,
-          "list_days": null
-        },
-        "shorts": [
-          "s9"
         ]
       },
       {
