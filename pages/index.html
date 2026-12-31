@@ -110,26 +110,6 @@ table.hb td.l,table.hb th.l{text-align:left}
 #tomorrow .td-checks{margin:2px 0 4px 18px;font-size:12px;color:#cbd5e1;line-height:1.7}
 #tomorrow .td-note{margin-top:8px;font-size:11px;color:#fca5a5;line-height:1.7;border-top:1px dashed #24303f;padding-top:6px}
 #tomorrow .mut{color:#64748b;font-weight:400}
-/* 🐉 择龙区块 */
-#dragon{margin:14px 0;border:1px solid #24303f;border-radius:8px;background:#0d141c;padding:10px 12px}
-#dragon .dr-title{font-size:15px;font-weight:700;color:#e2e8f0;margin-bottom:8px}
-#dragon .dr-theme{margin:10px 0 4px;border-top:1px dashed #24303f;padding-top:8px}
-#dragon .dr-thead{font-size:13px;font-weight:700;color:#7dd3fc}
-#dragon .dr-lv{background:#1e3a8a;color:#bfdbfe;border-radius:8px;padding:1px 6px;font-size:11px;margin-left:4px}
-#dragon .dr-exit{font-size:11px;color:#fbbf24;margin:4px 0 6px;line-height:1.6}
-#dragon .dr-card{border:1px solid #1f2a37;border-radius:6px;padding:6px 8px;margin:6px 0;background:#111a24}
-#dragon .dr-head{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap}
-#dragon .dr-role{font-size:10px;padding:1px 6px;border-radius:8px}
-#dragon .dr-r1{background:#7f1d1d;color:#fecaca}
-#dragon .dr-r2{background:#78350f;color:#fed7aa}
-#dragon .dr-r3{background:#1e3a8a;color:#bfdbfe}
-#dragon .dr-r4{background:#1f2937;color:#9ca3af}
-#dragon .dr-code{font-weight:700;color:#e2e8f0;font-family:ui-monospace,monospace}
-#dragon .dr-name{color:#cbd5e1}
-#dragon .dr-total{margin-left:auto;font-weight:700;color:#4ade80}
-#dragon .dr-line{font-size:11px;color:#cbd5e1;line-height:1.7;margin-top:2px}
-#dragon .dr-line.mut{color:#64748b}
-#dragon .dr-basis{font-size:10px;color:#475569;line-height:1.6;margin-top:8px}
 /* 卡片式布局 (手机优先) */
 .td-card{border:1px solid #1c2531;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#0e131a}
 .td-card .tdc-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:6px}
@@ -299,9 +279,6 @@ footer{text-align:center;font-size:10px;color:#3b4756;margin-top:20px;line-heigh
 <div id="picks" style="display:none"></div>
 
 <div id="tomorrow" style="display:none"></div>
-
-<!-- 🐉 AI 辅助择龙: 新题材内 容量/浮筹/控盘 三维打分 (纯展示, 不产生买入指令) -->
-<div id="dragon" style="display:none"></div>
 
 
 <div id="strategies"></div>
@@ -792,9 +769,6 @@ function renderAll(){
   // ===== 🎯 明日作战计划 (竞价池/冲二板池/低波动池/大盘情景; 条件清单, 不是荐股, lessons #85) =====
   renderTomorrow(d.tomorrow_plan || null);
 
-  // ===== 🐉 AI 辅助择龙 (新题材内 容量/浮筹/控盘 三维打分) =====
-  renderDragon(d.theme_dragon || null);
-
   const box = document.getElementById('strategies');
   const cstToday = cstDateStr();
   // s7 只有一份实现 (P0-3): 名单唯一来源 = 后端 JSON 的 d[st.key];
@@ -1096,6 +1070,13 @@ function renderPicks(dp){
         ${(r.risk&&r.risk.level==='注意')?`<span class="pk-risk">⚠️ ${esc(((r.risk.soft||[]).slice(0,2)).join(' / '))}</span>`:''}
         ${r.quality?`<span class="pk-q pk-q-${esc(r.quality)}">质地 ${r.quality==='good'?'好':(r.quality==='poor'?'差':'一般')}</span>`:''}
       </div>
+      ${r.dragon?`<div class="pk-line" style="color:#93c5fd">
+        <span class="pk-k">🐉 题材角色</span> ${esc(r.dragon.role||'')} · 总分 ${asNum(r.dragon.total)||'—'}
+        <span class="pk-k">容量</span> ${asNum(r.dragon.capacity)||'—'}
+        <span class="pk-k">浮筹</span> ${asNum(r.dragon.chip)||'—'}
+        <span class="pk-k">控盘</span> ${asNum(r.dragon.control)||'—'}
+        <span class="pk-k">题材</span> ${esc(r.dragon.theme||'')} ${esc(r.dragon.level||'')}→${esc(r.dragon.target_height||'')}
+      </div>`:''}
       <div class="pk-line">
         <span class="pk-k">现价(D0收盘)</span> ${px(r.ref_price)}
         <span class="pk-k">持有</span> ${asNum(p.hold_days)||'—'} 个交易日
@@ -1157,6 +1138,7 @@ function renderTomorrow(tp){
       <div class="tdc-row tdc-stop"><span class="tdc-label">止损:</span> ${px(r.stop_price)}${asNum(r.stop_pct)!==null?` (${asNum(r.stop_pct)}%)`:''}</div>
       ${br?`<div class="tdc-row tdc-buy"><span class="tdc-label">💡 买入理由:</span> ${esc(br)}</div>`:''}
       ${rf.length?`<div class="tdc-row tdc-risk"><span class="tdc-label">⚠️ 风险:</span> ${rf.map(f=>esc(f)).join(' / ')}</div>`:''}
+      ${r.dragon?`<div class="tdc-row tdc-buy"><span class="tdc-label">🐉 龙位:</span> ${esc(r.dragon.role||'')} · 总分 ${asNum(r.dragon.total)||'—'} (容量${asNum(r.dragon.capacity)||'—'}/浮筹${asNum(r.dragon.chip)||'—'}/控盘${asNum(r.dragon.control)||'—'}) · ${esc(r.dragon.theme||'')} ${esc(r.dragon.level||'')}→${esc(r.dragon.target_height||'')}</div>`:''}
       ${hd?`<div class="tdc-row tdc-hold"><span class="tdc-label">📅 持有/目标:</span> ${hd} · 目标+${tg}% <span class="mut">(${esc(tb)})</span></div>`:''}
       <div class="tdc-row mut" style="font-size:11px">${esc(r.why||'')}</div>
     </div>`;
@@ -1193,40 +1175,7 @@ function renderTomorrow(tp){
   box.style.display = '';
 }
 
-// 🐉 AI 辅助择龙: 同题材 >=3 只涨停时，按 容量35% + 浮筹33% + 控盘32% 排 龙一/龙二/中军/跟风
-function renderDragon(dd){
-  const box = document.getElementById('dragon');
-  if(!box) return;
-  const themes = (dd && Array.isArray(dd.themes)) ? dd.themes : [];
-  if(!themes.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
-  const roleCls = r => r==='龙一' ? 'dr-r1' : r==='龙二' ? 'dr-r2' : r==='中军' ? 'dr-r3' : 'dr-r4';
-  const num = v => (asNum(v)===null ? '—' : asNum(v));
-  const cards = themes.map(t=>{
-    const mem = (t.members||[]).map(m=>`<div class="dr-card">
-        <div class="dr-head">
-          <span class="dr-role ${roleCls(m.role||'跟风')}">${esc(m.role||'跟风')}</span>
-          <span class="dr-code">${esc(m.code||'')}</span><span class="dr-name">${esc(m.name||'')}</span>
-          <span class="dr-total">${num(m.total)}</span>
-        </div>
-        <div class="dr-line">容量 ${num(m.capacity&&m.capacity.score)} · 浮筹 ${num(m.chip&&m.chip.score)} ·
-          控盘 ${num(m.control&&m.control.score)} · ${num(m.board)}板 · 流通${num(m.mv_yi)}亿 · 换手${num(m.turnover)}%</div>
-        <div class="dr-line mut">${esc((m.capacity&&m.capacity.detail)||'')}</div>
-        <div class="dr-line mut">${esc((m.chip&&m.chip.detail)||'')}</div>
-        <div class="dr-line mut">${esc((m.control&&m.control.detail)||'')}</div>
-      </div>`).join('');
-    return `<div class="dr-theme">
-      <div class="dr-thead">【${esc(t.theme||'')}】${num(t.zt_count)}只涨停 · 最高${num(t.max_board)}板
-        <span class="dr-lv">${esc(t.level||'')}</span> → 目标 ${esc(t.target_height||'')}</div>
-      <div class="dr-exit">止盈纪律: ${esc(t.exit_rule||'')}</div>
-      ${mem}
-    </div>`;
-  }).join('');
-  box.innerHTML = `<div class="dr-title">🐉 AI 辅助择龙
-      <span class="mut" style="font-size:11px;font-weight:400">容量35% + 浮筹33% + 控盘32%</span></div>
-    ${cards}
-    <div class="dr-basis">${esc(dd.basis||'')}<br>⚠️ 只做题材内识别（谁是龙一/中军），不产生买入指令；炸板率≥50% 按纪律 0 仓。</div>`;
-  box.style.display = '';
-}
+// 🐉 择龙信息不单独成块: run_all.py 已把 dragon 字段挂到 买入清单/竞价池 每张卡上
 
 function renderBoards(hb){
   const el = document.getElementById('hot_boards');

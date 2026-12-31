@@ -5509,6 +5509,27 @@ def run():
         record_issue('theme_dragon', 'build', f'{type(_e).__name__}: {_e}')
         print(f'  ⚠️ 择龙模块失败: {type(_e).__name__}: {_e} (不影响主链)')
 
+    # 择龙结果展开成 code→打分 lookup: 融进买入清单/竞价池卡片, 不单独占板块
+    _dragon_map = dict(theme_dragon.get('scores') or {})
+    if not _dragon_map:      # 兼容旧结构: 从 members 兜底
+        for _t in (theme_dragon.get('themes') or []):
+            for _m in (_t.get('members') or []):
+                _dragon_map[str(_m.get('code'))] = {
+                    'role': _m.get('role'), 'total': _m.get('total'),
+                    'capacity': (_m.get('capacity') or {}).get('score'),
+                    'chip': (_m.get('chip') or {}).get('score'),
+                    'control': (_m.get('control') or {}).get('score'),
+                    'theme': _t.get('theme'), 'zt_count': _t.get('zt_count'),
+                    'level': _t.get('level'), 'target_height': _t.get('target_height'),
+                    'exit_rule': _t.get('exit_rule'),
+                }
+
+    def _attach_dragon(rows):
+        for _r in (rows or []):
+            _d = _dragon_map.get(str(_r.get('code') or ''))
+            if _d:
+                _r['dragon'] = _d
+
     out = {'date': date_str, 'time': now, 'status': 'ok', 'sentiment': sent,
            # 🌡️ 今日环境 (页面「今日环境」区块的唯一数据源; 只读展示, 不产生买卖建议)
            'env': {
@@ -5699,6 +5720,8 @@ def run():
         r60_codes=(ret_ctx.get('r60_codes') or []) if isinstance(ret_ctx, dict) else None,
         r60_map=_r60_map)
     out['tomorrow_plan'] = tomorrow
+    for _k in ('auction_pool', 'second_board_pool', 'low_vol_pool'):
+        _attach_dragon(tomorrow.get(_k))
     if tomorrow['auction_pool'] or tomorrow['second_board_pool'] or tomorrow['low_vol_pool']:
         _au = ' / '.join(f"{r['code']}{r['name']}" for r in tomorrow['auction_pool'][:5])
         print(f"\n  🎯 明日作战 ({tomorrow['stance']}, 仓位≤{tomorrow['pos_cap_pct']}%)")
@@ -5751,6 +5774,7 @@ def run():
         fund_map=_fund_map, ind_pe=_ind_pe, risk_map=_risk_map,
         kline_fn=lambda _c: fetch_sina_kline(_c, RET_KLINE_BARS))
     out['daily_picks'] = daily
+    _attach_dragon(daily.get('rows'))
     if daily['rows']:
         print(f"\n  📌 每日买入清单 {daily['picked']}/{daily['scored_total']} 只 "
               f"(早盘 {WINDOW_A[0]}-{WINDOW_A[1]} / 尾盘 {WINDOW_B[0]}-{WINDOW_B[1]})")
@@ -5760,7 +5784,8 @@ def run():
                   f"现价 {_r['ref_price']} · 持有 {_pl.get('hold_days')} 日 · "
                   f"目标 +{_pl.get('target_pct')}% ({_pl.get('target_price')}) · "
                   f"止损 -{_pl.get('stop_pct')}% ({_pl.get('stop_price')}) · "
-                  f"仓位≤{_r.get('risk_parity_pos_pct')}%")
+                  f"仓位≤{_r.get('risk_parity_pos_pct')}%"
+                  + (f" · 🐉{_r['dragon']['role']} {_r['dragon']['total']}" if _r.get('dragon') else ''))
     else:
         print("\n  📌 每日买入清单: 今日无候选")
     with open(out_file,'w',encoding='utf-8') as f:

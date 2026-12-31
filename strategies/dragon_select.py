@@ -302,12 +302,11 @@ def build(zt_rows, kline_fn=None, date=None, min_members=MIN_MEMBERS, max_member
             continue
         groups[th].append(r)
 
-    themes = []
+    themes, scores = [], {}
     for th, rows in groups.items():
         if len(rows) < min_members:
             continue
-        rows = sorted(rows, key=lambda x: (-int(_f(x.get('连板数'), 1)),
-                                           -_f(x.get('今日封单')) / max(1.0, _f(x.get('流通市值')))))[:max_members]
+        # 全量打分: 让竞价池/买入清单里同题材的每只票都能拿到分, 不只前 5 只
         bars_map = {}
         for r in rows:
             if kline_fn is None:
@@ -316,13 +315,24 @@ def build(zt_rows, kline_fn=None, date=None, min_members=MIN_MEMBERS, max_member
                 bars_map[str(r.get('代码'))] = kline_fn(str(r.get('代码')))
             except (OSError, ValueError, TypeError, KeyError, IndexError, RuntimeError):
                 bars_map[str(r.get('代码'))] = None
-        themes.append(rank_theme(th, rows, bars_map))
+        t = rank_theme(th, rows, bars_map)
+        for m in t['members']:
+            scores[m['code']] = {
+                'role': m['role'], 'total': m['total'],
+                'capacity': m['capacity']['score'], 'chip': m['chip']['score'],
+                'control': m['control']['score'], 'theme': th, 'zt_count': t['zt_count'],
+                'level': t['level'], 'target_height': t['target_height'],
+                'exit_rule': t['exit_rule'],
+            }
+        t['members'] = t['members'][:max_members]
+        themes.append(t)
     themes.sort(key=lambda t: (-t['zt_count'], -t['members'][0]['total'] if t['members'] else 0))
     return {
         'date': date,
         'basis': ('三维打分：容量 35%（流通市值/成交额/换手）+ 浮筹 33%（R60/距250日高回撤/天量阴线/'
                   '60日累计换手）+ 控盘 32%（首封时间/炸板/封单占流通/连板高度）；'
                   '止盈 = 理解力档位(L1/L2/L3) + 动量衰竭信号，不用固定百分比。缺数据打中性分 50，不臆造。'),
+        'scores': scores,
         'themes': themes,
     }
 
