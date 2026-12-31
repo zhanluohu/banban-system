@@ -5492,6 +5492,23 @@ def run():
         print(f"\n  ℹ️ 账户回撤规则未生效: {acc_dd['action']}")
     else:
         print(f"\n  🛡️ 账户回撤: {acc_dd['action']}")
+
+    # 🐉 AI 辅助择龙: 同题材 >=3 只涨停时做「容量 / 浮筹 / 控盘」三维打分 (纯展示, 不进策略链)
+    theme_dragon = {'date': date_str, 'themes': [], 'basis': ''}
+    try:
+        from strategies import dragon_select as _ds
+        theme_dragon = _ds.build(zt, kline_fn=lambda c: fetch_sina_kline(c, 250), date=date_str)
+        _th = theme_dragon.get('themes') or []
+        if _th:
+            _m0 = _th[0]['members'][0]
+            print(f"  🐉 择龙: {len(_th)} 个题材 · 首推【{_th[0]['theme']}】{_th[0]['zt_count']}只涨停 "
+                  f"{_th[0]['level']} → {_m0['role']} {_m0['code']}{_m0['name']} 总分 {_m0['total']}")
+        else:
+            print('  🐉 择龙: 今日无 >=3 只共振的题材 (孤板/小共振不做题材内比较)')
+    except (OSError, ValueError, TypeError, KeyError, IndexError, RuntimeError, AttributeError) as _e:
+        record_issue('theme_dragon', 'build', f'{type(_e).__name__}: {_e}')
+        print(f'  ⚠️ 择龙模块失败: {type(_e).__name__}: {_e} (不影响主链)')
+
     out = {'date': date_str, 'time': now, 'status': 'ok', 'sentiment': sent,
            # 🌡️ 今日环境 (页面「今日环境」区块的唯一数据源; 只读展示, 不产生买卖建议)
            'env': {
@@ -5524,6 +5541,8 @@ def run():
                'max_board_ok': sent.get('max_board_ok'),
            },
            'sector': sb, 'data_freshness': freshness,
+           # 🐉 AI 辅助择龙: 新题材内 容量/浮筹/控盘 三维打分 + 动量衰竭止盈 (纯展示)
+           'theme_dragon': theme_dragon,
            # 今日妖股榜: 纯展示榜单, 不是策略 → 不进 counts/权重/归档
            'hot_boards': hot_boards,
            # 📊 落盘数据驱动新策略榜: 席位接力/筹码集中+基本面/解禁·排雷风险 (纯展示, 不进主链)
