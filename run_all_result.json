@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 01:10:48",
+  "time": "2027-01-01 01:18:58",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -661,7 +661,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 01:11:01",
+    "generated_at": "20261231 01:19:16",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -1486,7 +1486,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 01:11:00",
+    "asof": "2027-01-01 01:19:15",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1609,7 +1609,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 5383
+      "elapsed_ms": 8962
     }
   },
   "newstrats": {
@@ -2228,7 +2228,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 01:11:01",
+    "generated_at": "2027-01-01 01:19:16",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2382,12 +2382,12 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123273"
+      "detail": "sh920575"
     },
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh920575"
+      "detail": "sh123273"
     }
   ],
   "downside_risk": {
@@ -9248,499 +9248,10 @@
   },
   "daily_picks": {
     "date": "20261231",
-    "top_n": 3,
-    "picked": 3,
+    "top_n": 2,
+    "picked": 0,
     "scored_total": 4,
-    "rows": [
-      {
-        "rank": 1,
-        "code": "002474",
-        "name": "榕基软件",
-        "industry": "",
-        "score": 2.2738,
-        "hits": 4,
-        "shorts": [
-          "s10"
-        ],
-        "ref_price": 7.84,
-        "atr_pct": 6.28,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 6.11,
-            "high": 6.29,
-            "cond": "回踩到 MA20 附近 (6.11~6.29) 才买; 现价高于 6.29 不追",
-            "bad_below": 5.93
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 6.11,
-            "high": 6.29,
-            "cond": "尾盘回落到 6.11~6.29 且不破 MA20 才买; 涨>7% 不追",
-            "bad_below": 5.93
-          }
-        },
-        "plan": {
-          "atr_pct": 6.28,
-          "hold_days": 1,
-          "target_pct": 5.7,
-          "target_price": 8.28,
-          "stop_pct": 7.0,
-          "stop_price": 7.29,
-          "steps": [
-            {
-              "days": 1,
-              "pct": 5.7,
-              "price": 8.28
-            },
-            {
-              "days": 3,
-              "pct": 9.8,
-              "price": 8.61
-            },
-            {
-              "days": 5,
-              "pct": 12.6,
-              "price": 8.83
-            },
-            {
-              "days": 10,
-              "pct": 17.9,
-              "price": 9.24
-            },
-            {
-              "days": 15,
-              "pct": 21.9,
-              "price": 9.56
-            }
-          ],
-          "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
-        },
-        "stop_price": 7.29,
-        "stop_pct": 7.0,
-        "target_price": 8.28,
-        "target_pct": 5.7,
-        "hold_days": 1,
-        "steps": [
-          {
-            "days": 1,
-            "pct": 5.7,
-            "price": 8.28
-          },
-          {
-            "days": 3,
-            "pct": 9.8,
-            "price": 8.61
-          },
-          {
-            "days": 5,
-            "pct": 12.6,
-            "price": 8.83
-          },
-          {
-            "days": 10,
-            "pct": 17.9,
-            "price": 9.24
-          },
-          {
-            "days": 15,
-            "pct": 21.9,
-            "price": 9.56
-          }
-        ],
-        "risk_parity_pos_pct": 6.0,
-        "reasons": {
-          "题材": "未知行业 · 同题材今日涨停 0 只",
-          "交易": "连板 1 · 换手 40.84% · 炸板 0 次",
-          "数据": "ATR14 6.28% · 距 MA20 +28.35% · 流通 42.12 亿",
-          "资金": "封单 — (不在今日涨停池) · 主力资金无数据",
-          "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 远离 MA20 >15% (追高风险) · 安全线 MA20=6.11"
-        },
-        "valuation": {
-          "level": "无数据",
-          "low": false,
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "industry_pe": null,
-          "basis": "PE 缺失 (东财未返回), 不做低估判断"
-        },
-        "safe_line": {
-          "ma20": 6.11,
-          "dev_pct": 28.35,
-          "above": true,
-          "verdict": "远离 MA20 >15% (追高风险)",
-          "atr_pct": 6.28
-        },
-        "fund": {
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "net_inflow_yi": null,
-          "net_inflow_pct": null,
-          "total_mv_yi": null,
-          "list_date": null
-        },
-        "verdict": "⚠️ 等回踩 MA20 (乖离偏大) · 风险: 交易异常波动",
-        "quality": "ok",
-        "risk": {
-          "code": "002474",
-          "name": "",
-          "level": "注意",
-          "hard": [],
-          "soft": [
-            "交易异常波动"
-          ],
-          "items": [
-            {
-              "date": "2026-12-29",
-              "title": "榕基软件:股票交易异常波动公告",
-              "level": "soft",
-              "label": "交易异常波动"
-            }
-          ],
-          "checked": true,
-          "note": "公告标题级筛查 (近 45 天) + 财务/交易硬指标; 商誉/违规担保/占款金额等需人工复核"
-        }
-      },
-      {
-        "rank": 2,
-        "code": "603232",
-        "name": "格尔软件",
-        "industry": "软件开发",
-        "score": 0.11,
-        "hits": 1,
-        "shorts": [
-          "s10"
-        ],
-        "ref_price": 28.18,
-        "atr_pct": 9.18,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 23.07,
-            "high": 23.76,
-            "cond": "回踩到 MA20 附近 (23.07~23.76) 才买; 现价高于 23.76 不追",
-            "bad_below": 22.38
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 23.07,
-            "high": 23.76,
-            "cond": "尾盘回落到 23.07~23.76 且不破 MA20 才买; 涨>7% 不追",
-            "bad_below": 22.38
-          }
-        },
-        "plan": {
-          "atr_pct": 9.18,
-          "hold_days": 1,
-          "target_pct": 8.3,
-          "target_price": 30.51,
-          "stop_pct": 7.0,
-          "stop_price": 26.21,
-          "steps": [
-            {
-              "days": 1,
-              "pct": 8.3,
-              "price": 30.51
-            },
-            {
-              "days": 3,
-              "pct": 14.3,
-              "price": 32.21
-            },
-            {
-              "days": 5,
-              "pct": 18.5,
-              "price": 33.39
-            },
-            {
-              "days": 10,
-              "pct": 26.1,
-              "price": 35.54
-            },
-            {
-              "days": 15,
-              "pct": 32.0,
-              "price": 37.2
-            }
-          ],
-          "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
-        },
-        "stop_price": 26.21,
-        "stop_pct": 7.0,
-        "target_price": 30.51,
-        "target_pct": 8.3,
-        "hold_days": 1,
-        "steps": [
-          {
-            "days": 1,
-            "pct": 8.3,
-            "price": 30.51
-          },
-          {
-            "days": 3,
-            "pct": 14.3,
-            "price": 32.21
-          },
-          {
-            "days": 5,
-            "pct": 18.5,
-            "price": 33.39
-          },
-          {
-            "days": 10,
-            "pct": 26.1,
-            "price": 35.54
-          },
-          {
-            "days": 15,
-            "pct": 32.0,
-            "price": 37.2
-          }
-        ],
-        "risk_parity_pos_pct": 6.0,
-        "reasons": {
-          "题材": "软件开发 · 同题材今日涨停 7 只 · 🔥强共振",
-          "交易": "连板 1 · 换手 28.99% · 炸板 1 次 · 10:53 封板",
-          "数据": "ATR14 9.18% · 距 MA20 +22.13% · 流通 65.2 亿",
-          "资金": "封单 6590 万 (占流通 1.01%) · 主力资金无数据",
-          "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 远离 MA20 >15% (追高风险) · 安全线 MA20=23.07"
-        },
-        "valuation": {
-          "level": "无数据",
-          "low": false,
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "industry_pe": null,
-          "basis": "PE 缺失 (东财未返回), 不做低估判断"
-        },
-        "safe_line": {
-          "ma20": 23.07,
-          "dev_pct": 22.13,
-          "above": true,
-          "verdict": "远离 MA20 >15% (追高风险)",
-          "atr_pct": 9.18
-        },
-        "fund": {
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "net_inflow_yi": null,
-          "net_inflow_pct": null,
-          "total_mv_yi": null,
-          "list_date": null
-        },
-        "verdict": "⚠️ 等回踩 MA20 (乖离偏大) · 风险: 交易异常波动/延期",
-        "quality": "ok",
-        "risk": {
-          "code": "603232",
-          "name": "",
-          "level": "注意",
-          "hard": [],
-          "soft": [
-            "交易异常波动",
-            "延期",
-            "交易风险提示"
-          ],
-          "items": [
-            {
-              "date": "2026-12-26",
-              "title": "格尔软件:格尔软件股份有限公司股票交易异常波动公告",
-              "level": "soft",
-              "label": "交易异常波动"
-            },
-            {
-              "date": "2026-12-25",
-              "title": "格尔软件:格尔软件股份有限公司关于募集资金投资项目延期的公告",
-              "level": "soft",
-              "label": "延期"
-            },
-            {
-              "date": "2026-12-25",
-              "title": "格尔软件:中国银河证券股份有限公司关于格尔软件股份有限公司募集资金投资项目延期的核查意见",
-              "level": "soft",
-              "label": "延期"
-            },
-            {
-              "date": "2026-12-22",
-              "title": "格尔软件:格尔软件股份有限公司股票交易风险提示公告",
-              "level": "soft",
-              "label": "交易风险提示"
-            }
-          ],
-          "checked": true,
-          "note": "公告标题级筛查 (近 45 天) + 财务/交易硬指标; 商誉/违规担保/占款金额等需人工复核"
-        },
-        "dragon": {
-          "role": "跟风",
-          "total": 63.5,
-          "capacity": 82.0,
-          "chip": 34.8,
-          "control": 72.8,
-          "theme": "软件开发",
-          "zt_count": 7,
-          "level": "L2",
-          "target_height": "3~5板",
-          "exit_rule": "第3板放量不封减半；断板清仓；同题材涨停家数腰斩即退"
-        }
-      },
-      {
-        "rank": 3,
-        "code": "000020",
-        "name": "深华发Ａ",
-        "industry": "",
-        "score": 0.09,
-        "hits": 1,
-        "shorts": [
-          "s10"
-        ],
-        "ref_price": 10.54,
-        "atr_pct": 5.2,
-        "entry": {
-          "a": {
-            "window": "09:30-10:20",
-            "low": 9.39,
-            "high": 9.67,
-            "cond": "回踩到 MA20 附近 (9.39~9.67) 才买; 现价高于 9.67 不追",
-            "bad_below": 9.11
-          },
-          "b": {
-            "window": "14:35-14:53",
-            "low": 9.39,
-            "high": 9.67,
-            "cond": "尾盘回落到 9.39~9.67 且不破 MA20 才买; 涨>7% 不追",
-            "bad_below": 9.11
-          }
-        },
-        "plan": {
-          "atr_pct": 5.2,
-          "hold_days": 2,
-          "target_pct": 6.6,
-          "target_price": 11.24,
-          "stop_pct": 7.0,
-          "stop_price": 9.8,
-          "steps": [
-            {
-              "days": 1,
-              "pct": 4.7,
-              "price": 11.03
-            },
-            {
-              "days": 3,
-              "pct": 8.1,
-              "price": 11.39
-            },
-            {
-              "days": 5,
-              "pct": 10.5,
-              "price": 11.64
-            },
-            {
-              "days": 10,
-              "pct": 14.8,
-              "price": 12.1
-            },
-            {
-              "days": 15,
-              "pct": 18.1,
-              "price": 12.45
-            }
-          ],
-          "basis": "0.9×ATR14×√n (与 per_stock_plan 同口径); 目标 = hold_days 内可及幅度, 止损 = clamp(1.5×ATR, 4, 7) 服从铁律"
-        },
-        "stop_price": 9.8,
-        "stop_pct": 7.0,
-        "target_price": 11.24,
-        "target_pct": 6.6,
-        "hold_days": 2,
-        "steps": [
-          {
-            "days": 1,
-            "pct": 4.7,
-            "price": 11.03
-          },
-          {
-            "days": 3,
-            "pct": 8.1,
-            "price": 11.39
-          },
-          {
-            "days": 5,
-            "pct": 10.5,
-            "price": 11.64
-          },
-          {
-            "days": 10,
-            "pct": 14.8,
-            "price": 12.1
-          },
-          {
-            "days": 15,
-            "pct": 18.1,
-            "price": 12.45
-          }
-        ],
-        "risk_parity_pos_pct": 6.0,
-        "reasons": {
-          "题材": "未知行业 · 同题材今日涨停 0 只",
-          "交易": "连板 1 · 换手 16.75% · 炸板 0 次",
-          "数据": "ATR14 5.2% · 距 MA20 +12.29% · 流通 19.09 亿",
-          "资金": "封单 — (不在今日涨停池) · 主力资金无数据",
-          "公司质地": "ROE 无数据",
-          "估值与安全线": "无数据 (PE 缺失 (东财未返回), 不做低估判断) · 偏离 MA20 偏大 (只做回踩) · 安全线 MA20=9.39"
-        },
-        "valuation": {
-          "level": "无数据",
-          "low": false,
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "industry_pe": null,
-          "basis": "PE 缺失 (东财未返回), 不做低估判断"
-        },
-        "safe_line": {
-          "ma20": 9.39,
-          "dev_pct": 12.29,
-          "above": true,
-          "verdict": "偏离 MA20 偏大 (只做回踩)",
-          "atr_pct": 5.2
-        },
-        "fund": {
-          "pe": null,
-          "pb": null,
-          "roe": null,
-          "net_inflow_yi": null,
-          "net_inflow_pct": null,
-          "total_mv_yi": null,
-          "list_date": null
-        },
-        "verdict": "⚠️ 等回踩 MA20 (乖离偏大) · 风险: 交易异常波动",
-        "quality": "ok",
-        "risk": {
-          "code": "000020",
-          "name": "",
-          "level": "注意",
-          "hard": [],
-          "soft": [
-            "交易异常波动"
-          ],
-          "items": [
-            {
-              "date": "2026-12-31",
-              "title": "深华发Ａ:深华发股票交易异常波动公告",
-              "level": "soft",
-              "label": "交易异常波动"
-            }
-          ],
-          "checked": true,
-          "note": "公告标题级筛查 (近 45 天) + 财务/交易硬指标; 商誉/违规担保/占款金额等需人工复核"
-        }
-      }
-    ],
+    "rows": [],
     "blocked": [],
     "blocked_n": 0,
     "risk_scanned": 25,
@@ -9756,10 +9267,10 @@
     },
     "basis": "回测净亏观察期: 250日回测7/7策略净均值全负 (s8 -0.36% 最优), 不推买入清单; 候选 = s8+s10 去重; 先排雷 (公告标题 + 财务/交易硬指标: 立案/行政处罚/风险警示/退市/虚假记载/资金占用/非标意见/面值退市 → 直接踢出), 再打分 = 融合分 + 0.10×(命中策略数-1) + 题材共振 + 封单占流通 + 估值低估 − 炸板/亏损/软雷风险; 同行业最多 2 只; 目标/止损/持有期按个股 ATR14; 目标 = hold_days 内可及幅度 (0.9×ATR×√hold_days, 夹 5%~40%), 止损 = clamp(1.5×ATR, 4%, 7%) 服从铁律 -7%; 建议仓位按 1/止损 风险预算并硬截断单票 ≤6%。",
     "position_limits": {
-      "max_single_pct": 6.0,
-      "max_total_pct": 30.0,
-      "rule": "铁律3: 单票 ≤6% / 总仓 ≤30% (最多 5 只 × 6%); risk_parity_pos_pct 已按 6% 硬截断"
+      "max_single_pct": 30,
+      "max_total_pct": 60,
+      "rule": "激进模式: 龙一 ≤30% / 龙二 ≤20% / 最多 2 只 / 总仓 ≤60%; 机会扫描, 不满足门槛就空仓 (0 仓也是仓位)"
     },
-    "note": "清单是\"条件 + 价位 + 失效价\", 不是保证收益; 5%~40% 是按该股 ATR 推的可及幅度, 不是承诺; 跌破止损价必须走。排雷是\"公告标题级 + 财务硬指标\"筛查 (近 45 天), 商誉减值金额/违规担保/资金占用金额/内控缺陷等要多读公告正文, 下单前仍须人工复核。"
+    "note": "今日无机会 → 空仓 (真实炸板率 57.9% ≥50% (冰点))"
   }
 }

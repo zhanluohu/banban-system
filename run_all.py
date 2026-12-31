@@ -4668,7 +4668,7 @@ def build_tomorrow_plan(zt, rt_map=None, sent=None, strategy_vars=None,
 # ============================================================================
 # 每日买入清单 (1~5 只 · 六维理由 · 1~15 天目标 5%~40%) — lessons #87
 # ============================================================================
-DAILY_PICKS_TOP = 3               # 每天最多 3 只 (250日回测: 只保留胜率最高的 s8+s10)
+DAILY_PICKS_TOP = 2               # 机会扫描: 最多 2 只 (激进模式, 集中不分散)
 DAILY_PICKS_SECTOR_MAX = 2        # 同一行业最多 2 只 (避免一把梭在一个题材)
 
 # 250 日回测筛选 (20251208~20261218):
@@ -4878,7 +4878,7 @@ def _horizon_plan(atr_pct, ref_price):
 
 def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=None,
                       atr_map=None, fund_map=None, ind_pe=None, kline_fn=None,
-                      top_n=None, sector_max=None, risk_map=None):
+                      top_n=None, sector_max=None, risk_map=None, dragon_map=None):
     """每日 1~5 只买入清单: 全策略候选合并 + 六维理由 + 两档买入窗口 + 1~15 天目标.
 
     与 build_tomorrow_plan 的区别:
@@ -4997,16 +4997,37 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                        'float_mv_yi': round(mv, 1) if mv else None})
     scored.sort(key=lambda x: (-x['score'], -x['hits'], x['code']))
 
-    # ③ 取前 N, 同行业最多 sector_max 只
-    picked, per_sector = [], {}
-    for it in scored:
-        ind = it['industry'] or '(未知)'
-        if per_sector.get(ind, 0) >= sector_max:
-            continue
-        per_sector[ind] = per_sector.get(ind, 0) + 1
-        picked.append(it)
-        if len(picked) >= top_n:
-            break
+    # ③ 机会扫描闸门 (激进模式): 只在 择龙总分≥85 + 龙一/龙二 + 同题材≥3只涨停
+    #    + 真实炸板率<50% 同时满足时出票; 否则空仓, 不硬凑名单
+    dragon_map = dragon_map or {}
+    _br_true = sent.get('blow_up_true_rate')
+    _dragon_ok = {c: d for c, d in dragon_map.items()
+                  if (_fnum(d.get('total')) or 0) >= 85
+                  and d.get('role') in ('龙一', '龙二')
+                  and int(_fnum(d.get('zt_count'))) >= 3}
+    gate_reasons = []
+    if not _dragon_ok:
+        gate_reasons.append('无「资金总量≥85 的龙一/龙二」')
+    if _br_true is None:
+        gate_reasons.append('炸板率缺失')
+    elif _br_true >= 50:
+        gate_reasons.append(f'真实炸板率 {_br_true:.1f}% ≥50% (冰点)')
+    if gate_reasons:
+        picked, gate_blocked = [], True
+        gate_note = '今日无机会 → 空仓 (' + ' / '.join(gate_reasons) + ')'
+    else:
+        gate_blocked, gate_note = False, ''
+        picked, per_sector = [], {}
+        for it in scored:
+            if str(it['code']) not in _dragon_ok:
+                continue
+            ind = it['industry'] or '(未知)'
+            if per_sector.get(ind, 0) >= sector_max:
+                continue
+            per_sector[ind] = per_sector.get(ind, 0) + 1
+            picked.append(it)
+            if len(picked) >= top_n:
+                break
 
     # ④ 每只票补齐: 六维理由 + 两档买入窗口 + 1~15 天目标 + 安全线
     rows = []
@@ -5039,6 +5060,15 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         quality = ('poor' if ((pe_v is not None and pe_v <= 0) or (roe_v is not None and roe_v < 0))
                    else 'good' if ((roe_v or 0) >= 8 and pe_v and pe_v > 0)
                    else 'ok')
+        # 🐉 激进模式: 龙一 30% / 龙二 20%; 止盈改移动止盈, 不设固定目标 (让主升浪跑完)
+        _dg = dragon_map.get(str(code)) or {}
+        _role = _dg.get('role')
+        if plan and _role in ('龙一', '龙二'):
+            plan = dict(plan)
+            plan['hold_days'] = '趋势(移动止盈)'
+            plan['target_pct'] = 30
+            plan['target_price'] = round(ref * 1.30, 2) if ref else None
+            plan['trail_rule'] = '跌破前一日最低价 / 放量断板 / 封单较前一日腰斩 → 清仓; 不设固定目标'
         if not plan:
             verdict = '缺 ATR, 不给目标'
         elif safe.get('ma20') is None:
@@ -5113,8 +5143,10 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
             'target_pct': plan['target_pct'] if plan else None,
             'hold_days': plan['hold_days'] if plan else None,
             'steps': plan['steps'] if plan else None,
-            'risk_parity_pos_pct': (round(min(DAILY_POS_MAX, 1.0 / plan['stop_pct'] * 100), 1)
-                                    if plan else None),
+            'risk_parity_pos_pct': (30.0 if _role == '龙一' else 20.0) if _role in ('龙一', '龙二')
+                                   else (round(min(DAILY_POS_MAX, 1.0 / plan['stop_pct'] * 100), 1)
+                                         if plan else None),
+            'dragon': _dg or None,
             'reasons': reasons,
             'valuation': it['val'],
             'safe_line': safe,
@@ -5149,13 +5181,12 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
                   '同行业最多 2 只; 目标/止损/持有期按个股 ATR14; 目标 = hold_days 内可及幅度 '
                   '(0.9×ATR×√hold_days, 夹 5%~40%), 止损 = clamp(1.5×ATR, 4%, 7%) 服从铁律 -7%; '
                   '建议仓位按 1/止损 风险预算并硬截断单票 ≤6%。'),
-        'position_limits': {'max_single_pct': DAILY_POS_MAX,
-                            'max_total_pct': DAILY_TOTAL_POS_MAX,
-                            'rule': '铁律3: 单票 ≤6% / 总仓 ≤30% (最多 5 只 × 6%); '
-                                    'risk_parity_pos_pct 已按 6% 硬截断'},
-        'note': ('清单是"条件 + 价位 + 失效价", 不是保证收益; 5%~40% 是按该股 ATR 推的可及幅度, '
-                 '不是承诺; 跌破止损价必须走。排雷是"公告标题级 + 财务硬指标"筛查 (近 45 天), '
-                 '商誉减值金额/违规担保/资金占用金额/内控缺陷等要多读公告正文, 下单前仍须人工复核。'),
+        'position_limits': {'max_single_pct': 30, 'max_total_pct': 60,
+                            'rule': '激进模式: 龙一 ≤30% / 龙二 ≤20% / 最多 2 只 / 总仓 ≤60%; '
+                                    '机会扫描, 不满足门槛就空仓 (0 仓也是仓位)'},
+        'note': (gate_note or '激进模式: 只在 择龙≥85 的龙一/龙二 出货; 止盈用移动止盈 '
+                 '(跌破前一日最低价/放量断板/封单腰斩), 不设固定目标; 初始止损按个股 ATR, 服从 -7% 铁律. '
+                 '清单是"条件 + 价位 + 失效价", 不是保证收益; 排雷是公告标题级筛查, 下单前人工复核.')
     }
 
 
@@ -5772,7 +5803,7 @@ def run():
     daily = build_daily_picks(
         zt, rt, _sent_with_date, strategy_vars, fusion=fusion, atr_map=_atr_map,
         fund_map=_fund_map, ind_pe=_ind_pe, risk_map=_risk_map,
-        kline_fn=lambda _c: fetch_sina_kline(_c, RET_KLINE_BARS))
+        kline_fn=lambda _c: fetch_sina_kline(_c, RET_KLINE_BARS), dragon_map=_dragon_map)
     out['daily_picks'] = daily
     _attach_dragon(daily.get('rows'))
     if daily['rows']:

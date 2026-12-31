@@ -1051,7 +1051,14 @@ function renderPicks(dp){
   if(!el) return;
   const rows = (dp && Array.isArray(dp.rows)) ? dp.rows : [];
   const blk = (dp && Array.isArray(dp.blocked)) ? dp.blocked : [];
-  if(!rows.length && !blk.length){ el.style.display='none'; el.innerHTML=''; return; }
+  if(!rows.length && !blk.length){
+    el.style.display='block';
+    el.innerHTML = `<section>
+      <h2>📌 每日买入清单 · 0 只 <span class="cnt"><span class="hb-badge">机会扫描 · 没机会就空仓</span></span></h2>
+      <div class="empty">今日无机会 → 空仓（不硬凑名单）<br><span class="mut">${esc((dp&&dp.note)||'')}</span></div>
+    </section>`;
+    return;
+  }
   const px = v => (asNum(v)===null ? '—' : asNum(v));
   const DIMS = ['题材','交易','数据','资金','公司质地','估值与安全线'];
   const card = r => {
@@ -1084,6 +1091,7 @@ function renderPicks(dp){
         <span class="pk-k">止损</span> -${asNum(p.stop_pct)||'—'}% (${px(r.stop_price)})
         <span class="pk-k">建议仓位</span> ≤${asNum(r.risk_parity_pos_pct)||'—'}%
       </div>
+      ${p.trail_rule?`<div class="pk-line" style="color:#fbbf24"><span class="pk-k">移动止盈</span> ${esc(p.trail_rule)}</div>`:''}
       <div class="pk-win">
         <div><b>窗口 A ${esc(a.window||'')}</b> 买 ${px(a.low)} ~ ${px(a.high)}<div class="mut">${esc(a.cond||'')}</div></div>
         <div><b>窗口 B ${esc(b.window||'')}</b> 买 ${px(b.low)} ~ ${px(b.high)}<div class="mut">${esc(b.cond||'')}</div></div>
