@@ -275,6 +275,7 @@ def rank_theme(theme, rows, bars_map):
             'capacity': cap, 'chip': chip, 'control': ctl,
             'seal_pct': ctl.get('seal_pct'),
             'turnover': round(_f(r.get('换手率')), 1),
+            'zbc': int(_f(r.get('炸板次数'))),
         })
     members.sort(key=lambda x: (-x['total'], -x['board']))
     # 角色：第一名龙一；第二名龙二；市值最大（且不是龙一）中军；其余跟风
@@ -316,13 +317,20 @@ def build(zt_rows, kline_fn=None, date=None, min_members=MIN_MEMBERS, max_member
             except (OSError, ValueError, TypeError, KeyError, IndexError, RuntimeError):
                 bars_map[str(r.get('代码'))] = None
         t = rank_theme(th, rows, bars_map)
+        # 位置 × 情绪 × 周期: 这个题材到底在低位启动/中位接龙/高位出货/退潮
+        try:
+            from strategies import regime as _rg
+        except ImportError:      # 脚本直跑 (__package__ 为空)
+            import regime as _rg  # type: ignore
+        t['regime'] = _rg.classify(t, t['members'])
         for m in t['members']:
             scores[m['code']] = {
                 'role': m['role'], 'total': m['total'],
                 'capacity': m['capacity']['score'], 'chip': m['chip']['score'],
                 'control': m['control']['score'], 'theme': th, 'zt_count': t['zt_count'],
                 'level': t['level'], 'target_height': t['target_height'],
-                'exit_rule': t['exit_rule'],
+                'exit_rule': t['exit_rule'], 'stage': t['regime']['stage'],
+                'buy_point': t['regime']['buy_point'], 'sell_point': t['regime']['sell_point'],
             }
         t['members'] = t['members'][:max_members]
         themes.append(t)

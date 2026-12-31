@@ -40,9 +40,14 @@ def vote(facts):
     f = facts or {}
     seats = []
 
-    # 01 题材分析师
+    # 01 题材分析师（先看题材在哪个阶段，再看家数）
     zt_n = f.get('zt_count')
-    if zt_n is None:
+    stage = str(f.get('stage') or '')
+    if stage.startswith('L4'):
+        seats.append(_v('题材分析师', VETO, '题材处于退潮段，低吸也是接飞刀'))
+    elif stage.startswith('L3'):
+        seats.append(_v('题材分析师', AGAINST, '题材处于高位高潮/派发区，不新开仓'))
+    elif zt_n is None:
         seats.append(_v('题材分析师', ABSTAIN, '同题材涨停数未知'))
     elif zt_n >= 8:
         seats.append(_v('题材分析师', PASS, f'{zt_n} 只涨停，主线级题材'))
@@ -181,6 +186,7 @@ def build_facts(row, sent, dragon, safe, fund, risk, atr_pct=None,
         is_yizi = True
     return {
         'theme': row.get('industry'), 'zt_count': (dragon or {}).get('zt_count'),
+        'stage': (dragon or {}).get('stage'),
         'total': (dragon or {}).get('total'), 'role': (dragon or {}).get('role'),
         'capacity': (dragon or {}).get('capacity'), 'chip': (dragon or {}).get('chip'),
         'control': (dragon or {}).get('control'),

@@ -1147,7 +1147,7 @@ function renderTomorrow(tp){
       <div class="tdc-row tdc-stop"><span class="tdc-label">止损:</span> ${px(r.stop_price)}${asNum(r.stop_pct)!==null?` (${asNum(r.stop_pct)}%)`:''}</div>
       ${br?`<div class="tdc-row tdc-buy"><span class="tdc-label">💡 买入理由:</span> ${esc(br)}</div>`:''}
       ${rf.length?`<div class="tdc-row tdc-risk"><span class="tdc-label">⚠️ 风险:</span> ${rf.map(f=>esc(f)).join(' / ')}</div>`:''}
-      ${r.dragon?`<div class="tdc-row tdc-buy"><span class="tdc-label">🐉 龙位:</span> ${esc(r.dragon.role||'')} · 总分 ${asNum(r.dragon.total)||'—'} (容量${asNum(r.dragon.capacity)||'—'}/浮筹${asNum(r.dragon.chip)||'—'}/控盘${asNum(r.dragon.control)||'—'}) · ${esc(r.dragon.theme||'')} ${esc(r.dragon.level||'')}→${esc(r.dragon.target_height||'')}</div>`:''}
+      ${r.dragon?`<div class="tdc-row tdc-buy"><span class="tdc-label">🐉 龙位:</span> ${esc(r.dragon.role||'')} · 总分 ${asNum(r.dragon.total)||'—'} (容量${asNum(r.dragon.capacity)||'—'}/浮筹${asNum(r.dragon.chip)||'—'}/控盘${asNum(r.dragon.control)||'—'}) · ${esc(r.dragon.theme||'')} ${esc(r.dragon.level||'')}→${esc(r.dragon.target_height||'')} · ${esc(r.dragon.stage||'')}</div>`:''}
       ${hd?`<div class="tdc-row tdc-hold"><span class="tdc-label">📅 持有/目标:</span> ${hd} · 目标+${tg}% <span class="mut">(${esc(tb)})</span></div>`:''}
       <div class="tdc-row mut" style="font-size:11px">${esc(r.why||'')}</div>
     </div>`;
