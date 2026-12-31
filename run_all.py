@@ -4964,21 +4964,8 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
         mv = _fnum(z.get('流通市值')) / 1e8
         if mv > 0 and z.get('今日封单'):
             seal_pct = _fnum(z.get('今日封单')) / (mv * 1e8) * 100
-        # 风险/质地扣分: 炸板多 · 亏损 (PE<=0) · 深亏 (ROE<-20) — 只在打分扣, 不删票
-        risk = 0.0
-        if zbc >= 3:
-            risk += 0.15
-        if fund.get('pe') is not None and fund['pe'] <= 0:
-            risk += 0.10
-        if fund.get('roe') is not None and fund['roe'] < -20:
-            risk += 0.10
-        if str(rk.get('level') or '') == '注意':
-            risk += 0.12       # 软雷 (警示函/冻结/预亏/质押) 扣分, 不删除
-
         # ===== 赚钱因子 (250日回测归因) =====
-        # 依据: s8 盈亏比 0.88 (最优) = 均盈6.42% / 均亏5.39%
-        #       s6 跌破-7% 仅 7.7% → 窄止损可行
-        #       s10 跌停率 8.1% → 高位票危险
+        # 只加不扣: 低分自然被淘汰, 高分就是赚钱因子命中多的票
         profit_factor = 0.0
         # 因子1: 低位 (距250日高点回撤>30%) → s8 左侧特征
         dist_high = (zt_meta.get(code) or {}).get('dist_high_250_pct')
@@ -5001,8 +4988,7 @@ def build_daily_picks(zt, rt_map=None, sent=None, strategy_vars=None, fusion=Non
              + (0.08 if sec_n >= 3 else 0.03 if sec_n >= 1 else 0)
              + (0.05 if seal_pct >= 1.5 else 0)
              + (0.05 if val.get('low') else 0)
-             + profit_factor   # 赚钱因子加成
-             - risk)
+             + profit_factor)   # 只加不扣
         scored.append({'code': code, 'name': name, 'industry': ind, 'score': round(s, 4),
                        'hits': hits, 'shorts': sorted(set(item['shorts'])),
                        'row': item['rows'][0], 'zt': z, 'fund': fund, 'val': val,
