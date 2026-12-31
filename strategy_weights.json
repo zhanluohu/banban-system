@@ -120,9 +120,9 @@
       },
       "5": {
         "win_rate": 0.4,
-        "avg_gain": -7.422,
-        "samples": 5,
-        "weight": 0.44,
+        "avg_gain": -10.896,
+        "samples": 10,
+        "weight": 0.39,
         "weight_source": "shrunk"
       }
     },
@@ -133,14 +133,21 @@
         "samples": 10,
         "weight": 0.45,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.2,
+        "avg_gain": -7.052,
+        "samples": 5,
+        "weight": 0.42,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.8,
-        "avg_gain": 3.489,
-        "samples": 10,
-        "weight": 0.55,
+        "win_rate": 0.73,
+        "avg_gain": 3.052,
+        "samples": 15,
+        "weight": 0.52,
         "weight_source": "shrunk"
       },
       "3": {
@@ -199,10 +206,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.0,
-        "avg_gain": -11.192,
-        "samples": 5,
-        "weight": 0.42,
+        "win_rate": 0.2,
+        "avg_gain": -8.52,
+        "samples": 10,
+        "weight": 0.35,
         "weight_source": "shrunk"
       }
     },
@@ -213,13 +220,20 @@
         "samples": 10,
         "weight": 0.42,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.6,
+        "avg_gain": 3.95,
+        "samples": 5,
+        "weight": 0.48,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.4,
-        "avg_gain": -0.595,
-        "samples": 10,
+        "win_rate": 0.53,
+        "avg_gain": 0.7553,
+        "samples": 15,
         "weight": 0.39,
         "weight_source": "shrunk"
       },
@@ -280,9 +294,9 @@
       },
       "5": {
         "win_rate": 0.2,
-        "avg_gain": -13.398,
-        "samples": 5,
-        "weight": 0.42,
+        "avg_gain": -13.413,
+        "samples": 10,
+        "weight": 0.35,
         "weight_source": "shrunk"
       }
     },
@@ -293,14 +307,21 @@
         "samples": 10,
         "weight": 0.42,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.4,
+        "avg_gain": -1.336,
+        "samples": 5,
+        "weight": 0.44,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
         "win_rate": 0.6,
-        "avg_gain": 1.348,
-        "samples": 10,
-        "weight": 0.45,
+        "avg_gain": 1.192,
+        "samples": 15,
+        "weight": 0.43,
         "weight_source": "shrunk"
       },
       "3": {
@@ -359,10 +380,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.2,
-        "avg_gain": -6.88,
-        "samples": 5,
-        "weight": 0.42,
+        "win_rate": 0.33,
+        "avg_gain": -5.7644,
+        "samples": 9,
+        "weight": 0.38,
         "weight_source": "shrunk"
       }
     },
@@ -373,13 +394,20 @@
         "samples": 9,
         "weight": 0.38,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.75,
+        "avg_gain": 6.6375,
+        "samples": 4,
+        "weight": 0.51,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.3,
-        "avg_gain": -1.506,
-        "samples": 10,
+        "win_rate": 0.47,
+        "avg_gain": 0.3713,
+        "samples": 15,
         "weight": 0.36,
         "weight_source": "shrunk"
       },
@@ -439,10 +467,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.4,
-        "avg_gain": 5.544,
-        "samples": 5,
-        "weight": 0.44,
+        "win_rate": 0.2,
+        "avg_gain": -3.843,
+        "samples": 10,
+        "weight": 0.35,
         "weight_source": "shrunk"
       }
     },
@@ -453,14 +481,21 @@
         "samples": 10,
         "weight": 0.39,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.0,
+        "avg_gain": -9.582,
+        "samples": 5,
+        "weight": 0.42,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.3,
-        "avg_gain": -1.49,
-        "samples": 10,
-        "weight": 0.36,
+        "win_rate": 0.43,
+        "avg_gain": -0.5621,
+        "samples": 14,
+        "weight": 0.35,
         "weight_source": "shrunk"
       },
       "3": {
@@ -519,10 +554,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.4,
-        "avg_gain": 4.006,
-        "samples": 5,
-        "weight": 0.44,
+        "win_rate": 0.2,
+        "avg_gain": -5.277,
+        "samples": 10,
+        "weight": 0.35,
         "weight_source": "shrunk"
       }
     },
@@ -533,14 +568,21 @@
         "samples": 5,
         "weight": 0.48,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.0,
+        "avg_gain": -9.8867,
+        "samples": 3,
+        "weight": 0.45,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.43,
-        "avg_gain": 1.83,
-        "samples": 7,
-        "weight": 0.43,
+        "win_rate": 0.45,
+        "avg_gain": 1.4064,
+        "samples": 11,
+        "weight": 0.39,
         "weight_source": "shrunk"
       },
       "3": {
@@ -599,10 +641,10 @@
         "weight_source": "shrunk"
       },
       "5": {
-        "win_rate": 0.33,
-        "avg_gain": 1.29,
-        "samples": 3,
-        "weight": 0.46,
+        "win_rate": 0.25,
+        "avg_gain": 1.1712,
+        "samples": 8,
+        "weight": 0.38,
         "weight_source": "shrunk"
       }
     },
@@ -613,14 +655,21 @@
         "samples": 8,
         "weight": 0.4,
         "weight_source": "shrunk"
+      },
+      "3": {
+        "win_rate": 0.67,
+        "avg_gain": -1.38,
+        "samples": 3,
+        "weight": 0.49,
+        "weight_source": "shrunk"
       }
     },
     "震荡期": {
       "1": {
-        "win_rate": 0.22,
-        "avg_gain": -1.8078,
-        "samples": 9,
-        "weight": 0.36,
+        "win_rate": 0.43,
+        "avg_gain": 0.6671,
+        "samples": 14,
+        "weight": 0.35,
         "weight_source": "shrunk"
       },
       "3": {
