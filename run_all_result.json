@@ -1,6 +1,6 @@
 {
   "date": "20261231",
-  "time": "2027-01-01 02:21:34",
+  "time": "2027-01-01 02:23:08",
   "status": "ok",
   "sentiment": {
     "phase": "回暖期",
@@ -667,7 +667,7 @@
     "note": ""
   },
   "data_freshness": {
-    "generated_at": "20261231 02:22:02",
+    "generated_at": "20261231 02:23:38",
     "is_weekend": false,
     "trading_day": "交易日",
     "market_phase": "回暖期",
@@ -1634,7 +1634,7 @@
     ]
   },
   "hot_boards": {
-    "asof": "2027-01-01 02:22:01",
+    "asof": "2027-01-01 02:23:37",
     "session": "final",
     "unit": {
       "price": "元",
@@ -1757,7 +1757,7 @@
       "degraded_reasons": [],
       "session": "final",
       "data_date": "2026-12-31",
-      "elapsed_ms": 8497
+      "elapsed_ms": 9922
     }
   },
   "newstrats": {
@@ -2376,7 +2376,7 @@
   "s3_preview_1445": {
     "version": "s3-window-1445-v1",
     "window": "14:35-15:05",
-    "generated_at": "2027-01-01 02:22:02",
+    "generated_at": "2027-01-01 02:23:38",
     "status": "not_yet",
     "rows": [],
     "confirmed_count": 5,
@@ -2430,7 +2430,7 @@
       "missing_n": 0,
       "missing": false,
       "verdict": "中性 (昨日涨停今日小赚)",
-      "basis": "昨日涨停股今日涨幅均值 (等权); 中位数剔除极端值参考"
+      "basis": "昨日涨停股今日涨幅均值 (等权, 取自实时行情: 盘中=当时涨幅, 盘后=当日收盘涨幅); 中位数剔除极端值参考"
     },
     "checks": [
       {
@@ -2597,7 +2597,7 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123118"
+      "detail": "sh123273"
     },
     {
       "scope": "fetch_realtime",
@@ -2607,7 +2607,7 @@
     {
       "scope": "fetch_realtime",
       "category": "missing_quote",
-      "detail": "sh123273"
+      "detail": "sh123118"
     }
   ],
   "downside_risk": {

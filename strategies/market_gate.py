@@ -84,7 +84,8 @@ def loss_effect(rt_map):
     return {'avg_pct': round(avg, 2), 'median_pct': round(med, 2), 'n': len(vals),
             'win_rate': round(up, 1), 'missing_n': missing, 'missing': False,
             'verdict': verdict,
-            'basis': '昨日涨停股今日涨幅均值 (等权); 中位数剔除极端值参考'}
+            'basis': ('昨日涨停股今日涨幅均值 (等权, 取自实时行情: 盘中=当时涨幅, 盘后=当日收盘涨幅); '
+                      '中位数剔除极端值参考')}
 
 
 def mainline(industry, sector_counts, min_zt=MAINLINE_MIN_ZT):
