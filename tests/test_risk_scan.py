@@ -16,6 +16,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import risk_scan as RS  # noqa: E402
 import run_all as R  # noqa: E402
 
+# 2027-01-01 改造后的最小放行上下文: 总开关 open + 主线达标 + 龙一 (否则投委会/主线会把票拦掉,
+# 测不到"排雷"这件事本身)
+_SENT = {'date': '20261221', 'blow_up_true_rate': 30.0, 'max_board': 5, 'phase': '回暖期'}
+_GATE = {'decision': 'open', 'top_n': 3, 'hits': 0, 'sentiment_score': 70.0}
+_DRAGON = {'role': '龙一', 'total': 90, 'capacity': 80, 'chip': 80, 'control': 80,
+           'zt_count': 6, 'theme': '软件开发', 'level': 'L2', 'target_height': '5板'}
+
 
 def _hit(title):
     return {lvl for lvl, _ in RS.classify_title(title)}
@@ -77,12 +84,13 @@ def test_取不到公告标未知不装正常():
 def test_高危票被踢出买入清单且进blocked():
     zt = [{'代码': '603360', '名称': '百傲化学', '行业': '化学制品', '最新价': 13.13,
            '连板数': 2, '换手率': 12.0, '炸板次数': 0}]
-    sv = {'s1': [{'code': '603360', 'name': '百傲化学', 'score': 90}]}
+    sv = {'s8': [{'code': '603360', 'name': '百傲化学', 'score': 90}]}
     risk = {'603360': {'level': '高危', 'hard': ['被实施风险警示 (ST)', '行政处罚'],
                        'soft': [], 'items': [{'date': '2026-12-22',
                                               'title': '关于实施其他风险警示暨停牌的公告',
                                               'level': 'hard'}]}}
-    d = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
+    d = R.build_daily_picks(zt, strategy_vars=sv, sent=_SENT, gate=_GATE,
+                            sector_counts_wide={'化学制品': 5},
                             atr_map={'603360': 5.0}, risk_map=risk)
     assert d['picked'] == 0 and d['blocked_n'] == 1
     assert d['blocked'][0]['code'] == '603360'
@@ -92,10 +100,17 @@ def test_高危票被踢出买入清单且进blocked():
 def test_软雷保留但结论挂警告():
     zt = [{'代码': '600001', '名称': '甲', '行业': '软件开发', '最新价': 10.0,
            '连板数': 1, '换手率': 8.0, '炸板次数': 0}]
-    sv = {'s1': [{'code': '600001', 'name': '甲', 'score': 80}]}
+    sv = {'s8': [{'code': '600001', 'name': '甲', 'score': 80}]}
     risk = {'600001': {'level': '注意', 'hard': [], 'soft': ['警示函'], 'items': []}}
-    d = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600001': 4.0}, risk_map=risk)
+    d = R.build_daily_picks(zt, strategy_vars=sv, sent=_SENT, gate=_GATE,
+                            sector_counts_wide={'软件开发': 6},
+                            dragon_map={'600001': _DRAGON}, atr_map={'600001': 4.0},
+                            fund_map={'600001': {'pe': 20, 'pb': 2, 'roe': 12,
+                                                 'list_date': '20100101',
+                                                 'net_inflow_yi': 0.5,
+                                                 'net_inflow_pct': 3.2,
+                                                 'total_mv_yi': 80}},
+                            risk_map=risk)
     assert d['picked'] == 1
     assert d['rows'][0]['verdict'].startswith('⚠️')
     assert '警示函' in d['rows'][0]['verdict']

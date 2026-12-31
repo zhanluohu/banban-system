@@ -1,6 +1,6 @@
 """账户回撤硬规则回归（run_all.account_drawdown_guard + tools/account_guard）.
 
-为什么锁: RULES['账户回撤'] 把「峰值回撤 ≥10% → 归零观察 5 个交易日」写进了代码，
+为什么锁: RULES['账户回撤'] 把「峰值回撤 ≥12% → 停止开新仓, 观察 5 个交易日」写进了代码，
 数据来自 state/account.json。这里锁四条语义:
   1. 文件缺失 / 数值非法 → unknown，不生效、也不按 0 猜
   2. 回撤 ≥ 阈值 → breached，action 写明归零观察 N 个交易日
@@ -44,15 +44,16 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(st["status"], "unknown")
 
     def test_breach_at_threshold(self):
-        p = self._write({"peak_equity": 100000, "current_equity": 90000})
+        # 2027-01-01 用户裁决: 峰值回撤 12%~15% 停止开新仓, 取下沿 12% 先刹车
+        p = self._write({"peak_equity": 100000, "current_equity": 88000})
         st = run_all.account_drawdown_guard(path=p)
         self.assertTrue(st["breached"])
         self.assertEqual(st["status"], "breached")
-        self.assertEqual(st["drawdown_pct"], -10.0)
+        self.assertEqual(st["drawdown_pct"], -12.0)
         self.assertIn("归零观察 5 个交易日", st["action"])
 
     def test_below_threshold_is_ok(self):
-        p = self._write({"peak_equity": 100000, "current_equity": 95000})
+        p = self._write({"peak_equity": 100000, "current_equity": 95000})   # -5% > -12%
         st = run_all.account_drawdown_guard(path=p)
         self.assertEqual(st["status"], "ok")
         self.assertFalse(st["breached"])
@@ -81,15 +82,15 @@ class GuardTest(unittest.TestCase):
         self.assertFalse(st["breached"])
 
     def test_env_empty_falls_back_to_file(self):
-        p = self._write({"peak_equity": 100000, "current_equity": 90000})
+        p = self._write({"peak_equity": 100000, "current_equity": 86000})   # -14% > -12%
         with mock.patch.dict(run_all.os.environ, {"BANBAN_ACCOUNT_JSON": ""}):
             st = run_all.account_drawdown_guard(path=p)
         self.assertEqual(st["status"], "breached")
 
     def test_thresholds_come_from_rules(self):
-        self.assertEqual(run_all.RULES["账户回撤"]["峰值回撤%"], 10)
+        self.assertEqual(run_all.RULES["账户回撤"]["峰值回撤%"], 12)
         self.assertEqual(run_all.RULES["账户回撤"]["锁定期交易日"], 5)
-        self.assertEqual(run_all.ACC_DD_MAX, 10.0)
+        self.assertEqual(run_all.ACC_DD_MAX, 12.0)
         self.assertEqual(run_all.ACC_DD_LOCK_DAYS, 5)
 
 

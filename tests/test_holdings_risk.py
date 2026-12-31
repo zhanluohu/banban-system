@@ -46,7 +46,12 @@ def test_口径与run_all和disposal_dashboard同源():
     assert run_all.MAX_NEW_POS_PCT == 18
     rules = {n: (rule, why) for n, rule, why in run_all.RULES['铁律']}
     assert '-7%' in rules[2][0]
-    assert '单票≤6%' in rules[3][0] and '总仓≤30%' in rules[3][0]
+    # 2027-01-01 用户裁决: 系统建议仓 = 单票 15%~38% / 总仓 ≤60% (买入清单层);
+    # holdings_risk / disposal_dashboard 的 SYSTEM_CALIBER (6%/30%) 是实盘台账自己的口径,
+    # 不随系统建议仓变动 —— 两者分离, 这里只校验 铁律 与系统建议仓一致。
+    assert '单票15%~38%' in rules[3][0] and '总仓≤60%' in rules[3][0]
+    assert run_all.DAILY_POS_MIN == 15.0 and run_all.DAILY_POS_MAX == 38.0
+    assert run_all.DAILY_TOTAL_POS_MAX == 60.0
 
 
 def test_文档三只真实持仓_止损位与盈亏():

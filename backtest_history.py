@@ -63,7 +63,27 @@ RETRIES = 3
 HOLDS = (1, 3, 5)                 # 诊断持有期 (D 相对); 合法 T+1 单独统计
 LEGAL_EXIT_KEY = 'legal'          # 合法 T+1: 入场后第一个交易日收盘
 DIAG_EXIT_KEYS = ('d3', 'd5')     # 诊断持有期 (D 相对收盘, 仅参考)
-COST_PCT = 0.3                    # 对外口径: 双边成本 0.3% (逐笔扣减)
+COST_PCT = 0.3                    # 手续费/印花税双边口径 (逐笔扣减)
+# 🧾 真实成交成本模型 (2027-01-01): 不再按"理想成交"回测
+#    真实成本 = 手续费双边 COST_PCT + 滑点 2×SLIP_PCT_PER_SIDE (打板挂单/排队/撤单滑点)
+#              + 炸板冲击 ZBC_COST_PCT (入场日封板不稳 = 成交价普遍更差)
+#    --no-slip 可关闭附加成本 (仅用于复现旧报告), 报告里会写明本次用的哪套口径
+SLIP_PCT_PER_SIDE = 0.2           # 单边滑点 %
+ZBC_COST_PCT = 0.15               # 炸板冲击成本 % (一次性)
+SLIP_ON = True                    # 默认开启真实成本
+
+
+def cost_extra():
+    """附加成本 = 滑点×2 + 炸板冲击; --no-slip 时为 0."""
+    return round(2 * SLIP_PCT_PER_SIDE + ZBC_COST_PCT, 3) if SLIP_ON else 0.0
+
+
+def cost_total():
+    """本次回测逐笔扣减的总成本 %."""
+    return round(COST_PCT + cost_extra(), 3)
+
+
+COST_EFFECTIVE = cost_total()     # 运行时以 main() 里按 --no-slip 重算的值为准
 # 卖出纪律诊断路径 (裁决 §3.2): 仅诊断/上界参考, 不改合法 T+1 口径, 必须与主口径分表
 DISC_EXIT_KEYS = ('disc_tp3', 'disc_tp5')
 DISC_EXIT_RULES = {               # key → (tp_pct, sl_pct, max_hold)
@@ -1503,7 +1523,7 @@ def _brief_stats(st):
     return {k: st.get(k) for k in ('n', 'win_rate', 'mean', 'median', 'p10')}
 
 
-def phase_breakdown(trades_by_strategy, strategies, day_records, cost=COST_PCT,
+def phase_breakdown(trades_by_strategy, strategies, day_records, cost=COST_EFFECTIVE,
                     exit_key=LEGAL_EXIT_KEY):
     """按信号日 D 的 phase 聚合合法 T+1 统计: 策略 × 阶段 + 冰点期汇总."""
     phase_by_date = {}
@@ -1773,10 +1793,10 @@ def run(args):
                                         allow_limit_entry=args.allow_limit_entry))
     stat_keys = ((LEGAL_EXIT_KEY,) + DIAG_EXIT_KEYS + DISC_EXIT_KEYS
                  + (('legacy',) if args.legacy_d1_exit else ()))
-    stats = {s: {k: stats_for(trades[s], k, cost=COST_PCT) for k in stat_keys}
+    stats = {s: {k: stats_for(trades[s], k, cost=COST_EFFECTIVE) for k in stat_keys}
              for s in strategies}
     fill = {s: fill_stats(trades[s]) for s in strategies}
-    phase_stats = phase_breakdown(trades, strategies, day_records, cost=COST_PCT)
+    phase_stats = phase_breakdown(trades, strategies, day_records, cost=COST_EFFECTIVE)
     gap_guard_payload = None
     if gap_guard:
         by_s = {}
@@ -1793,11 +1813,11 @@ def run(args):
             kept_trades = trades.get(s) or []
             all_trades = kept_trades + dropped_trades
             by_s[s] = {
-                'dropped': dict(stats_for(dropped_trades, LEGAL_EXIT_KEY, cost=COST_PCT),
+                'dropped': dict(stats_for(dropped_trades, LEGAL_EXIT_KEY, cost=COST_EFFECTIVE),
                                 signals=len(dropped_trades)),
-                'kept': dict(stats_for(kept_trades, LEGAL_EXIT_KEY, cost=COST_PCT),
+                'kept': dict(stats_for(kept_trades, LEGAL_EXIT_KEY, cost=COST_EFFECTIVE),
                              signals=len(kept_trades)),
-                'all': dict(stats_for(all_trades, LEGAL_EXIT_KEY, cost=COST_PCT),
+                'all': dict(stats_for(all_trades, LEGAL_EXIT_KEY, cost=COST_EFFECTIVE),
                             signals=len(all_trades)),
             }
         gap_guard_payload = {
@@ -1844,7 +1864,7 @@ def run(args):
             'holds': list(HOLDS), 'entry': {s: ENTRY_KIND[s] for s in strategies},
             'exit_rule': 'legal_t1',
             'exit_rule_desc': '合法 T+1: open 入场 D+2 收盘 / s6 close 入场 D+1 收盘',
-            'cost_pct': COST_PCT,
+            'cost_pct': COST_EFFECTIVE,
             'allow_limit_entry': bool(args.allow_limit_entry),
             **fill_gate_meta(args.allow_limit_entry, fill, strategies),
             'legacy_d1_exit': bool(args.legacy_d1_exit),
@@ -1952,7 +1972,11 @@ def write_markdown(path, p):
              '（open 入场 = D+2 收盘；s6 close 入场 = D+1 收盘）',
              '- 诊断持有期: D+3 / D+5 收盘（D 相对，仅参考，不对外）',
              '- 纪律路径（诊断）: TP3/TP5 + SL10 + D10 收盘（仅诊断上界，与合法 T+1 分表，见 §3.2）',
-             f'- 成本: 逐笔扣双边 {m.get("cost_pct", COST_PCT)}%（对外口径）',
+             f'- 成本: 逐笔扣双边 {m.get("cost_pct", COST_EFFECTIVE)}%'
+             f'（手续费/印花税 {COST_PCT}% + 滑点 2×{SLIP_PCT_PER_SIDE}% + 炸板冲击 {ZBC_COST_PCT}%'
+             + ('；本次 `--no-slip` 已关闭附加成本，数字偏乐观' if not SLIP_ON else '') + '）',
+             '- 可成交性假设: 入场价封在涨停价 → 记 `no_fill`（竞价排队买不到，不进胜率分母）；'
+             '不假设"涨停也能买到"，也不假设滑点为 0',
              f"- 口径字段: exit_rule=`{m.get('exit_rule')}` / fill_check=`{m.get('fill_check')}` / "
              f"allow_limit_entry=`{m.get('allow_limit_entry')}` / "
              f"cost_pct=`{m.get('cost_pct')}`",
@@ -2003,7 +2027,8 @@ def write_markdown(path, p):
     lines += ['## 3. 结果统计', '',
               '对外唯一口径 = **合法 T+1**：open 入场（s1/s3/s5/s8/s9/s10）'
               'D+1 开盘买 → D+2 收盘卖；s6 为 D 收盘买 → D+1 收盘卖。'
-              f'统计已逐笔扣双边 {COST_PCT}% 成本；D+3/D+5 仅为诊断持有期。', '',
+              f'统计已逐笔扣双边 {m.get("cost_pct", COST_EFFECTIVE)}% 真实成本'
+              f'（含滑点与炸板冲击）；D+3/D+5 仅为诊断持有期。', '',
               '| 策略 | 口径 | 统计 |', '|---|---|---|']
     exit_rows = [(LEGAL_EXIT_KEY, '合法T+1'), ('d3', 'D+3诊断'), ('d5', 'D+5诊断')]
     if m.get('legacy_d1_exit'):
@@ -2033,7 +2058,7 @@ def write_markdown(path, p):
                 f'{(round(nf / base * 100, 1) if base else 0)}% |')
 
     # ---- 3.2 卖出纪律路径 (诊断口径, 不改合法 T+1) ----
-    disc_cost = m.get('cost_pct', COST_PCT)
+    disc_cost = m.get('cost_pct', COST_EFFECTIVE)
     lines += ['', '### 3.2 纪律路径（诊断口径：TP3/TP5 + SL10 + D10 收盘）', '',
               '卖出纪律路径仅作诊断/上界参考，**不改合法 T+1 口径、不与主口径混排**：'
               'open 入场从入场日 D+1 起算 10 个交易日（j..j+9，即 D+1..D+10）；'
@@ -2053,7 +2078,7 @@ def write_markdown(path, p):
 
     trades_by_s = p.get('trades') or {}
     all_trades = [tr for s in m['strategies'] for tr in (trades_by_s.get(s) or [])]
-    sens_costs = sorted({round(float(COST_PCT), 4), 0.75}
+    sens_costs = sorted({round(float(COST_EFFECTIVE), 4), 0.75}
                         | ({round(float(disc_cost), 4)} if disc_cost is not None else set()))
     lines += ['', '**全策略汇总成本敏感性（逐笔池未去重）**', '',
               '| 成本 | 合法T+1 均值 / 胜率 | 纪律TP3 均值 / 胜率 | 纪律TP5 均值 / 胜率 |',
@@ -2320,6 +2345,9 @@ def main(argv=None):
                     help='内部调试: 复现旧口径 D+1 收盘卖 (open 入场=当日回转, 不可执行); 默认关闭')
     ap.add_argument('--allow-limit-entry', action='store_true',
                     help='内部调试: 关闭可成交性闸门 (涨停价也当成交), 只用于复现 12-19 前旧报告')
+    ap.add_argument('--no-slip', action='store_true',
+                    help='关闭滑点与炸板冲击成本 (只扣手续费 0.3%%), 仅用于复现旧报告; '
+                         '默认开启真实成本 = 0.3 + 2×0.2 + 0.15 = 0.85%%')
     ap.add_argument('--gap-guard', action=argparse.BooleanOptionalAction, default=True,
                     help='高开闸门 (默认开启): 对 s3/s5/s8/s9/s10 剔除 D+1 开盘相对 D 收盘高开 >7%% 的信号; --no-gap-guard 关闭')
     ap.add_argument('--refresh', action='store_true', help='忽略缓存重新抓取')
@@ -2329,6 +2357,13 @@ def main(argv=None):
                     help='数据源: auto=有 TUSHARE_TOKEN 用 tushare 否则东财; ths=同花顺涨停池 (默认)')
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format='%(levelname)s  %(message)s')
+    # 🧾 真实成本模型: 默认开启滑点 + 炸板冲击; --no-slip 只用于复现旧报告
+    global SLIP_ON, COST_EFFECTIVE
+    SLIP_ON = not args.no_slip
+    COST_EFFECTIVE = cost_total()
+    print(f'  🧾 成本口径: 逐笔扣 {COST_EFFECTIVE}% '
+          f'(手续费 {COST_PCT}% + 滑点 2×{SLIP_PCT_PER_SIDE if SLIP_ON else 0}% '
+          f'+ 炸板冲击 {ZBC_COST_PCT if SLIP_ON else 0}%)')
 
     if args.probe_range:
         source, note = resolve_source(args.source)

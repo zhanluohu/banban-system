@@ -712,7 +712,8 @@ function renderAll(){
   b.style.display='block';
   const on = s.strategies_on;
   document.getElementById('bPhase').innerHTML =
-    `${s.phase||'—'} <span class="${on?'on':'off'}" style="font-size:12px;font-weight:400">${on?'· 追板开启':'· 追板暂停'}</span>`;
+    `${s.phase||'—'} <span class="${on?'on':'off'}" style="font-size:12px;font-weight:400">${on?'· 追板开启':'· 追板暂停'}</span>`
+    + ((d.market_gate&&d.market_gate.decision)?` <span class="hb-badge" style="font-size:11px">🚦 总开关 ${esc(d.market_gate.label||d.market_gate.decision)} · 最多 ${asNum(d.market_gate.top_n)??0} 只</span>`:'');
   document.getElementById('bAdvice').textContent = s.advice || '';
 
   // 炸板拆两个口径: blow_up_count(涨停池内炸板 A) + zb_new_count(池外新增 B, 已与涨停池去重).
@@ -1054,10 +1055,23 @@ function renderPicks(dp){
   if(!el) return;
   const rows = (dp && Array.isArray(dp.rows)) ? dp.rows : [];
   const blk = (dp && Array.isArray(dp.blocked)) ? dp.blocked : [];
+  // 🚦 总开关 (最高优先级): 决定"今天能不能出手", 与 picks 同区块显示
+  const g = (STATE.last && STATE.last.market_gate) || {};
+  const gm = g.metrics || {};
+  const gateHtml = g.decision ? `<div class="pk-line" style="margin-bottom:8px">
+      <span class="pk-k">🚦 总开关</span> <b>${esc(g.label||g.decision)}</b>
+      <span class="pk-k">最多出</span> ${asNum(g.top_n)??0} 只
+      <span class="pk-k">冰点命中</span> ${asNum(g.hits)??'—'}/${(g.checks||[]).length||3}
+      <span class="mut">｜炸板率 ${asNum(gm.blow_up_true_rate)??'—'}% · 最高板 ${asNum(gm.max_board)??'—'}（前 ${asNum(gm.prev_max_board)??'—'}）·
+      涨停 ${asNum(gm.limit_up_count)??'—'} 家 · 亏钱效应 ${asNum(gm.loss_effect_avg_pct)===null?'—':(gm.loss_effect_avg_pct>0?'+':'')+gm.loss_effect_avg_pct+'%'}（昨日涨停 n=${asNum(gm.loss_effect_n)||0}）</span>
+      <div class="mut" style="margin-top:4px">${(g.checks||[]).map(c=>`${c.hit?'⛔':'·'} ${esc(c.name)}: ${esc(c.note)}`).join(' ｜ ')}</div>
+      <div class="mut">→ ${(g.reasons||[]).map(esc).join(' / ')}<br>${esc((g.mainline&&g.mainline.rule)||'')}</div>
+    </div>` : '';
   if(!rows.length && !blk.length){
     el.style.display='block';
     el.innerHTML = `<section>
-      <h2>📌 每日买入清单 · 0 只 <span class="cnt"><span class="hb-badge">机会扫描 · 没机会就空仓</span></span></h2>
+      <h2>📌 每日买入清单 · 0 只 <span class="cnt"><span class="hb-badge">总开关 + 硬过滤 + 主线</span></span></h2>
+      ${gateHtml}
       <div class="empty">今日无机会 → 空仓（不硬凑名单）<br><span class="mut">${esc((dp&&dp.note)||'')}</span></div>
     </section>`;
     return;
@@ -1096,6 +1110,19 @@ function renderPicks(dp){
         <span class="pk-k">建议仓位</span> ≤${asNum(r.risk_parity_pos_pct)||'—'}%
       </div>
       ${p.trail_rule?`<div class="pk-line" style="color:#fbbf24"><span class="pk-k">移动止盈</span> ${esc(p.trail_rule)}</div>`:''}
+      ${r.mainline?`<div class="pk-line">
+        <span class="pk-k">🎯 主线校验</span> ${esc(r.mainline.industry||'')} · 同板块今日涨停 ${asNum(r.mainline.zt_count)||0} 只（门槛 ≥${asNum(r.mainline.min_zt)||4} 只）
+        ${r.signal?`<span class="pk-k">情绪分</span> ${asNum(r.signal.sentiment_score)==null?'—':asNum(r.signal.sentiment_score)}
+        <span class="pk-k">主线分</span> ${asNum(r.signal.mainline_score)==null?'—':asNum(r.signal.mainline_score)}
+        <span class="mut">（信号来自 ${(r.signal.strategies||[]).map(esc).join('+')}）</span>`:''}
+      </div>`:''}
+      ${r.exit_plan?`<div class="pk-line" style="color:#fca5a5">
+        <span class="pk-k">🎬 分级出场</span>
+        硬止损 ${asNum(r.exit_plan.hard_stop_pct)||'—'}% · 时间止损 ${asNum(r.exit_plan.time_stop_days)||'—'} 个交易日
+        <div class="mut" style="margin-top:2px">${(r.exit_plan.take_profit||[]).map(t=>`【${esc(t.branch)}】${esc(t.trigger)} → ${esc(t.action)}`).join('；')}</div>
+        <div class="mut">${(r.exit_plan.stop_loss||[]).map(t=>`【${esc(t.branch)}】${esc(t.trigger)} → ${esc(t.action)}`).join('；')}</div>
+        <div class="mut">📣 ${esc((r.exit_plan.auction_check||{}).rule||'')}</div>
+      </div>`:''}
       <div class="pk-line" style="font-size:11px;color:#94a3b8"><span class="pk-k">📊 数据</span>
         ${r.r60==null?'R60 —':('R60 '+(r.r60>0?'+':'')+r.r60+'%')} ·
         ${r.dist_high==null?'距前高 —':('距前高 '+r.dist_high+'%')} ·
@@ -1119,7 +1146,8 @@ function renderPicks(dp){
       <span class="hb-badge">尾盘 ${esc((dp.windows&&dp.windows.b&&dp.windows.b.range)||'14:35-14:53')}</span>
       <span class="hb-badge">全策略合并 ${asNum(dp.scored_total)||0} 只候选</span></span>
     </h2>
-    <div class="st-desc">${esc(dp.basis||'')}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走。</div>
+    ${gateHtml}
+    <div class="st-desc">${esc(dp.basis||'')}${dp.position_limits?`<br><b>💰 仓位</b>：${esc(dp.position_limits.rule||'')}（单票 ${asNum(dp.position_limits.min_single_pct)||15}%~${asNum(dp.position_limits.max_single_pct)||38}% / 总仓 ≤${asNum(dp.position_limits.max_total_pct)||60}%）`:''}${dp.loss_guard?`<br><b>🔥 连亏熔断</b>：${esc(dp.loss_guard.action||'')}`:''}<br><b>看这张表的方式</b>：先在窗口 A（早盘）看开盘涨幅是否落在条件内、价格是否落在区间里，不满足就等窗口 B（尾盘）；<b>两个窗口都没触发 = 今天不买这只</b>。目标价是按该股自己的 ATR 推的"可及幅度"，不是承诺；触及止损价无条件走，到时间止损日不管盈亏强制离场。</div>
     <div class="pk-wrap">${rows.map(card).join('')}</div>
     ${(dp.blocked&&dp.blocked.length)?`<div class="pk-blocked">
       <h3>🚫 今日被排雷剔除 ${dp.blocked.length} 只（不进买入清单，只在这里留档）</h3>

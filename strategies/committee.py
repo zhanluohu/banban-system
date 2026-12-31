@@ -129,13 +129,17 @@ def vote(facts):
         seats.append(_v('风险官', PASS, '公告标题级筛查无硬雷'))
 
     # 08 情绪周期官（冰点一票否决）
+    #    阈值与 RULES['总开关'] 同线: ≥67% = 炸板率高 (冰点线), 61~67% = 震荡降级线。
+    #    这里不再用 50% 那条旧线 —— 冰点由总开关统一判定, 否则会把总开关放开的回暖日全否掉。
     br, mb = f.get('blow_up_true_rate'), f.get('max_board')
+    ice_line = f.get('blow_up_ice_line') or 67
+    osc_line = f.get('blow_up_osc_line') or 61
     if br is None:
         seats.append(_v('情绪周期官', VETO, '真实炸板率缺失，无法判断周期'))
-    elif br >= 50:
-        seats.append(_v('情绪周期官', VETO, f'真实炸板率 {br:.1f}% ≥50%，冰点空仓'))
-    elif br >= 45:
-        seats.append(_v('情绪周期官', AGAINST, f'炸板率 {br:.1f}%，分歧偏大'))
+    elif br >= ice_line:
+        seats.append(_v('情绪周期官', VETO, f'真实炸板率 {br:.1f}% ≥{ice_line:g}%，冰点空仓'))
+    elif br >= osc_line:
+        seats.append(_v('情绪周期官', AGAINST, f'炸板率 {br:.1f}%，震荡分歧只做最强'))
     else:
         seats.append(_v('情绪周期官', PASS, f'炸板率 {br:.1f}%，最高{mb if mb is not None else "—"}板'))
 
@@ -148,10 +152,11 @@ def vote(facts):
     # 10 组合管理官
     same = f.get('held_same_theme') or 0
     cnt = f.get('open_count') or 0
+    max_cnt = int(f.get('max_open_count') or 3)     # 与总开关 open=3 只对齐
     if same >= 1:
         seats.append(_v('组合管理官', AGAINST, '同题材已持 1 只，避免单题材双押'))
-    elif cnt >= 2:
-        seats.append(_v('组合管理官', AGAINST, '已满 2 只，不再加仓'))
+    elif cnt >= max_cnt:
+        seats.append(_v('组合管理官', AGAINST, f'已满 {max_cnt} 只，不再加仓'))
     else:
         seats.append(_v('组合管理官', PASS, '题材与仓位均未超限'))
 

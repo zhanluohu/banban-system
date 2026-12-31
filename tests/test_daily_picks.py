@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""每日买入清单 build_daily_picks (lessons #87).
+"""每日买入清单 build_daily_picks (lessons #87 / 2027-01-01 五部分改造).
 
 守这些事:
-  1. 全部策略候选合并去重, 最多 5 只, 同行业最多 2 只
-  2. 每只票必须给六维理由: 题材 / 交易 / 数据 / 资金 / 公司质地 / 估值与安全线
-  3. 目标按个股 ATR14 推 (5%~40%), 持有 1~15 个交易日; ATR 缺失不许编目标
-  4. 两档买入窗口: 09:30-10:20 与 14:35-14:53, 都给区间 + 放弃条件
-  5. 止损 = clamp(1.5×ATR, 4%, 7%), 并按单笔风险预算给仓位 (单票 ≤6% 硬截断)
-  6. ST/退市 不进清单
+  1. 候选只来自用户保留的 S6/S8/S9, 合并去重; 最多 3 只, 同行业最多 2 只
+  2. 总开关 (RULES['总开关']) 判 halt → 直接 0 只 (最高优先级)
+  3. 打板硬过滤: 次新 / 流通市值 / 换手 / 成交额 / 炸板次数 → 剔除并留档
+  4. 主线校验: 所属板块当日涨停 <4 只 → 剔除
+  5. 每只票必须给六维理由 + 两档买入窗口 + 分级出场 (硬止损/时间止损/分批/竞价复核)
+  6. ATR 缺失不许编目标; ST/退市 不进清单
 """
 import os
 import sys
@@ -18,20 +18,54 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import run_all as R
 
+SENT = {'date': '20261221', 'blow_up_true_rate': 30.0, 'max_board': 5,
+        'phase': '回暖期', 'limit_up_count': 80}
+GATE_OPEN = {'decision': 'open', 'top_n': 3, 'hits': 0, 'label': '✅ 放开',
+             'sentiment_score': 70.0, 'checks': [], 'reasons': []}
+GATE_HALT = {'decision': 'halt', 'top_n': 0, 'hits': 3, 'label': '⛔ 空仓',
+             'sentiment_score': 5.0, 'checks': [], 'reasons': ['冰点']}
+WIDE = {'软件开发': 6, '专用设备': 5, 'IT服务': 6}
+
+
+class _DragonMap(dict):
+    """任何代码都返回同一份龙一打分 (测试替身, 让投委会题材席有数据可投)."""
+
+    def __bool__(self):
+        return True          # 空 dict 会被 `dragon_map or {}` 判成假 → 必须显式 True
+
+    def get(self, k, d=None):
+        if not k:
+            return d
+        return {'role': '龙一', 'total': 90, 'capacity': 80, 'chip': 80, 'control': 80,
+                'zt_count': 6, 'theme': '软件开发', 'level': 'L2', 'target_height': '5板'}
+
 
 def _zt(code='600001', name='甲', ind='软件开发', lb=1, zbc=0, to=8.0,
-        seal='10:00:00', mv_yi=40.0, seal_fund=2e8, price=10.0):
+        seal='10:00:00', mv_yi=40.0, seal_fund=2e8, price=10.0, amount=2e8):
     return {'代码': code, '名称': name, '行业': ind, '连板数': lb, '炸板次数': zbc,
             '换手率': to, '首次封板时间': seal, '流通市值': mv_yi * 1e8,
-            '今日封单': seal_fund, '最新价': price, '成交额': 2e8}
+            '今日封单': seal_fund, '最新价': price, '成交额': amount}
 
 
-def _sv(**kw):
-    """构造 strategy_vars: 默认只放 s1."""
-    sv = {}
-    for k, v in kw.items():
-        sv[k] = v
-    return sv
+def _fund(**kw):
+    base = {'pe': 20, 'pb': 2, 'roe': 12, 'list_date': '20100101',
+            'net_inflow_yi': 0.5, 'net_inflow_pct': 3.2, 'total_mv_yi': 80}
+    base.update(kw)
+    return base
+
+
+def _pick(zt, codes, **kw):
+    """跑一次 build_daily_picks, 默认给好 总开关/主线/龙一/基本面, 只测被验证的那一件事."""
+    sv = kw.pop('sv', None) or {'s8': [{'code': c, 'name': '票', 'score': 60} for c in codes]}
+    fund_map = kw.pop('fund_map', None)
+    if fund_map is None:
+        fund_map = {c: _fund() for c in codes}
+    kw.setdefault('sent', SENT)
+    kw.setdefault('gate', GATE_OPEN)
+    kw.setdefault('sector_counts_wide', WIDE)
+    kw.setdefault('dragon_map', _DragonMap())
+    kw.setdefault('atr_map', {c: 4.0 for c in codes})
+    return R.build_daily_picks(zt, strategy_vars=sv, fund_map=fund_map, **kw)
 
 
 def test_目标与止损按ATR推():
@@ -69,6 +103,7 @@ def test_目标持有止损口径自洽且止损不超7():
         assert p['target_pct'] == round(expect, 1), atr
         assert R.DAILY_STOP_MIN <= p['stop_pct'] <= R.DAILY_STOP_MAX == 7.0, atr
 
+
 def test_ATR缺失不给目标():
     assert R._horizon_plan(None, 10.0) is None
     assert R._horizon_plan(0, 10.0) is None
@@ -102,52 +137,80 @@ def test_安全线():
     assert R._safe_line(10.0, [], 3.0)['verdict'] == '无均线数据'
 
 
-def test_清单最多5只且同行业最多2只():
+def test_最多3只且同行业最多2只():
     zt = [_zt(code=f'60000{i}', name=f'票{i}', ind='软件开发', price=10.0 + i) for i in range(6)]
-    sv = _sv(s1=[{'code': z['代码'], 'name': z['名称'], 'score': 90 - i}
-                 for i, z in enumerate(zt)])
-    d = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'})
-    assert d['picked'] <= 5
-    inds = [r['industry'] for r in d['rows']]
-    assert inds.count('软件开发') <= 2
+    d = _pick(zt, [z['代码'] for z in zt],
+              sv={'s8': [{'code': z['代码'], 'name': z['名称'], 'score': 90 - i}
+                         for i, z in enumerate(zt)]})
+    assert d['top_n'] == 3            # 总开关 open 上限 3 只
+    assert d['picked'] <= 3
+    assert [r['industry'] for r in d['rows']].count('软件开发') <= 2
 
 def test_跨策略合并去重():
     zt = [_zt(code='600001', name='甲')]
-    sv = _sv(s1=[{'code': '600001', 'name': '甲', 'score': 80}],
-             s3=[{'code': '600001', 'name': '甲', 'score': 70}])
-    d = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'})
+    sv = {'s8': [{'code': '600001', 'name': '甲', 'score': 80}],
+          's9': [{'code': '600001', 'name': '甲', 'score': 70}]}
+    d = _pick(zt, ['600001'], sv=sv)
     assert d['picked'] == 1
-    assert d['rows'][0]['shorts'] == ['s1', 's3']
-    assert d['rows'][0]['hits'] >= 1
+    assert d['rows'][0]['shorts'] == ['s8', 's9']
+    assert d['rows'][0]['hits'] == 2
 
-def test_六维理由齐全():
+def test_总开关冰点直接空仓():
+    zt = [_zt(code='600001', name='甲')]
+    d = _pick(zt, ['600001'], gate=GATE_HALT)
+    assert d['picked'] == 0
+    assert d['top_n'] == 0
+    assert '总开关' in d['note'] or '空仓' in d['note']
+
+def test_硬过滤剔除次新爆量小市值():
+    zt = [_zt(code='600001', name='次新', price=10.0),
+          _zt(code='600002', name='爆量', price=10.0, to=40.0),
+          _zt(code='600003', name='小盘', price=10.0, mv_yi=8.0)]
+    d = _pick(zt, ['600001', '600002', '600003'],
+              fund_map={'600001': _fund(list_date='20261201'), '600002': _fund(),
+                        '600003': _fund(float_mv_yi=8.0)})
+    kicked = {b['code']: b for b in d['blocked'] if b['level'] == '硬过滤'}
+    assert '600001' in kicked and '次新' in ''.join(kicked['600001']['reasons'])
+    assert '600002' in kicked and '爆量' in ''.join(kicked['600002']['reasons'])
+    assert '600003' in kicked and '流通' in ''.join(kicked['600003']['reasons'])
+    assert d['picked'] == 0
+
+def test_非主线冷门股剔除():
+    zt = [_zt(code='600001', name='冷门', ind='珠宝首饰')]
+    d = _pick(zt, ['600001'], sector_counts_wide={'软件开发': 6})
+    assert d['picked'] == 0
+    assert any(b['level'] == '非主线' for b in d['blocked'])
+
+def test_六维理由与出场计划齐全():
     zt = [_zt(code='600002', name='乙', price=10.0)]
-    sv = _sv(s1=[{'code': '600002', 'name': '乙', 'score': 60}])
-    d = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600002': 5.0},
-                            fund_map={'600002': {'pe': 20, 'pb': 2, 'roe': 12,
-                                                'list_date': '20100101',
-                                                'net_inflow_yi': 0.5,
-                                                'net_inflow_pct': 3.2,
-                                                'total_mv_yi': 80}},
-                            ind_pe={'软件开发': {'pe': 40}})
+    d = _pick(zt, ['600002'], ind_pe={'软件开发': {'pe': 40}})
     r = d['rows'][0]
     for k in ('题材', '交易', '数据', '资金', '公司质地', '估值与安全线'):
         assert k in r['reasons'], k
     assert '低估' in r['reasons']['估值与安全线']
     assert r['plan']['target_pct'] >= R.DAILY_TARGET_MIN
-    assert 1 <= r['plan']['hold_days'] <= R.DAILY_HOLD_MAX
+    # 龙一/龙二 走"趋势(移动止盈)"分支, 不再给固定持有天数 —— 两种形态都算合法
+    hd = r['plan']['hold_days']
+    assert hd == '趋势(移动止盈)' or 1 <= hd <= R.DAILY_HOLD_MAX
     assert r['target_price'] > r['ref_price'] > r['stop_price']
-    assert r['risk_parity_pos_pct'] and r['risk_parity_pos_pct'] <= R.DAILY_POS_MAX == 6.0
-    assert d['position_limits']['max_single_pct'] == 6.0
-    assert d['position_limits']['max_total_pct'] == 30.0
-    assert d['position_limits']['max_single_pct'] * d['top_n'] <= d['position_limits']['max_total_pct']
+    # 分级出场: 硬止损 / 时间止损 / 两档止盈 / 竞价复核
+    ep = r['exit_plan']
+    assert ep['hard_stop_pct'] < 0 and ep['time_stop_days'] >= 1
+    assert [b['branch'] for b in ep['take_profit']] == ['强势延续', '冲高乏力']
+    assert {b['branch'] for b in ep['stop_loss']} == {'硬止损', '时间止损'}
+    assert '低开' in ep['auction_check']['rule']
+    # 仓位: 单票 15%~38%, 总仓 ≤60%
+    assert R.DAILY_POS_MIN <= r['risk_parity_pos_pct'] <= R.DAILY_POS_MAX == 38.0
+    assert d['position_limits']['max_single_pct'] == 38.0
+    assert d['position_limits']['max_total_pct'] == 60.0
+    # 信号日志字段: 策略 / 情绪分 / 主线分
+    assert r['signal']['strategies'] == ['s8']
+    assert r['signal']['sentiment_score'] is not None
+    assert r['signal']['mainline_score'] is not None
 
 def test_两档买入窗口带放弃条件():
     zt = [_zt(code='600003', name='丙', price=10.0)]
-    sv = _sv(s1=[{'code': '600003', 'name': '丙', 'score': 60}])
-    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600003': 4.0})['rows'][0]
+    r = _pick(zt, ['600003'])['rows'][0]
     assert r['entry']['a']['window'] == '09:30-10:20'
     assert r['entry']['b']['window'] == '14:35-14:53'
     assert r['entry']['a']['low'] <= r['ref_price'] <= r['entry']['a']['high']
@@ -156,66 +219,49 @@ def test_两档买入窗口带放弃条件():
 
 def test_ATR缺失标注不给目标():
     zt = [_zt(code='600004', name='丁', price=10.0)]
-    sv = _sv(s1=[{'code': '600004', 'name': '丁', 'score': 60}])
-    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'})['rows'][0]
+    r = _pick(zt, ['600004'], atr_map={})['rows'][0]
     assert r['plan'] is None and r['target_price'] is None
     assert '不给目标' in r['verdict']
 
 def test_ST不进清单():
     zt = [_zt(code='600005', name='*ST某某')]
-    sv = _sv(s1=[{'code': '600005', 'name': '*ST某某', 'score': 99}])
-    assert R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'})['picked'] == 0
+    d = _pick(zt, ['600005'],
+              sv={'s8': [{'code': '600005', 'name': '*ST某某', 'score': 99}]})
+    assert d['picked'] == 0
 
 def test_无均线数据不下跌破结论():
     zt = [_zt(code='600006', name='庚', price=10.0)]
-    sv = _sv(s1=[{'code': '600006', 'name': '庚', 'score': 60}])
-    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600006': 4.0})['rows'][0]
+    r = _pick(zt, ['600006'])['rows'][0]
     assert '缺均线数据' in r['verdict']
     assert r['entry']['a']['window'] == '09:30-10:20'   # 还是给价格, 只是不判安全线
 
-def test_跌破MA20不给买点区间():
+def test_跌破MA20被投委会一票否决():
     zt = [_zt(code='600007', name='辛', price=10.0)]
-    sv = _sv(s1=[{'code': '600007', 'name': '辛', 'score': 60}])
-    bars = [{'day': f'2026-12-{i:02d}', 'close': 20.0} for i in range(1, 21)]
-    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600007': 4.0}, kline_fn=lambda c: bars)['rows'][0]
-    assert '不买' in r['verdict']
-    assert not r['entry']          # 跌破 MA20 就不该给"买 X~Y"
+    d = _pick(zt, ['600007'],
+              kline_fn=lambda c: [{'day': '20261218', 'close': 12.0}] * 20)
+    assert d['picked'] == 0
+    blk = [b for b in d['blocked'] if b['code'] == '600007'][0]
+    assert '否决' in blk['level']
+    assert any(s[0] == '技术分析师' for s in blk['seats'])
 
 def test_打分排序与融合共识():
-    zt = [_zt(code='600011', name='戊', price=10.0), _zt(code='600012', name='己', price=11.0, ind='专用设备')]
-    sv = _sv(s1=[{'code': '600011', 'name': '戊', 'score': 50}],
-             s3=[{'code': '600012', 'name': '己', 'score': 50}],
-             s8=[{'code': '600012', 'name': '己', 'score': 50}])
-    fusion = {'rows': [{'code': '600012', 'name': '己', 'score': 1.2, 'hits': 2,
-                        'sources': []},
-                       {'code': '600011', 'name': '戊', 'score': 0.6, 'hits': 1,
-                        'sources': []}]}
-    d = R.build_daily_picks(zt, strategy_vars=sv, fusion=fusion, sent={'date': '20261221'})
+    zt = [_zt(code='600011', name='戊', price=10.0),
+          _zt(code='600012', name='己', price=11.0, ind='专用设备')]
+    sv = {'s8': [{'code': '600012', 'name': '己', 'score': 50}],
+          's9': [{'code': '600011', 'name': '戊', 'score': 50},
+                 {'code': '600012', 'name': '己', 'score': 50}]}
+    fusion = {'rows': [{'code': '600012', 'name': '己', 'score': 1.2, 'hits': 2, 'sources': []},
+                       {'code': '600011', 'name': '戊', 'score': 0.6, 'hits': 1, 'sources': []}]}
+    d = _pick(zt, ['600011', '600012'], sv=sv, fusion=fusion)
     assert d['rows'][0]['code'] == '600012'      # 融合分高 + 命中多
-
-
-def test_跌破MA20不给可买():
-    zt = [_zt(code='600061', name='庚', price=10.0)]
-    sv = _sv(s1=[{'code': '600061', 'name': '庚', 'score': 60}])
-    closes = [12.0] * 20          # MA20 高于现价 → 跌破
-    r = R.build_daily_picks(zt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600061': 4.0},
-                            kline_fn=lambda _c: [{'day': '20261218', 'close': 12.0}] * 20)['rows'][0]
-    assert '跌破' in r['safe_line']['verdict']
-    assert r['verdict'].startswith('不买')
-
 
 def test_换手与流通缺失时用实时兜底():
     # 不在涨停池的票 (无 zt_meta) 也要有换手/流通, 不能写 0.0% / None
-    zt = []
-    sv = _sv(s1=[{'code': '600071', 'name': '辛', 'score': 60}])
-    rt = {'600071': {'price': 10.0, 'turnover': 6.5, 'float_mv': 88.0, 'total_mv': 120.0}}
-    d = R.build_daily_picks(zt, rt_map=rt, strategy_vars=sv, sent={'date': '20261221'},
-                            atr_map={'600071': 4.0},
-                            fund_map={'600071': {'pe': 25, 'pb': 2, 'roe': 10,
-                                                'float_mv_yi': 66.0}})
+    sv = {'s8': [{'code': '600071', 'name': '辛', 'score': 60}]}
+    rt = {'600071': {'price': 10.0, 'turnover': 6.5, 'float_mv': 88.0,
+                     'total_mv': 120.0, 'vol_yi': 5.0}}
+    d = _pick([], ['600071'], sv=sv, rt_map=rt,
+              fund_map={'600071': _fund(pe=25, pb=2, roe=10, float_mv_yi=66.0)})
     r = d['rows'][0]
     assert '6.5%' in r['reasons']['交易']
     assert '66.0 亿' in r['reasons']['数据']
@@ -228,10 +274,11 @@ def test_run接线并写daily_picks():
     assert "out['daily_picks'] = daily" in src
     assert 'fetch_fundamentals(_pick_codes)' in src
     assert 'build_daily_picks(' in src
+    assert 'market_gate' in src
 
 
 def test_页面渲染冒烟_node():
-    """用真实 JSON 跑 renderPicks (面板/六维/两档窗口/免责都在)."""
+    """用真实 JSON 跑 renderPicks (总开关/六维/两档窗口/出场/免责都在)."""
     import json
     import shutil
     import subprocess
