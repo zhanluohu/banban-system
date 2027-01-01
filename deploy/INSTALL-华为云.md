@@ -112,3 +112,54 @@ tail -f logs/server.out          # 应用输出
 - 口令就是唯一钥匙，别发群里；`state/login.txt` 权限已设 600。
 - 不需要 22 端口对外时，安全组只放行你的常用端口。
 - 这套系统只做计算和展示，**不接券商交易接口**，不会被代下单。
+
+---
+
+## 9. 以后怎么更新（两种，任选一种）
+
+> 核心：只覆盖**代码**，`state/`（口令/持仓/成交）、`history/`、`logs/` 一律不动；
+> 更新前自动备份到 `/tmp/banban-backup-<时间>.tgz`，跑完自动探活，失败会打印回滚命令。
+
+### 方式 A：从 GitHub 直拉（最省事，前提是仓库能公开访问）
+
+```bash
+# 1) 本地: 提交并推送（Trae 这边改完我已经 push 过, 你也可以自己 git push）
+git push origin main
+
+# 2) 服务器: 一条命令拉最新并重启
+cd /opt/banban-system && sudo bash deploy/update.sh --git
+```
+
+输出会显示拉到哪个版本（`版本 3c6bc30`）和探活结果。**仓库是私有的就用方式 B**（服务器没 token 拉不了）。
+
+### 方式 B：传更新包（私有仓库 / 只想灰度某次改动）
+
+```bash
+# 1) 本地打「只含代码」的包（自动排除 state/logs/.git/密钥/快照）
+bash tools/pack_release.sh
+#   ✅ 更新包: ../banban-update-20270101-1930.tar.gz
+
+# 2) 上传 + 更新
+scp banban-update-20270101-1930.tar.gz root@<公网IP>:/tmp/u.tgz
+ssh root@<公网IP> 'cd /opt/banban-system && bash deploy/update.sh --file /tmp/u.tgz'
+```
+
+### 常用变体
+
+```bash
+bash deploy/update.sh --git --branch main          # 指定分支
+bash deploy/update.sh --dir /tmp/newcode           # 直接用某个目录覆盖（调试用）
+bash deploy/update.sh --file /tmp/u.tgz --no-restart   # 只换代码不重启
+```
+
+### 出问题怎么办
+
+```bash
+# 回滚到更新前的 state/history（代码用 git 回退或重传旧包）
+tar xzf /tmp/banban-backup-20270101-1930.tgz -C /opt/banban-system
+systemctl restart banban
+journalctl -u banban -n 80 --no-pager
+```
+
+> ⚠️ 一个坑（教训 #100）：更新包会连 `deploy/update.sh` 本身一起覆盖。所以**改完脚本要先提交/重新打包再更新**，
+> 否则服务器上的脚本会退回旧版本（表现为更新命令无输出、直接退出）。

@@ -42,11 +42,11 @@ say "📦 安装系统依赖 ..."
 if command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq || true
-  apt-get install -y -qq python3 python3-pip curl tzdata ca-certificates >/dev/null
+  apt-get install -y -qq python3 python3-pip curl tzdata ca-certificates rsync >/dev/null
 elif command -v yum >/dev/null 2>&1; then
-  yum install -y -q python3 python3-pip curl tzdata >/dev/null
+  yum install -y -q python3 python3-pip curl tzdata rsync >/dev/null
 elif command -v dnf >/dev/null 2>&1; then
-  dnf install -y -q python3 python3-pip curl tzdata >/dev/null
+  dnf install -y -q python3 python3-pip curl tzdata rsync >/dev/null
 else
   say "⚠️ 未识别的包管理器，请自行确保 python3 / pip / curl 存在"
 fi
