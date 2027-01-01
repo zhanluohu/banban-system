@@ -163,3 +163,45 @@ journalctl -u banban -n 80 --no-pager
 
 > ⚠️ 一个坑（教训 #100）：更新包会连 `deploy/update.sh` 本身一起覆盖。所以**改完脚本要先提交/重新打包再更新**，
 > 否则服务器上的脚本会退回旧版本（表现为更新命令无输出、直接退出）。
+
+---
+
+## 10. Windows 服务器（复用现有机器）
+
+> 适合：你已经有一台 Windows 云服务器在跑别的东西（比如 80 端口的静态站）。
+> 后端用一个**新端口**（默认 5055），**不动 80、不动 8771、不动 IIS 和 C:\quant**。
+
+```powershell
+# ① 把项目放到 C:\banban-system（三种方式任选）
+#    · RDP 远程桌面拖拽压缩包后解压
+#    · 服务器上直接拉：git clone https://github.com/zhanluohu/banban-system.git C:\banban-system
+#    · 从你电脑经 WinRM 复制（电脑 DS 可代做）
+
+# ② 管理员 PowerShell 一键装（Python + Flask + 时区 + 计划任务 + 防火墙）
+cd C:\banban-system
+powershell -ExecutionPolicy Bypass -File .\deploy\install-windows.ps1 -Port 5055
+
+# ③ 华为云安全组放行 TCP 5055
+# ④ 打开脚本打印的地址： http://<公网IP>:5055/login?token=<口令>
+```
+
+Windows 与 Linux 的差异，脚本里已经处理：
+
+| 项 | Linux | Windows（本脚本） |
+|---|---|---|
+| 守护方式 | systemd `Restart=always` | 计划任务 `-AtStartup` + `RestartCount 999` |
+| 时区 | `timedatectl` | `Set-TimeZone China Standard Time` |
+| 编码 | UTF-8 默认 | `PYTHONUTF8=1` + 口令文件无 BOM 写入（`server.py` 已用 `utf-8-sig` 兼容） |
+| 防火墙 | ufw/firewalld | `New-NetFirewallRule` |
+| 启动 | `systemctl restart` | `Stop/Start-ScheduledTask -TaskName banban-live` |
+
+常用：
+```powershell
+Get-Content C:\banban-system\logs\server.out -Tail 40 -Wait     # 看日志
+Stop-ScheduledTask  -TaskName banban-live
+Start-ScheduledTask -TaskName banban-live
+```
+
+> 想让外部用 80 访问？不要抢静态站的 80。两个做法：
+> ① IIS 里给静态站加一个虚拟目录/子域反向代理到 `127.0.0.1:5055`；
+> ② 直接用 `http://IP:5055`（最简单，推荐先用这个验证）。

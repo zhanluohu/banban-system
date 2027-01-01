@@ -44,7 +44,8 @@ def _load_password():
     if pwd:
         return pwd, 'env:BANBAN_PASSWORD'
     try:
-        with open(LOGIN_FILE, encoding='utf-8') as f:
+        # utf-8-sig: Windows 记事本/PowerShell 写出的文件常带 BOM, 否则口令会多一个 \ufeff
+        with open(LOGIN_FILE, encoding='utf-8-sig') as f:
             pwd = f.read().strip()
         if pwd:
             return pwd, 'state/login.txt'
