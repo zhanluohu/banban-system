@@ -1,5 +1,5 @@
 {
-  "_comment": "复制为 state/holdings.json 后填真实持仓 (state/ 已在 .gitignore, 严禁入库). price/avg_amount_20d 需人工按同一基准日更新; 缺 price → 该只 status=unknown 不猜.",
+  "_comment": "复制为 state/holdings.json 后填真实持仓 (state/ 已在 .gitignore, 严禁入库). price/avg_amount_20d 需人工按同一基准日更新; 缺 price → 该只 status=unknown 不猜. 可选 user_decision='hold': 登记用户决定持有 (例: 2026-12-21 卡片选 A 不减) → 破位/近止损时 status=hold_by_user, 不催减仓/清仓, 事实破位字段 (raw_status/stop_breached 等) 仍保留; 这是用户自己的决定, 不是系统建议. 详见 docs/留去添加-风控-20261220.md §5.6.",
   "updated_at": "2026-12-18",
   "trade_capital": 3000000,
   "holdings": [
@@ -8,12 +8,15 @@
       "name": "示例股份",
       "qty": 10000,
       "cost": 10.0,
-      "price": 9.4,
+      "price": 10.5,
       "entry_date": "2026-12-15",
       "industry": "示例行业",
       "avg_amount_20d": 500000000,
       "lb_history": 1,
-      "zbs_today": 0
+      "zbs_today": 0,
+      "user_decision": "hold",
+      "user_decision_date": "2026-12-21",
+      "user_decision_note": "用户卡片选择 hold（示例；不需要时删除本字段）"
     }
   ]
 }

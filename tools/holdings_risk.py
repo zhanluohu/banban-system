@@ -13,11 +13,21 @@
       {"code": "600000", "name": "示例", "qty": 1000, "cost": 10.0, "price": 9.5,
        "entry_date": "2026-12-15", "industry": "银行",
        "avg_amount_20d": 500000000,      # 20 日日均成交额(元), 用于流动性占比
-       "lb_history": 1, "zbs_today": 0}
+       "lb_history": 1, "zbs_today": 0,
+       "user_decision": "hold",          # 可选: 用户决定持有 (如 2026-12-21 卡片选 A 不减)
+       "user_decision_date": "2026-12-21", "user_decision_note": "用户卡片选择 hold"}
     ]
   }
   兼容字段: cost 缺失时读 entry_price; qty 缺失但给了 invested 时只算成本口径.
   缺价格/成本 → 该只 status='unknown', 不猜.
+
+用户决定持有 (hold override):
+  - user_decision == 'hold' → 破位/近止损 (raw_status ∈ breached_stop/breached_reduce/near_stop)
+    时 status 显示 'hold_by_user': 尊重用户决定, 不按 -7% 止损线催减仓/清仓;
+  - 事实字段不抹掉: raw_status / stop_breached / reduce_line_breached 照常输出;
+  - 组合计数区分: stop_breached_count / reduce_line_breached_count 是事实口径,
+    *_active_count / active_breach_count 是仍催办口径, hold_by_user_count 是已按用户决定持有.
+  - 这只是登记用户自己的决定, 不是系统建议; 不下单、不代用户做交易决定.
 
 口径 (单一来源 = run_all.RULES / disposal_dashboard.SYSTEM_CALIBER):
   - 硬止损线 = 成本 × 0.93 (铁律 2: -7% 无条件止损)
@@ -51,6 +61,8 @@ REDUCE_LINE_PCT = -10.0     # disposal_dashboard: 非强票 ≤ -10% → 止损
 NEAR_STOP_PP = 2.0          # 距止损 ≤2pp 提示 (对应 001230/603662 观察对象)
 LIQUIDITY_MAX_PCT = 5.0     # 持仓市值 / 20日日均成交额 > 5% → 退出流动性风险
 INDUSTRY_REF_PCT = 40.0     # 行业集中度参考线 (未裁决, 只展示)
+USER_DECISION_HOLD = 'hold'  # 用户决定持有 (不按 -7%/-10% 催减仓/清仓; 事实破位字段保留)
+NAG_STATUSES = ('breached_reduce', 'breached_stop', 'near_stop')
 SYSTEM_CALIBER = dict(dd.SYSTEM_CALIBER)
 DEFAULT_TRADE_CAPITAL = float(dd.TRADE_CAPITAL)
 
@@ -120,17 +132,25 @@ def evaluate_position(h, trade_capital, caliber=None, asof=None):
     # 边界比较用 4 位小数: 9.3/10-1 的浮点误差 (-6.9999...%) 不应把 -7% 判成 near_stop
     pnl_cmp = round(pnl_pct, 4) if pnl_pct is not None else None
     if pnl_cmp is None:
-        status = 'unknown'
+        raw_status = 'unknown'
     elif pnl_cmp <= REDUCE_LINE_PCT:
-        status = 'breached_reduce'
+        raw_status = 'breached_reduce'
     elif pnl_cmp <= STOP_LOSS_PCT:
-        status = 'breached_stop'
+        raw_status = 'breached_stop'
     elif pnl_cmp <= STOP_LOSS_PCT + NEAR_STOP_PP:
-        status = 'near_stop'
+        raw_status = 'near_stop'
     elif pnl_cmp > 0:
-        status = 'above_cost'
+        raw_status = 'above_cost'
     else:
-        status = 'normal'
+        raw_status = 'normal'
+
+    # 用户决定持有 (hold override): 只改「是否催办」的状态显示, 事实破位字段不动
+    decision_raw = h.get('user_decision')
+    decision = (str(decision_raw).strip().lower()
+                if decision_raw is not None and str(decision_raw).strip() else None)
+    hold_override = decision == USER_DECISION_HOLD
+    status = ('hold_by_user' if (hold_override and raw_status in NAG_STATUSES)
+              else raw_status)
 
     single_cap = trade_capital * caliber['单票上限']
     pct_cost = cost_amount / trade_capital * 100 if cost_amount is not None else None
@@ -167,6 +187,11 @@ def evaluate_position(h, trade_capital, caliber=None, asof=None):
         'stop_breached': bool(pnl_cmp is not None and pnl_cmp <= STOP_LOSS_PCT),
         'reduce_line_breached': bool(pnl_cmp is not None and pnl_cmp <= REDUCE_LINE_PCT),
         'status': status,
+        'raw_status': raw_status,
+        'user_decision': decision,
+        'user_decision_date': h.get('user_decision_date'),
+        'user_decision_note': h.get('user_decision_note'),
+        'hold_override': hold_override,
         'pct_of_trade_cost': _r2(pct_cost),
         'pct_of_trade_mv': _r2(pct_mv),
         'single_cap_amount': _r2(single_cap),
@@ -243,6 +268,7 @@ def evaluate_portfolio(doc, asof=None):
     counts = {}
     for p in positions:
         counts[p['status']] = counts.get(p['status'], 0) + 1
+    active = [p for p in positions if p['status'] in ('breached_stop', 'breached_reduce')]
 
     return {
         'status': 'ok' if positions else 'empty',
@@ -284,6 +310,10 @@ def evaluate_portfolio(doc, asof=None):
             'single_over_count': sum(1 for p in positions if p['single_cap_breached']),
             'stop_breached_count': sum(1 for p in positions if p['stop_breached']),
             'reduce_line_breached_count': sum(1 for p in positions if p['reduce_line_breached']),
+            'stop_breached_active_count': sum(1 for p in active if p['raw_status'] == 'breached_stop'),
+            'reduce_line_breached_active_count': sum(1 for p in active if p['raw_status'] == 'breached_reduce'),
+            'active_breach_count': len(active),
+            'hold_by_user_count': sum(1 for p in positions if p['status'] == 'hold_by_user'),
             'liquidity_flag_count': sum(1 for p in positions if p['liquidity_flag'] is True),
         },
         'industries': industries,
@@ -345,15 +375,35 @@ def format_report(res):
                      f"市值口径超限 ¥{s['over_total_cap_mv']:,.0f}")
     if s.get('over_daily_new_amount'):
         lines.append(f"   ⚠️ 单日新开超限 ¥{s['over_daily_new_amount']:,.0f} (按 entry_date=基准日 估算)")
+    if (s.get('stop_breached_count') or s.get('reduce_line_breached_count')
+            or s.get('hold_by_user_count')):
+        lines.append(f"   破位统计: 事实破 -7% {s['stop_breached_count']} 只 / 破 -10% {s['reduce_line_breached_count']} 只 · "
+                     f"仍催办 {s['active_breach_count']} 只 (止损 {s['stop_breached_active_count']} / "
+                     f"减仓线 {s['reduce_line_breached_active_count']}) · "
+                     f"用户决定持有 {s['hold_by_user_count']} 只 (不催减仓/清仓)")
     lines.append("")
     for p in res['positions']:
         mark = {'breached_reduce': '🔴', 'breached_stop': '❌', 'near_stop': '⚠️',
-                'above_cost': '✅', 'normal': '⚪', 'unknown': '❓'}.get(p['status'], '·')
+                'hold_by_user': '🤝', 'above_cost': '✅', 'normal': '⚪',
+                'unknown': '❓'}.get(p['status'], '·')
         if p['status'] == 'unknown':
             lines.append(f"{mark} {p['code']} {p['name']} [{p['status']}] 缺价格/成本 → 指标未知")
             continue
         extra = []
-        if p['stop_breached']:
+        if p['status'] == 'hold_by_user':
+            raw = p.get('raw_status')
+            if raw == 'breached_reduce':
+                extra.append(f"事实: 已破 -10% 减仓线 / -7% 止损线(距止损 {p['dist_to_stop_pct']:+.2f}%)")
+            elif raw == 'breached_stop':
+                extra.append(f"事实: 已破 -7% 止损线(距止损 {p['dist_to_stop_pct']:+.2f}%)")
+            else:
+                extra.append(f"事实: 近 -7% 止损线(距止损 {p['dist_to_stop_pct']:+.2f}%)")
+            dnote = (f"用户决定持有(hold, {p.get('user_decision_date') or '日期未记'}): "
+                     f"不减, 不催减仓/清仓")
+            if p.get('user_decision_note'):
+                dnote += f" · 备注: {p['user_decision_note']}"
+            extra.append(dnote)
+        elif p['stop_breached']:
             extra.append(f"已破 -7% 止损线(距止损 {p['dist_to_stop_pct']:+.2f}%)")
         elif p['dist_to_stop_pct'] is not None and p['dist_to_stop_pct'] <= 5.0:
             extra.append(f"距止损 {p['dist_to_stop_pct']:+.2f}%")

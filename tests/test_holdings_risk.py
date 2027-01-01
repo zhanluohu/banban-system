@@ -10,6 +10,8 @@
   5. 涨跌停幅度: 300/301/688=20%, 8/4/920=30%, 其余=10%
   6. 流动性占比 >5% 提示; 单日新开按 entry_date 近似
   7. 缺文件 / 坏文件 → status='unknown' 不猜; CLI 退出码 0
+  8. 用户决定持有 (hold override): 破位/近止损 → status='hold_by_user' 不催办,
+     事实字段 (raw_status/stop_breached/计数) 保留; 组合计数区分事实 vs 仍催办
 """
 import json
 import subprocess
@@ -223,3 +225,157 @@ def test_示例配置可读且不含真实持仓():
     assert doc['holdings'] and doc['holdings'][0]['code'] == '600000'
     codes = {h['code'] for h in doc['holdings']}
     assert not codes & {'002104', '300045', '000536', '002811'}
+    # hold override 字段说明同步在模板里
+    assert doc['holdings'][0]['user_decision'] == 'hold'
+    assert doc['holdings'][0]['user_decision_date'] == '2026-12-21'
+    assert 'hold_by_user' in doc['_comment'] and 'user_decision' in doc['_comment']
+
+
+def test_hold_override_单只_事实保留且不催办():
+    # 002104 破 -7% 止损线 + hold → hold_by_user, 事实字段/止损价/盈亏不变
+    p = _pos('002104', qty=10000, cost=11.00, price=9.97,
+             user_decision='hold', user_decision_date='2026-12-21',
+             user_decision_note='用户卡片选择 hold')
+    assert p['status'] == 'hold_by_user'
+    assert p['raw_status'] == 'breached_stop'
+    assert p['stop_breached'] is True and p['reduce_line_breached'] is False
+    assert p['hold_override'] is True
+    assert p['user_decision'] == 'hold'
+    assert p['user_decision_date'] == '2026-12-21'
+    assert p['user_decision_note'] == '用户卡片选择 hold'
+    assert p['pnl_pct'] == -9.36 and p['stop_price'] == 10.23
+    assert p['dist_to_stop_pct'] == -2.54 and p['stop_loss_pct'] == -7.0
+    assert p['reduce_price'] == 9.9
+
+    # 000536 破 -10% 减仓线 + hold → hold_by_user, raw 仍是 breached_reduce
+    p = _pos('000536', qty=30000, cost=3.64, price=3.03, user_decision='hold')
+    assert p['status'] == 'hold_by_user'
+    assert p['raw_status'] == 'breached_reduce'
+    assert p['stop_breached'] is True and p['reduce_line_breached'] is True
+    assert p['hold_override'] is True
+    assert p['user_decision_date'] is None
+
+    # 近止损 (-5.5%) + hold → 也归 hold_by_user (不催); 盈利/正常保持原状态
+    p = _pos('600000', cost=10.0, price=9.45, user_decision='hold')
+    assert p['raw_status'] == 'near_stop' and p['status'] == 'hold_by_user'
+    p = _pos('600000', cost=10.0, price=10.1, user_decision='hold')
+    assert p['raw_status'] == 'above_cost' and p['status'] == 'above_cost'
+    p = _pos('600000', cost=10.0, price=9.7, user_decision='hold')
+    assert p['raw_status'] == 'normal' and p['status'] == 'normal'
+
+    # 大小写/空白归一化; 非 hold 值不生效; 缺价仍 unknown
+    p = _pos('002104', qty=10000, cost=11.00, price=9.97, user_decision=' HOLD ')
+    assert p['user_decision'] == 'hold' and p['status'] == 'hold_by_user'
+    p = _pos('002104', qty=10000, cost=11.00, price=9.97, user_decision='reduce')
+    assert p['hold_override'] is False and p['status'] == 'breached_stop'
+    p = hr.evaluate_position({'code': '002104', 'qty': 10000, 'cost': 11.0,
+                              'user_decision': 'hold'}, 3_000_000)
+    assert p['status'] == 'unknown' and p['raw_status'] == 'unknown'
+    # 未填 user_decision 的旧数据行为不变
+    p = _pos('002104', qty=10000, cost=11.00, price=9.97)
+    assert p['status'] == 'breached_stop' and p['raw_status'] == 'breached_stop'
+    assert p['hold_override'] is False and p['user_decision'] is None
+
+
+def test_hold_override_组合计数区分事实与仍催办():
+    # 七只持仓中三只 2026-12-21 用户卡片选择 hold: 事实破位保留, 仍催办 0
+    doc = {
+        'updated_at': '2026-12-18', 'trade_capital': 3_000_000,
+        'holdings': [
+            _h('002104', 10000, 11.00, 9.97, industry='包装印刷',
+               user_decision='hold', user_decision_date='2026-12-21',
+               user_decision_note='用户卡片选择 hold'),
+            _h('300045', 20000, 12.20, 11.04, industry='通信设备',
+               user_decision='hold', user_decision_date='2026-12-21',
+               user_decision_note='用户卡片选择 hold'),
+            _h('000536', 30000, 3.64, 3.03, industry='光学光电子',
+               user_decision='hold', user_decision_date='2026-12-21',
+               user_decision_note='用户卡片选择 hold'),
+            _h('002811', 30000, 13.00, 12.82, invested=390000, industry='装修装饰'),
+            _h('603516', 2000, 48.00, 46.60, invested=96000, industry='通信设备'),
+            _h('603662', 3000, 65.60, 62.48, invested=196800, industry='仪器仪表'),
+            _h('001230', 5460, 15.50, 14.71, invested=86100, industry='环保'),
+        ],
+    }
+    res = hr.evaluate_portfolio(doc)
+    s = res['summary']
+    # 事实口径不抹掉
+    assert s['stop_breached_count'] == 3
+    assert s['reduce_line_breached_count'] == 1
+    # 仍催办口径 = 0; 已按用户决定持有 = 3
+    assert s['stop_breached_active_count'] == 0
+    assert s['reduce_line_breached_active_count'] == 0
+    assert s['active_breach_count'] == 0
+    assert s['hold_by_user_count'] == 3
+    assert res['status_counts'].get('hold_by_user') == 3
+    assert res['status_counts'].get('breached_stop') is None
+    assert res['status_counts'].get('breached_reduce') is None
+    # 总仓/单票超限等事实不受 hold 影响
+    assert s['total_cost'] == 1232100.0 and s['pct_of_trade_cost'] == 41.07
+    by_code = {p['code']: p for p in res['positions']}
+    assert by_code['002104']['status'] == 'hold_by_user'
+    assert by_code['002104']['raw_status'] == 'breached_stop'
+    assert by_code['002104']['stop_breached'] is True
+    assert by_code['000536']['status'] == 'hold_by_user'
+    assert by_code['000536']['raw_status'] == 'breached_reduce'
+    assert by_code['000536']['reduce_line_breached'] is True
+
+    # 混合: 两只 hold + 1 只未 hold 的破位 + 1 只未 hold 的止损破位
+    doc['holdings'][2].pop('user_decision')
+    doc['holdings'].append(_h('600001', 10000, 10.0, 9.2))  # -8% 未 hold
+    res2 = hr.evaluate_portfolio(doc)
+    s2 = res2['summary']
+    assert s2['stop_breached_count'] == 4
+    assert s2['reduce_line_breached_count'] == 1
+    assert s2['stop_breached_active_count'] == 1     # 600001
+    assert s2['reduce_line_breached_active_count'] == 1  # 000536 未 hold
+    assert s2['active_breach_count'] == 2
+    assert s2['hold_by_user_count'] == 2
+    assert res2['status_counts'].get('hold_by_user') == 2
+    assert res2['status_counts'].get('breached_reduce') == 1
+    assert res2['status_counts'].get('breached_stop') == 1
+
+
+def test_CLI_文本_hold显示事实且不催办(tmp_path):
+    f = tmp_path / 'holdings.json'
+    f.write_text(json.dumps({
+        'updated_at': '2026-12-18', 'trade_capital': 3_000_000,
+        'holdings': [
+            _h('002104', 10000, 11.00, 9.97, name='恒宝股份', industry='包装印刷',
+               user_decision='hold', user_decision_date='2026-12-21',
+               user_decision_note='用户卡片选择 hold'),
+            _h('000536', 30000, 3.64, 3.03, name='华映科技', industry='光学光电子',
+               user_decision='hold', user_decision_date='2026-12-21'),
+        ],
+    }, ensure_ascii=False), encoding='utf-8')
+    r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'holdings_risk.py'),
+                        '--path', str(f)],
+                       capture_output=True, text=True, encoding='utf-8', timeout=30)
+    assert r.returncode == 0, r.stderr
+    out = r.stdout
+    assert '破位统计: 事实破 -7% 2 只 / 破 -10% 1 只 · 仍催办 0 只' in out
+    assert '用户决定持有 2 只 (不催减仓/清仓)' in out
+    assert '🤝 002104 恒宝股份 [hold_by_user]' in out
+    assert '事实: 已破 -7% 止损线(距止损 -2.54%)' in out
+    assert '用户决定持有(hold, 2026-12-21): 不减, 不催减仓/清仓' in out
+    assert '备注: 用户卡片选择 hold' in out
+    assert '🤝 000536 华映科技 [hold_by_user]' in out
+    assert '事实: 已破 -10% 减仓线 / -7% 止损线(距止损 -10.49%)' in out
+    # 不再出现旧的催办标记/破位状态标签
+    assert '❌ 002104' not in out and '[breached_stop]' not in out
+    assert '🔴 000536' not in out and '[breached_reduce]' not in out
+
+    # JSON 输出带 hold 字段与组合计数
+    r2 = subprocess.run([sys.executable, str(ROOT / 'tools' / 'holdings_risk.py'),
+                         '--path', str(f), '--json'],
+                        capture_output=True, text=True, encoding='utf-8', timeout=30)
+    assert r2.returncode == 0, r2.stderr
+    j = json.loads(r2.stdout)
+    by_code = {p['code']: p for p in j['positions']}
+    assert by_code['002104']['status'] == 'hold_by_user'
+    assert by_code['002104']['raw_status'] == 'breached_stop'
+    assert by_code['002104']['hold_override'] is True
+    assert by_code['002104']['user_decision_date'] == '2026-12-21'
+    assert j['summary']['stop_breached_count'] == 2
+    assert j['summary']['active_breach_count'] == 0
+    assert j['summary']['hold_by_user_count'] == 2

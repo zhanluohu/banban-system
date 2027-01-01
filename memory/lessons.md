@@ -2,8 +2,8 @@
 
 > **每次 Executor 或 Reviewer 发现新坑，必须补一条**
 > 索引: lessons.md#1 就是这条
-> 最近更新: 2026-12-21
-> 条目数: **共 85 条**（编号 #1–#90；#24 已作废不计数，#52 拆 A/B 各计 1 条；以本文件实际编号为准，不照抄其他文档里的条数）
+> 最近更新: 2027-01-01
+> 条目数: **共 86 条**（编号 #1–#91；#24 已作废不计数，#52 拆 A/B 各计 1 条；以本文件实际编号为准，不照抄其他文档里的条数）
 > 编号说明: #9 / #12 历史上各有重复行，已删除重复行；#52 含两个不同主题，拆为 **#52-A**（s10 龙虎榜 + 三层记忆闭环 + rule-diff）与 **#52-B**（多持有期回测 + 新浪 K 线 + 熔断）
 > 作废标记: 标「已作废」的条目只作历史记录，**不得作为设计依据**（当前：#24 已作废，见 #48）
 
@@ -1832,3 +1832,26 @@ capital_flow / sector_resonance, 前端 `_renderTradePlan` 也在渲染——**�
 2. "展示字段" (风险平价 25% 仓位、明日作战 `pos_cap_pct` 30/50/70) 不是上限口径; 落文档必须标「仅展示/未接入」.
 3. 浮点边界: `9.3/10-1 = -6.9999...%`, 直接 `<= -7` 会把止损线判成 near_stop; 边界比较先 round 4 位.
 4. 已提交报告 md 可能落后于生成代码 (缺 §3.2/净值段); 引用数字前先看报告有没有该段, 别假设"代码有 = 报告有".
+
+---
+
+## #91 用户决定持有 (hold override): 只覆写「是否催办」, 事实破位与仓位数字照留 (2027-01-01)
+
+**背景**: 2026-12-21 用户卡片选择 hold (选项 A 不减), 对象 `002104 恒宝股份` / `300045 华力创通` / `000536 华映科技`。
+`docs/留去添加-风控-20261220.md` §5 原为三选一待裁决; 用户选定后需要「登记」而不按 -7% 止损线/-10% 减仓线催减仓、清仓。
+
+**做法**:
+- `tools/holdings_risk.py`: `holdings[]` 支持 `user_decision:"hold"` (+ `user_decision_date` / `user_decision_note`);
+  `evaluate_position` 先算事实 `raw_status` (breached_stop / breached_reduce / near_stop / ...), hold 且属于催办状态时
+  展示 `status` 置为 `hold_by_user`; `stop_breached` / `reduce_line_breached` / `raw_status` 原样保留。
+- 组合计数两套: `stop_breached_count` / `reduce_line_breached_count` = 事实口径;
+  `stop_breached_active_count` / `reduce_line_breached_active_count` / `active_breach_count` = 仍催办;
+  `hold_by_user_count` = 已按用户决定持有。文本报告显示「事实: ... + 用户决定持有(hold, 日期): 不减, 不催减仓/清仓」。
+- 文档: `docs/留去添加-风控-20261220.md` 新增 §5.6 裁决结果; `docs/风险口径与现状-20261221.md` §3.3/§3.4 同步;
+  模板 `config/holdings.example.json` 加字段说明; 新增 3 个测试 (`tests/test_holdings_risk.py` 共 12 个)。
+
+**教训**:
+1. 「用户决定」只能覆写催办/展示状态, 不能改写事实字段 (破位/仓位超限/成本 41.07% 仍保留) —— 否则无法审计, 也等于系统替用户改口径。
+2. 组合计数必须同时给「事实」与「仍催办」两套, 只给一套会被误读成「没有破位」或「仍在催办」。
+3. 这是用户个人持仓决定, 不是系统推荐; 文档与输出都写明「不下单、不代用户做交易决定」。
+4. hold 覆盖只在破位/近止损时改 status (`hold_by_user`), 盈利/正常/unknown 不改; 旧数据不填 `user_decision` 行为不变。
