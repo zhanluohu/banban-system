@@ -1,0 +1,114 @@
+# 安装到华为云（10 分钟）
+
+> 这套系统 = 一个 Python 进程（抓行情 + 算信号 + 提供网页）。云服务器有公网 IP，**不需要隧道**，装完直接 `http://IP:端口` 就能用，数据是真·实时。
+
+## 0. 买机器时怎么选
+
+| 项 | 建议 |
+|---|---|
+| 规格 | 2 vCPU / 2GB 起（1C1G 也能跑，但抓数据时略慢） |
+| 镜像 | **Ubuntu 22.04 LTS**（最省事）；CentOS 7/8、openEuler 也行 |
+| 带宽 | 1~3 Mbps 够（只有网页和 JSON，下载量很小） |
+| 地域 | 国内（访问东财/新浪/腾讯最稳，海外 IP 容易被限流） |
+| 磁盘 | 40GB 系统盘足够 |
+
+## 1. 上传代码（三种方式随便挑一种）
+
+在**你本地电脑**的项目目录里：
+
+```bash
+# 方式一：scp 整个目录（推荐，已排除 .git/缓存/密钥）
+tar czf /tmp/banban.tar.gz --exclude='.git' --exclude='.cache' --exclude='.live' \
+    --exclude='logs' --exclude='__pycache__' --exclude='*.pyc' \
+    --exclude='secrets.local.json' --exclude='state/login.txt' -C "$(pwd)/.." "$(basename "$(pwd)")"
+scp /tmp/banban.tar.gz root@<公网IP>:/opt/
+
+# 方式二：先 git push 到自己的仓库，再在服务器上 git clone
+
+# 方式三：华为云控制台 → 文件上传
+```
+
+在**服务器上**：
+
+```bash
+cd /opt && tar xzf banban.tar.gz && cd banban-system && ls run_all.py
+```
+
+## 2. 一键安装
+
+```bash
+sudo bash deploy/install.sh --port 5055
+```
+
+想用 80 端口（就不用带端口号）：`sudo bash deploy/install.sh --port 80`
+想自己定口令：`sudo bash deploy/install.sh --port 5055 --password 你的口令`
+
+脚本会做：装 `python3/pip/curl` → `pip install flask` → **时区设成 Asia/Shanghai**（交易时段判断依赖它）→ 写 systemd 服务（崩溃 5 秒自动重启 + 开机自启）→ 探活 → 打印登录地址。
+
+## 3. 放行端口（必做，不做就是打不开）
+
+- **华为云安全组**：控制台 → 弹性云服务器 ECS → 安全组 → 入方向规则 → 添加 `TCP:5055`，源地址 `0.0.0.0/0`
+- **服务器本机防火墙**（如果开了）：
+  ```bash
+  ufw allow 5055/tcp                       # Ubuntu
+  firewall-cmd --add-port=5055/tcp --permanent && firewall-cmd --reload   # CentOS
+  ```
+
+## 4. 登录使用
+
+| 用途 | 地址 |
+|---|---|
+| 手机/电脑快速登录 | `http://<公网IP>:5055/login?token=<口令>` ← **存书签，30 天不用再输** |
+| 直接看盘面 | `http://<公网IP>:5055/` |
+| 健康检查（免登录） | `http://<公网IP>:5055/health` |
+
+口令在安装输出里，也存在服务器 `state/login.txt`。
+
+**让静态站也变实时**（可选）：把现有静态站地址后面加
+`?api=http://<公网IP>:5055&token=<口令>`，页面就会每 60 秒拉服务器实时数据（没有后端时自动回退快照）。
+
+> 浏览器如果用 https 访问静态站、而后端是 http，会被浏览器拦（混合内容）。稳妥做法：直接用后端地址访问页面，或给后端配域名 + HTTPS。
+
+## 5. 日常运维
+
+```bash
+systemctl status banban          # 状态
+journalctl -u banban -f          # 实时日志
+systemctl restart banban         # 重启（改完代码/口令）
+tail -f logs/server.out          # 应用输出
+```
+
+- **更新代码**：覆盖项目文件后 `systemctl restart banban`（保留 `state/`、`history/`、`logs/`）
+- **改口令**：`vi state/login.txt` 改成新口令 → `systemctl restart banban`
+- **看当日信号日志**：`cat logs/journal-$(date +%Y%m%d).md`、`tail logs/signal_log.jsonl`
+- **周度统计**：`python3 tools/trade_stats.py --weeks 4`
+- **录入持仓盯盘**：编辑 `state/holdings.json` 后 `python3 tools/positions_watch.py`
+
+## 6. 数据写入哪里（备份就备这些）
+
+| 目录/文件 | 内容 | 要不要备份 |
+|---|---|---|
+| `state/login.txt` | 登录口令 | ✅ |
+| `state/holdings.json` | 你的持仓 | ✅ |
+| `state/trades.json` | 成交记录（连亏熔断用） | ✅ |
+| `state/account.json` | 账户权益（回撤熔断用） | ✅ |
+| `history/` | 每日归档（回测与情绪对比） | ✅ |
+| `logs/` | 信号日志 / 交易日志 | 建议 |
+| `run_all_result.json` | 最新快照 | 不用（会重算） |
+
+## 7. 可能踩到的坑
+
+| 现象 | 原因 / 解决 |
+|---|---|
+| 打不开页面 | 安全组没放行端口；或 `systemctl status banban` 看服务是否在跑 |
+| 页面能开但数据空 | 首次要抓 1~3 分钟；`journalctl -u banban` 看是否有「数据源健康」告警 |
+| 提示 `externally-managed-environment` | 用 Ubuntu 24 时 pip 被锁，脚本已自动加 `--break-system-packages`；手动装也加这个参数 |
+| 时间不对（情绪阶段错） | 时区没设：`sudo timedatectl set-timezone Asia/Shanghai` |
+| 东财接口偶发 403 | 免费源限流，系统已有腾讯/新浪兜底；持续失败就在安全组换台机器 IP 或加个代理 |
+| 想用域名 + HTTPS | 域名绑定 IP 后，用 Nginx 反代 `127.0.0.1:5055` + certbot 签证书；正规域名需备案，纯 IP 访问不需要 |
+
+## 8. 安全提醒
+
+- 口令就是唯一钥匙，别发群里；`state/login.txt` 权限已设 600。
+- 不需要 22 端口对外时，安全组只放行你的常用端口。
+- 这套系统只做计算和展示，**不接券商交易接口**，不会被代下单。
