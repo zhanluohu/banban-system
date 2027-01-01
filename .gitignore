@@ -10,9 +10,6 @@ public/
 
 # 运行产物 (不入版本库)
 flask.pid
-# 当日结果 JSON: 每次 run_all 都重写, 不是归档样本 (归档样本 = history/YYYY-MM-DD.json)
-# 2027-01-01: 根目录与 pages/ 两份曾把「01-01 凌晨显式日期重跑」产物入库, 已剥离
-run_all_result.json
 # pages/ 下是 start.sh 从根目录 cp 的部署副本, 唯一源 = 根目录 run_all_result.json
 pages/run_all_result.json
 pages/strategy_manifest.json
