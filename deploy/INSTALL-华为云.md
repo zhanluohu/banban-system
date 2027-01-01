@@ -205,3 +205,56 @@ Start-ScheduledTask -TaskName banban-live
 > 想让外部用 80 访问？不要抢静态站的 80。两个做法：
 > ① IIS 里给静态站加一个虚拟目录/子域反向代理到 `127.0.0.1:5055`；
 > ② 直接用 `http://IP:5055`（最简单，推荐先用这个验证）。
+
+---
+
+## 11. Windows 服务器上「以后怎么更新」
+
+> 与 Linux 的 `deploy/update.sh` 同一套约定：**只覆盖代码**，`state\`（口令/持仓/成交）、
+> `history\`、`logs\` 一律不动；更新前自动备份；更新后自动探活；失败给回滚命令。
+
+### 方式 A：服务器直拉 GitHub（推荐，一条命令）
+
+```powershell
+cd C:\banban-system
+powershell -ExecutionPolicy Bypass -File .\deploy\update-windows.ps1 -Git
+```
+
+首次用需要在服务器装 git：
+
+```powershell
+winget install -e --id Git.Git
+# 装完重开一个 PowerShell 窗口（PATH 才生效）
+```
+
+### 方式 B：传更新包（服务器不能出网 / 仓库私有）
+
+```powershell
+# 你电脑上（或电脑 DS）把包传到服务器 C:\tmp\u.zip 后：
+cd C:\banban-system
+powershell -ExecutionPolicy Bypass -File .\deploy\update-windows.ps1 -Zip C:\tmp\u.zip
+```
+
+### 变体
+
+```powershell
+.\deploy\update-windows.ps1 -Git -NoRestart      # 只换代码不重启（夜间批量改）
+.\deploy\update-windows.ps1 -Git -Branch dev     # 换分支
+.\deploy\update-windows.ps1 -Zip C:\tmp\u.zip -Port 8080   # 换了端口时
+```
+
+### 它做了什么
+
+1. 备份 `state\` + `history\` → `C:\backup\banban-state-<时间>.zip`
+2. `git clone --depth 1` 或解包，用 **robocopy** 同步到 `C:\banban-system`
+   （排除 `state\ history\ logs\ .git\ .cache\ .live\ __pycache__` 与 `run_all_result.json`、
+   `secrets.local.json`、`run_live.bat`）
+3. `Stop/Start-ScheduledTask banban-live`
+4. 等 `/health` 最多 180 秒；失败打印回滚命令
+
+### 回滚
+
+```powershell
+Expand-Archive "C:\backup\banban-state-<时间>.zip" -DestinationPath "C:\banban-system" -Force
+Stop-ScheduledTask -TaskName banban-live ; Start-ScheduledTask -TaskName banban-live
+```
