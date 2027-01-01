@@ -426,7 +426,9 @@ _MEM = {
 _LOCK = threading.RLock()
 _LIGHT_INTERVAL = 300   # 盘中轻量刷新间隔 5 分钟
 _FULL_TIME = (15, 5)     # 收盘完整刷新时间 15:05
+_FULL_RETRY = 600        # 全量失败后的重试间隔 (否则每 30 秒撞一次 180 秒超时)
 _LAST_FULL_DATE = None
+_LAST_FULL_TRY = 0
 
 def preload_result():
     """启动预载: 读上次的 run_all_result.json 作为 _MEM['result'] 初始缓存,
@@ -517,13 +519,17 @@ def light_refresh():
 
 def full_refresh():
     """完整刷新: 调 run_all.run() 生成新 JSON → 读入内存"""
-    global _MEM, _LAST_FULL_DATE
+    global _MEM, _LAST_FULL_DATE, _LAST_FULL_TRY
+    _LAST_FULL_TRY = int(time.time())
     try:
         import subprocess
         log.info('🧠 完整刷新 run_all.py 开始...')
+        # sys.executable 而不是 'python3': Windows 只有 python.exe, 硬编码 python3 会让
+        # 全量刷新永远失败 (表现为 degraded=true / 数据冻在打包快照), 且日志只有一句 exit 9009
         result = subprocess.run(
-            ['python3', os.path.join(ROOT, 'run_all.py')],
-            capture_output=True, text=True, timeout=180, cwd=ROOT
+            [sys.executable, os.path.join(ROOT, 'run_all.py')],
+            capture_output=True, text=True, timeout=180, cwd=ROOT,
+            encoding='utf-8', errors='replace',   # Windows 默认 cp936 会 UnicodeDecodeError
         )
         if result.returncode != 0:
             raise RuntimeError(f'run_all.py exit {result.returncode}: {result.stderr[-500:]}')
@@ -568,10 +574,10 @@ def refresh_loop():
                     light_refresh()
                     last_light = now
 
-        # 收盘完整刷新（每天 15:05）
+        # 收盘完整刷新（每天 15:05; 失败后最多每 _FULL_RETRY 秒重试一次）
         if datetime.date.today() != _LAST_FULL_DATE:
             now_min = datetime.datetime.now()
-            if (now_min.hour, now_min.minute) >= _FULL_TIME:
+            if (now_min.hour, now_min.minute) >= _FULL_TIME and now - _LAST_FULL_TRY >= _FULL_RETRY:
                 with _LOCK:
                     full_refresh()
                     last_light = int(time.time())
